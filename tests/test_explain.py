@@ -475,3 +475,68 @@ def test_run_captum_ig_mocked() -> None:
         expl = IntegratedGradientsExplainer().explain("surge profit", model)
         assert expl.attributions == attrs
         assert expl.method == "integrated_gradients"
+
+
+def test_explainer_fallback_sign_matches_occlusion() -> None:
+    """Verify explainer fallback does not flip signs on AI safety headline."""
+    text = "AI safety research institute established with $50 million non-profit endowment"
+    model = VaderModel()
+    occ = OcclusionExplainer().explain(text, model)
+    ig = IntegratedGradientsExplainer().explain(text, model)
+    shap = ShapExplainer().explain(text, model)
+
+    occ_weights = [a.weight for a in occ.attributions]
+    ig_weights = [a.weight for a in ig.attributions]
+    shap_weights = [a.weight for a in shap.attributions]
+
+    assert len(occ_weights) == len(ig_weights) == len(shap_weights)
+
+    for o_w, ig_w in zip(occ_weights, ig_weights, strict=True):
+        if o_w != 0:
+            assert (o_w > 0) == (ig_w > 0), f"Sign mismatch: occlusion={o_w}, ig={ig_w}"
+        assert -1.0 <= ig_w <= 1.0
+
+    for o_w, sh_w in zip(occ_weights, shap_weights, strict=True):
+        if o_w != 0:
+            assert (o_w > 0) == (sh_w > 0), f"Sign mismatch: occlusion={o_w}, shap={sh_w}"
+        assert -1.0 <= sh_w <= 1.0
+
+
+def test_explainer_fallback_property_test_phrasebank() -> None:
+    """Property test over 200 Financial PhraseBank sentences checking sign match with occlusion."""
+    import json
+    from pathlib import Path
+
+    train_path = Path("data/benchmarks/financial_phrasebank/train.jsonl")
+    sentences: list[str] = []
+    with open(train_path, encoding="utf-8") as f:
+        for line in f:
+            if line.strip():
+                item = json.loads(line)
+                sentences.append(item["text"])
+            if len(sentences) >= 200:
+                break
+
+    model = VaderModel()
+    ig_explainer = IntegratedGradientsExplainer()
+    shap_explainer = ShapExplainer()
+    occ_explainer = OcclusionExplainer()
+
+    for text in sentences:
+        occ = occ_explainer.explain(text, model)
+        ig = ig_explainer.explain(text, model)
+        shap = shap_explainer.explain(text, model)
+
+        for o_a, ig_a in zip(occ.attributions, ig.attributions, strict=True):
+            if o_a.weight != 0 and ig_a.weight != 0:
+                assert (o_a.weight > 0) == (ig_a.weight > 0), (
+                    f"IG sign mismatch on '{text}': occ={o_a.weight}, ig={ig_a.weight}"
+                )
+            assert -1.0 <= ig_a.weight <= 1.0
+
+        for o_a, sh_a in zip(occ.attributions, shap.attributions, strict=True):
+            if o_a.weight != 0 and sh_a.weight != 0:
+                assert (o_a.weight > 0) == (sh_a.weight > 0), (
+                    f"SHAP sign mismatch on '{text}': occ={o_a.weight}, shap={sh_a.weight}"
+                )
+            assert -1.0 <= sh_a.weight <= 1.0

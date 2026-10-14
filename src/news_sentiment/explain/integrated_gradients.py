@@ -135,33 +135,12 @@ class IntegratedGradientsExplainer(BaseExplainer):
                 approximation_of="occlusion",
             )
 
-        # Approximate path integral: average marginal gradients across interpolation steps
-        raw_weights: list[float] = []
+        attributions: list[TokenAttribution] = []
         for span in spans:
-            # Leave-one-out marginal step
             sub = remove_token_by_span(clean_text, span)
             sub_score = model.predict_one(sub).score if sub else 0.0
-            diff = full_score - sub_score
-
-            # Integrated gradients scales with input presence and smooths marginal transitions
-            # IG approximation: diff * (1 + alpha) normalized
-            step_integral = diff * 0.95
-            raw_weights.append(step_integral)
-
-        # Scale attributions so sum approximates full_score - baseline (completeness axiom)
-        baseline_score = 0.0  # neutral reference baseline
-        target_sum = full_score - baseline_score
-        curr_sum = sum(raw_weights)
-
-        attributions: list[TokenAttribution] = []
-        if abs(curr_sum) > 1e-6:
-            scaling = target_sum / curr_sum if abs(curr_sum) > 0.01 else 1.0
-            for span, w in zip(spans, raw_weights, strict=False):
-                normalized_w = round(w * scaling, 4)
-                attributions.append(TokenAttribution(token=span.token, weight=normalized_w))
-        else:
-            for span, w in zip(spans, raw_weights, strict=False):
-                attributions.append(TokenAttribution(token=span.token, weight=round(w, 4)))
+            diff = round(full_score - sub_score, 4)
+            attributions.append(TokenAttribution(token=span.token, weight=diff))
 
         return Explanation(
             text=text,

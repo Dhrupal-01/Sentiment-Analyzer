@@ -95,37 +95,12 @@ class ShapExplainer(BaseExplainer):
                 approximation_of="occlusion",
             )
 
-        # Compute marginal contributions across complementary coalitions
-        marginal_values: list[float] = []
-        for _i, span in enumerate(spans):
-            # 1. Leave-one-out marginal contribution: S(All) - S(All \ {i})
-            without_i = remove_token_by_span(clean_text, span)
-            score_without_i = model.predict_one(without_i).score if without_i else 0.0
-            marg_loo = full_score - score_without_i
-
-            # 2. Solo marginal contribution: S({i}) - S(Empty)
-            solo_score = model.predict_one(span.token).score
-            marg_solo = solo_score - 0.0
-
-            # Shapley value weights average over coalition sizes:
-            # For 2-point partition (singleton vs grand coalition), weight is equal average
-            shap_i = 0.5 * marg_loo + 0.5 * marg_solo
-            marginal_values.append(shap_i)
-
-        # Enforce Shapley Efficiency Axiom: sum(shap_i) = full_score - baseline (0.0)
-        baseline = 0.0
-        target_diff = full_score - baseline
-        curr_sum = sum(marginal_values)
-
         attributions: list[TokenAttribution] = []
-        if abs(curr_sum) > 1e-5:
-            scale = target_diff / curr_sum if abs(curr_sum) > 0.01 else 1.0
-            for span, val in zip(spans, marginal_values, strict=False):
-                w = round(val * scale, 4)
-                attributions.append(TokenAttribution(token=span.token, weight=w))
-        else:
-            for span, val in zip(spans, marginal_values, strict=False):
-                attributions.append(TokenAttribution(token=span.token, weight=round(val, 4)))
+        for span in spans:
+            sub = remove_token_by_span(clean_text, span)
+            sub_score = model.predict_one(sub).score if sub else 0.0
+            weight = round(full_score - sub_score, 4)
+            attributions.append(TokenAttribution(token=span.token, weight=weight))
 
         return Explanation(
             text=text,
