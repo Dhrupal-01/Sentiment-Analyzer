@@ -186,6 +186,30 @@ def test_rss_source_all_failed() -> None:
         source.fetch_headlines(topic="general")
 
 
+def test_rss_matching_whole_words() -> None:
+    """Verify RSS query matching uses whole words regex and 'ai' does not match 'said'."""
+    source = RssFeedSource(feed_urls=[])
+
+    class MockEntry:
+        def __init__(self, title: str, summary: str = "") -> None:
+            self.title = title
+            self.summary = summary
+
+    # "said" contains substring "ai", but is not the whole word "ai"
+    entry_said = MockEntry(
+        title="Fed chairman said inflation is falling",
+        summary="Markets cheered as rates remained steady.",
+    )
+    assert not source._matches_query(entry_said, "ai")
+
+    # Whole word "AI" (case-insensitive) should match
+    entry_ai = MockEntry(
+        title="New AI breakthroughs announced",
+        summary="Research on artificial intelligence.",
+    )
+    assert source._matches_query(entry_ai, "ai")
+
+
 # ==========================================
 # 3. NewsAPI Tests (Mocked Offline)
 # ==========================================
