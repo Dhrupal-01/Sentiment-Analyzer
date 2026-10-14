@@ -9,21 +9,27 @@ from sqlalchemy.orm import Session, sessionmaker
 from news_sentiment.config.settings import get_settings
 from news_sentiment.storage.models import Base
 
+_ENGINES: dict[str, Engine] = {}
+_SESSIONMAKERS: dict[Engine, sessionmaker[Session]] = {}
+
 
 def get_engine(database_url: str | None = None) -> Engine:
-    """Create a configured SQLAlchemy Engine instance."""
+    """Create or return a cached SQLAlchemy Engine instance per process URL."""
     url = database_url or get_settings().database_url
-    connect_args = {}
-    if url.startswith("sqlite"):
-        connect_args["check_same_thread"] = False
-
-    return create_engine(url, connect_args=connect_args, echo=False)
+    if url not in _ENGINES:
+        connect_args = {}
+        if url.startswith("sqlite"):
+            connect_args["check_same_thread"] = False
+        _ENGINES[url] = create_engine(url, connect_args=connect_args, echo=False)
+    return _ENGINES[url]
 
 
 def get_session_factory(engine: Engine | None = None) -> sessionmaker[Session]:
-    """Create a scoped sessionmaker factory bound to the engine."""
+    """Create or return a scoped sessionmaker factory bound to the engine."""
     eng = engine or get_engine()
-    return sessionmaker(autocommit=False, autoflush=False, bind=eng)
+    if eng not in _SESSIONMAKERS:
+        _SESSIONMAKERS[eng] = sessionmaker(autocommit=False, autoflush=False, bind=eng)
+    return _SESSIONMAKERS[eng]
 
 
 @contextmanager

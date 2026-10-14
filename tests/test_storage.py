@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
-from news_sentiment.storage.database import init_db
+from news_sentiment.storage.database import get_db_session, get_engine, init_db
 from news_sentiment.storage.models import Article, ArticleDuplicate
 from news_sentiment.storage.repository import (
     ArticleRepository,
@@ -213,3 +213,10 @@ def test_topics_many_to_many_deduplication() -> None:
         assert len(markets_articles) == 1
         assert macro_articles[0].id == art1.id
         assert markets_articles[0].id == art1.id
+
+
+def test_database_engine_caching_and_session_sharing() -> None:
+    """Verify that get_engine caches by URL and get_db_session reuses engine/sessionmaker."""
+    with get_db_session() as s1, get_db_session() as s2:
+        assert s1.get_bind() is s2.get_bind()
+        assert s1.get_bind() is get_engine()
