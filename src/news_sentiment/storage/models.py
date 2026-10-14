@@ -197,7 +197,7 @@ class Prediction(Base):
         index=True,
     )
     model_name: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
-    model_version: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    model_version: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     label: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
     score: Mapped[float] = mapped_column(Float, nullable=False)
     probabilities: Mapped[dict[str, float]] = mapped_column(JSON, nullable=False)
@@ -284,7 +284,7 @@ class ArticleExplanation(Base):
         index=True,
     )
     model_name: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
-    model_version: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    model_version: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     method: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     prediction_label: Mapped[str] = mapped_column(String(20), nullable=False)
     prediction_score: Mapped[float] = mapped_column(Float, nullable=False)

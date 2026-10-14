@@ -133,3 +133,33 @@ def test_article_topics_migration_backfill() -> None:
     finally:
         if os.path.exists(db_path):
             os.remove(db_path)
+
+
+def test_model_version_column_length_migration() -> None:
+    """Verify model_version column is widened to String(255) in predictions and explanations."""
+    from news_sentiment.storage.models import ArticleExplanation, Prediction
+
+    assert Prediction.model_version.type.length == 255
+    assert ArticleExplanation.model_version.type.length == 255
+
+    with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as tmp:
+        db_path = tmp.name
+
+    try:
+        db_url = f"sqlite:///{db_path}"
+        alembic_cfg = Config("alembic.ini")
+        alembic_cfg.set_main_option("sqlalchemy.url", db_url)
+
+        command.upgrade(alembic_cfg, "head")
+
+        engine = create_engine(db_url)
+        inspector = inspect(engine)
+
+        pred_cols = {col["name"]: col for col in inspector.get_columns("predictions")}
+        expl_cols = {col["name"]: col for col in inspector.get_columns("article_explanations")}
+
+        assert pred_cols["model_version"]["type"].length == 255
+        assert expl_cols["model_version"]["type"].length == 255
+    finally:
+        if os.path.exists(db_path):
+            os.remove(db_path)
