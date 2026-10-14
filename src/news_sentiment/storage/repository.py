@@ -72,7 +72,7 @@ class ArticleRepository:
             - If duplicate: returns (canonical_article, False, reason) and audits the duplicate.
         """
         canonical_url = normalize_url(url)
-        canonical_title = normalize_title(title)
+        canonical_title = normalize_title(title, outlet=outlet)
 
         # Check 1: Exact URL match
         existing_by_url = session.scalar(select(Article).where(Article.url == canonical_url))

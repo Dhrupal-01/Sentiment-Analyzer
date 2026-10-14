@@ -114,6 +114,39 @@ class Settings(BaseSettings):
         default=None,
         description="Secret key required to invoke protected scheduled job endpoints",
     )
+    known_outlets: list[str] = Field(
+        default=[
+            "reuters",
+            "bloomberg",
+            "associated press",
+            "ap",
+            "ap news",
+            "bbc",
+            "bbc news",
+            "cnn",
+            "cnbc",
+            "financial times",
+            "the guardian",
+            "the new york times",
+            "new york times",
+            "nytimes",
+            "nyt",
+            "the wall street journal",
+            "wall street journal",
+            "wsj",
+            "the washington post",
+            "washington post",
+            "npr",
+            "marketwatch",
+            "forbes",
+            "fortune",
+            "seeking alpha",
+            "investopedia",
+            "politico",
+            "axios",
+        ],
+        description="Known outlet and publisher names for title attribution stripping",
+    )
 
 
 @lru_cache(maxsize=1)

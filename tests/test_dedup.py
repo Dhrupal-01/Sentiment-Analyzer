@@ -77,3 +77,21 @@ def test_near_duplicate_cross_outlet_matching() -> None:
 
     assert normalize_title(title_reuters) == normalize_title(title_bbc)
     assert normalize_title(title_bbc) == normalize_title(title_ap)
+
+
+def test_title_normalization_outlet_filtering() -> None:
+    """Verify trailing suffixes are only stripped if matching outlet or known outlets."""
+    # 1. "Fed holds rates - markets fall" vs "Fed holds rates - markets rally" are NOT duplicates
+    t1 = normalize_title("Fed holds rates - markets fall")
+    t2 = normalize_title("Fed holds rates - markets rally")
+    assert t1 != t2
+    assert t1 == "fed holds rates markets fall"
+    assert t2 == "fed holds rates markets rally"
+
+    # 2. "Ukraine - Russia talks collapse" keeps its full title
+    t_ukraine = normalize_title("Ukraine - Russia talks collapse")
+    assert t_ukraine == "ukraine russia talks collapse"
+
+    # 3. "Oil jumps 5% - Reuters" with outlet Reuters normalises to "oil jumps 5"
+    t_reuters = normalize_title("Oil jumps 5% - Reuters", outlet="Reuters")
+    assert t_reuters == "oil jumps 5"
