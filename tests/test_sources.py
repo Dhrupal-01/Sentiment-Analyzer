@@ -101,6 +101,37 @@ def test_gdelt_source_success() -> None:
 
 
 @respx.mock
+def test_gdelt_source_language_query() -> None:
+    """Verify GDELT adds sourcelang:english unless topic config sets a language."""
+    route = respx.get("https://api.gdeltproject.org/api/v2/doc/doc").respond(
+        status_code=200,
+        json={"articles": []},
+    )
+
+    settings = Settings(rate_limit_gdelt=0.0)
+    source = GdeltSource(settings=settings)
+
+    # 1. Default without language in topic config
+    source.fetch_headlines(topic="macro", query="inflation")
+    assert route.called
+    assert "sourcelang:english" in route.calls.last.request.url.params["query"]
+
+    # 2. Topic config sets a language
+    source.fetch_headlines(
+        topic="macro",
+        query="inflation",
+        topic_config={"language": "spanish"},
+    )
+    assert "sourcelang:spanish" in route.calls.last.request.url.params["query"]
+    assert "sourcelang:english" not in route.calls.last.request.url.params["query"]
+
+    # 3. Query already has sourcelang:
+    source.fetch_headlines(topic="macro", query="inflation sourcelang:french")
+    assert "sourcelang:french" in route.calls.last.request.url.params["query"]
+    assert "sourcelang:english" not in route.calls.last.request.url.params["query"]
+
+
+@respx.mock
 def test_gdelt_source_empty() -> None:
     """Verify GDELT handles empty or whitespace results gracefully."""
     respx.get("https://api.gdeltproject.org/api/v2/doc/doc").respond(

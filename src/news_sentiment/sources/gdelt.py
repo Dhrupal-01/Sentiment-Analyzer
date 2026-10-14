@@ -48,10 +48,20 @@ class GdeltSource(BaseNewsSource):
         topic: str,
         query: str | None = None,
         limit: int = 100,
+        topic_config: dict[str, Any] | None = None,
     ) -> list[ArticleData]:
         """Fetch headlines matching topic/query from GDELT DOC 2.0."""
         search_query = query.strip() if query and query.strip() else topic.strip()
         max_records = max(1, min(limit, 250))
+
+        # Check if topic config sets a language, or query already sets sourcelang
+        lang = None
+        if topic_config and isinstance(topic_config, dict):
+            lang = topic_config.get("language") or topic_config.get("sourcelang")
+
+        if "sourcelang:" not in search_query.lower():
+            target_lang = lang if lang else "english"
+            search_query = f"{search_query} sourcelang:{target_lang}".strip()
 
         params = {
             "query": search_query,
