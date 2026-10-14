@@ -1,5 +1,6 @@
 """Tests for sentiment models, registry, transformer wrappers, and statistical metrics."""
 
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -433,3 +434,36 @@ def test_inference_pipeline_compare_models_report() -> None:
             "Stocks soaring to record highs",
             "Markets hit by devastating crash and collapse",
         )
+
+
+def test_fine_tuned_model_loader(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Verify fine-tuned loader checks env first, resolves to package root, requires weights."""
+    from news_sentiment.models.registry import _INSTANCES, _load_fine_tuned_model
+
+    _INSTANCES.pop("fine_tuned", None)
+
+    # 1. When FINE_TUNED_MODEL_PATH is set but weights file is missing, RuntimeError is raised
+    model_dir = tmp_path / "custom_model"
+    model_dir.mkdir()
+    monkeypatch.setenv("FINE_TUNED_MODEL_PATH", str(model_dir))
+    with pytest.raises(RuntimeError, match=r"model\.safetensors or pytorch_model\.bin"):
+        _load_fine_tuned_model()
+
+    # 2. When valid weights file exists in FINE_TUNED_MODEL_PATH, it loads successfully
+    (model_dir / "model.safetensors").write_bytes(b"dummy-weights")
+    model = _load_fine_tuned_model()
+    assert model.name == "fine_tuned"
+    assert model.model_id == str(model_dir)
+
+    # 3. When FINE_TUNED_MODEL_PATH is unset, it never loads from working directory
+    monkeypatch.delenv("FINE_TUNED_MODEL_PATH", raising=False)
+    cwd_model_dir = tmp_path / "cwd_dir"
+    fake_cwd_target = cwd_model_dir / "models" / "fine_tuned" / "best"
+    fake_cwd_target.mkdir(parents=True)
+    (fake_cwd_target / "model.safetensors").write_bytes(b"cwd-weights")
+
+    monkeypatch.chdir(cwd_model_dir)
+    # The loader must check relative to package root, not cwd.
+    # Package root models/fine_tuned/best has no weights in test environment.
+    with pytest.raises(RuntimeError, match=r"model\.safetensors or pytorch_model\.bin"):
+        _load_fine_tuned_model()

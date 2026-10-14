@@ -20,27 +20,40 @@ FINE_TUNED_LABEL_MAPPING = {
 
 def _load_fine_tuned_model() -> SentimentModel:
     """Load the fine-tuned sequence classification model from local disk or hub."""
-    local_path = Path("models/fine_tuned/best")
-    if local_path.exists():
-        return HFTransformerModel(
-            model_id=str(local_path),
-            name="fine_tuned",
-            revision="local",
-            label_mapping=FINE_TUNED_LABEL_MAPPING,  # type: ignore[arg-type]
-        )
-
     env_path = os.getenv("FINE_TUNED_MODEL_PATH")
     if env_path:
-        return HFTransformerModel(
-            model_id=env_path,
-            name="fine_tuned",
-            revision="main",
-            label_mapping=FINE_TUNED_LABEL_MAPPING,  # type: ignore[arg-type]
+        target_path = Path(env_path)
+    else:
+        # Resolve path relative to package/repo root, never the current working directory
+        pkg_root = Path(__file__).resolve().parents[3]
+        target_path = pkg_root / "models" / "fine_tuned" / "best"
+        if not target_path.exists():
+            inner_pkg_root = Path(__file__).resolve().parents[1]
+            alt_path = inner_pkg_root / "models" / "fine_tuned" / "best"
+            if alt_path.exists():
+                target_path = alt_path
+
+    if target_path.is_file() and target_path.name in ("model.safetensors", "pytorch_model.bin"):
+        has_weights = True
+        model_id = str(target_path.parent)
+    else:
+        has_weights = (target_path / "model.safetensors").is_file() or (
+            target_path / "pytorch_model.bin"
+        ).is_file()
+        model_id = str(target_path)
+
+    if not has_weights:
+        raise RuntimeError(
+            f"Fine-tuned model checkpoint not found or missing weights in '{target_path}'. "
+            "Expected model.safetensors or pytorch_model.bin. "
+            "Train the model using 'python scripts/train.py' or set FINE_TUNED_MODEL_PATH."
         )
 
-    raise RuntimeError(
-        "Fine-tuned model checkpoint not found at 'models/fine_tuned/best'. "
-        "Train the model using 'python scripts/train.py' or set FINE_TUNED_MODEL_PATH."
+    return HFTransformerModel(
+        model_id=model_id,
+        name="fine_tuned",
+        revision="local",
+        label_mapping=FINE_TUNED_LABEL_MAPPING,  # type: ignore[arg-type]
     )
 
 
