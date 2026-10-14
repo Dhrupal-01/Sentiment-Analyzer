@@ -10,7 +10,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from news_sentiment.api.errors import BadRequestError, NotFoundError
+from news_sentiment.api.errors import BadRequestError, ModelUnavailableError, NotFoundError
 from news_sentiment.api.schemas import (
     AnalyzeResponse,
     DailyTrendItem,
@@ -73,6 +73,12 @@ def analyze_texts(
     for name in selected_names:
         try:
             loaded_models[name] = get_model(name)
+        except (RuntimeError, ImportError, OSError) as exc:
+            raise ModelUnavailableError(
+                model_name=name,
+                message=f"Model '{name}' is unavailable: {exc}",
+                details={"model": name, "error": str(exc)},
+            ) from exc
         except Exception as exc:
             raise BadRequestError(
                 f"Failed to load model '{name}': {exc}",
@@ -83,7 +89,14 @@ def analyze_texts(
     # Pre-predict across batch for efficiency
     batch_preds: dict[str, list[Any]] = {}
     for m_name, model in loaded_models.items():
-        batch_preds[m_name] = model.predict(texts)
+        try:
+            batch_preds[m_name] = model.predict(texts)
+        except (RuntimeError, ImportError, OSError) as exc:
+            raise ModelUnavailableError(
+                model_name=m_name,
+                message=f"Model '{m_name}' is unavailable: {exc}",
+                details={"model": m_name, "error": str(exc)},
+            ) from exc
 
     for i, text in enumerate(texts):
         text_preds: dict[str, ModelPredictionItem] = {}
@@ -140,6 +153,12 @@ def explain_text(
             f"Unknown model '{model_name}'. Available: {list_models()}",
             details={"requested_model": model_name, "available_models": list_models()},
         ) from exc
+    except (RuntimeError, ImportError, OSError) as exc:
+        raise ModelUnavailableError(
+            model_name=clean_model,
+            message=f"Model '{clean_model}' is unavailable: {exc}",
+            details={"model": clean_model, "error": str(exc)},
+        ) from exc
 
     # Check memory cache if no article_id was specified
     cache_key = (text.strip(), clean_model, clean_method)
@@ -149,14 +168,21 @@ def explain_text(
         return _IN_MEMORY_EXPLAIN_CACHE[cache_key]
 
     # Compute explanation (explain_detailed checks DB cache automatically when article_id is set)
-    detailed = explain_detailed(
-        text=text,
-        model=model,
-        method=clean_method,
-        article_id=article_id,
-        session=session,
-        use_cache=True,
-    )
+    try:
+        detailed = explain_detailed(
+            text=text,
+            model=model,
+            method=clean_method,
+            article_id=article_id,
+            session=session,
+            use_cache=True,
+        )
+    except (RuntimeError, ImportError, OSError) as exc:
+        raise ModelUnavailableError(
+            model_name=clean_model,
+            message=f"Model '{clean_model}' is unavailable: {exc}",
+            details={"model": clean_model, "error": str(exc)},
+        ) from exc
 
     token_items = [
         TokenAttributionItem(token=a.token, weight=round(a.weight, 4))

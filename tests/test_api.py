@@ -535,3 +535,50 @@ def test_jobs_auth_protection(test_engine: Engine) -> None:
             headers={"X-API-Key": "secret-token-12345"},
         )
         assert r3.status_code == status.HTTP_200_OK
+
+
+def test_unavailable_model_returns_503(client: TestClient) -> None:
+    """Verify requesting an unavailable model returns HTTP 503 with MODEL_UNAVAILABLE error code."""
+    # 1. Test real roberta while torch is not installed (raises RuntimeError during predict)
+    resp = client.post(
+        "/api/v1/analyze",
+        json={"texts": ["Stocks rally"], "models": ["roberta"]},
+    )
+    assert resp.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+    data = resp.json()
+    assert data["error"]["code"] == "MODEL_UNAVAILABLE"
+    has_model = "roberta" in data["error"]["message"].lower() or (
+        data["error"]["details"].get("model") == "roberta"
+    )
+    assert has_model
+
+    resp_explain = client.post(
+        "/api/v1/explain",
+        json={"text": "Stocks rally", "model": "roberta", "method": "occlusion"},
+    )
+    assert resp_explain.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+    data_explain = resp_explain.json()
+    assert data_explain["error"]["code"] == "MODEL_UNAVAILABLE"
+    has_explain_model = "roberta" in data_explain["error"]["message"].lower() or (
+        data_explain["error"]["details"].get("model") == "roberta"
+    )
+    assert has_explain_model
+
+    # 2. Test model loading raising ImportError / OSError
+    from unittest.mock import patch
+
+    with patch("news_sentiment.api.service.get_model", side_effect=ImportError("torch missing")):
+        resp2 = client.post(
+            "/api/v1/analyze",
+            json={"texts": ["Stocks rally"], "models": ["roberta"]},
+        )
+        assert resp2.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+        assert resp2.json()["error"]["code"] == "MODEL_UNAVAILABLE"
+
+    with patch("news_sentiment.api.service.get_model", side_effect=OSError("checkpoint missing")):
+        resp3 = client.post(
+            "/api/v1/explain",
+            json={"text": "Stocks rally", "model": "roberta", "method": "occlusion"},
+        )
+        assert resp3.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+        assert resp3.json()["error"]["code"] == "MODEL_UNAVAILABLE"
