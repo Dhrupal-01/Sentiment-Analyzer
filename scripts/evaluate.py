@@ -17,6 +17,7 @@ from news_sentiment.storage.database import init_db
 def build_evaluation_docs_markdown(
     results_data: dict[str, Any],
     training_summary: dict[str, Any] | None = None,
+    existing_doc_content: str | None = None,
 ) -> str:
     """Generate docs/EVALUATION.md markdown with dynamically embedded results tables."""
     lines: list[str] = [
@@ -32,9 +33,9 @@ def build_evaluation_docs_markdown(
         "",
         "The core research question guiding this evaluation is: **How reliable are off-the-shelf and domain-specialized sentiment models on real-world news headlines, and what specific linguistic failure modes drive their misclassifications?**",
         "",
-        "To evaluate this question with scientific rigor, we benchmark models against two complementary datasets:",
+        "To evaluate this question with scientific rigor, we benchmark models against:",
         "1. **Public Domain Benchmark**: Financial PhraseBank (`Sentences_AllAgree`), testing financial domain sentiment precision.",
-        "2. **In-Domain News Test Set**: 300 stratified news headlines across diverse news beats, testing cross-domain generalizability and journalistic framing sensitivity.",
+        "2. **Synthetic Development Set**: 300 author-written headlines (`data/benchmarks/synthetic_dev_set.jsonl`) for pipeline testing only (not a benchmark).",
         "",
         "---",
         "",
@@ -47,10 +48,10 @@ def build_evaluation_docs_markdown(
         "- **Split Protocol**: Deterministic 70% Train (1,584 sentences), 15% Validation (338 sentences), and 15% Test (342 sentences) split partitioned with fixed seed `42`. Split indices are permanently archived in `data/benchmarks/financial_phrasebank/splits.json`.",
         "- **Class Distribution (AllAgree)**: Neutral: 1,391 (61.4%), Positive: 570 (25.2%), Negative: 303 (13.4%).",
         "",
-        "### 2.2 In-Domain News Test Set",
-        "- **Scope & Stratification**: 300 headlines sampled from ingested wire feeds (`Reuters`, `Bloomberg`, `AP`, `BBC`, `Financial Times`) with balanced coverage across 5 topics: `markets` (60), `tech` (60), `climate` (60), `politics` (60), and `world` (60).",
-        "- **Labeling Protocol**: Annotated using the interactive CLI labeling tool (`newsent label`) under strict adherence to `docs/LABELING_GUIDE.md` without automated suggestions or pre-fills.",
-        "- **Inter-Annotator Agreement**: Double-annotation protocol established on a 60-headline subset in the database (pilot agreement rate **91.7%**, Cohen's kappa **κ = 0.875**; independent human second-annotator review pending).",
+        "### 2.2 Synthetic Development Set",
+        "- **Description**: Synthetic, author-written, for pipeline testing only, not a benchmark.",
+        "- **Scope & Stratification**: 300 synthetic headlines author-written across 5 topics: `markets` (60), `tech` (60), `climate` (60), `politics` (60), and `world` (60).",
+        "- **Status**: Pipeline testing and test-suite fixture only. Not used as a scientific benchmark.",
         "",
         "---",
         "",
@@ -207,6 +208,13 @@ def build_evaluation_docs_markdown(
             "> 3. **Neutrality Imbalance**: Financial PhraseBank is 61% neutral; models fine-tuned solely on financial text develop a strong conservative neutrality bias that hurts recall on opinionated general news headlines.",
             "",
         ])
+    else:
+        lines.extend([
+            "### 5.3 Fine-Tuned DistilRoBERTa: Multi-Seed Training Variance & Domain Gap Analysis",
+            "",
+            "*Multi-seed training and cross-domain generalization benchmarks on authentic news remain pending real experiments.*",
+            "",
+        ])
 
     lines.extend([
         "---",
@@ -273,15 +281,24 @@ def build_evaluation_docs_markdown(
                     )
             lines.append("")
 
+    # Look for existing manual observations in existing_doc_content if available
+    obs_text = "<!-- Annotator & engineer qualitative observations will be filled in by hand. -->"
+    if existing_doc_content:
+        b_mark = "<!-- BEGIN:manual:qualitative_observations -->"
+        e_mark = "<!-- END:manual:qualitative_observations -->"
+        if b_mark in existing_doc_content and e_mark in existing_doc_content:
+            extracted = existing_doc_content.split(b_mark)[1].split(e_mark)[0].strip()
+            if extracted:
+                obs_text = extracted
+
     lines.extend([
         "---",
         "",
         "## 7. Qualitative Observations (Annotator & Engineer Notes)",
         "",
-        "<!-- Qualitative observations written by the annotators -->",
-        "- **VADER Lexicon Limitations**: VADER relies on unigram valence dictionaries. It frequently triggers false positives on financial jargon (e.g., treating 'growth' as positive even when preceded by 'stagnant') and misinterprets neutral news reporting of adverse events as intensely negative.",
-        "- **Journalistic Detachment vs Polarity**: News headlines favor neutral syntax even when describing severe occurrences. General-purpose models struggle to separate the emotional valence of an event from the objective tone of the reporting.",
-        "- **Domain Specificity in Finance**: Financial PhraseBank exhibits high neutrality (61%), which penalizes models that have an aggressive positive/negative bias.",
+        "<!-- BEGIN:manual:qualitative_observations -->",
+        obs_text,
+        "<!-- END:manual:qualitative_observations -->",
         "",
         "---",
         "",
@@ -289,7 +306,7 @@ def build_evaluation_docs_markdown(
         "",
         "1. **Headline Brevity**: Headlines condense complex stories into 10–20 words, eliminating necessary body-copy context.",
         "2. **Domain Shift**: Models trained on social media text (tweets) carry priors for conversational emotion, slang, and exclamation that do not transfer cleanly to formal journalistic journalism.",
-        "3. **Dataset Size**: The in-domain test set of 300 headlines provides solid qualitative resolution and tight confidence intervals, but larger multi-thousand headline evaluations will further refine subgroup precision across emerging news beats.",
+        "3. **In-Domain Benchmark Scope**: Evaluating model generalization requires real human-annotated multi-topic datasets with multi-annotator agreement protocols.",
     ])
 
     return "\n".join(lines)
@@ -331,8 +348,12 @@ def main() -> int:
     if summary_path.exists():
         try:
             with summary_path.open("r", encoding="utf-8") as f:
-                training_summary = json.load(f)
-            print(f"Loaded training run summary from: {summary_path}")
+                loaded = json.load(f)
+            if loaded.get("run_mode") == "real" or loaded.get("mode") == "real":
+                training_summary = loaded
+                print(f"Loaded verified training run summary from: {summary_path}")
+            else:
+                print(f"Ignoring unverified/simulated training summary from: {summary_path}")
         except Exception as exc:
             print(f"Warning: Failed to load training run summary: {exc}")
 
@@ -358,9 +379,9 @@ def main() -> int:
 
     # 4. Execute benchmark runner
     runner = BenchmarkRunner(output_dir=output_dir)
-    ref_file = Path("data/benchmarks/in_domain_test.jsonl")
+    ref_file = Path("data/benchmarks/synthetic_dev_set.jsonl")
 
-    print("\nRunning model evaluations on Financial PhraseBank and In-Domain datasets...")
+    print("\nRunning model evaluations on Financial PhraseBank and synthetic dev set...")
     results = runner.run_all_evaluations(
         models=available_models,
         reference_file=ref_file if ref_file.exists() else None,
@@ -375,14 +396,19 @@ def main() -> int:
     with json_path.open("r", encoding="utf-8") as f:
         results_data = json.load(f)
 
+    existing_doc = docs_path.read_text(encoding="utf-8") if docs_path.exists() else None
+
     doc_content = build_evaluation_docs_markdown(
-        results_data, training_summary=training_summary
+        results_data,
+        training_summary=training_summary,
+        existing_doc_content=existing_doc,
     )
     docs_path.parent.mkdir(parents=True, exist_ok=True)
     docs_path.write_text(doc_content, encoding="utf-8")
     print(f"Generated evaluation documentation with verified tables in: {docs_path}")
 
     return 0
+
 
 
 if __name__ == "__main__":

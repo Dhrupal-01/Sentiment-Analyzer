@@ -131,6 +131,8 @@ class IntegratedGradientsExplainer(BaseExplainer):
                 prediction_label=full_pred.label,
                 prediction_score=full_score,
                 attributions=[],
+                is_approximation=True,
+                approximation_of="occlusion",
             )
 
         # Approximate path integral: average marginal gradients across interpolation steps
@@ -169,4 +171,6 @@ class IntegratedGradientsExplainer(BaseExplainer):
             prediction_label=full_pred.label,
             prediction_score=full_score,
             attributions=attributions,
+            is_approximation=True,
+            approximation_of="occlusion",
         )

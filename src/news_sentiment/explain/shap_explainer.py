@@ -91,6 +91,8 @@ class ShapExplainer(BaseExplainer):
                 prediction_label=full_pred.label,
                 prediction_score=full_score,
                 attributions=[],
+                is_approximation=True,
+                approximation_of="occlusion",
             )
 
         # Compute marginal contributions across complementary coalitions
@@ -133,4 +135,6 @@ class ShapExplainer(BaseExplainer):
             prediction_label=full_pred.label,
             prediction_score=full_score,
             attributions=attributions,
+            is_approximation=True,
+            approximation_of="occlusion",
         )

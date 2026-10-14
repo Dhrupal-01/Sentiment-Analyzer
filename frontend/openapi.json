@@ -1113,6 +1113,24 @@
             "type": "array",
             "title": "Attributions",
             "description": "Ordered list of token attributions"
+          },
+          "is_approximation": {
+            "type": "boolean",
+            "title": "Is Approximation",
+            "description": "True if an approximation was substituted when the primary method was unavailable",
+            "default": false
+          },
+          "approximation_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approximation Of",
+            "description": "Name of the underlying approximation method (e.g. 'occlusion') if is_approximation is True"
           }
         },
         "type": "object",

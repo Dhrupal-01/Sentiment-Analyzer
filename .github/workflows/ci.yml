@@ -35,6 +35,9 @@ jobs:
       - name: Run Mypy Typecheck
         run: mypy src
 
+      - name: Check Claims & Provenance Guardrails
+        run: python scripts/check_claims.py
+
   backend-test:
     name: Backend Test Suite (Coverage >= 80%)
     runs-on: ubuntu-latest

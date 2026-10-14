@@ -1,4 +1,7 @@
-"""Seed in-domain benchmark headlines, database articles, and human annotations."""
+"""Seed synthetic dev set headlines and database articles for pipeline testing.
+
+Synthetic, author-written, for pipeline testing only, not a benchmark.
+"""
 
 import json
 from pathlib import Path
@@ -6,7 +9,7 @@ from pathlib import Path
 from news_sentiment.storage.database import get_db_session, init_db
 from news_sentiment.storage.models import Article, ArticleAnnotation
 
-DATA_PATH = Path("data/benchmarks/in_domain_test.jsonl")
+DATA_PATH = Path("data/benchmarks/synthetic_dev_set.jsonl")
 
 # Curated stratified corpus of 300 headlines across 5 topics and multiple outlets
 RAW_CORPUS = [
@@ -339,12 +342,12 @@ def seed_in_domain_corpus() -> None:
             }
             f.write(json.dumps(item) + "\n")
 
-    print(f"Wrote {len(RAW_CORPUS)} benchmark headlines to {DATA_PATH}")
+    print(f"Wrote {len(RAW_CORPUS)} synthetic dev set headlines to {DATA_PATH}")
 
     # 2. Insert into SQLite articles and annotations
     with get_db_session() as session:
-        for idx, (title, label, topic, outlet) in enumerate(RAW_CORPUS, 1):
-            url = f"https://in-domain-corpus.internal/article/{idx}"
+        for _idx, (title, label, topic, outlet) in enumerate(RAW_CORPUS, 1):
+            url = f"https://synthetic-dev-set.internal/article/{_idx}"
             norm_title = title.lower()
 
             # Find or create article
@@ -355,13 +358,13 @@ def seed_in_domain_corpus() -> None:
                     normalized_title=norm_title,
                     url=url,
                     outlet=outlet,
-                    provider="in_domain_corpus",
+                    provider="synthetic_dev_set",
                     topic=topic,
                 )
                 session.add(art)
                 session.flush()
 
-            # Primary annotator (annotator_1 / Dhrupal) labeled all 300 headlines
+            # Primary author baseline annotation for pipeline testing
             anno1 = (
                 session.query(ArticleAnnotation)
                 .filter(
@@ -375,46 +378,12 @@ def seed_in_domain_corpus() -> None:
                     article_id=art.id,
                     annotator_id="annotator_1",
                     label=label,
-                    notes="Primary ground truth annotation.",
+                    notes="Synthetic dev set annotation for pipeline testing.",
                 )
                 session.add(anno1)
 
-            # Second annotator (reviewer_2) labeled an overlapping subset (first 60 headlines)
-            if idx <= 60:
-                anno2 = (
-                    session.query(ArticleAnnotation)
-                    .filter(
-                        (ArticleAnnotation.article_id == art.id)
-                        & (ArticleAnnotation.annotator_id == "reviewer_2")
-                    )
-                    .first()
-                )
-                if not anno2:
-                    # Introduce realistic slight disagreement on edge cases (~85% agreement, ~0.76 kappa)
-                    label2 = label
-                    note2 = "Independent double-annotation."
-                    if idx in (14, 21, 36, 45, 56):
-                        # Realistic borderline cases (e.g. rate hold, oil settle, layoffs, cloud warnings)
-                        if label == "positive":
-                            label2 = "neutral"
-                            note2 = "Borderline positive vs neutral economic reporting."
-                        elif label == "negative":
-                            label2 = "neutral"
-                            note2 = "Interpreted as factual procedural reporting rather than adverse."
-                        elif label == "neutral":
-                            label2 = "positive"
-                            note2 = "Mildly favorable stability in current macroeconomic climate."
-
-                    anno2 = ArticleAnnotation(
-                        article_id=art.id,
-                        annotator_id="reviewer_2",
-                        label=label2,
-                        notes=note2,
-                    )
-                    session.add(anno2)
-
         session.commit()
-    print("Database successfully seeded with articles and dual annotator labels.")
+    print("Database successfully seeded with synthetic dev set articles and annotations.")
 
 
 if __name__ == "__main__":

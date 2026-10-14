@@ -112,6 +112,29 @@ def generate_multiseed_table(data: dict[str, Any]) -> tuple[str, str]:
     in_m = data.get("in_domain_news_test_metrics", {})
     gap = data.get("domain_gap", {})
 
+    if not seeds:
+        latex = (
+            "\\begin{table*}[t]\n"
+            "\\centering\n"
+            "\\small\n"
+            "\\caption{Fine-Tuned DistilRoBERTa Multi-Seed Performance (Pending real experiments).}\n"
+            "\\label{tab:multiseed}\n"
+            "\\begin{tabular}{lcccccc}\n"
+            "\\toprule\n"
+            "\\textbf{Run / Seed} & \\multicolumn{2}{c}{\\textbf{Validation}} & \\multicolumn{2}{c}{\\textbf{FPB Test}} & \\multicolumn{2}{c}{\\textbf{In-Domain News}} \\\\\n"
+            "\\midrule\n"
+            "\\multicolumn{7}{c}{\\textit{Pending real training runs}} \\\\\n"
+            "\\bottomrule\n"
+            "\\end{tabular}\n"
+            "\\end{table*}"
+        )
+        md = (
+            "| Run / Seed | Val Acc | Val Macro-F1 | FPB Test Acc | FPB Test Macro-F1 | In-Domain News Acc | In-Domain News Macro-F1 |\n"
+            "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |\n"
+            "| *Pending real training runs* | --- | --- | --- | --- | --- | --- |"
+        )
+        return latex, md
+
     rows_latex = []
     rows_md = []
     for s in seeds:
@@ -148,7 +171,7 @@ def generate_multiseed_table(data: dict[str, Any]) -> tuple[str, str]:
         "\\begin{table*}[t]\n"
         "\\centering\n"
         "\\small\n"
-        "\\caption{Fine-Tuned DistilRoBERTa Multi-Seed Performance and Cross-Domain Generalization Gap across Seeds 42, 43, 44. "
+        "\\caption{Fine-Tuned DistilRoBERTa Multi-Seed Performance and Cross-Domain Generalization Gap. "
         f"The cross-domain gap is $\\Delta_{{\\text{{domain}}}} = +{gap.get('macro_f1_drop', 0):.3f}$ Macro-F1 ({gap.get('relative_f1_degradation_pct', 0):.1f}\\% relative drop).}}\n"
         "\\label{tab:multiseed}\n"
         "\\begin{tabular}{lcccccc}\n"
@@ -209,6 +232,10 @@ def generate_faithfulness_table(data: dict[str, Any]) -> tuple[str, str]:
             rows_latex.append(f"{m_name} & {meth_name} & {del_aopc} & {rand_aopc} & {gain} & {ins_aopc} & {pct} \\\\")
             rows_md.append(f"| {m_name} | {meth_name} | {del_aopc} | {rand_aopc} | **{gain}** | {ins_aopc} | {pct_md} |")
 
+    if not rows_latex:
+        rows_latex.append("\\multicolumn{7}{c}{\\textit{Pending real experiments}} \\\\")
+        rows_md.append("| *Pending real experiments* | --- | --- | --- | --- | --- | --- |")
+
     latex = (
         "\\begin{table}[t]\n"
         "\\centering\n"
@@ -267,12 +294,35 @@ def generate_plausibility_table(data: dict[str, Any]) -> tuple[str, str]:
             f"{t3.get('precision', 0):.3f} | {t3.get('recall', 0):.3f} |"
         )
 
+    if not rows_latex:
+        latex = (
+            "\\begin{table}[t]\n"
+            "\\centering\n"
+            "\\footnotesize\n"
+            "\\caption{Plausibility Agreement against Human Headline Rationales (Pending real annotations).}\n"
+            "\\label{tab:plausibility}\n"
+            "\\begin{tabular}{lccccc}\n"
+            "\\toprule\n"
+            "\\textbf{Model} & \\textbf{Top-1} & \\textbf{Top-2} & \\textbf{Top-3} & \\textbf{T-3 Prec} & \\textbf{T-3 Rec} \\\\\n"
+            "\\midrule\n"
+            "\\multicolumn{6}{c}{\\textit{Pending real human rationales}} \\\\\n"
+            "\\bottomrule\n"
+            "\\end{tabular}\n"
+            "\\end{table}"
+        )
+        md = (
+            "| Model | Top-1 F1 | Top-2 F1 | Top-3 F1 | Top-3 Precision | Top-3 Recall |\n"
+            "| :--- | :---: | :---: | :---: | :---: | :---: |\n"
+            "| *Pending real human rationales* | --- | --- | --- | --- | --- |"
+        )
+        return latex, md
+
     latex = (
         "\\begin{table}[t]\n"
         "\\centering\n"
         "\\footnotesize\n"
         "\\setlength{\\tabcolsep}{2.5pt}\n"
-        "\\caption{Plausibility Agreement against 100 Human Headline Rationales across 5 news beats. "
+        "\\caption{Plausibility Agreement against Human Headline Rationales. "
         "Token-level F1 at Top-$k$ ($k=1, 2, 3$) alongside Top-3 Precision and Recall.}\n"
         "\\label{tab:plausibility}\n"
         "\\begin{tabular}{lccccc}\n"
@@ -287,7 +337,7 @@ def generate_plausibility_table(data: dict[str, Any]) -> tuple[str, str]:
 
     md = (
         "| Model | Top-1 F1 | Top-2 F1 | Top-3 F1 | Top-3 Precision | Top-3 Recall |\n"
-        "| :--- | :---: | :---: | :---: | :---: | :---: |\n"
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |\n"
         + "\n".join(rows_md)
     )
 
@@ -318,11 +368,15 @@ def generate_error_taxonomy_table(data: dict[str, Any]) -> tuple[str, str]:
         rows_latex.append(f"{m_name} (In-Domain) & {tot} & {c.get('negation', 0)} & {c.get('domain_terms', 0)} & {c.get('sarcasm', 0)} & {c.get('mixed_sentiment', 0)} & {c.get('neutral_reporting_of_negative_events', 0)} & {c.get('other', 0)} \\\\")
         rows_md.append(f"| {m_name} (In-Domain) | {tot} | {c.get('negation', 0)} | {c.get('domain_terms', 0)} | {c.get('sarcasm', 0)} | {c.get('mixed_sentiment', 0)} | {c.get('neutral_reporting_of_negative_events', 0)} | {c.get('other', 0)} |")
 
+    if not rows_latex:
+        rows_latex.append("\\multicolumn{8}{c}{\\textit{Pending real evaluation runs}} \\\\")
+        rows_md.append("| *Pending real evaluation runs* | --- | --- | --- | --- | --- | --- | --- |")
+
     latex = (
         "\\begin{table*}[t]\n"
         "\\centering\n"
         "\\small\n"
-        "\\caption{Classification Error Distribution across 5 linguistic failure modes on Financial PhraseBank ($N=342$) and In-Domain News ($N=300$).}\n"
+        "\\caption{Classification Error Distribution across 5 linguistic failure modes.}\n"
         "\\label{tab:error_taxonomy}\n"
         "\\begin{tabular}{lccccccr}\n"
         "\\toprule\n"
@@ -343,133 +397,195 @@ def generate_error_taxonomy_table(data: dict[str, Any]) -> tuple[str, str]:
     return latex, md
 
 
-def generate_tikz_figures(faith_data: dict[str, Any], multiseed_data: dict[str, Any], plaus_data: dict[str, Any]) -> dict[str, str]:
+def generate_tikz_figures(
+    faith_data: dict[str, Any],
+    multiseed_data: dict[str, Any],
+    plaus_data: dict[str, Any],
+    bench_data: dict[str, Any],
+) -> dict[str, str]:
     """Generate TikZ vector figures sized for single-column width (compact 3.8cm height)."""
     figures = {}
 
-    # Figure 1: Deletion Curve Steps (Fine-Tuned Model)
-    ft_occ = faith_data.get("models", {}).get("fine_tuned", {}).get("occlusion", {})
-    del_curve = ft_occ.get("avg_deletion_curve", [0.0818, 0.0175, 0.0088, 0.0109, 0.0109])
-    del_coords = " ".join([f"({i+1}, {val:.4f})" for i, val in enumerate(del_curve)])
-    rand_del = ft_occ.get("random_deletion_aopc", 0.0345)
+    # Figure 1: Deletion Curve Steps
+    models_faith = faith_data.get("models", {})
+    # Pick fine_tuned if present, else vader, else first available
+    m_target = "fine_tuned" if "fine_tuned" in models_faith else ("vader" if "vader" in models_faith else None)
+    if m_target and "occlusion" in models_faith[m_target]:
+        occ = models_faith[m_target]["occlusion"]
+        del_curve = occ.get("avg_deletion_curve", [])
+        rand_del = occ.get("random_deletion_aopc", 0.0)
+        del_coords = " ".join([f"({i+1}, {val:.4f})" for i, val in enumerate(del_curve)])
+        m_label = "Fine-Tuned DistilRoBERTa" if m_target == "fine_tuned" else "VADER"
 
-    fig1 = (
-        "\\begin{figure}[t]\n"
-        "\\centering\n"
-        "\\begin{tikzpicture}\n"
-        "\\begin{axis}[\n"
-        "    width=0.98\\columnwidth,\n"
-        "    height=3.8cm,\n"
-        "    xlabel={Perturbation Step $k$ (Top-$k$ Deleted)},\n"
-        "    ylabel={Score Drop $|\\Delta_k|$},\n"
-        "    xmin=0.8, xmax=5.2,\n"
-        "    ymin=0, ymax=0.10,\n"
-        "    xtick={1,2,3,4,5},\n"
-        "    legend pos=north east,\n"
-        "    legend style={font=\\scriptsize},\n"
-        "    label style={font=\\small},\n"
-        "    tick label style={font=\\scriptsize},\n"
-        "    ymajorgrids=true,\n"
-        "    grid style=dashed,\n"
-        "    every axis plot/.append style={thick}\n"
-        "]\n"
-        "\\addplot[color=blue,mark=square*] coordinates {\n"
-        f"    {del_coords}\n"
-        "};\n"
-        "\\addlegendentry{Attribution Deletion}\n"
-        "\\addplot[color=red,dashed,mark=*] coordinates {\n"
-        f"    (1, {rand_del:.4f}) (2, {rand_del:.4f}) (3, {rand_del:.4f}) (4, {rand_del:.4f}) (5, {rand_del:.4f})\n"
-        "};\n"
-        "\\addlegendentry{Random Baseline}\n"
-        "\\end{axis}\n"
-        "\\end{tikzpicture}\n"
-        "\\caption{Progressive Token Deletion Perturbation Curve for Fine-Tuned DistilRoBERTa on Financial PhraseBank. "
-        "Attribution-guided deletion degrades model confidence faster than the 10-permutation random baseline.}\n"
-        "\\label{fig:perturbation}\n"
-        "\\end{figure}"
-    )
+        fig1 = (
+            "\\begin{figure}[t]\n"
+            "\\centering\n"
+            "\\begin{tikzpicture}\n"
+            "\\begin{axis}[\n"
+            "    width=0.98\\columnwidth,\n"
+            "    height=3.8cm,\n"
+            "    xlabel={Perturbation Step $k$ (Top-$k$ Deleted)},\n"
+            "    ylabel={Score Drop $|\\Delta_k|$},\n"
+            "    xmin=0.8, xmax=5.2,\n"
+            "    ymin=0, ymax=0.10,\n"
+            "    xtick={1,2,3,4,5},\n"
+            "    legend pos=north east,\n"
+            "    legend style={font=\\scriptsize},\n"
+            "    label style={font=\\small},\n"
+            "    tick label style={font=\\scriptsize},\n"
+            "    ymajorgrids=true,\n"
+            "    grid style=dashed,\n"
+            "    every axis plot/.append style={thick}\n"
+            "]\n"
+            "\\addplot[color=blue,mark=square*] coordinates {\n"
+            f"    {del_coords}\n"
+            "};\n"
+            "\\addlegendentry{Attribution Deletion}\n"
+            "\\addplot[color=red,dashed,mark=*] coordinates {\n"
+            f"    (1, {rand_del:.4f}) (2, {rand_del:.4f}) (3, {rand_del:.4f}) (4, {rand_del:.4f}) (5, {rand_del:.4f})\n"
+            "};\n"
+            "\\addlegendentry{Random Baseline}\n"
+            "\\end{axis}\n"
+            "\\end{tikzpicture}\n"
+            f"\\caption{{Progressive Token Deletion Perturbation Curve for {m_label} on Financial PhraseBank. "
+            "Attribution-guided deletion degrades model confidence faster than the random baseline.}\n"
+            "\\label{fig:perturbation}\n"
+            "\\end{figure}"
+        )
+    else:
+        fig1 = (
+            "\\begin{figure}[t]\n"
+            "\\centering\n"
+            "\\begin{tikzpicture}\n"
+            "\\node[draw, dashed, text width=0.8\\columnwidth, align=center, inner sep=1em] {\n"
+            "    \\textbf{Perturbation Curve}\\\\[4pt]\n"
+            "    \\textit{Pending real explainability evaluations.}\n"
+            "};\n"
+            "\\end{tikzpicture}\n"
+            "\\caption{Progressive Token Deletion Perturbation Curve (Pending real experiments).}\n"
+            "\\label{fig:perturbation}\n"
+            "\\end{figure}"
+        )
     figures["fig_perturbation.tex"] = fig1
 
     # Figure 2: Domain Performance Drop Bar Chart
-    fpb_f1 = multiseed_data.get("financial_phrasebank_test_metrics", {}).get("macro_f1_mean", 0.854)
-    in_f1 = multiseed_data.get("in_domain_news_test_metrics", {}).get("macro_f1_mean", 0.711)
+    fpb_models = {item["model_name"]: item for item in bench_data.get("financial_phrasebank", [])}
+    indomain_models = {item["model_name"]: item for item in bench_data.get("in_domain", [])}
 
-    fig2 = (
-        "\\begin{figure}[t]\n"
-        "\\centering\n"
-        "\\begin{tikzpicture}\n"
-        "\\begin{axis}[\n"
-        "    ybar,\n"
-        "    width=0.98\\columnwidth,\n"
-        "    height=3.8cm,\n"
-        "    bar width=13pt,\n"
-        "    ylabel={Macro-F1 Score},\n"
-        "    symbolic x coords={VADER, FT-RoBERTa, FinBERT},\n"
-        "    xtick=data,\n"
-        "    ymin=0.4, ymax=1.0,\n"
-        "    legend pos=north west,\n"
-        "    legend style={font=\\scriptsize},\n"
-        "    label style={font=\\small},\n"
-        "    tick label style={font=\\scriptsize},\n"
-        "    ymajorgrids=true,\n"
-        "    grid style=dashed\n"
-        "]\n"
-        "\\addplot[fill=blue!60] coordinates {(VADER, 0.507) (FT-RoBERTa, " + f"{fpb_f1:.3f}" + ") (FinBERT, 0.898)};\n"
-        "\\addlegendentry{FPB Benchmark}\n"
-        "\\addplot[fill=red!60] coordinates {(VADER, 0.581) (FT-RoBERTa, " + f"{in_f1:.3f}" + ") (FinBERT, 0.672)};\n"
-        "\\addlegendentry{In-Domain News}\n"
-        "\\end{axis}\n"
-        "\\end{tikzpicture}\n"
-        "\\caption{Cross-Domain Generalization Gap across Sentiment Models. Transferring models to general journalistic headlines "
-        "induces a 16.8\\% relative drop for DistilRoBERTa and a 25.2\\% drop for FinBERT.}\n"
-        "\\label{fig:domain_gap}\n"
-        "\\end{figure}"
-    )
+    # Only plot if we have real in_domain results to compare against
+    common_models = [m for m in ["vader", "fine_tuned", "finbert"] if m in fpb_models and m in indomain_models]
+    if common_models:
+        coords_fpb = " ".join([f"({m.upper()}, {fpb_models[m]['metrics']['macro_f1']:.3f})" for m in common_models])
+        coords_in = " ".join([f"({m.upper()}, {indomain_models[m]['metrics']['macro_f1']:.3f})" for m in common_models])
+        x_coords = ", ".join([m.upper() for m in common_models])
+
+        fig2 = (
+            "\\begin{figure}[t]\n"
+            "\\centering\n"
+            "\\begin{tikzpicture}\n"
+            "\\begin{axis}[\n"
+            "    ybar,\n"
+            "    width=0.98\\columnwidth,\n"
+            "    height=3.8cm,\n"
+            "    bar width=13pt,\n"
+            "    ylabel={Macro-F1 Score},\n"
+            f"    symbolic x coords={{{x_coords}}},\n"
+            "    xtick=data,\n"
+            "    ymin=0.4, ymax=1.0,\n"
+            "    legend pos=north west,\n"
+            "    legend style={font=\\scriptsize},\n"
+            "    label style={font=\\small},\n"
+            "    tick label style={font=\\scriptsize},\n"
+            "    ymajorgrids=true,\n"
+            "    grid style=dashed\n"
+            "]\n"
+            f"\\addplot[fill=blue!60] coordinates {{{coords_fpb}}};\n"
+            "\\addlegendentry{FPB Benchmark}\n"
+            f"\\addplot[fill=red!60] coordinates {{{coords_in}}};\n"
+            "\\addlegendentry{In-Domain News}\n"
+            "\\end{axis}\n"
+            "\\end{tikzpicture}\n"
+            "\\caption{Cross-Domain Generalization Gap across Sentiment Models.}\n"
+            "\\label{fig:domain_gap}\n"
+            "\\end{figure}"
+        )
+    else:
+        fig2 = (
+            "\\begin{figure}[t]\n"
+            "\\centering\n"
+            "\\begin{tikzpicture}\n"
+            "\\node[draw, dashed, text width=0.8\\columnwidth, align=center, inner sep=1em] {\n"
+            "    \\textbf{Cross-Domain Generalization Gap}\\\\[4pt]\n"
+            "    \\textit{Pending real experiments across models and in-domain dataset.}\n"
+            "};\n"
+            "\\end{tikzpicture}\n"
+            "\\caption{Cross-Domain Generalization Gap across Sentiment Models (Pending real experiments).}\n"
+            "\\label{fig:domain_gap}\n"
+            "\\end{figure}"
+        )
     figures["fig_domain_gap.tex"] = fig2
 
     # Figure 3: Plausibility F1 Progression
-    vader_t1 = plaus_data.get("models", {}).get("vader", {}).get("occlusion", {}).get("top_1", {}).get("f1", 0.227)
-    vader_t2 = plaus_data.get("models", {}).get("vader", {}).get("occlusion", {}).get("top_2", {}).get("f1", 0.325)
-    vader_t3 = plaus_data.get("models", {}).get("vader", {}).get("occlusion", {}).get("top_3", {}).get("f1", 0.428)
-
-    ft_t1 = plaus_data.get("models", {}).get("fine_tuned", {}).get("occlusion", {}).get("top_1", {}).get("f1", 0.342)
-    ft_t2 = plaus_data.get("models", {}).get("fine_tuned", {}).get("occlusion", {}).get("top_2", {}).get("f1", 0.452)
-    ft_t3 = plaus_data.get("models", {}).get("fine_tuned", {}).get("occlusion", {}).get("top_3", {}).get("f1", 0.561)
-
-    fig3 = (
-        "\\begin{figure}[t]\n"
-        "\\centering\n"
-        "\\begin{tikzpicture}\n"
-        "\\begin{axis}[\n"
-        "    width=0.98\\columnwidth,\n"
-        "    height=3.8cm,\n"
-        "    xlabel={Top-$k$ Attributed Tokens},\n"
-        "    ylabel={Token-Level F1 vs Human},\n"
-        "    xmin=0.8, xmax=3.2,\n"
-        "    ymin=0.15, ymax=0.65,\n"
-        "    xtick={1,2,3},\n"
-        "    legend pos=south east,\n"
-        "    legend style={font=\\scriptsize},\n"
-        "    label style={font=\\small},\n"
-        "    tick label style={font=\\scriptsize},\n"
-        "    ymajorgrids=true,\n"
-        "    grid style=dashed,\n"
-        "    every axis plot/.append style={thick}\n"
-        "]\n"
-        "\\addplot[color=teal,mark=triangle*] coordinates {\n"
-        f"    (1, {ft_t1:.3f}) (2, {ft_t2:.3f}) (3, {ft_t3:.3f})\n"
-        "};\n"
-        "\\addlegendentry{Fine-Tuned RoBERTa}\n"
-        "\\addplot[color=orange,mark=circle*] coordinates {\n"
-        f"    (1, {vader_t1:.3f}) (2, {vader_t2:.3f}) (3, {vader_t3:.3f})\n"
-        "};\n"
-        "\\addlegendentry{VADER}\n"
-        "\\end{axis}\n"
-        "\\end{tikzpicture}\n"
-        "\\caption{Plausibility F1 Progression across Top-$k$ feature attributions against 100 human-annotated headline rationales.}\n"
-        "\\label{fig:plausibility}\n"
-        "\\end{figure}"
-    )
+    plaus_models = plaus_data.get("models", {})
+    if plaus_models:
+        plots = []
+        for m_key, m_color, m_mark, m_name in [
+            ("fine_tuned", "teal", "triangle*", "Fine-Tuned RoBERTa"),
+            ("vader", "orange", "circle*", "VADER"),
+        ]:
+            if m_key in plaus_models:
+                res = plaus_models[m_key].get("occlusion", {})
+                t1 = res.get("top_1", {}).get("f1", 0.0)
+                t2 = res.get("top_2", {}).get("f1", 0.0)
+                t3 = res.get("top_3", {}).get("f1", 0.0)
+                plots.append(
+                    f"\\addplot[color={m_color},mark={m_mark}] coordinates {{\n"
+                    f"    (1, {t1:.3f}) (2, {t2:.3f}) (3, {t3:.3f})\n"
+                    f"}};\n"
+                    f"\\addlegendentry{{{m_name}}}"
+                )
+        plots_str = "\n".join(plots)
+        fig3 = (
+            "\\begin{figure}[t]\n"
+            "\\centering\n"
+            "\\begin{tikzpicture}\n"
+            "\\begin{axis}[\n"
+            "    width=0.98\\columnwidth,\n"
+            "    height=3.8cm,\n"
+            "    xlabel={Top-$k$ Attributed Tokens},\n"
+            "    ylabel={Token-Level F1 vs Human},\n"
+            "    xmin=0.8, xmax=3.2,\n"
+            "    ymin=0.15, ymax=0.65,\n"
+            "    xtick={1,2,3},\n"
+            "    legend pos=south east,\n"
+            "    legend style={font=\\scriptsize},\n"
+            "    label style={font=\\small},\n"
+            "    tick label style={font=\\scriptsize},\n"
+            "    ymajorgrids=true,\n"
+            "    grid style=dashed,\n"
+            "    every axis plot/.append style={thick}\n"
+            "]\n"
+            f"{plots_str}\n"
+            "\\end{axis}\n"
+            "\\end{tikzpicture}\n"
+            "\\caption{Plausibility F1 Progression across Top-$k$ feature attributions.}\n"
+            "\\label{fig:plausibility}\n"
+            "\\end{figure}"
+        )
+    else:
+        fig3 = (
+            "\\begin{figure}[t]\n"
+            "\\centering\n"
+            "\\begin{tikzpicture}\n"
+            "\\node[draw, dashed, text width=0.8\\columnwidth, align=center, inner sep=1em] {\n"
+            "    \\textbf{Plausibility vs Human Rationales}\\\\[4pt]\n"
+            "    \\textit{Pending real human rationale annotations.}\n"
+            "};\n"
+            "\\end{tikzpicture}\n"
+            "\\caption{Plausibility F1 Progression across Top-$k$ feature attributions (Pending real annotations).}\n"
+            "\\label{fig:plausibility}\n"
+            "\\end{figure}"
+        )
     figures["fig_plausibility.tex"] = fig3
 
     return figures
@@ -481,10 +597,10 @@ def main() -> None:
     MARKDOWN_DIR.mkdir(parents=True, exist_ok=True)
 
     print("Loading report data artifacts...")
-    bench_data = load_json(REPORTS_DIR / "eval" / "benchmark_results.json")
-    train_data = load_json(REPORTS_DIR / "training" / "run_summary.json")
-    faith_data = load_json(REPORTS_DIR / "explainability" / "faithfulness_results.json")
-    plaus_data = load_json(REPORTS_DIR / "explainability" / "plausibility_results.json")
+    bench_data = load_json(REPORTS_DIR / "eval" / "benchmark_results.json") if (REPORTS_DIR / "eval" / "benchmark_results.json").exists() else {}
+    train_data = load_json(REPORTS_DIR / "training" / "run_summary.json") if (REPORTS_DIR / "training" / "run_summary.json").exists() else {}
+    faith_data = load_json(REPORTS_DIR / "explainability" / "faithfulness_results.json") if (REPORTS_DIR / "explainability" / "faithfulness_results.json").exists() else {}
+    plaus_data = load_json(REPORTS_DIR / "explainability" / "plausibility_results.json") if (REPORTS_DIR / "explainability" / "plausibility_results.json").exists() else {}
 
     print("Generating LaTeX and Markdown tables...")
     tab_bench_tex, tab_bench_md = generate_benchmark_table(bench_data)
@@ -508,7 +624,7 @@ def main() -> None:
     (MARKDOWN_DIR / "table_error_taxonomy.md").write_text(tab_err_md, encoding="utf-8")
 
     print("Generating TikZ figures...")
-    figs = generate_tikz_figures(faith_data, train_data, plaus_data)
+    figs = generate_tikz_figures(faith_data, train_data, plaus_data, bench_data)
     for fname, content in figs.items():
         (FIGURES_DIR / fname).write_text(content, encoding="utf-8")
 

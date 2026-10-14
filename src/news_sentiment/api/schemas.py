@@ -136,6 +136,14 @@ class ExplainResponse(BaseModel):
     attributions: list[TokenAttributionItem] = Field(
         ..., description="Ordered list of token attributions"
     )
+    is_approximation: bool = Field(
+        default=False,
+        description="True if an approximation was substituted when primary method was unavailable",
+    )
+    approximation_of: str | None = Field(
+        default=None,
+        description="Approximation method name (e.g. 'occlusion') if is_approximation is True",
+    )
 
 
 # ---------------------------------------------------------------------------

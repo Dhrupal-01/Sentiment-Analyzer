@@ -174,7 +174,13 @@ export function HeadlineDrawer({
                 <MarkupLegend />
                 <WeightList attributions={explanation.data.attributions} />
                 <p className="method-note">
-                  {methodNote(method, model)} Model score for this headline:{' '}
+                  {methodNote(
+                    method,
+                    model,
+                    explanation.data.is_approximation,
+                    explanation.data.approximation_of,
+                  )}{' '}
+                  Model score for this headline:{' '}
                   <span className="num">{formatScore(explanation.data.prediction_score)}</span>.
                 </p>
               </>

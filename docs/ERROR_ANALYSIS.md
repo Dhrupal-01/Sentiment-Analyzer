@@ -87,7 +87,7 @@ The table below summarizes the quantitative breakdown of error categories produc
 
 ## 5. Cross-Domain Transfer & The Generalization Gap
 
-When evaluating models across domains, the performance drop ($\Delta_{\text{domain}} = +0.144$) is driven by three distinct linguistic shifts:
+When evaluating models across domains, cross-domain degradation is driven by three distinct linguistic shifts:
 
 1. **Syntactic Density & Ellipsis**:
    - Financial PhraseBank sentences are complete, formal sentences from PR wire statements (mean length: 21 words).

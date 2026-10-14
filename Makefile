@@ -31,6 +31,10 @@ lint:
 	$(BIN)ruff check src tests
 	$(BIN)ruff format --check src tests
 	$(BIN)mypy src
+	$(PYTHON) scripts/check_claims.py
+
+check-claims:
+	$(PYTHON) scripts/check_claims.py
 
 format:
 	$(BIN)ruff check --fix src tests

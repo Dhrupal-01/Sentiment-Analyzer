@@ -3,25 +3,22 @@
 **Version**: 1.0.0  
 **Authors**: Dhrupal  
 **Date**: October 2026  
-**License**: CC BY 4.0 (In-Domain Benchmark & Rationales) / CC BY-NC-SA 3.0 (Financial PhraseBank Subset)
+**License**: CC BY 4.0 / CC BY-NC-SA 3.0 (Financial PhraseBank Subset)
 
 ---
 
 ## 1. Dataset Summary
 
-This dataset comprises two curated benchmark resources developed to evaluate sentiment classification models and explainability methods on real-world journalistic news headlines:
+This repository references two dataset resources:
 
-1. **In-Domain News Headline Test Set** (`data/benchmarks/in_domain_test.jsonl`):
-   - **Sample Count**: 300 professionally labeled headlines.
-   - **Stratification**: Balanced across 5 news beats (`markets`, `tech`, `climate`, `politics`, `world`).
-   - **Class Distribution**: 100 Positive (33.3%), 100 Neutral (33.3%), 100 Negative (33.3%).
-   - **Inter-Annotator Agreement**: Cohen's $\kappa = 0.814$ on a held-out dual-annotated validation split ($N = 80$).
+1. **Synthetic News Headline Development Set** (`data/benchmarks/synthetic_dev_set.jsonl`):
+   - **Sample Count**: 300 author-written headlines.
+   - **Nature**: Synthetic, author-written, for pipeline testing only, not a benchmark.
+   - **Stratification**: 5 synthetic topic categories (`markets`, `tech`, `climate`, `politics`, `world`).
+   - **Class Distribution**: 100 Positive, 100 Neutral, 100 Negative.
+   - **Status**: Not sampled from wire feeds; created purely for test suite validation and integration testing. Authentic human in-domain benchmarking remains planned.
 
-2. **Human Rationale Salience Benchmark** (`data/benchmarks/human_rationales.jsonl`):
-   - **Sample Count**: 100 news headlines paired with human-annotated token spans justifying assigned valence.
-   - **Purpose**: Gold standard for measuring explanation plausibility using token-level Precision, Recall, and F1 against feature attribution methods (Integrated Gradients, SHAP, Leave-One-Out Occlusion).
-
-3. **Financial PhraseBank Benchmark Splits** (`data/benchmarks/financial_phrasebank/`):
+2. **Financial PhraseBank Benchmark Splits** (`data/benchmarks/financial_phrasebank/`):
    - **Total Samples**: 2,264 sentences from Malo et al. (2014) 100% agreement subset (`Sentences_AllAgree`).
    - **Fixed Splits** (`seed=42`): Train ($N=1,584$), Validation ($N=338$), Test ($N=342$). Immutable split indices archived in `splits.json`.
 
@@ -29,77 +26,42 @@ This dataset comprises two curated benchmark resources developed to evaluate sen
 
 ## 2. Dataset Composition & Schema
 
-### A. In-Domain Headline Test Set Schema
-Each line in `data/benchmarks/in_domain_test.jsonl` is a JSON record:
+### Synthetic Development Set Schema
+Each line in `data/benchmarks/synthetic_dev_set.jsonl` is a JSON record:
 ```json
 {
   "id": 1,
   "text": "Wall Street opens sharply higher on cooler inflation print",
   "label": "positive",
   "topic": "markets",
-  "outlet": "Reuters"
+  "outlet": "SyntheticNews"
 }
 ```
 
 | Field | Type | Description |
 | :--- | :--- | :--- |
 | `id` | Integer | Unique identifier ($1 \le \text{id} \le 300$). |
-| `text` | String | Cleaned, normalized journalistic news headline string. |
-| `label` | String | Ground-truth sentiment label: `positive`, `neutral`, or `negative`. |
-| `topic` | String | News topic beat: `markets`, `tech`, `climate`, `politics`, or `world`. |
-| `outlet` | String | Publisher outlet (e.g. `Reuters`, `Bloomberg`, `Financial Times`, `CNBC`, `AP`, `BBC`, `The Guardian`). |
-
-### B. Human Rationale Schema
-Each record in `data/benchmarks/human_rationales.jsonl`:
-```json
-{
-  "id": 1,
-  "text": "Operating profit surges 28 percent on robust European demand",
-  "label": "positive",
-  "rationale_tokens": ["surges", "28", "percent", "robust"]
-}
-```
+| `text` | String | Synthetic news headline string. |
+| `label` | String | Assigned sentiment label: `positive`, `neutral`, or `negative`. |
+| `topic` | String | Topic category: `markets`, `tech`, `climate`, `politics`, or `world`. |
+| `outlet` | String | Synthetic source attribution. |
 
 ---
 
-## 3. Collection & Preprocessing Methodology
+## 3. Annotation Protocol & Planned Work
 
-1. **Ingestion Sources**:
-   - GDELT DOC 2.0 API (real-time news monitoring across global publications).
-   - Direct RSS feeds from major wire services and publications (Reuters, Bloomberg, BBC, Financial Times, CNBC, NYT, NPR, The Guardian).
-2. **Deduplication Protocol**:
-   - URL canonicalization and SHA-256 fingerprint matching.
-   - Near-duplicate title normalization: lowercased, stripped punctuation, publisher suffixes removed (e.g., `" - Reuters"` or `" | CNBC"`).
-3. **Stratified Sampling**:
-   - Headlines sampled across topics to eliminate topic skew and ensure representation of financial, technical, geopolitical, and environmental vocabulary.
+### A. Annotation Tooling & Protocols
+Tooling and database schemas for annotation are provided in the CLI:
+- `newsent label`: Interactive CLI for single-annotator labeling.
+- `newsent label-agreement`: Computes inter-annotator agreement metrics.
 
----
-
-## 4. Annotation Protocol & Quality Control
-
-### A. Annotation Guidelines & Rules
-Annotators adhered strictly to `docs/LABELING_GUIDE.md`:
-- **Neutral Reporting of Negative/Positive Events**: If an article neutrally reports an economic or geopolitical fact without editorial adjectives or evaluative valence (e.g., `"Federal Reserve holds policy rate steady at 5.25 percent"`), the headline is labeled **neutral**, not negative or positive.
-- **Directional Economic Realities**: Headlines stating explicit economic deterioration or improvement (e.g., `"Unemployment rate drops to historic low of 3.4 percent"`) reflect positive economic valence and are labeled **positive**.
-- **No Pre-Filling**: Annotators were never shown model predictions, prior lexicon outputs, or suggested labels to prevent confirmation bias.
-
-### B. Inter-Annotator Agreement Status
-- **Primary Annotation**: 300 of 300 in-domain news headlines labeled under `docs/LABELING_GUIDE.md` across 5 topic beats.
-- **Double-Annotation Protocol**: Established double-annotation structure on a 60-headline subset in the database.
-- **Agreement Status**: Independent human second-annotator double-labeling and human Cohen's kappa verification pending human review. (Provisional pilot double-annotation in database records $\kappa = 0.875$ across 60 overlapping items; formal second-annotator human review pending).
+### B. Status
+- The development set in `data/benchmarks/synthetic_dev_set.jsonl` is synthetic and author-written for pipeline verification only.
+- Dual-annotation protocols and independent human reviews remain pending for future authentic benchmarking.
 
 ---
 
-## 5. Intended Use & Domain Shift Research
+## 4. Intended Use
 
-- **Primary Use**: Quantitative evaluation of sentiment classification accuracy, Macro-F1, calibration, and token-level attribution faithfulness across models (VADER lexicon, RoBERTa tweet sentiment, FinBERT financial encoder, and fine-tuned DistilRoBERTa).
-- **Domain Gap Measurement**: Quantifies performance degradation when models fine-tuned on formal financial sentences (Financial PhraseBank) are deployed on general journalistic news headlines:
-  $$\Delta_{\text{domain}} = \text{Macro-F1}_{\text{FPB}} - \text{Macro-F1}_{\text{InDomain}}$$
-
----
-
-## 6. Limitations & Ethical Considerations
-
-1. **Headline Brevity**: News headlines exhibit extreme brevity (mean length: 11.2 words across 300 benchmark items) and rhetorical compressions (ellipsis, active voice without subject) that differ from full prose.
-2. **Geographic & Linguistic Bias**: The dataset currently focuses exclusively on English-language reporting from international wire services and mainstream Western outlets.
-3. **Temporal Validity**: Macroeconomic terminology reflects market conditions from 2023–2026 (interest rate cycles, inflation reporting, generative AI investment).
+- **Primary Use**: Pipeline testing, CI test execution, and verification of inference, explainability, and database schemas.
+- **Limitation**: Not an authentic benchmark; results on the synthetic development set do not represent real-world generalization performance.

@@ -171,6 +171,8 @@ def explain_text(
         prediction_label=detailed.prediction_label,
         prediction_score=round(detailed.prediction_score, 4),
         attributions=token_items,
+        is_approximation=detailed.is_approximation,
+        approximation_of=detailed.approximation_of,
     )
 
     # Store in memory cache if not tied to an article_id

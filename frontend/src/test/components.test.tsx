@@ -78,6 +78,7 @@ describe('TryPage', () => {
         { token: 'Stocks', weight: 0 },
         { token: 'rally', weight: 0.4 },
       ],
+      is_approximation: false,
     });
 
     render(<TryPage registeredModels={['roberta', 'vader']} />);

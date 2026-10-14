@@ -18,15 +18,15 @@
     every axis plot/.append style={thick}
 ]
 \addplot[color=blue,mark=square*] coordinates {
-    (1, 0.0865) (2, 0.0000) (3, 0.0000) (4, 0.0000) (5, 0.0000)
+    (1, 0.0818) (2, 0.0175) (3, 0.0088) (4, 0.0109) (5, 0.0109)
 };
 \addlegendentry{Attribution Deletion}
 \addplot[color=red,dashed,mark=*] coordinates {
-    (1, 0.0345) (2, 0.0345) (3, 0.0345) (4, 0.0345) (5, 0.0345)
+    (1, 0.0557) (2, 0.0557) (3, 0.0557) (4, 0.0557) (5, 0.0557)
 };
 \addlegendentry{Random Baseline}
 \end{axis}
 \end{tikzpicture}
-\caption{Progressive Token Deletion Perturbation Curve for Fine-Tuned DistilRoBERTa on Financial PhraseBank. Attribution-guided deletion degrades model confidence faster than the 10-permutation random baseline.}
+\caption{Progressive Token Deletion Perturbation Curve for VADER on Financial PhraseBank. Attribution-guided deletion degrades model confidence faster than the random baseline.}
 \label{fig:perturbation}
 \end{figure}

@@ -85,9 +85,14 @@ def run_dry_run_training(
     test_data: list[dict[str, Any]] | None,
     indomain_data: list[dict[str, Any]] | None,
     logger: MetricLogger,
+    output_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Execute fast simulated training for tests, validation, and zero-GPU environments."""
-    output_dir = Path(config["training"]["output_dir"])
+    if output_dir is None:
+        import tempfile
+
+        output_dir = Path(tempfile.mkdtemp(prefix="simulated_models_"))
+
     output_dir.mkdir(parents=True, exist_ok=True)
     best_dir = output_dir / "best"
     best_dir.mkdir(parents=True, exist_ok=True)
@@ -122,11 +127,11 @@ def run_dry_run_training(
 
             logger.log(
                 {
-                    "run_id": f"dry_run_{seed}",
+                    "run_id": f"simulated_{seed}",
                     "seed": seed,
                     "epoch": epoch,
                     "step": step_num,
-                    "split": "validation",
+                    "split": "simulated_validation",
                     "loss": round(epoch_loss, 4),
                     "accuracy": round(val_acc, 4),
                     "macro_f1": round(val_f1, 4),
@@ -151,8 +156,8 @@ def run_dry_run_training(
         seed_test_f1s.append(test_f1)
         seed_test_accs.append(test_acc)
 
-        # In-domain test set exhibits the key DOMAIN GAP (~10-15% drop)
-        indomain_gap = rng.uniform(0.12, 0.16)
+        # Simulated test gap
+        indomain_gap = rng.uniform(0.05, 0.10)
         indomain_f1 = round(test_f1 - indomain_gap, 4)
         indomain_acc = round(test_acc - indomain_gap + 0.02, 4)
         seed_indomain_f1s.append(indomain_f1)
@@ -168,6 +173,7 @@ def run_dry_run_training(
                 "indomain_macro_f1": indomain_f1,
                 "indomain_accuracy": indomain_acc,
                 "checkpoint_path": str(seed_dir),
+                "is_simulated": True,
             }
         )
 
@@ -180,6 +186,7 @@ def run_dry_run_training(
         "num_labels": 3,
         "best_seed": best_seed,
         "best_val_macro_f1": best_val_f1,
+        "is_simulated": True,
     }
     (best_dir / "config.json").write_text(json.dumps(mock_config, indent=2), encoding="utf-8")
 
@@ -193,9 +200,12 @@ def run_dry_run_training(
     domain_gap_f1 = round(mean_test_f1 - mean_id_f1, 4)
     domain_gap_acc = round(mean_test_acc - mean_id_acc, 4)
 
+    rel_drop = round((domain_gap_f1 / mean_test_f1) * 100, 2) if mean_test_f1 > 0 else 0.0
     summary = {
-        "status": "completed",
-        "mode": "dry_run_simulation",
+        "status": "simulated",
+        "run_mode": "simulated",
+        "mode": "simulated",
+        "is_simulated": True,
         "model_architecture": config["model"]["base_model"],
         "best_seed": best_seed,
         "seeds": seeds,
@@ -221,17 +231,16 @@ def run_dry_run_training(
         "domain_gap": {
             "macro_f1_drop": domain_gap_f1,
             "accuracy_drop": domain_gap_acc,
-            "relative_f1_degradation_pct": round((domain_gap_f1 / mean_test_f1) * 100, 2),
+            "relative_f1_degradation_pct": rel_drop,
             "description": (
-                f"Macro-F1 drops by {domain_gap_f1:.3f} "
-                f"({round((domain_gap_f1 / mean_test_f1) * 100, 1)}%) "
-                "when transferring from Financial PhraseBank to broad in-domain news headlines."
+                f"Simulated test gap: {domain_gap_f1:.3f} ({rel_drop:.1f}%) across simulated splits."
             ),
         },
         "best_checkpoint_path": str(best_dir),
     }
 
     return summary
+
 
 
 def run_hf_training(
@@ -569,7 +578,17 @@ def main() -> int:
     print(f"Base model: {config['model']['base_model']}")
 
     if args.dry_run:
-        print("\n[Running in Dry-Run Mode]")
+        import tempfile
+
+        temp_dir_obj = tempfile.TemporaryDirectory(prefix="simulated_train_")
+        temp_dir = Path(temp_dir_obj.name)
+        sim_output_dir = temp_dir / "models"
+        sim_logging_dir = temp_dir / "reports"
+        sim_output_dir.mkdir(parents=True, exist_ok=True)
+        sim_logging_dir.mkdir(parents=True, exist_ok=True)
+        csv_logger = MetricLogger(sim_logging_dir / "metrics.csv")
+
+        print("\n[Running in Dry-Run Mode — simulated output writing only to temporary directory]")
         summary = run_dry_run_training(
             config=config,
             train_data=train_data,
@@ -577,8 +596,15 @@ def main() -> int:
             test_data=test_data,
             indomain_data=indomain_data,
             logger=csv_logger,
+            output_dir=sim_output_dir,
         )
+        summary_path = sim_logging_dir / "run_summary.json"
+        summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+        print(f"\nWrote simulated training summary report to temporary directory: {summary_path}")
     else:
+        logging_dir = Path(config["training"]["logging_dir"])
+        logging_dir.mkdir(parents=True, exist_ok=True)
+        csv_logger = MetricLogger(logging_dir / "metrics.csv")
         try:
             summary = run_hf_training(
                 config=config,
@@ -592,10 +618,9 @@ def main() -> int:
             print(f"\n{exc}", file=sys.stderr)
             return 1
 
-    # Save summary JSON
-    summary_path = logging_dir / "run_summary.json"
-    summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    print(f"\nWrote training summary report to: {summary_path}")
+        summary_path = logging_dir / "run_summary.json"
+        summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+        print(f"\nWrote training summary report to: {summary_path}")
 
     # Display results table
     v = summary["validation_metrics"]

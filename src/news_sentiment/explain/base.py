@@ -30,6 +30,8 @@ class Explanation:
     prediction_label: str
     prediction_score: float
     attributions: list[TokenAttribution]
+    is_approximation: bool = False
+    approximation_of: str | None = None
 
     def top_k(self, k: int = 3, absolute: bool = True) -> list[TokenAttribution]:
         """Extract top-k most influential tokens by weight magnitude."""
@@ -52,6 +54,8 @@ class Explanation:
             "prediction_score": round(self.prediction_score, 4),
             "attributions": [asdict(a) for a in self.attributions],
             "top_3_tokens": self.top_k_tokens(k=3),
+            "is_approximation": self.is_approximation,
+            "approximation_of": self.approximation_of,
         }
 
 

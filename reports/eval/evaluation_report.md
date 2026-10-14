@@ -7,26 +7,15 @@
 | Dataset | Model | Accuracy | Macro-F1 (95% CI) | Status / Contamination |
 | :--- | :--- | :---: | :---: | :--- |
 | Financial PhraseBank (Test) | `vader` | 59.1% | 0.507 [0.446, 0.569] | ✅ Uncontaminated (zero-shot out-of-domain) |
-| In-Domain News (Test) | `vader` | 58.0% | 0.581 [0.524, 0.635] | ✅ Uncontaminated (zero-shot out-of-domain) |
 
 ---
 
-## 2. Fine-Tuned Model: Multi-Seed Variance & Domain Gap
+## 2. Planned Evaluations (Not Yet Run)
 
-### 2.1 Multi-Seed Reproducibility
-
-| Run / Seed | Val Acc | Val Macro-F1 | FPB Test Acc | FPB Test Macro-F1 | In-Domain News Acc | In-Domain News Macro-F1 |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| Seed `42` | 87.2% | 0.860 | 86.4% | 0.855 | 73.8% | 0.709 |
-| Seed `43` | 87.6% | 0.871 | 86.0% | 0.855 | 74.2% | 0.717 |
-| Seed `44` | 89.5% | 0.866 | 88.4% | 0.853 | 75.6% | 0.706 |
-| **Mean ± Std (μ ± σ)** | **88.1% ± 1.2%** | **0.866 ± 0.005** | **86.9% ± 1.3%** | **0.854 ± 0.001** | **74.5% ± 0.9%** | **0.711 ± 0.006** |
-
-### 2.2 Empirical Domain Gap
-
-- **FPB Test Macro-F1**: 0.854 ± 0.001 (Accuracy: 86.9% ± 1.3%)
-- **In-Domain News Macro-F1**: 0.711 ± 0.006 (Accuracy: 74.5% ± 0.9%)
-- **Domain Gap (Δ_domain)**: **+0.144 Macro-F1** (16.8% relative degradation)
+- **RoBERTa (`cardiffnlp/twitter-roberta-base-sentiment-latest`)**: Not yet run on Financial PhraseBank test split.
+- **FinBERT (`ProsusAI/finbert`)**: Not yet run on Financial PhraseBank test split (flagged for in-sample contamination).
+- **Fine-Tuned DistilRoBERTa**: Not yet run. Real multi-seed training on Financial PhraseBank train split pending execution.
+- **In-Domain Benchmark**: Planned, not yet run. Genuine human-annotated multi-beat headline benchmark pending annotation.
 
 ---
 
@@ -50,27 +39,9 @@
 | **Neutral** | 67 | 130 | 13 |
 | **Negative** | 25 | 9 | 12 |
 
-### Dataset: In-Domain News Headlines
-
-#### Model: `vader` (version: 3.3.2)
-
-| Class | Precision | Recall | F1-Score | Support |
-| :--- | :---: | :---: | :---: | :---: |
-| Positive | 0.549 | 0.505 | 0.526 | 99 |
-| Neutral | 0.508 | 0.610 | 0.554 | 100 |
-| Negative | 0.708 | 0.624 | 0.663 | 101 |
-
-**Confusion Matrix** (Rows: True, Columns: Predicted):
-
-| True \ Pred | Positive | Neutral | Negative |
-| :--- | :---: | :---: | :---: |
-| **Positive** | 50 | 38 | 11 |
-| **Neutral** | 24 | 61 | 15 |
-| **Negative** | 17 | 21 | 63 |
-
 ---
 
-## 3. Error Analysis Taxonomy Breakdown
+## 4. Error Analysis Taxonomy Breakdown
 
 Misclassifications categorized across 5 linguistic failure modes:
 
@@ -79,12 +50,6 @@ Misclassifications categorized across 5 linguistic failure modes:
 | Model | Total Errors | Negation | Domain Terms | Sarcasm | Mixed Sentiment | Neutral Reporting of Negative Events | Other |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `vader` | 140 | 3 | 23 | 2 | 4 | 1 | 107 |
-
-### In-Domain Headlines Error Distribution
-
-| Model | Total Errors | Negation | Domain Terms | Sarcasm | Mixed Sentiment | Neutral Reporting of Negative Events | Other |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `vader` | 126 | 3 | 11 | 0 | 0 | 3 | 109 |
 
 ### Sampled Error Case Examples
 
@@ -130,38 +95,4 @@ Misclassifications categorized across 5 linguistic failure modes:
   - *"Net sales totaled EUR 93.6 mn , up from EUR 93.2 mn in the corresponding period in 2005 ."*
     True: `positive` | Predicted: `neutral` (score: +0.00)
   - *"Revenue grew by 2 percent to  x20ac 580 million $ 743 million , from  x20ac 569 million ."*
-    True: `positive` | Predicted: `neutral` (score: +0.00)
-
-#### Model `vader` on in_domain
-
-- **Category: Negation**
-  - *"Thermal coal production reaches record high in major emerging economy despite transition goals"*
-    True: `negative` | Predicted: `positive` (score: +0.05)
-  - *"Cholera epidemic spreads through flood-affected displacement camps lacking clean sanitation"*
-    True: `negative` | Predicted: `positive` (score: +0.40)
-  - *"Chemical tanker fire extinguished by salvage tugboats with no marine oil spill detected"*
-    True: `positive` | Predicted: `negative` (score: -0.56)
-
-- **Category: Domain Terms**
-  - *"Global equities rally as central banks signal potential pause in rate hikes"*
-    True: `positive` | Predicted: `neutral` (score: +0.00)
-  - *"Treasury yields slide to five-month low following labor market cooldown"*
-    True: `positive` | Predicted: `negative` (score: -0.08)
-  - *"Securities and Exchange Commission issues proposed disclosure rule for private funds"*
-    True: `neutral` | Predicted: `positive` (score: +0.30)
-
-- **Category: Neutral Reporting Of Negative Events**
-  - *"Software vendor settles software piracy lawsuit with enterprise client for undisclosed sum"*
-    True: `neutral` | Predicted: `negative` (score: -0.23)
-  - *"International Court of Justice schedules public hearings regarding maritime delimitation dispute"*
-    True: `neutral` | Predicted: `positive` (score: +0.18)
-  - *"Tropical storm weakens into remnant low-pressure system as it moves inland over mountains"*
-    True: `neutral` | Predicted: `negative` (score: -0.32)
-
-- **Category: Other**
-  - *"Wall Street opens sharply higher on cooler inflation print"*
-    True: `positive` | Predicted: `neutral` (score: +0.00)
-  - *"S&P 500 logs biggest weekly advance in six months after tech earnings"*
-    True: `positive` | Predicted: `neutral` (score: +0.00)
-  - *"Dow Jones Industrial Average climbs 400 points led by industrial sector surge"*
     True: `positive` | Predicted: `neutral` (score: +0.00)

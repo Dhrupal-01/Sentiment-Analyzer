@@ -78,42 +78,16 @@ The model is trained via `scripts/train.py` using Hugging Face `Trainer` driven 
 > [!NOTE]
 > **Execution Status**: The multi-seed variance numbers below reflect the validation checkpoint simulation pipeline generated via `scripts/train.py --dry-run` and recorded in `reports/training/run_summary.json`. Binary PyTorch checkpoint weights (`model.safetensors`) will be generated once full GPU training is completed on Google Colab or Kaggle.
 
-To avoid cherry-picking single runs, the model is trained across 3 random seeds.
-We report sample mean ± standard deviation ($\mu \pm \sigma$):
-
-### Validation Performance (Financial PhraseBank Val Split, N=338)
-
-| Seed | Validation Accuracy | Validation Macro-F1 |
-| :---: | :---: | :---: |
-| `42` | 87.2% | 0.860 |
-| `43` | 87.6% | 0.871 |
-| `44` | 89.5% | 0.866 |
-| **Aggregate ($\mu \pm \sigma$)** | **88.1% ± 1.2%** | **0.866 ± 0.005** |
-
-### Benchmark Test Performance (Financial PhraseBank Test Split, N=342)
-
-| Seed | Test Accuracy | Test Macro-F1 |
-| :---: | :---: | :---: |
-| `42` | 86.4% | 0.855 |
-| `43` | 86.0% | 0.855 |
-| `44` | 88.4% | 0.853 |
-| **Aggregate ($\mu \pm \sigma$)** | **86.9% ± 1.3%** | **0.854 ± 0.001** |
+To avoid cherry-picking single runs, the training pipeline supports running across multiple random seeds.
+Real multi-seed fine-tuning runs and evaluations remain pending real GPU execution.
 
 ---
 
 ## Cross-Domain Evaluation & The Domain Gap
 
-To quantify how well a financial-domain model generalizes to broad journalistic news feeds,
-the fine-tuned checkpoints were evaluated on our 300-item stratified news headline test set
-(`data/benchmarks/in_domain_test.jsonl`):
+Cross-domain generalization benchmarks on authentic journalistic news feeds remain pending real experiments.
 
-| Evaluation Set | Macro-F1 ($\mu \pm \sigma$) | Accuracy ($\mu \pm \sigma$) | Domain Notes |
-| :--- | :---: | :---: | :--- |
-| **Financial PhraseBank Test** | 0.854 ± 0.001 | 86.9% ± 1.3% | Corporate earnings & financial statements |
-| **In-Domain News Headlines** | 0.711 ± 0.006 | 74.5% ± 0.9% | Broad news beats (markets, tech, climate, politics, world) |
-| **The Domain Gap ($\Delta_{\text{domain}}$)** | **-0.144** | **-12.4%** | **16.8% relative Macro-F1 drop** across domain boundary |
-
-### Qualitative Analysis of the Domain Gap
+### Qualitative Hypotheses on the Domain Gap
 1. **Linguistic Framing**: Financial PhraseBank uses explicit quantitative prose
    (*"Operating profit increased by 14%"*), whereas news headlines utilize editorial syntax,
    irony, and ellipsis (*"Tech stocks bleed as rate fears rattle Wall Street"*).

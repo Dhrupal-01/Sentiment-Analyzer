@@ -18,7 +18,7 @@ data:
   train_path: "data/benchmarks/financial_phrasebank/train.jsonl"
   val_path: "data/benchmarks/financial_phrasebank/val.jsonl"
   test_path: "data/benchmarks/financial_phrasebank/test.jsonl"
-  in_domain_path: "data/benchmarks/in_domain_test.jsonl"
+  in_domain_path: "data/benchmarks/synthetic_dev_set.jsonl"
   max_length: 128
 
 training:
