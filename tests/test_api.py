@@ -582,3 +582,52 @@ def test_unavailable_model_returns_503(client: TestClient) -> None:
         )
         assert resp3.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
         assert resp3.json()["error"]["code"] == "MODEL_UNAVAILABLE"
+
+
+def test_same_headline_two_topics_appears_under_both(
+    client: TestClient, test_engine: Engine
+) -> None:
+    """Verify that the same headline collected for two topics appears under both via API."""
+    from news_sentiment.storage.models import Topic
+    from news_sentiment.storage.repository import ArticleRepository
+
+    with Session(test_engine) as session:
+        t1 = Topic(name="topic_alpha", query="query alpha")
+        t2 = Topic(name="topic_beta", query="query beta")
+        session.add_all([t1, t2])
+        session.commit()
+        t1_id, t2_id = t1.id, t2.id
+
+        # Ingest for topic_alpha
+        ArticleRepository.ingest_article(
+            session=session,
+            title="Shared Headline Across Topics",
+            url="https://example.com/shared",
+            provider="rss",
+            topic="topic_alpha",
+        )
+        session.commit()
+
+        # Ingest duplicate for topic_beta
+        ArticleRepository.ingest_article(
+            session=session,
+            title="Shared Headline Across Topics",
+            url="https://example.com/shared",
+            provider="rss",
+            topic="topic_beta",
+        )
+        session.commit()
+
+    # Query topic_alpha headlines
+    res_a = client.get(f"/api/v1/topics/{t1_id}/headlines")
+    assert res_a.status_code == status.HTTP_200_OK
+    items_a = res_a.json()["items"]
+    assert len(items_a) == 1
+    assert items_a[0]["title"] == "Shared Headline Across Topics"
+
+    # Query topic_beta headlines
+    res_b = client.get(f"/api/v1/topics/{t2_id}/headlines")
+    assert res_b.status_code == status.HTTP_200_OK
+    items_b = res_b.json()["items"]
+    assert len(items_b) == 1
+    assert items_b[0]["title"] == "Shared Headline Across Topics"

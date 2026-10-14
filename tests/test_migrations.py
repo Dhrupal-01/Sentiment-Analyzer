@@ -3,6 +3,7 @@
 import os
 import tempfile
 
+import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, inspect
@@ -29,6 +30,7 @@ def test_migrations_clean_database_lifecycle() -> None:
             "topics",
             "articles",
             "article_duplicates",
+            "article_topics",
             "ingestion_runs",
             "predictions",
             "article_annotations",
@@ -89,6 +91,44 @@ def test_migrations_clean_database_lifecycle() -> None:
         command.upgrade(alembic_cfg, "head")
         inspector_reup = inspect(engine)
         assert "articles" in set(inspector_reup.get_table_names())
+        assert "article_topics" in set(inspector_reup.get_table_names())
+
+    finally:
+        if os.path.exists(db_path):
+            os.remove(db_path)
+
+
+def test_article_topics_migration_backfill() -> None:
+    """Verify that migration 0005 backfills existing articles.topic into article_topics."""
+    with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as tmp:
+        db_path = tmp.name
+
+    try:
+        db_url = f"sqlite:///{db_path}"
+        alembic_cfg = Config("alembic.ini")
+        alembic_cfg.set_main_option("sqlalchemy.url", db_url)
+
+        # Upgrade to 0004
+        command.upgrade(alembic_cfg, "0004_add_explanations_table")
+
+        engine = create_engine(db_url)
+        with engine.begin() as conn:
+            conn.execute(
+                sa.text(
+                    "INSERT INTO articles (title, normalized_title, url, provider, "
+                    "topic, fetched_at) "
+                    "VALUES ('Test', 'test', 'https://example.com/t', 'rss', 'macro', "
+                    "CURRENT_TIMESTAMP)"
+                )
+            )
+
+        # Upgrade to 0005
+        command.upgrade(alembic_cfg, "0005_add_article_topics_table")
+
+        with engine.connect() as conn:
+            rows = conn.execute(sa.text("SELECT article_id, topic FROM article_topics")).fetchall()
+            assert len(rows) == 1
+            assert rows[0][1] == "macro"
 
     finally:
         if os.path.exists(db_path):

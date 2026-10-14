@@ -37,7 +37,7 @@ from news_sentiment.evaluation.contamination import check_contamination
 from news_sentiment.explain import explain_detailed
 from news_sentiment.models.base import SentimentModel
 from news_sentiment.models.registry import get_model, get_model_domain, list_models
-from news_sentiment.storage.models import Article, Prediction, Topic
+from news_sentiment.storage.models import Article, ArticleTopic, Prediction, Topic
 from news_sentiment.storage.repository import TopicRepository
 
 # In-memory LRU cache for explanation requests without article_id
@@ -217,8 +217,15 @@ def list_topics_service(
     """Retrieve all configured topics alongside their current article counts."""
     topics = TopicRepository.list_topics(session, active_only=active_only)
 
-    counts_stmt = select(Article.topic, func.count(Article.id)).group_by(Article.topic)
-    counts_map = dict(session.execute(counts_stmt).all())
+    topic_subq = (
+        select(ArticleTopic.topic.label("topic"), ArticleTopic.article_id.label("article_id"))
+        .union(select(Article.topic.label("topic"), Article.id.label("article_id")))
+        .subquery()
+    )
+    counts_stmt = select(topic_subq.c.topic, func.count(topic_subq.c.article_id)).group_by(
+        topic_subq.c.topic
+    )
+    counts_map: dict[str, int] = dict(session.execute(counts_stmt).all())
 
     topic_items: list[TopicResponse] = [
         TopicResponse(
@@ -247,8 +254,14 @@ def create_topic_service(
     session.commit()
     session.refresh(topic)
 
+    topic_subq = select(ArticleTopic.article_id).where(ArticleTopic.topic == topic.name)
     art_count = (
-        session.scalar(select(func.count(Article.id)).where(Article.topic == topic.name)) or 0
+        session.scalar(
+            select(func.count(Article.id)).where(
+                (Article.topic == topic.name) | (Article.id.in_(topic_subq))
+            )
+        )
+        or 0
     )
 
     return TopicResponse(
@@ -280,7 +293,8 @@ def get_topic_headlines_service(
             details={"topic_id": topic_id},
         )
 
-    stmt = select(Article).where(Article.topic == topic.name)
+    topic_subq = select(ArticleTopic.article_id).where(ArticleTopic.topic == topic.name)
+    stmt = select(Article).where((Article.topic == topic.name) | (Article.id.in_(topic_subq)))
 
     if start_date:
         stmt = stmt.where(Article.published_at >= start_date)
@@ -374,8 +388,9 @@ def get_topic_summary_service(
     stmt = (
         select(Prediction)
         .join(Article, Article.id == Prediction.article_id)
+        .join(ArticleTopic, ArticleTopic.article_id == Article.id)
         .where(
-            Article.topic == topic.name,
+            ArticleTopic.topic == topic.name,
             Prediction.model_name == clean_model,
         )
     )
@@ -430,8 +445,9 @@ def get_topic_trend_service(
     stmt = (
         select(Article.published_at, Article.fetched_at, Prediction.score, Prediction.label)
         .join(Prediction, Prediction.article_id == Article.id)
+        .join(ArticleTopic, ArticleTopic.article_id == Article.id)
         .where(
-            Article.topic == topic.name,
+            ArticleTopic.topic == topic.name,
             Prediction.model_name == clean_model,
         )
     )

@@ -13,6 +13,7 @@ from news_sentiment.storage.models import (
     ArticleAnnotation,
     ArticleDuplicate,
     ArticleExplanation,
+    ArticleTopic,
     IngestionRun,
     Topic,
 )
@@ -86,6 +87,13 @@ class ArticleRepository:
                 reason="exact_url",
             )
             session.add(dup)
+            has_link = session.scalar(
+                select(ArticleTopic).where(
+                    (ArticleTopic.article_id == existing_by_url.id) & (ArticleTopic.topic == topic)
+                )
+            )
+            if not has_link:
+                session.add(ArticleTopic(article_id=existing_by_url.id, topic=topic))
             session.flush()
             return existing_by_url, False, "exact_url"
 
@@ -103,6 +111,14 @@ class ArticleRepository:
                 reason="normalized_title",
             )
             session.add(dup)
+            has_link = session.scalar(
+                select(ArticleTopic).where(
+                    (ArticleTopic.article_id == existing_by_title.id)
+                    & (ArticleTopic.topic == topic)
+                )
+            )
+            if not has_link:
+                session.add(ArticleTopic(article_id=existing_by_title.id, topic=topic))
             session.flush()
             return existing_by_title, False, "normalized_title"
 
@@ -118,7 +134,32 @@ class ArticleRepository:
         )
         session.add(article)
         session.flush()
+        existing_link = session.scalar(
+            select(ArticleTopic).where(
+                (ArticleTopic.article_id == article.id) & (ArticleTopic.topic == topic)
+            )
+        )
+        if not existing_link:
+            session.add(ArticleTopic(article_id=article.id, topic=topic))
+            session.flush()
         return article, True, None
+
+    @staticmethod
+    def list_articles_by_topic(
+        session: Session,
+        topic: str,
+        limit: int | None = None,
+    ) -> list[Article]:
+        """Fetch all articles associated with a topic via article_topics or articles.topic."""
+        topic_subq = select(ArticleTopic.article_id).where(ArticleTopic.topic == topic)
+        stmt = (
+            select(Article)
+            .where((Article.topic == topic) | (Article.id.in_(topic_subq)))
+            .order_by(Article.id.asc())
+        )
+        if limit:
+            stmt = stmt.limit(limit)
+        return list(session.scalars(stmt).all())
 
 
 class IngestionRunRepository:

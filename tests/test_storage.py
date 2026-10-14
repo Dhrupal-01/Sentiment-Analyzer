@@ -164,3 +164,52 @@ def test_ingestion_run_lifecycle() -> None:
         assert finished.articles_inserted == 45
         assert finished.duplicates_found == 5
         assert finished.ended_at is not None
+
+
+def test_topics_many_to_many_deduplication() -> None:
+    """Verify deduplication stays global, but duplicate under new topic adds a link."""
+    engine = create_engine("sqlite:///:memory:")
+    init_db(engine)
+
+    with Session(engine) as session:
+        TopicRepository.add_topic(session, name="macro", query="inflation rates")
+        TopicRepository.add_topic(session, name="markets", query="stocks equities")
+        session.commit()
+
+        # Ingest under macro
+        art1, is_ins1, reason1 = ArticleRepository.ingest_article(
+            session=session,
+            title="Fed holds rates steady - Reuters",
+            url="https://example.com/fed-rates",
+            provider="rss",
+            topic="macro",
+            outlet="Reuters",
+        )
+        session.commit()
+        assert is_ins1 is True
+        assert reason1 is None
+
+        # Ingest under markets (same headline and URL)
+        art2, is_ins2, reason2 = ArticleRepository.ingest_article(
+            session=session,
+            title="Fed holds rates steady - Reuters",
+            url="https://example.com/fed-rates",
+            provider="rss",
+            topic="markets",
+            outlet="Reuters",
+        )
+        session.commit()
+        assert is_ins2 is False
+        assert art2.id == art1.id
+
+        # Verify only 1 article exists globally
+        articles_all = list(session.scalars(select(Article)).all())
+        assert len(articles_all) == 1
+
+        # Verify article appears under both topics via repository
+        macro_articles = ArticleRepository.list_articles_by_topic(session, topic="macro")
+        markets_articles = ArticleRepository.list_articles_by_topic(session, topic="markets")
+        assert len(macro_articles) == 1
+        assert len(markets_articles) == 1
+        assert macro_articles[0].id == art1.id
+        assert markets_articles[0].id == art1.id

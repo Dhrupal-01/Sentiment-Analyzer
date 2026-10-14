@@ -14,7 +14,7 @@ from news_sentiment.models.metrics import (
     compare_model_predictions,
 )
 from news_sentiment.storage.database import get_db_session
-from news_sentiment.storage.models import Article, Prediction
+from news_sentiment.storage.models import Article, ArticleTopic, Prediction
 
 logger = get_logger(__name__)
 
@@ -71,7 +71,9 @@ class InferencePipeline:
             )
 
             if topic:
-                stmt = stmt.where(Article.topic == topic)
+                stmt = stmt.join(ArticleTopic, ArticleTopic.article_id == Article.id).where(
+                    ArticleTopic.topic == topic
+                )
 
             stmt = stmt.order_by(Article.id.asc())
             if limit:
@@ -140,7 +142,12 @@ class InferencePipeline:
                 self.score_unprocessed(model=m, topic=topic, limit=limit, session=s)
 
             # Query all articles for this topic up to limit
-            stmt = select(Article).where(Article.topic == topic).order_by(Article.id.asc())
+            stmt = (
+                select(Article)
+                .join(ArticleTopic, ArticleTopic.article_id == Article.id)
+                .where(ArticleTopic.topic == topic)
+                .order_by(Article.id.asc())
+            )
             if limit:
                 stmt = stmt.limit(limit)
             articles = list(s.scalars(stmt).all())

@@ -75,9 +75,47 @@ class Article(Base):
         back_populates="article",
         cascade="all, delete-orphan",
     )
+    topics: Mapped[list["ArticleTopic"]] = relationship(
+        back_populates="article",
+        cascade="all, delete-orphan",
+    )
+
+    def __init__(self, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        if "topic" in kwargs and kwargs["topic"]:
+            t = kwargs["topic"]
+            if not any(at.topic == t for at in self.topics):
+                self.topics.append(ArticleTopic(topic=t))
 
     def __repr__(self) -> str:
         return f"<Article(id={self.id}, title='{self.title[:30]}...', outlet='{self.outlet}')>"
+
+
+class ArticleTopic(Base):
+    """Many-to-many link table associating articles with news topics."""
+
+    __tablename__ = "article_topics"
+
+    article_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("articles.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    topic: Mapped[str] = mapped_column(
+        String(100),
+        primary_key=True,
+        index=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        nullable=False,
+    )
+
+    article: Mapped["Article"] = relationship(back_populates="topics")
+
+    def __repr__(self) -> str:
+        return f"<ArticleTopic(article_id={self.article_id}, topic='{self.topic}')>"
 
 
 class ArticleDuplicate(Base):

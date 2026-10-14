@@ -396,7 +396,9 @@ def label_cmd(
         labeled_count = 0
         for idx, art in enumerate(candidates, 1):
             src_str = art.outlet or art.provider
-            typer.echo(f"\n[{idx}/{len(candidates)}] Topic: {art.topic} | Source: {src_str}")
+            topics_list = [t.topic for t in art.topics] if art.topics else [art.topic]
+            topic_str = ", ".join(topics_list)
+            typer.echo(f"\n[{idx}/{len(candidates)}] Topic: {topic_str} | Source: {src_str}")
             typer.echo(f'Title: "{art.title}"')
             if art.url:
                 typer.echo(f"URL:   {art.url}")
