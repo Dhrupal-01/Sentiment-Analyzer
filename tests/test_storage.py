@@ -41,10 +41,13 @@ def test_topic_repository() -> None:
         assert len(topics) == 2
         assert [t.name for t in topics] == ["markets", "tech"]
 
-        # Get single topic
+        # Get single topic (case-insensitive)
         fetched = TopicRepository.get_topic(session, "tech")
         assert fetched is not None
         assert fetched.name == "tech"
+        fetched_upper = TopicRepository.get_topic(session, "TECH")
+        assert fetched_upper is not None
+        assert fetched_upper.id == fetched.id
 
 
 def test_article_repository_deduplication_exact_url() -> None:

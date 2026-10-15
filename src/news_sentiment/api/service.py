@@ -293,8 +293,13 @@ def get_topic_headlines_service(
             details={"topic_id": topic_id},
         )
 
-    topic_subq = select(ArticleTopic.article_id).where(ArticleTopic.topic == topic.name)
-    stmt = select(Article).where((Article.topic == topic.name) | (Article.id.in_(topic_subq)))
+    clean_topic_name = topic.name.strip().lower()
+    topic_subq = select(ArticleTopic.article_id).where(
+        func.lower(ArticleTopic.topic) == clean_topic_name
+    )
+    stmt = select(Article).where(
+        (func.lower(Article.topic) == clean_topic_name) | (Article.id.in_(topic_subq))
+    )
 
     if start_date:
         stmt = stmt.where(Article.published_at >= start_date)

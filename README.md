@@ -107,8 +107,8 @@ source .venv/bin/activate
 make install
 
 # Run database migrations and seed baseline topics
-newsent topics add "Markets" --query "stocks economy inflation"
-newsent topics add "Technology" --query "AI semiconductors software"
+newsent topics add "markets" --query "stocks economy inflation"
+newsent topics add "technology" --query "AI semiconductors software"
 
 # Run tests and start backend server
 make test

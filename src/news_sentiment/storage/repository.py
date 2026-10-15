@@ -4,7 +4,7 @@ import random
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from news_sentiment.storage.dedup import normalize_title, normalize_url
@@ -24,15 +24,18 @@ class TopicRepository:
 
     @staticmethod
     def add_topic(session: Session, name: str, query: str) -> Topic:
-        """Create and persist a new tracking topic."""
-        existing = session.scalar(select(Topic).where(Topic.name == name))
+        """Create and persist a new tracking topic (case-insensitive name check)."""
+        clean_name = name.strip()
+        existing = session.scalar(
+            select(Topic).where(func.lower(Topic.name) == clean_name.lower())
+        )
         if existing:
-            existing.query = query
+            existing.query = query.strip()
             existing.is_active = True
             session.flush()
             return existing
 
-        topic = Topic(name=name, query=query, is_active=True)
+        topic = Topic(name=clean_name, query=query.strip(), is_active=True)
         session.add(topic)
         session.flush()
         return topic
@@ -48,8 +51,9 @@ class TopicRepository:
 
     @staticmethod
     def get_topic(session: Session, name: str) -> Topic | None:
-        """Retrieve a topic by name."""
-        return session.scalar(select(Topic).where(Topic.name == name))
+        """Retrieve a topic by name (case-insensitive)."""
+        clean_name = name.strip().lower()
+        return session.scalar(select(Topic).where(func.lower(Topic.name) == clean_name))
 
 
 class ArticleRepository:
@@ -151,10 +155,13 @@ class ArticleRepository:
         limit: int | None = None,
     ) -> list[Article]:
         """Fetch all articles associated with a topic via article_topics or articles.topic."""
-        topic_subq = select(ArticleTopic.article_id).where(ArticleTopic.topic == topic)
+        clean_topic = topic.strip().lower()
+        topic_subq = select(ArticleTopic.article_id).where(
+            func.lower(ArticleTopic.topic) == clean_topic
+        )
         stmt = (
             select(Article)
-            .where((Article.topic == topic) | (Article.id.in_(topic_subq)))
+            .where((func.lower(Article.topic) == clean_topic) | (Article.id.in_(topic_subq)))
             .order_by(Article.id.asc())
         )
         if limit:

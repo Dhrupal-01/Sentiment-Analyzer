@@ -3,7 +3,7 @@
 import time
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from news_sentiment.config.logging import get_logger
@@ -71,8 +71,9 @@ class InferencePipeline:
             )
 
             if topic:
+                clean_top = topic.strip().lower()
                 stmt = stmt.join(ArticleTopic, ArticleTopic.article_id == Article.id).where(
-                    ArticleTopic.topic == topic
+                    func.lower(ArticleTopic.topic) == clean_top
                 )
 
             stmt = stmt.order_by(Article.id.asc())
@@ -142,10 +143,11 @@ class InferencePipeline:
                 self.score_unprocessed(model=m, topic=topic, limit=limit, session=s)
 
             # Query all articles for this topic up to limit
+            clean_top = topic.strip().lower()
             stmt = (
                 select(Article)
                 .join(ArticleTopic, ArticleTopic.article_id == Article.id)
-                .where(ArticleTopic.topic == topic)
+                .where(func.lower(ArticleTopic.topic) == clean_top)
                 .order_by(Article.id.asc())
             )
             if limit:
