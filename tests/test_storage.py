@@ -246,3 +246,71 @@ def test_alembic_upgrade_head(tmp_path: Path) -> None:
         s.add(run)
         s.commit()
         assert run.already_seen == 0
+
+
+def test_seed_topics_from_config(tmp_path: Path) -> None:
+    """Verify seed_topics_from_config creates configs/topics.yaml and seeds DB topics."""
+    from news_sentiment.api.main import seed_topics_from_config
+
+    engine = create_engine("sqlite:///:memory:")
+    init_db(engine)
+
+    config_file = tmp_path / "configs" / "topics.yaml"
+    with Session(engine) as session:
+        seed_topics_from_config(session, config_path=config_file)
+        assert config_file.exists()
+
+        topics = TopicRepository.list_topics(session)
+        assert len(topics) >= 4
+        topic_names = {t.name for t in topics}
+        assert "markets" in topic_names
+        assert "technology" in topic_names
+
+
+def test_export_daily_script(tmp_path: Path) -> None:
+    """Verify scripts/export_daily.py writes articles and predictions to daily CSVs."""
+    import scripts.export_daily as export_daily
+
+    from news_sentiment.storage.models import Prediction
+
+    engine = create_engine("sqlite:///:memory:")
+    init_db(engine)
+
+    with Session(engine) as session:
+        topic = Topic(name="markets", query="stocks", is_active=True)
+        session.add(topic)
+        session.flush()
+
+        art = Article(
+            title="Markets jump on earnings",
+            normalized_title="markets jump on earnings",
+            url="https://news.test/markets-jump",
+            topic="markets",
+            provider="rss",
+            published_at=datetime(2026, 10, 15, 8, 30, tzinfo=UTC),
+        )
+        session.add(art)
+        session.flush()
+
+        pred = Prediction(
+            article_id=art.id,
+            model_name="vader",
+            model_version="3.3.2",
+            label="positive",
+            score=0.62,
+            probabilities={"positive": 0.8, "neutral": 0.2, "negative": 0.0},
+        )
+        session.add(pred)
+        session.commit()
+
+        out_dir = tmp_path / "daily"
+        count = export_daily.export_date(session, "2026-10-15", out_dir)
+        assert count == 1
+
+        csv_file = out_dir / "2026-10-15.csv"
+        assert csv_file.exists()
+        content = csv_file.read_text(encoding="utf-8")
+        assert "Markets jump on earnings" in content
+        assert "vader" in content
+        assert "0.6200" in content
+        assert "positive" in content
