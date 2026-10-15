@@ -474,15 +474,15 @@ def get_topic_trend_service(
             day_col,
             func.count(Prediction.id).label("volume"),
             func.avg(Prediction.score).label("avg_score"),
-            func.coalesce(
-                func.sum(case((Prediction.label == "positive", 1), else_=0)), 0
-            ).label("pos"),
-            func.coalesce(
-                func.sum(case((Prediction.label == "neutral", 1), else_=0)), 0
-            ).label("neu"),
-            func.coalesce(
-                func.sum(case((Prediction.label == "negative", 1), else_=0)), 0
-            ).label("neg"),
+            func.coalesce(func.sum(case((Prediction.label == "positive", 1), else_=0)), 0).label(
+                "pos"
+            ),
+            func.coalesce(func.sum(case((Prediction.label == "neutral", 1), else_=0)), 0).label(
+                "neu"
+            ),
+            func.coalesce(func.sum(case((Prediction.label == "negative", 1), else_=0)), 0).label(
+                "neg"
+            ),
         )
         .join(Prediction, Prediction.article_id == Article.id)
         .join(ArticleTopic, ArticleTopic.article_id == Article.id)
@@ -502,11 +502,7 @@ def get_topic_trend_service(
 
     time_series: list[DailyTrendItem] = []
     for raw_day, vol, avg_s, pos, neu, neg in rows:
-        d_str = (
-            raw_day.strftime("%Y-%m-%d")
-            if hasattr(raw_day, "strftime")
-            else str(raw_day)[:10]
-        )
+        d_str = raw_day.strftime("%Y-%m-%d") if hasattr(raw_day, "strftime") else str(raw_day)[:10]
         time_series.append(
             DailyTrendItem(
                 date=d_str,
@@ -570,22 +566,31 @@ def get_models_registry_service() -> ModelsRegistryResponse:
         domain = get_model_domain(name)
         contam = check_contamination(name, "financial_phrasebank")
 
-        # Parse evaluation metrics from benchmark results
-        eval_metrics: ModelEvaluationMetrics | None = None
-        for _ds, records in bench_data.items():
-            if isinstance(records, list):
-                for rec in records:
-                    if rec.get("model_name") == name and "metrics" in rec:
-                        m = rec["metrics"]
-                        eval_metrics = ModelEvaluationMetrics(
-                            accuracy=m.get("accuracy", 0.0),
-                            macro_f1=m.get("macro_f1", 0.0),
-                            bootstrap_ci_macro_f1=m.get("bootstrap_ci_macro_f1"),
-                            sample_size=m.get("sample_size", 0),
+        # Parse evaluation metrics from benchmark results keyed by dataset name
+        eval_metrics: dict[str, ModelEvaluationMetrics] = {}
+        prov = bench_data.get("provenance")
+        for ds_key, records in bench_data.items():
+            if ds_key == "provenance" or not isinstance(records, list):
+                continue
+            for rec in records:
+                if rec.get("model_name") == name and "metrics" in rec:
+                    m = rec["metrics"]
+                    ds_name = (
+                        rec.get("dataset_name")
+                        if rec.get("dataset_name") and "test" in rec.get("dataset_name")
+                        else (
+                            prov.get("dataset")
+                            if prov and prov.get("dataset")
+                            else f"{ds_key}_test"
                         )
-                        break
-            if eval_metrics:
-                break
+                    )
+                    eval_metrics[ds_name] = ModelEvaluationMetrics(
+                        accuracy=m.get("accuracy", 0.0),
+                        macro_f1=m.get("macro_f1", 0.0),
+                        bootstrap_ci_macro_f1=m.get("bootstrap_ci_macro_f1"),
+                        sample_size=m.get("sample_size", 0),
+                        provenance=prov,
+                    )
 
         # Parse explainability metrics
         explain_metrics: ModelExplainabilityMetrics | None = None
@@ -605,7 +610,7 @@ def get_models_registry_service() -> ModelsRegistryResponse:
                 domain=domain,
                 is_contaminated=contam.is_contaminated,
                 contamination_reason=contam.reason,
-                evaluation_metrics=eval_metrics,
+                evaluation_metrics=eval_metrics if eval_metrics else None,
                 explainability_metrics=explain_metrics,
             )
         )

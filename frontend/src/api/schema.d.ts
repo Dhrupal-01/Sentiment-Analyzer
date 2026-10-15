@@ -179,9 +179,29 @@ export interface paths {
         put?: never;
         /**
          * Trigger scheduled collection and model analysis
-         * @description Ingest fresh headlines for active topics and run model inference on unprocessed articles.
+         * @description Enqueue background collection of headlines and model inference on unprocessed articles.
          */
         post: operations["run_collect_and_analyze_job_api_v1_jobs_collect_and_analyze_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve background job execution status
+         * @description Check the execution state and metrics of an accepted background job.
+         */
+        get: operations["get_job_status_api_v1_jobs__run_id__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -431,13 +451,13 @@ export interface components {
             attributions: components["schemas"]["TokenAttributionItem"][];
             /**
              * Is Approximation
-             * @description True if an approximation was substituted when the primary method was unavailable
+             * @description True if an approximation was substituted when primary method was unavailable
              * @default false
              */
             is_approximation: boolean;
             /**
              * Approximation Of
-             * @description Name of the underlying approximation method (e.g. 'occlusion') if is_approximation is True
+             * @description Approximation method name (e.g. 'occlusion') if is_approximation is True
              */
             approximation_of?: string | null;
         };
@@ -566,6 +586,34 @@ export interface components {
              * @description List of preloaded sentiment models
              */
             models_loaded: string[];
+            /**
+             * Models Registered
+             * @description List of registered sentiment models
+             */
+            models_registered: string[];
+        };
+        /**
+         * JobAcceptedResponse
+         * @description Asynchronous job acceptance acknowledgement.
+         */
+        JobAcceptedResponse: {
+            /**
+             * Run Id
+             * @description Unique job execution tracking ID
+             */
+            run_id: string;
+            /**
+             * Status
+             * @description Job acceptance status ('accepted')
+             * @default accepted
+             */
+            status: string;
+            /**
+             * Message
+             * @description Human-readable job status description
+             * @default Job accepted and running in background.
+             */
+            message: string;
         };
         /**
          * JobCollectAndAnalyzeRequest
@@ -639,6 +687,39 @@ export interface components {
             elapsed_seconds: number;
         };
         /**
+         * JobStatusResponse
+         * @description Status report for an asynchronous background job.
+         */
+        JobStatusResponse: {
+            /**
+             * Run Id
+             * @description Unique job execution tracking ID
+             */
+            run_id: string;
+            /**
+             * Status
+             * @description Current job status ('pending', 'running', 'completed', 'failed')
+             */
+            status: string;
+            /**
+             * Started At
+             * @description ISO timestamp when job started
+             */
+            started_at?: string | null;
+            /**
+             * Ended At
+             * @description ISO timestamp when job ended
+             */
+            ended_at?: string | null;
+            /** @description Execution metrics if completed */
+            result?: components["schemas"]["JobCollectAndAnalyzeResponse"] | null;
+            /**
+             * Error
+             * @description Error message if failed
+             */
+            error?: string | null;
+        };
+        /**
          * ModelEvaluationMetrics
          * @description Empirical benchmarking metrics from Phase 3 & 4 evaluations.
          */
@@ -664,6 +745,13 @@ export interface components {
              * @default 0
              */
             sample_size: number;
+            /**
+             * Provenance
+             * @description Evaluation run provenance and hash
+             */
+            provenance?: {
+                [key: string]: unknown;
+            } | null;
         };
         /**
          * ModelExplainabilityMetrics
@@ -716,8 +804,13 @@ export interface components {
              * @description Contamination explanation if flagged
              */
             contamination_reason?: string | null;
-            /** @description Benchmark classification metrics */
-            evaluation_metrics?: components["schemas"]["ModelEvaluationMetrics"] | null;
+            /**
+             * Evaluation Metrics
+             * @description Benchmark classification metrics partitioned by dataset name
+             */
+            evaluation_metrics?: {
+                [key: string]: components["schemas"]["ModelEvaluationMetrics"];
+            } | null;
             /** @description Faithfulness and plausibility explainability metrics */
             explainability_metrics?: components["schemas"]["ModelExplainabilityMetrics"] | null;
         };
@@ -1462,12 +1555,46 @@ export interface operations {
         };
         responses: {
             /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobAcceptedResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_job_status_api_v1_jobs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-API-Key"?: string | null;
+                Authorization?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobCollectAndAnalyzeResponse"];
+                    "application/json": components["schemas"]["JobStatusResponse"];
                 };
             };
             /** @description Validation Error */

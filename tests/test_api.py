@@ -1,9 +1,10 @@
 from collections.abc import Generator
 from datetime import UTC, datetime
 
+import pytest
+import respx
 from fastapi import status
 from fastapi.testclient import TestClient
-import respx
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
@@ -442,6 +443,13 @@ def test_models_registry_endpoint(client: TestClient) -> None:
     assert vader_meta["version"] is not None
     assert "vader" in vader_meta["domain"].lower()
     assert vader_meta["is_contaminated"] is False
+    assert isinstance(vader_meta["evaluation_metrics"], dict)
+    assert "financial_phrasebank_test" in vader_meta["evaluation_metrics"]
+    fpb_metrics = vader_meta["evaluation_metrics"]["financial_phrasebank_test"]
+    assert fpb_metrics["sample_size"] == 342
+    assert fpb_metrics["accuracy"] == pytest.approx(0.5906, abs=1e-4)
+    assert fpb_metrics["provenance"] is not None
+    assert fpb_metrics["provenance"]["dataset"] == "financial_phrasebank_test"
 
 
 def test_rate_limiter_exceeded() -> None:
@@ -492,6 +500,7 @@ def test_rate_limiter_trusted_proxies() -> None:
 def test_rate_limiter_stale_ip_eviction() -> None:
     """Verify IPs with no hits in the last 60 seconds are evicted from history."""
     import time
+
     from starlette.requests import Request
 
     limiter = SimpleRateLimiter(requests_per_minute=10, enabled=True)

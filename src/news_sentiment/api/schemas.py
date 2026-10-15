@@ -308,6 +308,9 @@ class ModelEvaluationMetrics(BaseModel):
         default=None, description="95% non-parametric bootstrap confidence interval"
     )
     sample_size: int = Field(default=0, description="Test split evaluation sample count")
+    provenance: dict[str, Any] | None = Field(
+        default=None, description="Evaluation run provenance and hash"
+    )
 
 
 class ModelExplainabilityMetrics(BaseModel):
@@ -336,8 +339,9 @@ class ModelMetadataItem(BaseModel):
     contamination_reason: str | None = Field(
         default=None, description="Contamination explanation if flagged"
     )
-    evaluation_metrics: ModelEvaluationMetrics | None = Field(
-        default=None, description="Benchmark classification metrics"
+    evaluation_metrics: dict[str, ModelEvaluationMetrics] | None = Field(
+        default=None,
+        description="Benchmark classification metrics partitioned by dataset name",
     )
     explainability_metrics: ModelExplainabilityMetrics | None = Field(
         default=None, description="Faithfulness and plausibility explainability metrics"
