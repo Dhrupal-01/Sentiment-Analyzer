@@ -66,6 +66,10 @@ class Settings(BaseSettings):
         default=120,
         description="Maximum requests per minute per IP",
     )
+    trusted_proxies: list[str] = Field(
+        default=[],
+        description="List of immediate proxy IP addresses trusted to provide X-Forwarded-For headers",
+    )
     api_max_batch_size: int = Field(
         default=50,
         description="Maximum texts batch size for /analyze endpoint",

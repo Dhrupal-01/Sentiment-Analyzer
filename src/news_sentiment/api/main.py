@@ -69,6 +69,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # 2. Configure rate limiter settings
     rate_limiter = get_rate_limiter()
     rate_limiter.requests_per_minute = settings.api_rate_limit_per_minute
+    rate_limiter.trusted_proxies = settings.trusted_proxies
     rate_limiter.enabled = (
         settings.environment != "testing" or settings.api_rate_limit_per_minute > 0
     )

@@ -467,6 +467,54 @@ def test_rate_limiter_exceeded() -> None:
     limiter.reset()
 
 
+def test_rate_limiter_trusted_proxies() -> None:
+    """Verify X-Forwarded-For is trusted only when immediate peer is in trusted_proxies."""
+    from starlette.requests import Request
+
+    limiter_untrusted = SimpleRateLimiter(trusted_proxies=[])
+    limiter_trusted = SimpleRateLimiter(trusted_proxies=["192.168.1.1"])
+
+    scope = {
+        "type": "http",
+        "client": ("192.168.1.1", 12345),
+        "headers": [(b"x-forwarded-for", b"203.0.113.195, 10.0.0.1")],
+    }
+    req = Request(scope)
+
+    # Untrusted: immediate peer is not in trusted_proxies, ignore header
+    assert limiter_untrusted.get_client_ip(req) == "192.168.1.1"
+
+    # Trusted: immediate peer is in trusted_proxies, trust header
+    assert limiter_trusted.get_client_ip(req) == "203.0.113.195"
+
+
+def test_rate_limiter_stale_ip_eviction() -> None:
+    """Verify IPs with no hits in the last 60 seconds are evicted from history."""
+    import time
+    from starlette.requests import Request
+
+    limiter = SimpleRateLimiter(requests_per_minute=10, enabled=True)
+    # Stale IP with hit 70 seconds ago
+    limiter._history["1.1.1.1"] = [time.time() - 70.0]
+    # Active IP with hit 10 seconds ago
+    limiter._history["2.2.2.2"] = [time.time() - 10.0]
+
+    scope = {
+        "type": "http",
+        "client": ("3.3.3.3", 12345),
+        "headers": [],
+    }
+    req = Request(scope)
+    limiter.check(req)
+
+    # Stale IP must be evicted
+    assert "1.1.1.1" not in limiter._history
+    # Active IP retained
+    assert "2.2.2.2" in limiter._history
+    # New IP recorded
+    assert "3.3.3.3" in limiter._history
+
+
 def test_consistent_error_envelope_on_404(client: TestClient) -> None:
     """Verify undefined routes return the standard ErrorResponse envelope."""
     resp = client.get("/api/v1/nonexistent_path")
