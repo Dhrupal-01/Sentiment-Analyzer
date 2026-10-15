@@ -98,7 +98,8 @@ def ingest_cmd(
     typer.echo(
         f"Ingestion completed: {summary.articles_fetched} fetched, "
         f"{summary.articles_inserted} inserted, "
-        f"{summary.duplicates_found} duplicates recorded."
+        f"{summary.duplicates_found} duplicates recorded, "
+        f"{summary.already_seen} already seen."
     )
 
 
@@ -141,12 +142,14 @@ def collect_cmd(
     total_fetched = sum(s.articles_fetched for s in summaries)
     total_inserted = sum(s.articles_inserted for s in summaries)
     total_duplicates = sum(s.duplicates_found for s in summaries)
+    total_already_seen = sum(s.already_seen for s in summaries)
 
     typer.echo(
         f"Collection complete across {len(summaries)} topic(s): "
         f"{total_fetched} total fetched, "
         f"{total_inserted} inserted, "
-        f"{total_duplicates} duplicates recorded."
+        f"{total_duplicates} duplicates recorded, "
+        f"{total_already_seen} already seen."
     )
 
 

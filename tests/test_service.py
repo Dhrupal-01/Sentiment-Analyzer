@@ -94,19 +94,20 @@ def test_ingestion_service_idempotency() -> None:
         session.commit()
 
         # Idempotency assertions:
-        # Zero new articles inserted, all 2 detected as duplicates
+        # Zero new articles inserted, all 2 detected as already_seen without duplicate rows (Task 6)
         assert summary2.articles_fetched == 2
         assert summary2.articles_inserted == 0
-        assert summary2.duplicates_found == 2
+        assert summary2.duplicates_found == 0
+        assert summary2.already_seen == 2
         assert summary2.errors is None
 
         # Verify DB state after pass 2: canonical articles remain strictly 2!
         articles_pass2 = session.scalars(select(Article)).all()
         assert len(list(articles_pass2)) == 2
 
-        # 2 duplicates recorded in audit table
+        # Zero duplicates recorded in audit table for already stored URLs
         duplicates_pass2 = session.scalars(select(ArticleDuplicate)).all()
-        assert len(list(duplicates_pass2)) == 2
+        assert len(list(duplicates_pass2)) == 0
 
 
 def test_ingestion_service_collect_all() -> None:
