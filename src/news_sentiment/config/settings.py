@@ -68,7 +68,7 @@ class Settings(BaseSettings):
     )
     trusted_proxies: list[str] = Field(
         default=[],
-        description="List of immediate proxy IP addresses trusted to provide X-Forwarded-For headers",
+        description="Proxy IP addresses trusted to provide X-Forwarded-For headers",
     )
     api_max_batch_size: int = Field(
         default=50,

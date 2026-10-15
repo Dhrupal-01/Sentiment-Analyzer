@@ -233,14 +233,14 @@ def run_dry_run_training(
             "accuracy_drop": domain_gap_acc,
             "relative_f1_degradation_pct": rel_drop,
             "description": (
-                f"Simulated test gap: {domain_gap_f1:.3f} ({rel_drop:.1f}%) across simulated splits."
+                f"Simulated test gap: {domain_gap_f1:.3f} "
+                f"({rel_drop:.1f}%) across simulated splits."
             ),
         },
         "best_checkpoint_path": str(best_dir),
     }
 
     return summary
-
 
 
 def run_hf_training(

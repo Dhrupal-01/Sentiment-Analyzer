@@ -55,7 +55,7 @@ packages = ["src/news_sentiment"]
 [tool.ruff]
 target-version = "py311"
 line-length = 100
-src = ["src", "tests"]
+src = ["src", "tests", "scripts"]
 
 [tool.ruff.lint]
 select = [
@@ -94,6 +94,7 @@ module = [
     "torch.*",
     "captum.*",
     "shap.*",
+    "yaml",
 ]
 ignore_missing_imports = true
 

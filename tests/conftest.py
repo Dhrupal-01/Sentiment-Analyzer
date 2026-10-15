@@ -1,5 +1,4 @@
-"""Pytest configuration and common fixtures."""
-
+import os
 from collections.abc import Generator
 
 import pytest
@@ -12,31 +11,47 @@ from news_sentiment.api.dependencies import get_db
 from news_sentiment.api.main import create_app
 from news_sentiment.config.settings import Settings
 from news_sentiment.storage.database import init_db
+from news_sentiment.storage.models import Base
 
 
 @pytest.fixture
 def test_settings() -> Settings:
     """Fixture providing dedicated test settings."""
+    env_db_url = os.environ.get("TEST_DATABASE_URL") or os.environ.get("DATABASE_URL")
+    if env_db_url and env_db_url.startswith(("postgresql", "postgres")):
+        db_url = env_db_url
+    else:
+        db_url = "sqlite:///:memory:"
+
     return Settings(
         environment="testing",
         debug=True,
         log_level="DEBUG",
         log_format="console",
-        database_url="sqlite:///:memory:",
+        database_url=db_url,
         api_rate_limit_per_minute=1000,
     )
 
 
 @pytest.fixture
-def test_engine() -> Engine:
-    """Fixture providing an in-memory SQLite engine with StaticPool."""
-    engine = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    init_db(engine)
-    return engine
+def test_engine(test_settings: Settings) -> Generator[Engine, None, None]:
+    """Fixture providing an in-memory SQLite engine with StaticPool or a PostgreSQL engine."""
+    db_url = test_settings.database_url
+    if db_url.startswith("sqlite"):
+        engine = create_engine(
+            db_url,
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
+        init_db(engine)
+        yield engine
+        engine.dispose()
+    else:
+        engine = create_engine(db_url)
+        init_db(engine)
+        yield engine
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
 
 
 @pytest.fixture

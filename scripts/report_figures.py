@@ -21,7 +21,7 @@ MARKDOWN_DIR = REPORT_DOCS_DIR / "markdown_tables"
 
 
 def load_json(path: Path) -> dict[str, Any]:
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -52,8 +52,16 @@ def generate_benchmark_table(data: dict[str, Any]) -> tuple[str, str]:
             fpb_acc_md = f"{m['accuracy'] * 100:.1f}%"
             ci = m["bootstrap_ci_macro_f1"]
             fpb_f1 = f"{m['macro_f1']:.3f} [{ci[0]:.3f}, {ci[1]:.3f}]"
-            contam = "\\textbf{Contaminated}*" if fpb_item.get("contamination", {}).get("is_contaminated") else "Uncontaminated"
-            contam_md = "**Contaminated***" if fpb_item.get("contamination", {}).get("is_contaminated") else "Uncontaminated"
+            contam = (
+                "\\textbf{Contaminated}*"
+                if fpb_item.get("contamination", {}).get("is_contaminated")
+                else "Uncontaminated"
+            )
+            contam_md = (
+                "**Contaminated***"
+                if fpb_item.get("contamination", {}).get("is_contaminated")
+                else "Uncontaminated"
+            )
         else:
             fpb_acc = "---"
             fpb_acc_md = "---"
@@ -72,33 +80,39 @@ def generate_benchmark_table(data: dict[str, Any]) -> tuple[str, str]:
             in_acc_md = "---"
             in_f1 = "---"
 
-        rows_latex.append(f"{display_name} & {fpb_acc} & {fpb_f1} & {in_acc} & {in_f1} & {contam} \\\\")
-        rows_md.append(f"| {display_name} | {fpb_acc_md} | {fpb_f1} | {in_acc_md} | {in_f1} | {contam_md} |")
+        rows_latex.append(
+            f"{display_name} & {fpb_acc} & {fpb_f1} & {in_acc} & {in_f1} & {contam} \\\\"
+        )
+        rows_md.append(
+            f"| {display_name} | {fpb_acc_md} | {fpb_f1} | {in_acc_md} | {in_f1} | {contam_md} |"
+        )
 
     latex = (
         "\\begin{table*}[t]\n"
         "\\centering\n"
         "\\small\n"
-        "\\caption{Benchmark Performance across Financial PhraseBank ($N=342$) and General News Headlines ($N=300$). "
-        "Macro-F1 is reported with 95\\% empirical percentile bootstrap confidence intervals ($B=1,000$). "
-        "*FinBERT was pre-trained/fine-tuned directly on Financial PhraseBank (in-sample contaminated).}\n"
+        "\\caption{Benchmark Performance across Financial PhraseBank ($N=342$) and "
+        "General News Headlines ($N=300$). "
+        "Macro-F1 is reported with 95\\% empirical percentile bootstrap confidence intervals "
+        "($B=1,000$). *FinBERT was pre-trained/fine-tuned directly on Financial PhraseBank "
+        "(in-sample contaminated).}\n"
         "\\label{tab:benchmark}\n"
         "\\begin{tabular}{lccccr}\n"
         "\\toprule\n"
-        "\\textbf{Model} & \\multicolumn{2}{c}{\\textbf{Financial PhraseBank (Test)}} & \\multicolumn{2}{c}{\\textbf{In-Domain News Headlines}} & \\textbf{Status} \\\\\n"
+        "\\textbf{Model} & \\multicolumn{2}{c}{\\textbf{Financial PhraseBank (Test)}} & "
+        "\\multicolumn{2}{c}{\\textbf{In-Domain News Headlines}} & \\textbf{Status} \\\\\n"
         "\\cmidrule(lr){2-3} \\cmidrule(lr){4-5}\n"
         "& Accuracy & Macro-F1 (95\\% CI) & Accuracy & Macro-F1 (95\\% CI) & \\\\\n"
-        "\\midrule\n"
-        + "\n".join(rows_latex) + "\n"
+        "\\midrule\n" + "\n".join(rows_latex) + "\n"
         "\\bottomrule\n"
         "\\end{tabular}\n"
         "\\end{table*}"
     )
 
     md = (
-        "| Model | FPB Accuracy | FPB Macro-F1 (95% CI) | News Accuracy | News Macro-F1 (95% CI) | Status |\n"
-        "| :--- | :---: | :---: | :---: | :---: | :--- |\n"
-        + "\n".join(rows_md)
+        "| Model | FPB Accuracy | FPB Macro-F1 (95% CI) | News Accuracy | "
+        "News Macro-F1 (95% CI) | Status |\n"
+        "| :--- | :---: | :---: | :---: | :---: | :--- |\n" + "\n".join(rows_md)
     )
 
     return latex, md
@@ -117,11 +131,14 @@ def generate_multiseed_table(data: dict[str, Any]) -> tuple[str, str]:
             "\\begin{table*}[t]\n"
             "\\centering\n"
             "\\small\n"
-            "\\caption{Fine-Tuned DistilRoBERTa Multi-Seed Performance (Pending real experiments).}\n"
+            "\\caption{Fine-Tuned DistilRoBERTa Multi-Seed Performance "
+            "(Pending real experiments).}\n"
             "\\label{tab:multiseed}\n"
             "\\begin{tabular}{lcccccc}\n"
             "\\toprule\n"
-            "\\textbf{Run / Seed} & \\multicolumn{2}{c}{\\textbf{Validation}} & \\multicolumn{2}{c}{\\textbf{FPB Test}} & \\multicolumn{2}{c}{\\textbf{In-Domain News}} \\\\\n"
+            "\\textbf{Run / Seed} & \\multicolumn{2}{c}{\\textbf{Validation}} & "
+            "\\multicolumn{2}{c}{\\textbf{FPB Test}} & "
+            "\\multicolumn{2}{c}{\\textbf{In-Domain News}} \\\\\n"
             "\\midrule\n"
             "\\multicolumn{7}{c}{\\textit{Pending real training runs}} \\\\\n"
             "\\bottomrule\n"
@@ -129,7 +146,8 @@ def generate_multiseed_table(data: dict[str, Any]) -> tuple[str, str]:
             "\\end{table*}"
         )
         md = (
-            "| Run / Seed | Val Acc | Val Macro-F1 | FPB Test Acc | FPB Test Macro-F1 | In-Domain News Acc | In-Domain News Macro-F1 |\n"
+            "| Run / Seed | Val Acc | Val Macro-F1 | FPB Test Acc | FPB Test Macro-F1 | "
+            "In-Domain News Acc | In-Domain News Macro-F1 |\n"
             "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |\n"
             "| *Pending real training runs* | --- | --- | --- | --- | --- | --- |"
         )
@@ -145,53 +163,85 @@ def generate_multiseed_table(data: dict[str, Any]) -> tuple[str, str]:
         t_f1 = f"{s['test_macro_f1']:.3f}"
         i_acc = f"{s['indomain_accuracy'] * 100:.1f}\\%"
         i_f1 = f"{s['indomain_macro_f1']:.3f}"
-        rows_latex.append(f"Seed {seed_id} & {v_acc} & {v_f1} & {t_acc} & {t_f1} & {i_acc} & {i_f1} \\\\")
-        rows_md.append(f"| Seed {seed_id} | {s['val_accuracy']*100:.1f}% | {v_f1} | {s['test_accuracy']*100:.1f}% | {t_f1} | {s['indomain_accuracy']*100:.1f}% | {i_f1} |")
+        rows_latex.append(
+            f"Seed {seed_id} & {v_acc} & {v_f1} & {t_acc} & {t_f1} & {i_acc} & {i_f1} \\\\"
+        )
+        rows_md.append(
+            f"| Seed {seed_id} | {s['val_accuracy'] * 100:.1f}% | {v_f1} | "
+            f"{s['test_accuracy'] * 100:.1f}% | {t_f1} | "
+            f"{s['indomain_accuracy'] * 100:.1f}% | {i_f1} |"
+        )
+
+    val_a = (
+        f"{val_m.get('accuracy_mean', 0) * 100:.1f}\\% $\\pm$ "
+        f"{val_m.get('accuracy_std', 0) * 100:.1f}\\%"
+    )
+    val_f = f"{val_m.get('macro_f1_mean', 0):.3f} $\\pm$ {val_m.get('macro_f1_std', 0):.3f}"
+    fpb_a = (
+        f"{fpb_m.get('accuracy_mean', 0) * 100:.1f}\\% $\\pm$ "
+        f"{fpb_m.get('accuracy_std', 0) * 100:.1f}\\%"
+    )
+    fpb_f = f"{fpb_m.get('macro_f1_mean', 0):.3f} $\\pm$ {fpb_m.get('macro_f1_std', 0):.3f}"
+    in_a = (
+        f"{in_m.get('accuracy_mean', 0) * 100:.1f}\\% $\\pm$ "
+        f"{in_m.get('accuracy_std', 0) * 100:.1f}\\%"
+    )
+    in_f = f"{in_m.get('macro_f1_mean', 0):.3f} $\\pm$ {in_m.get('macro_f1_std', 0):.3f}"
 
     mean_latex = (
         f"\\textbf{{Mean $\\pm$ Std ($\\mu \\pm \\sigma$)}} & "
-        f"\\textbf{{{val_m.get('accuracy_mean', 0)*100:.1f}\\% $\\pm$ {val_m.get('accuracy_std', 0)*100:.1f}\\%}} & "
-        f"\\textbf{{{val_m.get('macro_f1_mean', 0):.3f} $\\pm$ {val_m.get('macro_f1_std', 0):.3f}}} & "
-        f"\\textbf{{{fpb_m.get('accuracy_mean', 0)*100:.1f}\\% $\\pm$ {fpb_m.get('accuracy_std', 0)*100:.1f}\\%}} & "
-        f"\\textbf{{{fpb_m.get('macro_f1_mean', 0):.3f} $\\pm$ {fpb_m.get('macro_f1_std', 0):.3f}}} & "
-        f"\\textbf{{{in_m.get('accuracy_mean', 0)*100:.1f}\\% $\\pm$ {in_m.get('accuracy_std', 0)*100:.1f}\\%}} & "
-        f"\\textbf{{{in_m.get('macro_f1_mean', 0):.3f} $\\pm$ {in_m.get('macro_f1_std', 0):.3f}}} \\\\"
+        f"\\textbf{{{val_a}}} & \\textbf{{{val_f}}} & "
+        f"\\textbf{{{fpb_a}}} & \\textbf{{{fpb_f}}} & "
+        f"\\textbf{{{in_a}}} & \\textbf{{{in_f}}} \\\\"
     )
+
+    v_a_md = (
+        f"{val_m.get('accuracy_mean', 0) * 100:.1f}% ± {val_m.get('accuracy_std', 0) * 100:.1f}%"
+    )
+    v_f_md = f"{val_m.get('macro_f1_mean', 0):.3f} ± {val_m.get('macro_f1_std', 0):.3f}"
+    f_a_md = (
+        f"{fpb_m.get('accuracy_mean', 0) * 100:.1f}% ± {fpb_m.get('accuracy_std', 0) * 100:.1f}%"
+    )
+    f_f_md = f"{fpb_m.get('macro_f1_mean', 0):.3f} ± {fpb_m.get('macro_f1_std', 0):.3f}"
+    i_a_md = f"{in_m.get('accuracy_mean', 0) * 100:.1f}% ± {in_m.get('accuracy_std', 0) * 100:.1f}%"
+    i_f_md = f"{in_m.get('macro_f1_mean', 0):.3f} ± {in_m.get('macro_f1_std', 0):.3f}"
 
     mean_md = (
-        f"| **Mean ± Std (μ ± σ)** | **{val_m.get('accuracy_mean', 0)*100:.1f}% ± {val_m.get('accuracy_std', 0)*100:.1f}%** | "
-        f"**{val_m.get('macro_f1_mean', 0):.3f} ± {val_m.get('macro_f1_std', 0):.3f}** | "
-        f"**{fpb_m.get('accuracy_mean', 0)*100:.1f}% ± {fpb_m.get('accuracy_std', 0)*100:.1f}%** | "
-        f"**{fpb_m.get('macro_f1_mean', 0):.3f} ± {fpb_m.get('macro_f1_std', 0):.3f}** | "
-        f"**{in_m.get('accuracy_mean', 0)*100:.1f}% ± {in_m.get('accuracy_std', 0)*100:.1f}%** | "
-        f"**{in_m.get('macro_f1_mean', 0):.3f} ± {in_m.get('macro_f1_std', 0):.3f}** |"
+        f"| **Mean ± Std (μ ± σ)** | **{v_a_md}** | **{v_f_md}** | "
+        f"**{f_a_md}** | **{f_f_md}** | **{i_a_md}** | **{i_f_md}** |"
     )
 
+    gap_drop = f"+{gap.get('macro_f1_drop', 0):.3f}"
+    gap_pct = f"{gap.get('relative_f1_degradation_pct', 0):.1f}\\% relative drop"
     latex = (
         "\\begin{table*}[t]\n"
         "\\centering\n"
         "\\small\n"
-        "\\caption{Fine-Tuned DistilRoBERTa Multi-Seed Performance and Cross-Domain Generalization Gap. "
-        f"The cross-domain gap is $\\Delta_{{\\text{{domain}}}} = +{gap.get('macro_f1_drop', 0):.3f}$ Macro-F1 ({gap.get('relative_f1_degradation_pct', 0):.1f}\\% relative drop).}}\n"
+        "\\caption{Fine-Tuned DistilRoBERTa Multi-Seed Performance and Cross-Domain "
+        "Generalization Gap. "
+        rf"The cross-domain gap is $\Delta_{{\text{{domain}}}} = {gap_drop}$ "
+        f"Macro-F1 ({gap_pct}).}}\n"
         "\\label{tab:multiseed}\n"
         "\\begin{tabular}{lcccccc}\n"
         "\\toprule\n"
-        "\\textbf{Run / Seed} & \\multicolumn{2}{c}{\\textbf{Validation ($N=338$)}} & \\multicolumn{2}{c}{\\textbf{FPB Test ($N=342$)}} & \\multicolumn{2}{c}{\\textbf{In-Domain News ($N=300$)}} \\\\\n"
+        "\\textbf{Run / Seed} & \\multicolumn{2}{c}{\\textbf{Validation ($N=338$)}} & "
+        "\\multicolumn{2}{c}{\\textbf{FPB Test ($N=342$)}} & "
+        "\\multicolumn{2}{c}{\\textbf{In-Domain News ($N=300$)}} \\\\\n"
         "\\cmidrule(lr){2-3} \\cmidrule(lr){4-5} \\cmidrule(lr){6-7}\n"
         "& Accuracy & Macro-F1 & Accuracy & Macro-F1 & Accuracy & Macro-F1 \\\\\n"
-        "\\midrule\n"
-        + "\n".join(rows_latex) + "\n"
-        "\\midrule\n"
-        + mean_latex + "\n"
+        "\\midrule\n" + "\n".join(rows_latex) + "\n"
+        "\\midrule\n" + mean_latex + "\n"
         "\\bottomrule\n"
         "\\end{tabular}\n"
         "\\end{table*}"
     )
 
     md = (
-        "| Run / Seed | Val Acc | Val Macro-F1 | FPB Test Acc | FPB Test Macro-F1 | In-Domain News Acc | In-Domain News Macro-F1 |\n"
+        "| Run / Seed | Val Acc | Val Macro-F1 | FPB Test Acc | FPB Test Macro-F1 | "
+        "In-Domain News Acc | In-Domain News Macro-F1 |\n"
         "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |\n"
-        + "\n".join(rows_md) + "\n"
+        + "\n".join(rows_md)
+        + "\n"
         + mean_md
     )
 
@@ -229,8 +279,14 @@ def generate_faithfulness_table(data: dict[str, Any]) -> tuple[str, str]:
             ins_aopc = f"{res['insertion_aopc']:.4f}"
             pct = f"{res['pct_faithful']:.1f}\\%"
             pct_md = f"{res['pct_faithful']:.1f}%"
-            rows_latex.append(f"{m_name} & {meth_name} & {del_aopc} & {rand_aopc} & {gain} & {ins_aopc} & {pct} \\\\")
-            rows_md.append(f"| {m_name} | {meth_name} | {del_aopc} | {rand_aopc} | **{gain}** | {ins_aopc} | {pct_md} |")
+            rows_latex.append(
+                f"{m_name} & {meth_name} & {del_aopc} & {rand_aopc} & "
+                f"{gain} & {ins_aopc} & {pct} \\\\"
+            )
+            rows_md.append(
+                f"| {m_name} | {meth_name} | {del_aopc} | {rand_aopc} | "
+                f"**{gain}** | {ins_aopc} | {pct_md} |"
+            )
 
     if not rows_latex:
         rows_latex.append("\\multicolumn{7}{c}{\\textit{Pending real experiments}} \\\\")
@@ -242,22 +298,23 @@ def generate_faithfulness_table(data: dict[str, Any]) -> tuple[str, str]:
         "\\footnotesize\n"
         "\\setlength{\\tabcolsep}{1.8pt}\n"
         "\\caption{Explanation Faithfulness on Financial PhraseBank Test Split ($K=5$). "
-        "Del: Deletion AOPC, Rand: Random Baseline, Gain: $\\Delta_{\\text{AOPC}}$, Ins: Insertion AOPC.}\n"
+        "Del: Deletion AOPC, Rand: Random Baseline, Gain: $\\Delta_{\\text{AOPC}}$, "
+        "Ins: Insertion AOPC.}\n"
         "\\label{tab:faithfulness}\n"
         "\\begin{tabular}{llccccr}\n"
         "\\toprule\n"
-        "\\textbf{Model} & \\textbf{Method} & \\textbf{Del.} & \\textbf{Rand.} & \\textbf{Gain} & \\textbf{Ins.} & \\textbf{Faithful} \\\\\n"
-        "\\midrule\n"
-        + "\n".join(rows_latex) + "\n"
+        "\\textbf{Model} & \\textbf{Method} & \\textbf{Del.} & \\textbf{Rand.} & "
+        "\\textbf{Gain} & \\textbf{Ins.} & \\textbf{Faithful} \\\\\n"
+        "\\midrule\n" + "\n".join(rows_latex) + "\n"
         "\\bottomrule\n"
         "\\end{tabular}\n"
         "\\end{table}"
     )
 
     md = (
-        "| Model | Method | Deletion AOPC | Random Baseline | Gain (Δ_AOPC) | Insertion AOPC | Faithful (%) |\n"
-        "| :--- | :--- | :---: | :---: | :---: | :---: | :---: |\n"
-        + "\n".join(rows_md)
+        "| Model | Method | Deletion AOPC | Random Baseline | Gain (Δ_AOPC) | "
+        "Insertion AOPC | Faithful (%) |\n"
+        "| :--- | :--- | :---: | :---: | :---: | :---: | :---: |\n" + "\n".join(rows_md)
     )
 
     return latex, md
@@ -286,12 +343,14 @@ def generate_plausibility_table(data: dict[str, Any]) -> tuple[str, str]:
         t3 = res.get("top_3", {})
 
         rows_latex.append(
-            f"{m_name} & {t1.get('f1', 0):.3f} & {t2.get('f1', 0):.3f} & \\textbf{{{t3.get('f1', 0):.3f}}} & "
-            f"{t3.get('precision', 0):.3f} & {t3.get('recall', 0):.3f} \\\\"
+            f"{m_name} & {t1.get('f1', 0):.3f} & {t2.get('f1', 0):.3f} & "
+            f"\\textbf{{{t3.get('f1', 0):.3f}}} & {t3.get('precision', 0):.3f} & "
+            f"{t3.get('recall', 0):.3f} \\\\"
         )
         rows_md.append(
-            f"| {m_name} | {t1.get('f1', 0):.3f} | {t2.get('f1', 0):.3f} | **{t3.get('f1', 0):.3f}** | "
-            f"{t3.get('precision', 0):.3f} | {t3.get('recall', 0):.3f} |"
+            f"| {m_name} | {t1.get('f1', 0):.3f} | {t2.get('f1', 0):.3f} | "
+            f"**{t3.get('f1', 0):.3f}** | {t3.get('precision', 0):.3f} | "
+            f"{t3.get('recall', 0):.3f} |"
         )
 
     if not rows_latex:
@@ -299,11 +358,13 @@ def generate_plausibility_table(data: dict[str, Any]) -> tuple[str, str]:
             "\\begin{table}[t]\n"
             "\\centering\n"
             "\\footnotesize\n"
-            "\\caption{Plausibility Agreement against Human Headline Rationales (Pending real annotations).}\n"
+            "\\caption{Plausibility Agreement against Human Headline Rationales "
+            "(Pending real annotations).}\n"
             "\\label{tab:plausibility}\n"
             "\\begin{tabular}{lccccc}\n"
             "\\toprule\n"
-            "\\textbf{Model} & \\textbf{Top-1} & \\textbf{Top-2} & \\textbf{Top-3} & \\textbf{T-3 Prec} & \\textbf{T-3 Rec} \\\\\n"
+            "\\textbf{Model} & \\textbf{Top-1} & \\textbf{Top-2} & \\textbf{Top-3} & "
+            "\\textbf{T-3 Prec} & \\textbf{T-3 Rec} \\\\\n"
             "\\midrule\n"
             "\\multicolumn{6}{c}{\\textit{Pending real human rationales}} \\\\\n"
             "\\bottomrule\n"
@@ -327,9 +388,9 @@ def generate_plausibility_table(data: dict[str, Any]) -> tuple[str, str]:
         "\\label{tab:plausibility}\n"
         "\\begin{tabular}{lccccc}\n"
         "\\toprule\n"
-        "\\textbf{Model} & \\textbf{Top-1} & \\textbf{Top-2} & \\textbf{Top-3} & \\textbf{T-3 Prec} & \\textbf{T-3 Rec} \\\\\n"
-        "\\midrule\n"
-        + "\n".join(rows_latex) + "\n"
+        "\\textbf{Model} & \\textbf{Top-1} & \\textbf{Top-2} & \\textbf{Top-3} & "
+        "\\textbf{T-3 Prec} & \\textbf{T-3 Rec} \\\\\n"
+        "\\midrule\n" + "\n".join(rows_latex) + "\n"
         "\\bottomrule\n"
         "\\end{tabular}\n"
         "\\end{table}"
@@ -337,8 +398,7 @@ def generate_plausibility_table(data: dict[str, Any]) -> tuple[str, str]:
 
     md = (
         "| Model | Top-1 F1 | Top-2 F1 | Top-3 F1 | Top-3 Precision | Top-3 Recall |\n"
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |\n"
-        + "\n".join(rows_md)
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |\n" + "\n".join(rows_md)
     )
 
     return latex, md
@@ -357,20 +417,46 @@ def generate_error_taxonomy_table(data: dict[str, Any]) -> tuple[str, str]:
         m_name = item.get("model_name", "").upper()
         tot = err.get("total_errors", 0)
         c = err.get("category_counts", {})
-        rows_latex.append(f"{m_name} (FPB) & {tot} & {c.get('negation', 0)} & {c.get('domain_terms', 0)} & {c.get('sarcasm', 0)} & {c.get('mixed_sentiment', 0)} & {c.get('neutral_reporting_of_negative_events', 0)} & {c.get('other', 0)} \\\\")
-        rows_md.append(f"| {m_name} (FPB) | {tot} | {c.get('negation', 0)} | {c.get('domain_terms', 0)} | {c.get('sarcasm', 0)} | {c.get('mixed_sentiment', 0)} | {c.get('neutral_reporting_of_negative_events', 0)} | {c.get('other', 0)} |")
+        n_neg = c.get("negation", 0)
+        n_dom = c.get("domain_terms", 0)
+        n_sar = c.get("sarcasm", 0)
+        n_mix = c.get("mixed_sentiment", 0)
+        n_neu = c.get("neutral_reporting_of_negative_events", 0)
+        n_oth = c.get("other", 0)
+        rows_latex.append(
+            f"{m_name} (FPB) & {tot} & {n_neg} & {n_dom} & {n_sar} & "
+            f"{n_mix} & {n_neu} & {n_oth} \\\\"
+        )
+        rows_md.append(
+            f"| {m_name} (FPB) | {tot} | {n_neg} | {n_dom} | {n_sar} | "
+            f"{n_mix} | {n_neu} | {n_oth} |"
+        )
 
     for item in indomain_list:
         err = item.get("error_analysis", {})
         m_name = item.get("model_name", "").upper()
         tot = err.get("total_errors", 0)
         c = err.get("category_counts", {})
-        rows_latex.append(f"{m_name} (In-Domain) & {tot} & {c.get('negation', 0)} & {c.get('domain_terms', 0)} & {c.get('sarcasm', 0)} & {c.get('mixed_sentiment', 0)} & {c.get('neutral_reporting_of_negative_events', 0)} & {c.get('other', 0)} \\\\")
-        rows_md.append(f"| {m_name} (In-Domain) | {tot} | {c.get('negation', 0)} | {c.get('domain_terms', 0)} | {c.get('sarcasm', 0)} | {c.get('mixed_sentiment', 0)} | {c.get('neutral_reporting_of_negative_events', 0)} | {c.get('other', 0)} |")
+        n_neg = c.get("negation", 0)
+        n_dom = c.get("domain_terms", 0)
+        n_sar = c.get("sarcasm", 0)
+        n_mix = c.get("mixed_sentiment", 0)
+        n_neu = c.get("neutral_reporting_of_negative_events", 0)
+        n_oth = c.get("other", 0)
+        rows_latex.append(
+            f"{m_name} (In-Domain) & {tot} & {n_neg} & {n_dom} & {n_sar} & "
+            f"{n_mix} & {n_neu} & {n_oth} \\\\"
+        )
+        rows_md.append(
+            f"| {m_name} (In-Domain) | {tot} | {n_neg} | {n_dom} | {n_sar} | "
+            f"{n_mix} | {n_neu} | {n_oth} |"
+        )
 
     if not rows_latex:
         rows_latex.append("\\multicolumn{8}{c}{\\textit{Pending real evaluation runs}} \\\\")
-        rows_md.append("| *Pending real evaluation runs* | --- | --- | --- | --- | --- | --- | --- |")
+        rows_md.append(
+            "| *Pending real evaluation runs* | --- | --- | --- | --- | --- | --- | --- |"
+        )
 
     latex = (
         "\\begin{table*}[t]\n"
@@ -380,18 +466,19 @@ def generate_error_taxonomy_table(data: dict[str, Any]) -> tuple[str, str]:
         "\\label{tab:error_taxonomy}\n"
         "\\begin{tabular}{lccccccr}\n"
         "\\toprule\n"
-        "\\textbf{Evaluation Set} & \\textbf{Total Errors} & \\textbf{Negation} & \\textbf{Domain Terms} & \\textbf{Sarcasm} & \\textbf{Mixed} & \\textbf{Neutral/Neg} & \\textbf{Other} \\\\\n"
-        "\\midrule\n"
-        + "\n".join(rows_latex) + "\n"
+        "\\textbf{Evaluation Set} & \\textbf{Total Errors} & \\textbf{Negation} & "
+        "\\textbf{Domain Terms} & \\textbf{Sarcasm} & \\textbf{Mixed} & "
+        "\\textbf{Neutral/Neg} & \\textbf{Other} \\\\\n"
+        "\\midrule\n" + "\n".join(rows_latex) + "\n"
         "\\bottomrule\n"
         "\\end{tabular}\n"
         "\\end{table*}"
     )
 
     md = (
-        "| Evaluation Set | Total Errors | Negation | Domain Terms | Sarcasm | Mixed | Neutral/Neg | Other |\n"
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n"
-        + "\n".join(rows_md)
+        "| Evaluation Set | Total Errors | Negation | Domain Terms | Sarcasm | "
+        "Mixed | Neutral/Neg | Other |\n"
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n" + "\n".join(rows_md)
     )
 
     return latex, md
@@ -409,12 +496,16 @@ def generate_tikz_figures(
     # Figure 1: Deletion Curve Steps
     models_faith = faith_data.get("models", {})
     # Pick fine_tuned if present, else vader, else first available
-    m_target = "fine_tuned" if "fine_tuned" in models_faith else ("vader" if "vader" in models_faith else None)
+    m_target = (
+        "fine_tuned"
+        if "fine_tuned" in models_faith
+        else ("vader" if "vader" in models_faith else None)
+    )
     if m_target and "occlusion" in models_faith[m_target]:
         occ = models_faith[m_target]["occlusion"]
         del_curve = occ.get("avg_deletion_curve", [])
         rand_del = occ.get("random_deletion_aopc", 0.0)
-        del_coords = " ".join([f"({i+1}, {val:.4f})" for i, val in enumerate(del_curve)])
+        del_coords = " ".join([f"({i + 1}, {val:.4f})" for i, val in enumerate(del_curve)])
         m_label = "Fine-Tuned DistilRoBERTa" if m_target == "fine_tuned" else "VADER"
 
         fig1 = (
@@ -442,13 +533,16 @@ def generate_tikz_figures(
             "};\n"
             "\\addlegendentry{Attribution Deletion}\n"
             "\\addplot[color=red,dashed,mark=*] coordinates {\n"
-            f"    (1, {rand_del:.4f}) (2, {rand_del:.4f}) (3, {rand_del:.4f}) (4, {rand_del:.4f}) (5, {rand_del:.4f})\n"
+            f"    (1, {rand_del:.4f}) (2, {rand_del:.4f}) (3, {rand_del:.4f}) "
+            f"(4, {rand_del:.4f}) (5, {rand_del:.4f})\n"
             "};\n"
             "\\addlegendentry{Random Baseline}\n"
             "\\end{axis}\n"
             "\\end{tikzpicture}\n"
-            f"\\caption{{Progressive Token Deletion Perturbation Curve for {m_label} on Financial PhraseBank. "
-            "Attribution-guided deletion degrades model confidence faster than the random baseline.}\n"
+            f"\\caption{{Progressive Token Deletion Perturbation Curve for {m_label} on "
+            "Financial PhraseBank. "
+            "Attribution-guided deletion degrades model confidence faster than the "
+            "random baseline.}\n"
             "\\label{fig:perturbation}\n"
             "\\end{figure}"
         )
@@ -473,10 +567,19 @@ def generate_tikz_figures(
     indomain_models = {item["model_name"]: item for item in bench_data.get("in_domain", [])}
 
     # Only plot if we have real in_domain results to compare against
-    common_models = [m for m in ["vader", "fine_tuned", "finbert"] if m in fpb_models and m in indomain_models]
+    common_models = [
+        m for m in ["vader", "fine_tuned", "finbert"] if m in fpb_models and m in indomain_models
+    ]
     if common_models:
-        coords_fpb = " ".join([f"({m.upper()}, {fpb_models[m]['metrics']['macro_f1']:.3f})" for m in common_models])
-        coords_in = " ".join([f"({m.upper()}, {indomain_models[m]['metrics']['macro_f1']:.3f})" for m in common_models])
+        coords_fpb = " ".join(
+            [f"({m.upper()}, {fpb_models[m]['metrics']['macro_f1']:.3f})" for m in common_models]
+        )
+        coords_in = " ".join(
+            [
+                f"({m.upper()}, {indomain_models[m]['metrics']['macro_f1']:.3f})"
+                for m in common_models
+            ]
+        )
         x_coords = ", ".join([m.upper() for m in common_models])
 
         fig2 = (
@@ -519,7 +622,8 @@ def generate_tikz_figures(
             "    \\textit{Pending real experiments across models and in-domain dataset.}\n"
             "};\n"
             "\\end{tikzpicture}\n"
-            "\\caption{Cross-Domain Generalization Gap across Sentiment Models (Pending real experiments).}\n"
+            "\\caption{Cross-Domain Generalization Gap across Sentiment Models "
+            "(Pending real experiments).}\n"
             "\\label{fig:domain_gap}\n"
             "\\end{figure}"
         )
@@ -582,7 +686,8 @@ def generate_tikz_figures(
             "    \\textit{Pending real human rationale annotations.}\n"
             "};\n"
             "\\end{tikzpicture}\n"
-            "\\caption{Plausibility F1 Progression across Top-$k$ feature attributions (Pending real annotations).}\n"
+            "\\caption{Plausibility F1 Progression across Top-$k$ feature attributions "
+            "(Pending real annotations).}\n"
             "\\label{fig:plausibility}\n"
             "\\end{figure}"
         )
@@ -597,10 +702,26 @@ def main() -> None:
     MARKDOWN_DIR.mkdir(parents=True, exist_ok=True)
 
     print("Loading report data artifacts...")
-    bench_data = load_json(REPORTS_DIR / "eval" / "benchmark_results.json") if (REPORTS_DIR / "eval" / "benchmark_results.json").exists() else {}
-    train_data = load_json(REPORTS_DIR / "training" / "run_summary.json") if (REPORTS_DIR / "training" / "run_summary.json").exists() else {}
-    faith_data = load_json(REPORTS_DIR / "explainability" / "faithfulness_results.json") if (REPORTS_DIR / "explainability" / "faithfulness_results.json").exists() else {}
-    plaus_data = load_json(REPORTS_DIR / "explainability" / "plausibility_results.json") if (REPORTS_DIR / "explainability" / "plausibility_results.json").exists() else {}
+    bench_data = (
+        load_json(REPORTS_DIR / "eval" / "benchmark_results.json")
+        if (REPORTS_DIR / "eval" / "benchmark_results.json").exists()
+        else {}
+    )
+    train_data = (
+        load_json(REPORTS_DIR / "training" / "run_summary.json")
+        if (REPORTS_DIR / "training" / "run_summary.json").exists()
+        else {}
+    )
+    faith_data = (
+        load_json(REPORTS_DIR / "explainability" / "faithfulness_results.json")
+        if (REPORTS_DIR / "explainability" / "faithfulness_results.json").exists()
+        else {}
+    )
+    plaus_data = (
+        load_json(REPORTS_DIR / "explainability" / "plausibility_results.json")
+        if (REPORTS_DIR / "explainability" / "plausibility_results.json").exists()
+        else {}
+    )
 
     print("Generating LaTeX and Markdown tables...")
     tab_bench_tex, tab_bench_md = generate_benchmark_table(bench_data)

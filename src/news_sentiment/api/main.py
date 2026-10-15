@@ -90,7 +90,6 @@ def seed_topics_from_config(
     for item in topics_data:
         name = item.get("name", "").strip().lower()
         query = item.get("query", "").strip()
-        is_active = item.get("is_active", True)
         if name and not TopicRepository.get_topic(session, name):
             TopicRepository.add_topic(session, name=name, query=query)
     session.commit()
@@ -110,11 +109,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
 
     # 1. Run database migrations
-    try:
-        run_migrations()
-        logger.info("Database migrations applied successfully")
-    except Exception as exc:
-        logger.error("Failed to apply database migrations: %s", exc)
+    if settings.environment != "testing":
+        try:
+            run_migrations(settings.database_url)
+            logger.info("Database migrations applied successfully")
+        except Exception as exc:
+            logger.error("Failed to apply database migrations: %s", exc)
 
     # 2. Seed topics from configs/topics.yaml
     if settings.environment != "testing":

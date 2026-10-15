@@ -47,26 +47,26 @@ def verify_cron_auth(
 
     # In testing environment, allow unauthenticated access unless a key is configured and provided
     if settings.environment == "testing":
-        if settings.cron_api_key and provided_token:
-            if not hmac.compare_digest(provided_token, settings.cron_api_key):
-                raise UnauthorizedError("Invalid API key for protected scheduled job.")
+        if (
+            settings.cron_api_key
+            and provided_token
+            and not hmac.compare_digest(provided_token, settings.cron_api_key)
+        ):
+            raise UnauthorizedError("Invalid API key for protected scheduled job.")
         return
 
     # In every other environment, require CRON_API_KEY
     if not settings.cron_api_key:
         raise UnauthorizedError(
-            f"CRON_API_KEY must be configured in '{settings.environment}' environment to execute jobs."
+            f"CRON_API_KEY must be configured in '{settings.environment}' "
+            "environment to execute jobs."
         )
 
     if not provided_token:
-        raise UnauthorizedError(
-            "Missing X-API-Key or Bearer token for protected scheduled job."
-        )
+        raise UnauthorizedError("Missing X-API-Key or Bearer token for protected scheduled job.")
 
     if not hmac.compare_digest(provided_token, settings.cron_api_key):
-        raise UnauthorizedError(
-            "Invalid X-API-Key or Bearer token for protected scheduled job."
-        )
+        raise UnauthorizedError("Invalid X-API-Key or Bearer token for protected scheduled job.")
 
 
 def _run_collect_and_analyze_background(
@@ -91,9 +91,7 @@ def _run_collect_and_analyze_background(
 
             if request.topic:
                 clean_top = request.topic.strip().lower()
-                topic_obj = session.scalar(
-                    select(Topic).where(func.lower(Topic.name) == clean_top)
-                )
+                topic_obj = session.scalar(select(Topic).where(func.lower(Topic.name) == clean_top))
                 if not topic_obj:
                     raise BadRequestError(f"Topic '{request.topic}' not found.")
                 summary = ingestion_service.ingest_topic(

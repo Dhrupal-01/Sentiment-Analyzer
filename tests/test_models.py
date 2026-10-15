@@ -477,4 +477,3 @@ def test_pinned_model_revisions() -> None:
     assert ROBERTA_REVISION == "3216a57f2a0d9c45a2e6c20157c20c49fb4bf9c7"
     assert len(FINBERT_REVISION) == 40
     assert FINBERT_REVISION == "0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031"
-

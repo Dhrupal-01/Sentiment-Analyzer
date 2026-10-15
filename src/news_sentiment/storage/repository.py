@@ -26,9 +26,7 @@ class TopicRepository:
     def add_topic(session: Session, name: str, query: str) -> Topic:
         """Create and persist a new tracking topic (case-insensitive name check)."""
         clean_name = name.strip()
-        existing = session.scalar(
-            select(Topic).where(func.lower(Topic.name) == clean_name.lower())
-        )
+        existing = session.scalar(select(Topic).where(func.lower(Topic.name) == clean_name.lower()))
         if existing:
             existing.query = query.strip()
             existing.is_active = True

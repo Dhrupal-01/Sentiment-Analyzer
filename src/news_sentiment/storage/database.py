@@ -56,6 +56,7 @@ def init_db(engine: Engine | None = None) -> None:
 def run_migrations(database_url: str | None = None) -> None:
     """Run Alembic database migrations up to head."""
     from pathlib import Path
+
     from alembic import command
     from alembic.config import Config
 

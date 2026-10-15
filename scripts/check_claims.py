@@ -27,7 +27,7 @@ FORBIDDEN_PATTERN = re.compile(
 
 
 def load_json(path: Path) -> dict[str, Any]:
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -59,11 +59,20 @@ def check_reports_provenance() -> list[str]:
         run_mode = prov.get("run_mode")
         if run_mode != "real":
             errors.append(
-                f"Invalid provenance.run_mode '{run_mode}' in {jf.relative_to(ROOT_DIR)} (must be 'real')"
+                f"Invalid provenance.run_mode '{run_mode}' in "
+                f"{jf.relative_to(ROOT_DIR)} (must be 'real')"
             )
 
         # Check required fields
-        required_fields = ["git_commit", "run_mode", "model_id", "model_revision", "dataset", "dataset_sha256", "created_at"]
+        required_fields = [
+            "git_commit",
+            "run_mode",
+            "model_id",
+            "model_revision",
+            "dataset",
+            "dataset_sha256",
+            "created_at",
+        ]
         for rf in required_fields:
             if rf not in prov:
                 errors.append(f"Missing provenance field '{rf}' in {jf.relative_to(ROOT_DIR)}")
@@ -96,9 +105,8 @@ def check_forbidden_patterns() -> list[str]:
         for i, line in enumerate(content.splitlines(), start=1):
             match = FORBIDDEN_PATTERN.search(line)
             if match:
-                errors.append(
-                    f"Forbidden pattern '{match.group()}' at {target.relative_to(ROOT_DIR)}:{i}: {line.strip()}"
-                )
+                rel = target.relative_to(ROOT_DIR)
+                errors.append(f"Forbidden pattern '{match.group()}' at {rel}:{i}: {line.strip()}")
 
     return errors
 
@@ -127,7 +135,9 @@ def generate_readme_results() -> str:
         f1 = f"{metrics.get('macro_f1', 0.0):.3f}"
         ci = metrics.get("bootstrap_ci_macro_f1", [0.0, 0.0])
         display_name = f"**{m_name.upper()} (Lexicon)**" if m_name == "vader" else f"**{m_name}**"
-        lines.append(f"| {display_name} | {acc} | {f1} [{ci[0]:.3f}, {ci[1]:.3f}] | Evaluated (real) |")
+        lines.append(
+            f"| {display_name} | {acc} | {f1} [{ci[0]:.3f}, {ci[1]:.3f}] | Evaluated (real) |"
+        )
 
     if not fpb_items:
         lines.append("| *Pending real evaluation runs* | --- | --- | --- |")
@@ -137,7 +147,9 @@ def generate_readme_results() -> str:
     # 2. Explainability Faithfulness
     lines.append("### Explainability Faithfulness (Financial PhraseBank Test Split)")
     lines.append("")
-    lines.append("| Model | Method | Deletion AOPC | Random Baseline | Faithfulness Gain | % Faithful |")
+    lines.append(
+        "| Model | Method | Deletion AOPC | Random Baseline | Faithfulness Gain | % Faithful |"
+    )
     lines.append("| :--- | :--- | :---: | :---: | :---: | :---: |")
 
     faith_models = faith_data.get("models", {})
@@ -149,7 +161,9 @@ def generate_readme_results() -> str:
             rand_aopc = f"{res.get('random_deletion_aopc', 0.0):.4f}"
             gain = f"{res.get('deletion_aopc_gain', 0.0):+.4f}"
             pct = f"{res.get('pct_faithful', 0.0):.1f}%"
-            lines.append(f"| **{m_name}** | {meth_name} | {del_aopc} | {rand_aopc} | {gain} | {pct} |")
+            lines.append(
+                f"| **{m_name}** | {meth_name} | {del_aopc} | {rand_aopc} | {gain} | {pct} |"
+            )
 
     if not faith_models:
         lines.append("| *Pending real faithfulness runs* | --- | --- | --- | --- | --- |")
@@ -158,10 +172,21 @@ def generate_readme_results() -> str:
 
     # 3. Planned, Not Yet Run
     lines.append("### Planned, Not Yet Run")
-    lines.append("- **Twitter-RoBERTa**: Evaluation pending environment with PyTorch/transformers dependencies and model weights.")
-    lines.append("- **FinBERT**: Evaluation pending environment with PyTorch/transformers dependencies and model weights.")
-    lines.append("- **Fine-Tuned DistilRoBERTa**: Real multi-seed training runs pending GPU/compute execution.")
-    lines.append("- **In-Domain News Benchmark**: Benchmark evaluation pending independent human annotation.")
+    lines.append(
+        "- **Twitter-RoBERTa**: Evaluation pending environment with "
+        "PyTorch/transformers dependencies and model weights."
+    )
+    lines.append(
+        "- **FinBERT**: Evaluation pending environment with "
+        "PyTorch/transformers dependencies and model weights."
+    )
+    lines.append(
+        "- **Fine-Tuned DistilRoBERTa**: Real multi-seed training runs "
+        "pending GPU/compute execution."
+    )
+    lines.append(
+        "- **In-Domain News Benchmark**: Benchmark evaluation pending independent human annotation."
+    )
 
     return "\n".join(lines)
 
@@ -197,7 +222,8 @@ def check_marker_sections(update: bool = False) -> list[str]:
             print("Updated README.md generated results marker section.")
         else:
             errors.append(
-                "README.md results section does not match generated output. Run 'python scripts/check_claims.py --update' to sync."
+                "README.md results section does not match generated output. "
+                "Run 'python scripts/check_claims.py --update' to sync."
             )
 
     return errors

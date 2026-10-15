@@ -98,4 +98,3 @@ _default_rate_limiter = SimpleRateLimiter()
 def get_rate_limiter() -> SimpleRateLimiter:
     """Retrieve the application rate limiter instance."""
     return _default_rate_limiter
-

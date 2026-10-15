@@ -2,19 +2,18 @@
 """Execute explainability evaluations: Faithfulness (AOPC) on benchmark datasets."""
 
 import argparse
-from datetime import UTC, datetime
 import hashlib
 import json
-from pathlib import Path
 import subprocess
 import sys
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import select
 
 from news_sentiment.explain import (
     compute_faithfulness_curves,
-    compute_jaccard_similarity,
     explain_detailed,
 )
 from news_sentiment.models.base import SentimentModel
@@ -344,32 +343,38 @@ def build_explainability_docs_markdown(
             )
 
     if not_run:
-        lines.extend([
-            "",
-            "---",
-            "",
-            "## 5. Planned Evaluations (Not Yet Run)",
-            "",
-        ])
+        lines.extend(
+            [
+                "",
+                "---",
+                "",
+                "## 5. Planned Evaluations (Not Yet Run)",
+                "",
+            ]
+        )
         for m_name, reason in not_run.items():
             lines.append(f"- **`{m_name}`**: Planned, not yet run ({reason}).")
 
-    lines.extend([
-        "",
-        "---",
-        "",
-        "## 6. Real Headline Case Studies with Token Attributions",
-        "",
-    ])
+    lines.extend(
+        [
+            "",
+            "---",
+            "",
+            "## 6. Real Headline Case Studies with Token Attributions",
+            "",
+        ]
+    )
 
     for cs in case_studies:
-        lines.extend([
-            f"### Case Study: {cs['title']}",
-            f"> Headline: *\"{cs['text']}\"*",
-            "",
-            "| Model | Method | Predicted Score | Top Attributions (Token: Weight) |",
-            "| :--- | :--- | :---: | :--- |",
-        ])
+        lines.extend(
+            [
+                f"### Case Study: {cs['title']}",
+                f'> Headline: *"{cs["text"]}"*',
+                "",
+                "| Model | Method | Predicted Score | Top Attributions (Token: Weight) |",
+                "| :--- | :--- | :---: | :--- |",
+            ]
+        )
         for row in cs["rows"]:
             attrs_str = ", ".join(f"`{t}`: {w:+.3f}" for t, w in row["top_attrs"])
             lines.append(
@@ -377,16 +382,18 @@ def build_explainability_docs_markdown(
             )
         lines.append("")
 
-    lines.extend([
-        "---",
-        "",
-        "## 7. Database Explanation Caching",
-        "",
-        "Explanations are cached in SQLite / PostgreSQL via `article_explanations`:",
-        "- **Unique Constraint**: `(article_id, model_name, model_version, method)`",
-        "- **Stored Data**: Token attributions serialized with exact float weights.",
-        "- **Cache Invalidation**: Immutable by default; version changes store new rows.",
-    ])
+    lines.extend(
+        [
+            "---",
+            "",
+            "## 7. Database Explanation Caching",
+            "",
+            "Explanations are cached in SQLite / PostgreSQL via `article_explanations`:",
+            "- **Unique Constraint**: `(article_id, model_name, model_version, method)`",
+            "- **Stored Data**: Token attributions serialized with exact float weights.",
+            "- **Cache Invalidation**: Immutable by default; version changes store new rows.",
+        ]
+    )
 
     return "\n".join(lines)
 
