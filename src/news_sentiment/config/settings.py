@@ -107,10 +107,10 @@ class Settings(BaseSettings):
         ],
         description="Default list of publisher RSS feed URLs for ingestion",
     )
-    active_models: list[str] | None = Field(
-        default=None,
+    active_models: list[str] = Field(
+        default=["vader"],
         description=(
-            "Optional list of active model names to preload "
+            "List of active model names to preload at startup "
             "(e.g. ['vader'] for memory-tight environments)"
         ),
     )
