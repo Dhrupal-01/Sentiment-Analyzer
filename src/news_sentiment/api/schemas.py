@@ -360,6 +360,7 @@ class HealthResponse(BaseModel):
     environment: str = Field(..., description="Active execution environment")
     database: str = Field(..., description="Database connection health ('connected' or 'error')")
     models_loaded: list[str] = Field(..., description="List of preloaded sentiment models")
+    models_registered: list[str] = Field(..., description="List of registered sentiment models")
 
 
 # ---------------------------------------------------------------------------

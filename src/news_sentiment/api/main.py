@@ -4,7 +4,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -129,14 +129,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         summary="Service liveness and health probe",
         description="Check API status, database connectivity, and preloaded models.",
     )
-    def root_health_check(session: Annotated[Session, Depends(get_db)]) -> HealthResponse:
+    def root_health_check(
+        request: Request,
+        session: Annotated[Session, Depends(get_db)],
+    ) -> HealthResponse:
         db_status = "connected"
         try:
             session.execute(text("SELECT 1"))
         except Exception:
             db_status = "error"
 
-        models = list_models()
+        models_loaded = (
+            list(request.app.state.models.keys())
+            if hasattr(request.app.state, "models") and isinstance(request.app.state.models, dict)
+            else []
+        )
+        models_registered = list_models()
         overall = "healthy" if db_status == "connected" else "degraded"
 
         return HealthResponse(
@@ -145,7 +153,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             version=app_settings.app_version,
             environment=app_settings.environment,
             database=db_status,
-            models_loaded=models,
+            models_loaded=models_loaded,
+            models_registered=models_registered,
         )
 
     @application.get("/", tags=["System"], summary="API service index")

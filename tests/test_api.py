@@ -24,6 +24,11 @@ def test_health_endpoints(client: TestClient) -> None:
         assert "version" in data
         assert data["database"] == "connected"
         assert "vader" in data["models_loaded"]
+        assert "roberta" not in data["models_loaded"]
+        assert "models_registered" in data
+        assert "vader" in data["models_registered"]
+        assert "roberta" in data["models_registered"]
+        assert "finbert" in data["models_registered"]
 
 
 def test_root_endpoint(client: TestClient) -> None:

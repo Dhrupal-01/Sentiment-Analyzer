@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -19,6 +19,7 @@ router = APIRouter(prefix="", tags=["System"])
     description="Check API service availability, runtime environment, DB connectivity, and models.",
 )
 def get_health(
+    request: Request,
     session: Annotated[Session, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> HealthResponse:
@@ -31,7 +32,12 @@ def get_health(
     except Exception:
         db_status = "error"
 
-    models = list_models()
+    models_loaded = (
+        list(request.app.state.models.keys())
+        if hasattr(request.app.state, "models") and isinstance(request.app.state.models, dict)
+        else []
+    )
+    models_registered = list_models()
     overall = "healthy" if db_status == "connected" else "degraded"
 
     return HealthResponse(
@@ -40,5 +46,6 @@ def get_health(
         version=settings.app_version,
         environment=settings.environment,
         database=db_status,
-        models_loaded=models,
+        models_loaded=models_loaded,
+        models_registered=models_registered,
     )
