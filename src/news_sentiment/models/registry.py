@@ -57,18 +57,22 @@ def _load_fine_tuned_model() -> SentimentModel:
     )
 
 
+# Pinned commit hashes on Hugging Face Hub for reproducible research evaluations
+ROBERTA_REVISION = "3216a57f2a0d9c45a2e6c20157c20c49fb4bf9c7"
+FINBERT_REVISION = "0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031"
+
 # Registry storing factory callables for lazy instantiation
 _REGISTRY: dict[str, Callable[[], SentimentModel]] = {
     "vader": lambda: VaderModel(),
     "roberta": lambda: HFTransformerModel(
         model_id="cardiffnlp/twitter-roberta-base-sentiment-latest",
         name="roberta",
-        revision="main",
+        revision=ROBERTA_REVISION,
     ),
     "finbert": lambda: HFTransformerModel(
         model_id="ProsusAI/finbert",
         name="finbert",
-        revision="main",
+        revision=FINBERT_REVISION,
     ),
     "fine_tuned": _load_fine_tuned_model,
 }

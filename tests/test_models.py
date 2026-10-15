@@ -467,3 +467,14 @@ def test_fine_tuned_model_loader(monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     # Package root models/fine_tuned/best has no weights in test environment.
     with pytest.raises(RuntimeError, match=r"model\.safetensors or pytorch_model\.bin"):
         _load_fine_tuned_model()
+
+
+def test_pinned_model_revisions() -> None:
+    """Verify RoBERTa and FinBERT are pinned to full commit hashes on Hugging Face Hub."""
+    from news_sentiment.models.registry import FINBERT_REVISION, ROBERTA_REVISION
+
+    assert len(ROBERTA_REVISION) == 40
+    assert ROBERTA_REVISION == "3216a57f2a0d9c45a2e6c20157c20c49fb4bf9c7"
+    assert len(FINBERT_REVISION) == 40
+    assert FINBERT_REVISION == "0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031"
+

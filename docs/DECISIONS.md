@@ -369,3 +369,16 @@ This document tracks all non-trivial technical and architectural decisions for t
   - **Unauthenticated Cron Endpoints**: Rejected because exposing database ingestion and batch inference publicly allows arbitrary Denial-of-Service attacks.
   - **Requiring Cloud Schedulers Exclusively**: Rejected because users operating local development environments or isolated servers need simple crontab and CLI capabilities.
 
+---
+
+## ADR-029: Pinning Hugging Face Transformer Model Checkpoints to Immutable Commit Hashes
+- **Date**: 2026-10-15
+- **Decision**: Pin `cardiffnlp/twitter-roberta-base-sentiment-latest` to commit hash `3216a57f2a0d9c45a2e6c20157c20c49fb4bf9c7` and `ProsusAI/finbert` to commit hash `0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031` in `news_sentiment.models.registry`.
+- **Reasoning**:
+  - Referencing mutable branch heads like `revision="main"` causes silent model drift, unpredictable downstream predictions, and non-reproducible research evaluations when upstream publishers push new commits or tokenizer adjustments.
+  - Full 40-character commit hashes guarantee immutability, auditability, and complete reproducibility across all training, inference, and evaluation runs.
+- **Alternatives Rejected**:
+  - `revision="main"`: Rejected due to mutable branch heads and risk of silent upstream weight/tokenizer updates.
+  - SemVer tags: Rejected because Git tags on Hugging Face Hub can be force-updated or deleted by repository owners.
+
+
