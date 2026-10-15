@@ -82,15 +82,7 @@ class ArticleRepository:
         # Check 1: Exact URL match
         existing_by_url = session.scalar(select(Article).where(Article.url == canonical_url))
         if existing_by_url:
-            dup = ArticleDuplicate(
-                canonical_article_id=existing_by_url.id,
-                duplicate_url=canonical_url,
-                duplicate_title=title,
-                provider=provider,
-                topic=topic,
-                reason="exact_url",
-            )
-            session.add(dup)
+            # Re-fetching a URL that is already stored must not add an ArticleDuplicate row
             has_link = session.scalar(
                 select(ArticleTopic).where(
                     (ArticleTopic.article_id == existing_by_url.id) & (ArticleTopic.topic == topic)
@@ -99,7 +91,7 @@ class ArticleRepository:
             if not has_link:
                 session.add(ArticleTopic(article_id=existing_by_url.id, topic=topic))
             session.flush()
-            return existing_by_url, False, "exact_url"
+            return existing_by_url, False, "already_seen"
 
         # Check 2: Near-duplicate title match
         existing_by_title = session.scalar(
@@ -195,6 +187,7 @@ class IngestionRunRepository:
         fetched: int,
         inserted: int,
         duplicates: int,
+        already_seen: int = 0,
         errors: str | None = None,
         status: str = "completed",
     ) -> IngestionRun | None:
@@ -205,6 +198,7 @@ class IngestionRunRepository:
             run.articles_fetched = fetched
             run.articles_inserted = inserted
             run.duplicates_found = duplicates
+            run.already_seen = already_seen
             run.errors = errors
             run.status = status
             session.flush()

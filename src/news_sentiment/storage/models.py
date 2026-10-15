@@ -166,6 +166,7 @@ class IngestionRun(Base):
     articles_fetched: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     articles_inserted: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     duplicates_found: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    already_seen: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     errors: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(30), default="in_progress", nullable=False)
 

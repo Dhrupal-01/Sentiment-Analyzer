@@ -51,7 +51,7 @@ def test_topic_repository() -> None:
 
 
 def test_article_repository_deduplication_exact_url() -> None:
-    """Verify that duplicate URL is recorded in article_duplicates rather than inserted."""
+    """Verify that re-fetching a URL that is already stored does not add an ArticleDuplicate row."""
     engine = create_engine("sqlite:///:memory:")
     init_db(engine)
 
@@ -82,18 +82,16 @@ def test_article_repository_deduplication_exact_url() -> None:
         )
         session.commit()
         assert is_inserted2 is False
-        assert reason2 == "exact_url"
+        assert reason2 == "already_seen"
         assert art2.id == art1.id
 
         # Verify only 1 canonical article exists
         articles = session.scalars(select(Article)).all()
         assert len(list(articles)) == 1
 
-        # Verify duplicate was audited
+        # Verify duplicate was NOT added to ArticleDuplicate (per Task 6)
         duplicates = session.scalars(select(ArticleDuplicate)).all()
-        assert len(list(duplicates)) == 1
-        assert duplicates[0].canonical_article_id == art1.id
-        assert duplicates[0].reason == "exact_url"
+        assert len(list(duplicates)) == 0
 
 
 def test_article_repository_deduplication_normalized_title() -> None:
@@ -157,7 +155,8 @@ def test_ingestion_run_lifecycle() -> None:
             run_id=run_id,
             fetched=50,
             inserted=45,
-            duplicates=5,
+            duplicates=3,
+            already_seen=2,
             status="completed",
         )
         session.commit()
@@ -165,7 +164,8 @@ def test_ingestion_run_lifecycle() -> None:
         assert finished.status == "completed"
         assert finished.articles_fetched == 50
         assert finished.articles_inserted == 45
-        assert finished.duplicates_found == 5
+        assert finished.duplicates_found == 3
+        assert finished.already_seen == 2
         assert finished.ended_at is not None
 
 
