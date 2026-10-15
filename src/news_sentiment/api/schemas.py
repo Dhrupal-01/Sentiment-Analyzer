@@ -394,3 +394,29 @@ class JobCollectAndAnalyzeResponse(BaseModel):
     duplicates_found: int = Field(..., description="Duplicate headlines detected and recorded")
     articles_scored: dict[str, int] = Field(..., description="Articles scored mapped by model name")
     elapsed_seconds: float = Field(..., description="Total wall-clock duration of the job run")
+
+
+class JobAcceptedResponse(BaseModel):
+    """Asynchronous job acceptance acknowledgement."""
+
+    run_id: str = Field(..., description="Unique job execution tracking ID")
+    status: str = Field(default="accepted", description="Job acceptance status ('accepted')")
+    message: str = Field(
+        default="Job accepted and running in background.",
+        description="Human-readable job status description",
+    )
+
+
+class JobStatusResponse(BaseModel):
+    """Status report for an asynchronous background job."""
+
+    run_id: str = Field(..., description="Unique job execution tracking ID")
+    status: str = Field(
+        ..., description="Current job status ('pending', 'running', 'completed', 'failed')"
+    )
+    started_at: str | None = Field(default=None, description="ISO timestamp when job started")
+    ended_at: str | None = Field(default=None, description="ISO timestamp when job ended")
+    result: JobCollectAndAnalyzeResponse | None = Field(
+        default=None, description="Execution metrics if completed"
+    )
+    error: str | None = Field(default=None, description="Error message if failed")

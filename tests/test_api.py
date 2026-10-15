@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 
 from fastapi import status
 from fastapi.testclient import TestClient
+import respx
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
@@ -525,8 +526,29 @@ def test_consistent_error_envelope_on_404(client: TestClient) -> None:
     assert "message" in data["error"]
 
 
+SAMPLE_RSS_DATA = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+    <channel>
+        <title>Test News</title>
+        <link>https://example.com</link>
+        <description>Test RSS Channel</description>
+        <item>
+            <title>Oil and gas energy stocks jump on supply data - Reuters</title>
+            <link>https://example.com/energy-1</link>
+            <description>Energy market summary</description>
+            <pubDate>Thu, 15 Oct 2026 00:00:00 GMT</pubDate>
+        </item>
+    </channel>
+</rss>
+"""
+
+
+@respx.mock
 def test_jobs_collect_and_analyze_endpoint(client: TestClient) -> None:
-    """Verify POST /api/v1/jobs/collect-and-analyze executes collection and model scoring."""
+    """Verify POST /api/v1/jobs/collect-and-analyze returns 202 and runs as BackgroundTask."""
+    for feed in get_settings().default_rss_feeds:
+        respx.get(feed).respond(status_code=200, text=SAMPLE_RSS_DATA)
+
     topic_payload = {"name": "Energy", "query": "oil gas energy", "is_active": True}
     create_resp = client.post("/api/v1/topics", json=topic_payload)
     assert create_resp.status_code == status.HTTP_201_CREATED
@@ -538,18 +560,36 @@ def test_jobs_collect_and_analyze_endpoint(client: TestClient) -> None:
         "topic": "Energy",
     }
     resp = client.post("/api/v1/jobs/collect-and-analyze", json=job_payload)
-    assert resp.status_code == status.HTTP_200_OK
+    assert resp.status_code == status.HTTP_202_ACCEPTED
     data = resp.json()
-    assert data["status"] == "completed"
-    assert data["topics_processed"] == 1
-    assert "articles_fetched" in data
-    assert "articles_scored" in data
-    assert "vader" in data["articles_scored"]
-    assert data["elapsed_seconds"] >= 0
+    assert data["status"] == "accepted"
+    assert "run_id" in data
+    run_id = data["run_id"]
+
+    # Status check via GET /api/v1/jobs/{run_id}
+    status_resp = client.get(f"/api/v1/jobs/{run_id}")
+    assert status_resp.status_code == status.HTTP_200_OK
+    status_data = status_resp.json()
+    assert status_data["run_id"] == run_id
+    assert status_data["status"] == "completed"
+    assert status_data["result"] is not None
+    assert status_data["result"]["topics_processed"] == 1
+    assert "articles_fetched" in status_data["result"]
+    assert "articles_scored" in status_data["result"]
+    assert "vader" in status_data["result"]["articles_scored"]
+    assert status_data["result"]["elapsed_seconds"] >= 0
+
+    # Nonexistent run_id returns 404
+    not_found_resp = client.get("/api/v1/jobs/nonexistent_run_id_12345")
+    assert not_found_resp.status_code == status.HTTP_404_NOT_FOUND
 
 
+@respx.mock
 def test_jobs_auth_protection(test_engine: Engine) -> None:
-    """Verify jobs endpoint enforces API key authorization when configured."""
+    """Verify jobs endpoint enforces HMAC-authenticated API key in non-testing environments."""
+    for feed in get_settings().default_rss_feeds:
+        respx.get(feed).respond(status_code=200, text=SAMPLE_RSS_DATA)
+
     settings = Settings(
         environment="production",
         cron_api_key="secret-token-12345",
@@ -566,14 +606,14 @@ def test_jobs_auth_protection(test_engine: Engine) -> None:
     app.dependency_overrides[get_settings] = lambda: settings
 
     with TestClient(app) as auth_client:
-        payload = {"models": ["vader"]}
+        payload = {"models": ["vader"], "source": "rss"}
 
-        # 1. Missing header in production with cron_api_key
+        # 1. Missing header in production with cron_api_key -> 401
         r1 = auth_client.post("/api/v1/jobs/collect-and-analyze", json=payload)
         assert r1.status_code == status.HTTP_401_UNAUTHORIZED
         assert r1.json()["error"]["code"] == "UNAUTHORIZED"
 
-        # 2. Invalid header
+        # 2. Invalid header -> 401
         r2 = auth_client.post(
             "/api/v1/jobs/collect-and-analyze",
             json=payload,
@@ -581,13 +621,43 @@ def test_jobs_auth_protection(test_engine: Engine) -> None:
         )
         assert r2.status_code == status.HTTP_401_UNAUTHORIZED
 
-        # 3. Valid X-API-Key
+        # 3. Valid X-API-Key -> 202
         r3 = auth_client.post(
             "/api/v1/jobs/collect-and-analyze",
             json=payload,
             headers={"X-API-Key": "secret-token-12345"},
         )
-        assert r3.status_code == status.HTTP_200_OK
+        assert r3.status_code == status.HTTP_202_ACCEPTED
+        run_id = r3.json()["run_id"]
+
+        # 4. Status endpoint requires auth too
+        s_unauth = auth_client.get(f"/api/v1/jobs/{run_id}")
+        assert s_unauth.status_code == status.HTTP_401_UNAUTHORIZED
+
+        s_auth = auth_client.get(
+            f"/api/v1/jobs/{run_id}",
+            headers={"Authorization": "Bearer secret-token-12345"},
+        )
+        assert s_auth.status_code == status.HTTP_200_OK
+        assert s_auth.json()["status"] == "completed"
+
+    # In production with missing CRON_API_KEY -> 401
+    no_key_settings = Settings(
+        environment="production",
+        cron_api_key=None,
+        database_url="sqlite:///:memory:",
+    )
+    app_no_key = create_app(settings=no_key_settings)
+    app_no_key.dependency_overrides[get_db] = override_get_db
+    app_no_key.dependency_overrides[get_settings] = lambda: no_key_settings
+    with TestClient(app_no_key) as client_no_key:
+        r_nokey = client_no_key.post(
+            "/api/v1/jobs/collect-and-analyze",
+            json={"models": ["vader"]},
+            headers={"X-API-Key": "any-token"},
+        )
+        assert r_nokey.status_code == status.HTTP_401_UNAUTHORIZED
+        assert "CRON_API_KEY must be configured" in r_nokey.json()["error"]["message"]
 
 
 def test_unavailable_model_returns_503(client: TestClient) -> None:
