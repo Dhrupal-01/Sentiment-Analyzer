@@ -45,6 +45,15 @@ def test_tokenize_with_spans() -> None:
     assert text[spans[1].start : spans[1].end] == "jumped"
 
 
+def test_tokenize_hyphenated_words() -> None:
+    """Verify hyphenated words like 'low-earth' are treated as one token, not splitting '-'."""
+    text = "Satellite launched into low-earth orbit."
+    spans = tokenize_with_spans(text)
+    tokens = [s.token for s in spans]
+    assert "low-earth" in tokens
+    assert "-" not in tokens
+
+
 def test_vader_negation_not_good() -> None:
     """Verify leave-one-out occlusion attributes negative weight to 'not' for 'not good'.
 
