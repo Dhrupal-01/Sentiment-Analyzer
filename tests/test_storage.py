@@ -1,12 +1,13 @@
 """Tests for storage layer, repository operations, deduplication, and audit trails."""
 
 from datetime import UTC, datetime
+from pathlib import Path
 
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
-from news_sentiment.storage.database import get_db_session, get_engine, init_db
-from news_sentiment.storage.models import Article, ArticleDuplicate
+from news_sentiment.storage.database import get_db_session, get_engine, init_db, run_migrations
+from news_sentiment.storage.models import Article, ArticleDuplicate, IngestionRun, Topic
 from news_sentiment.storage.repository import (
     ArticleRepository,
     IngestionRunRepository,
@@ -223,3 +224,25 @@ def test_database_engine_caching_and_session_sharing() -> None:
     with get_db_session() as s1, get_db_session() as s2:
         assert s1.get_bind() is s2.get_bind()
         assert s1.get_bind() is get_engine()
+
+
+def test_alembic_upgrade_head(tmp_path: Path) -> None:
+    """Verify that run_migrations runs alembic upgrade head successfully to current schema."""
+    db_file = tmp_path / "test_migration.db"
+    db_url = f"sqlite:///{db_file}"
+    run_migrations(db_url)
+
+    eng = create_engine(db_url)
+    with Session(eng) as s:
+        res = s.execute(select(Topic)).all()
+        assert res == []
+        run = IngestionRun(
+            provider="test",
+            articles_fetched=0,
+            articles_inserted=0,
+            duplicates_found=0,
+            already_seen=0,
+        )
+        s.add(run)
+        s.commit()
+        assert run.already_seen == 0

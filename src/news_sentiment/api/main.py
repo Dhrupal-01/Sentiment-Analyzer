@@ -18,7 +18,7 @@ from news_sentiment.config.logging import configure_logging, get_logger
 from news_sentiment.config.settings import Settings, get_settings
 from news_sentiment.models.base import SentimentModel
 from news_sentiment.models.registry import get_model, list_models
-from news_sentiment.storage.database import init_db
+from news_sentiment.storage.database import run_migrations
 
 logger = get_logger(__name__)
 
@@ -59,12 +59,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         extra={"environment": settings.environment, "version": settings.app_version},
     )
 
-    # 1. Initialize database schema
+    # 1. Run database migrations
     try:
-        init_db()
-        logger.info("Database schema initialized successfully")
+        run_migrations()
+        logger.info("Database migrations applied successfully")
     except Exception as exc:
-        logger.error("Failed to initialize database schema: %s", exc)
+        logger.error("Failed to apply database migrations: %s", exc)
 
     # 2. Configure rate limiter settings
     rate_limiter = get_rate_limiter()

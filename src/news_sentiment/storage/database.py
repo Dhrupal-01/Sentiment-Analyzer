@@ -48,6 +48,21 @@ def get_db_session(engine: Engine | None = None) -> Generator[Session, None, Non
 
 
 def init_db(engine: Engine | None = None) -> None:
-    """Initialize database schema tables directly."""
+    """Initialize database schema tables directly (used for fast in-memory test fixtures)."""
     eng = engine or get_engine()
     Base.metadata.create_all(bind=eng)
+
+
+def run_migrations(database_url: str | None = None) -> None:
+    """Run Alembic database migrations up to head."""
+    from pathlib import Path
+    from alembic import command
+    from alembic.config import Config
+
+    ini_path = Path("alembic.ini")
+    if not ini_path.is_file():
+        ini_path = Path(__file__).resolve().parents[3] / "alembic.ini"
+    alembic_cfg = Config(str(ini_path))
+    url = database_url or get_settings().database_url
+    alembic_cfg.set_main_option("sqlalchemy.url", url)
+    command.upgrade(alembic_cfg, "head")
