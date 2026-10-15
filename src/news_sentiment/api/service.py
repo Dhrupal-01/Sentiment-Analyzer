@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from news_sentiment.api.errors import BadRequestError, ModelUnavailableError, NotFoundError
@@ -381,7 +381,7 @@ def get_topic_summary_service(
     start_date: datetime | None = None,
     end_date: datetime | None = None,
 ) -> TopicSummaryResponse:
-    """Compute overall sentiment distribution and average score for a topic."""
+    """Compute overall sentiment distribution and average score for a topic using SQL GROUP BY."""
     topic = session.get(Topic, topic_id)
     if not topic:
         raise NotFoundError(
@@ -390,12 +390,18 @@ def get_topic_summary_service(
         )
 
     clean_model = model_name.strip().lower()
+    clean_topic = topic.name.strip().lower()
+
     stmt = (
-        select(Prediction)
+        select(
+            Prediction.label,
+            func.count(Prediction.id).label("cnt"),
+            func.sum(Prediction.score).label("total_score"),
+        )
         .join(Article, Article.id == Prediction.article_id)
         .join(ArticleTopic, ArticleTopic.article_id == Article.id)
         .where(
-            ArticleTopic.topic == topic.name,
+            func.lower(ArticleTopic.topic) == clean_topic,
             Prediction.model_name == clean_model,
         )
     )
@@ -405,17 +411,30 @@ def get_topic_summary_service(
     if end_date:
         stmt = stmt.where(Article.published_at <= end_date)
 
-    predictions = list(session.scalars(stmt).all())
-    total = len(predictions)
+    stmt = stmt.group_by(Prediction.label)
+    rows = session.execute(stmt).all()
 
-    pos = sum(1 for p in predictions if p.label == "positive")
-    neu = sum(1 for p in predictions if p.label == "neutral")
-    neg = sum(1 for p in predictions if p.label == "negative")
+    pos = 0
+    neu = 0
+    neg = 0
+    sum_score = 0.0
 
+    for lbl, cnt, s_score in rows:
+        c = int(cnt or 0)
+        s = float(s_score or 0.0)
+        sum_score += s
+        if lbl == "positive":
+            pos = c
+        elif lbl == "neutral":
+            neu = c
+        elif lbl == "negative":
+            neg = c
+
+    total = pos + neu + neg
     pos_pct = round((pos / total) * 100, 2) if total > 0 else 0.0
     neu_pct = round((neu / total) * 100, 2) if total > 0 else 0.0
     neg_pct = round((neg / total) * 100, 2) if total > 0 else 0.0
-    avg_score = round(sum(p.score for p in predictions) / total, 4) if total > 0 else 0.0
+    avg_score = round(sum_score / total, 4) if total > 0 else 0.0
 
     return TopicSummaryResponse(
         topic_id=topic.id,
@@ -438,7 +457,7 @@ def get_topic_trend_service(
     start_date: datetime | None = None,
     end_date: datetime | None = None,
 ) -> TopicTrendResponse:
-    """Generate daily time-series sentiment and volume trends for a topic."""
+    """Generate daily time-series sentiment and volume trends for a topic using SQL GROUP BY."""
     topic = session.get(Topic, topic_id)
     if not topic:
         raise NotFoundError(
@@ -447,12 +466,28 @@ def get_topic_trend_service(
         )
 
     clean_model = model_name.strip().lower()
+    clean_topic = topic.name.strip().lower()
+    day_col = func.date(func.coalesce(Article.published_at, Article.fetched_at)).label("day")
+
     stmt = (
-        select(Article.published_at, Article.fetched_at, Prediction.score, Prediction.label)
+        select(
+            day_col,
+            func.count(Prediction.id).label("volume"),
+            func.avg(Prediction.score).label("avg_score"),
+            func.coalesce(
+                func.sum(case((Prediction.label == "positive", 1), else_=0)), 0
+            ).label("pos"),
+            func.coalesce(
+                func.sum(case((Prediction.label == "neutral", 1), else_=0)), 0
+            ).label("neu"),
+            func.coalesce(
+                func.sum(case((Prediction.label == "negative", 1), else_=0)), 0
+            ).label("neg"),
+        )
         .join(Prediction, Prediction.article_id == Article.id)
         .join(ArticleTopic, ArticleTopic.article_id == Article.id)
         .where(
-            ArticleTopic.topic == topic.name,
+            func.lower(ArticleTopic.topic) == clean_topic,
             Prediction.model_name == clean_model,
         )
     )
@@ -462,34 +497,24 @@ def get_topic_trend_service(
     if end_date:
         stmt = stmt.where(Article.published_at <= end_date)
 
+    stmt = stmt.group_by(day_col).order_by(day_col.asc())
     rows = session.execute(stmt).all()
 
-    # Aggregate by calendar date
-    day_groups: dict[str, list[tuple[float, str]]] = {}
-    for r in rows:
-        ts = r[0] or r[1]
-        date_str = ts.strftime("%Y-%m-%d")
-        day_groups.setdefault(date_str, []).append((r[2], r[3]))
-
     time_series: list[DailyTrendItem] = []
-    for d_str in sorted(day_groups.keys()):
-        points = day_groups[d_str]
-        scores = [p[0] for p in points]
-        labels = [p[1] for p in points]
-        vol = len(points)
-        avg_s = round(sum(scores) / vol, 4) if vol > 0 else 0.0
-        pos = sum(1 for lbl in labels if lbl == "positive")
-        neu = sum(1 for lbl in labels if lbl == "neutral")
-        neg = sum(1 for lbl in labels if lbl == "negative")
-
+    for raw_day, vol, avg_s, pos, neu, neg in rows:
+        d_str = (
+            raw_day.strftime("%Y-%m-%d")
+            if hasattr(raw_day, "strftime")
+            else str(raw_day)[:10]
+        )
         time_series.append(
             DailyTrendItem(
                 date=d_str,
-                average_score=avg_s,
-                headline_volume=vol,
-                positive_count=pos,
-                neutral_count=neu,
-                negative_count=neg,
+                average_score=round(float(avg_s), 4) if avg_s is not None else 0.0,
+                headline_volume=int(vol),
+                positive_count=int(pos),
+                neutral_count=int(neu),
+                negative_count=int(neg),
             )
         )
 
