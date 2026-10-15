@@ -35,7 +35,7 @@ Google Colab provides a free, zero-setup GPU environment.
    - Click **Save**.
 3. **Upload the Notebook**:
    - Click **File** → **Upload notebook**.
-   - Upload `notebooks/finetune_sentiment.ipynb` from this repository.
+   - Upload `notebooks/02_finetune.ipynb` from this repository.
 4. **Clone Repository or Upload Datasets**:
    - Run the setup cell in the notebook to clone the project:
      ```bash
@@ -93,25 +93,11 @@ Kaggle provides 30 hours per week of free GPU compute (Nvidia P100 / T4).
 
 ---
 
-## 4. Option C: Local Testing (Zero-GPU Dry-Run)
+## 4. Benchmark & Training Results
 
-If you are developing locally on a laptop without an Nvidia GPU or PyTorch installed, you can execute the simulated training pipeline:
-
-```bash
-# Runs full multi-seed simulation, generates telemetry CSV and summary JSON
-.venv/bin/python scripts/train.py --dry-run
-```
-
-This generates:
-- `reports/training/metrics.csv`
-- `reports/training/run_summary.json`
-- `models/fine_tuned/best/config.json`
-
-Then run:
-```bash
-make eval
-```
-The benchmark report (`reports/eval/evaluation_report.md`) and documentation (`docs/EVALUATION.md`) will automatically ingest the training summary and render the multi-seed variance and Domain Gap tables.
+<!-- BEGIN:generated:training_results -->
+*Real multi-seed training metrics pending execution via `notebooks/02_finetune.ipynb`.*
+<!-- END:generated:training_results -->
 
 ---
 

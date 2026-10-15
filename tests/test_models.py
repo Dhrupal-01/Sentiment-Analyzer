@@ -219,18 +219,44 @@ def test_transformer_empty_texts() -> None:
 
 
 @pytest.mark.slow
-def test_real_transformer_model_slow() -> None:
-    """Integration test with actual Hugging Face model (skipped by default)."""
+def test_pinned_roberta_real_inference_slow() -> None:
+    """Slow integration test loading real pinned RoBERTa model from HF Hub."""
     pytest.importorskip("transformers")
     pytest.importorskip("torch")
+    from news_sentiment.models.registry import ROBERTA_REVISION
 
     model = HFTransformerModel(
         model_id="cardiffnlp/twitter-roberta-base-sentiment-latest",
+        revision=ROBERTA_REVISION,
         name="roberta",
     )
     res = model.predict(["Exceptional technological innovation announced!"])
     assert len(res) == 1
     assert res[0].label in ("positive", "neutral", "negative")
+    assert -1.0 <= res[0].score <= 1.0
+
+
+@pytest.mark.slow
+def test_pinned_finbert_real_inference_slow() -> None:
+    """Slow integration test loading real pinned FinBERT model from HF Hub."""
+    pytest.importorskip("transformers")
+    pytest.importorskip("torch")
+    from news_sentiment.models.registry import FINBERT_REVISION
+
+    model = HFTransformerModel(
+        model_id="ProsusAI/finbert",
+        revision=FINBERT_REVISION,
+        name="finbert",
+        label_mapping={
+            "LABEL_0": "positive",
+            "LABEL_1": "negative",
+            "LABEL_2": "neutral",
+        },
+    )
+    res = model.predict(["Operating profit fell by 15% due to higher input costs."])
+    assert len(res) == 1
+    assert res[0].label in ("positive", "neutral", "negative")
+    assert -1.0 <= res[0].score <= 1.0
 
 
 # ---------------------------------------------------------------------------

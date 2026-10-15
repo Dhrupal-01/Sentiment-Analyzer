@@ -81,6 +81,49 @@ def load_jsonl(path: Path) -> list[dict[str, Any]]:
     return items
 
 
+def check_method_real_support(
+    model_name: str, model: SentimentModel, method: str
+) -> tuple[bool, str]:
+    """Verify that a model x method combination can run real explainability."""
+    if method == "occlusion":
+        return True, "Supported"
+
+    if method == "integrated_gradients":
+        pipe = getattr(model, "_pipeline", None)
+        if pipe is None:
+            return (
+                False,
+                f"Model '{model_name}' has no PyTorch pipeline/embeddings for Captum",
+            )
+        try:
+            import captum  # noqa: F401
+            import torch  # noqa: F401
+        except ImportError:
+            return (
+                False,
+                "Captum and PyTorch are required (pip install 'news-sentiment[ml,explain]')",
+            )
+        return True, "Supported"
+
+    if method == "shap":
+        pipe = getattr(model, "_pipeline", None)
+        if pipe is None:
+            return (
+                False,
+                f"Model '{model_name}' has no transformer pipeline for SHAP Text Explainer",
+            )
+        try:
+            import shap  # noqa: F401
+        except ImportError:
+            return (
+                False,
+                "shap library is required (pip install 'news-sentiment[explain]')",
+            )
+        return True, "Supported"
+
+    return False, f"Unknown method '{method}'"
+
+
 def run_faithfulness_benchmarks(
     models: dict[str, SentimentModel],
     methods: list[str],
@@ -98,15 +141,31 @@ def run_faithfulness_benchmarks(
             "seed": seed,
         },
         "models": {},
+        "not_run": {},
     }
 
     total_evals = len(models) * len(methods) * len(benchmark_samples)
-    print(f"\n[Faithfulness] Running {total_evals} evaluations across {len(models)} models...")
+    print(f"\n[Faithfulness] Running up to {total_evals} evaluations...")
 
     for model_name, model in models.items():
         results["models"][model_name] = {}
         for method in methods:
-            print(f"  -> Evaluating {model_name} with method: {method}...")
+            is_supported, reason = check_method_real_support(model_name, model, method)
+            if not is_supported:
+                print(f"  -> Skipping {model_name} with method '{method}': {reason}")
+                results["not_run"][f"{model_name}:{method}"] = reason
+                continue
+
+            print(f"  -> Evaluating {model_name} with real method: {method}...")
+            attr_type = "exact" if method == "occlusion" else "approximation"
+            is_exact = method == "occlusion"
+            if method == "occlusion":
+                approx_details = "Exact leave-one-out sequence perturbation"
+            elif method == "integrated_gradients":
+                approx_details = "50-step Riemann sum path integral approximation"
+            else:
+                approx_details = "Partition/sampling coalition Shapley approximation"
+
             del_aopcs: list[float] = []
             rand_del_aopcs: list[float] = []
             gains: list[float] = []
@@ -118,6 +177,11 @@ def run_faithfulness_benchmarks(
             for sample in benchmark_samples:
                 text = sample["text"]
                 exp = explain_detailed(text=text, model=model, method=method, use_cache=False)
+                if exp.is_approximation and method != "occlusion":
+                    raise RuntimeError(
+                        f"Explanation for {model_name} ({method}) returned surrogate fallback."
+                    )
+
                 res = compute_faithfulness_curves(
                     text=text,
                     attributions=exp.attributions,
@@ -157,6 +221,10 @@ def run_faithfulness_benchmarks(
             ]
 
             results["models"][model_name][method] = {
+                "attribution_type": attr_type,
+                "is_exact": is_exact,
+                "is_approximation": not is_exact,
+                "approximation_details": approx_details,
                 "deletion_aopc": mean_del_aopc,
                 "random_deletion_aopc": mean_rand_del,
                 "deletion_aopc_gain": mean_gain,
@@ -326,19 +394,20 @@ def build_explainability_docs_markdown(
         "",
         "### 4.2 Benchmark Results Table (Financial PhraseBank Test Split)",
         "",
-        "| Model | Method | Deletion AOPC | Random AOPC | Gain | Insertion AOPC | Faithful (%) |",
-        "| :--- | :--- | :---: | :---: | :---: | :---: | :---: |",
+        "| Model | Method | Nature | Del AOPC | Rand AOPC | Gain | Ins AOPC | Faithful (%) |",
+        "| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: |",
     ]
 
     for m_name, methods_dict in faith_data.get("models", {}).items():
         for method_name, m_vals in methods_dict.items():
+            nature = m_vals.get("attribution_type", "exact").title()
             del_aopc = f"{m_vals['deletion_aopc']:.4f}"
             rand_del = f"{m_vals['random_deletion_aopc']:.4f}"
             gain = f"{m_vals['deletion_aopc_gain']:+.4f}"
             ins_aopc = f"{m_vals['insertion_aopc']:.4f}"
             pct = f"{m_vals['pct_faithful']:.1f}%"
             lines.append(
-                f"| `{m_name}` | `{method_name}` | {del_aopc} | {rand_del} | "
+                f"| `{m_name}` | `{method_name}` | {nature} | {del_aopc} | {rand_del} | "
                 f"**{gain}** | {ins_aopc} | {pct} |"
             )
 
@@ -470,7 +539,10 @@ def main() -> int:
         "dataset_sha256": get_file_sha256(fpb_path),
         "created_at": datetime.now(UTC).isoformat(),
     }
-    faith_results["not_run"] = skipped_models
+    # Merge skipped models and methods into not_run
+    not_run_all = dict(skipped_models)
+    not_run_all.update(faith_results.get("not_run", {}))
+    faith_results["not_run"] = not_run_all
 
     faith_path = output_dir / "faithfulness_results.json"
     faith_path.write_text(json.dumps(faith_results, indent=2), encoding="utf-8")

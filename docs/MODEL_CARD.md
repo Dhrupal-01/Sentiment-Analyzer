@@ -75,11 +75,9 @@ The model is trained via `scripts/train.py` using Hugging Face `Trainer` driven 
 
 ## Multi-Seed Evaluation & Benchmark Results
 
-> [!NOTE]
-> **Execution Status**: The multi-seed variance numbers below reflect the validation checkpoint simulation pipeline generated via `scripts/train.py --dry-run` and recorded in `reports/training/run_summary.json`. Binary PyTorch checkpoint weights (`model.safetensors`) will be generated once full GPU training is completed on Google Colab or Kaggle.
-
-To avoid cherry-picking single runs, the training pipeline supports running across multiple random seeds.
-Real multi-seed fine-tuning runs and evaluations remain pending real GPU execution.
+<!-- BEGIN:generated:model_card_results -->
+*Real multi-seed fine-tuning runs and evaluation remain pending execution via `notebooks/02_finetune.ipynb`.*
+<!-- END:generated:model_card_results -->
 
 ---
 

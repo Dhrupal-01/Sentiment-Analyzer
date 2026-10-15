@@ -10,6 +10,7 @@ Ensures:
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import re
 import sys
@@ -32,7 +33,7 @@ def load_json(path: Path) -> dict[str, Any]:
 
 
 def check_reports_provenance() -> list[str]:
-    """Verify that every JSON file under reports/ has provenance.run_mode == 'real'."""
+    """Verify that every JSON and CSV file under reports/ has run_mode == 'real'."""
     errors: list[str] = []
     json_files = list(REPORTS_DIR.glob("**/*.json"))
 
@@ -76,6 +77,21 @@ def check_reports_provenance() -> list[str]:
         for rf in required_fields:
             if rf not in prov:
                 errors.append(f"Missing provenance field '{rf}' in {jf.relative_to(ROOT_DIR)}")
+
+    csv_files = list(REPORTS_DIR.glob("**/*.csv"))
+    for cf in csv_files:
+        try:
+            with open(cf, encoding="utf-8") as f:
+                reader = csv.DictReader(f)
+                for row_idx, row in enumerate(reader, start=1):
+                    rm = row.get("run_mode")
+                    if rm != "real":
+                        errors.append(
+                            f"Invalid run_mode '{rm}' in "
+                            f"{cf.relative_to(ROOT_DIR)} row {row_idx} (must be 'real')"
+                        )
+        except Exception as e:
+            errors.append(f"Failed to read CSV file {cf}: {e}")
 
     return errors
 
@@ -191,40 +207,171 @@ def generate_readme_results() -> str:
     return "\n".join(lines)
 
 
+def generate_model_card_results() -> str:
+    """Generate markdown content between <!-- BEGIN:generated:model_card_results --> markers."""
+    summary_file = REPORTS_DIR / "training" / "run_summary.json"
+    if not summary_file.exists():
+        return (
+            "*Real multi-seed fine-tuning runs and evaluation remain pending execution via "
+            "`notebooks/02_finetune.ipynb`.*"
+        )
+
+    try:
+        data = load_json(summary_file)
+    except Exception:
+        return (
+            "*Real multi-seed fine-tuning runs and evaluation remain pending execution via "
+            "`notebooks/02_finetune.ipynb`.*"
+        )
+
+    if data.get("provenance", {}).get("run_mode") != "real" and data.get("mode") != "real":
+        return (
+            "*Real multi-seed fine-tuning runs and evaluation remain pending execution via "
+            "`notebooks/02_finetune.ipynb`.*"
+        )
+
+    lines: list[str] = [
+        "### Multi-Seed Variance & Validation Checkpoint Selection",
+        "",
+        "| Seed | Val Macro-F1 | Val Acc | FPB Test Macro-F1 | FPB Test Acc |",
+        "| :---: | :---: | :---: | :---: | :---: |",
+    ]
+
+    for r in data.get("per_seed_results", []):
+        seed = r.get("seed", "")
+        v_f1 = f"{r.get('val_macro_f1', 0.0):.4f}"
+        v_acc = f"{r.get('val_accuracy', 0.0) * 100:.1f}%"
+        t_f1 = f"{r.get('test_macro_f1', 0.0):.4f}"
+        t_acc = f"{r.get('test_accuracy', 0.0) * 100:.1f}%"
+        lines.append(f"| {seed} | {v_f1} | {v_acc} | {t_f1} | {t_acc} |")
+
+    v = data.get("validation_metrics", {})
+    t = data.get("financial_phrasebank_test_metrics", {})
+    v_mean = f"{v.get('macro_f1_mean', 0.0):.3f} ± {v.get('macro_f1_std', 0.0):.3f}"
+    v_acc_m = f"{v.get('accuracy_mean', 0.0) * 100:.1f}% ± {v.get('accuracy_std', 0.0) * 100:.1f}%"
+    t_mean = f"{t.get('macro_f1_mean', 0.0):.3f} ± {t.get('macro_f1_std', 0.0):.3f}"
+    t_acc_m = f"{t.get('accuracy_mean', 0.0) * 100:.1f}% ± {t.get('accuracy_std', 0.0) * 100:.1f}%"
+    lines.append(
+        f"| **Summary ($\\mu \\pm \\sigma$)** | **{v_mean}** | **{v_acc_m}** | "
+        f"**{t_mean}** | **{t_acc_m}** |"
+    )
+
+    gap = data.get("domain_gap", {})
+    id_m = data.get("in_domain_news_test_metrics", {})
+    id_mean = f"{id_m.get('macro_f1_mean', 0.0):.3f} ± {id_m.get('macro_f1_std', 0.0):.3f}"
+    gap_f1 = gap.get("macro_f1_drop", 0.0)
+    gap_rel = gap.get("relative_f1_degradation_pct", 0.0)
+    lines.extend(
+        [
+            "",
+            "### Domain Gap Analysis",
+            "",
+            f"- **Best Seed**: {data.get('best_seed', 'N/A')}",
+            f"- **FPB Test Macro-F1**: {t_mean}",
+            f"- **In-Domain News Macro-F1**: {id_mean}",
+            f"- **Macro-F1 Drop ($\\Delta_{{\\text{{domain}}}}$)**: {gap_f1:+.3f} "
+            f"({gap_rel:.1f}% relative drop)",
+        ]
+    )
+
+    return "\n".join(lines)
+
+
+def generate_training_results() -> str:
+    """Generate markdown content between <!-- BEGIN:generated:training_results --> markers."""
+    summary_file = REPORTS_DIR / "training" / "run_summary.json"
+    pending_msg = (
+        "*Real multi-seed training metrics pending execution via `notebooks/02_finetune.ipynb`.*"
+    )
+    if not summary_file.exists():
+        return pending_msg
+
+    try:
+        data = load_json(summary_file)
+    except Exception:
+        return pending_msg
+
+    if data.get("provenance", {}).get("run_mode") != "real" and data.get("mode") != "real":
+        return pending_msg
+
+    lines: list[str] = [
+        "### Multi-Seed Training Metrics (Financial PhraseBank)",
+        "",
+        "| Seed | Val Macro-F1 | Val Acc | Test Macro-F1 | Test Acc | Checkpoint |",
+        "| :---: | :---: | :---: | :---: | :---: | :--- |",
+    ]
+
+    for r in data.get("per_seed_results", []):
+        seed = r.get("seed", "")
+        v_f1 = f"{r.get('val_macro_f1', 0.0):.4f}"
+        v_acc = f"{r.get('val_accuracy', 0.0) * 100:.1f}%"
+        t_f1 = f"{r.get('test_macro_f1', 0.0):.4f}"
+        t_acc = f"{r.get('test_accuracy', 0.0) * 100:.1f}%"
+        ckpt = r.get("checkpoint_path", "")
+        lines.append(f"| {seed} | {v_f1} | {v_acc} | {t_f1} | {t_acc} | `{ckpt}` |")
+
+    v = data.get("validation_metrics", {})
+    t = data.get("financial_phrasebank_test_metrics", {})
+    v_mean = f"{v.get('macro_f1_mean', 0.0):.3f} ± {v.get('macro_f1_std', 0.0):.3f}"
+    v_acc_m = f"{v.get('accuracy_mean', 0.0) * 100:.1f}% ± {v.get('accuracy_std', 0.0) * 100:.1f}%"
+    t_mean = f"{t.get('macro_f1_mean', 0.0):.3f} ± {t.get('macro_f1_std', 0.0):.3f}"
+    t_acc_m = f"{t.get('accuracy_mean', 0.0) * 100:.1f}% ± {t.get('accuracy_std', 0.0) * 100:.1f}%"
+    lines.append(
+        f"| **Summary ($\\mu \\pm \\sigma$)** | **{v_mean}** | **{v_acc_m}** | "
+        f"**{t_mean}** | **{t_acc_m}** | `models/fine_tuned/best` |"
+    )
+
+    return "\n".join(lines)
+
+
 def check_marker_sections(update: bool = False) -> list[str]:
     """Verify that all generated marker sections match their programmatic generator."""
     errors: list[str] = []
-    if not README_FILE.exists():
-        errors.append("README.md not found")
-        return errors
 
-    readme_text = README_FILE.read_text(encoding="utf-8")
-    marker_pattern = re.compile(
-        r"<!-- BEGIN:generated:results -->\n(.*?)\n<!-- END:generated:results -->",
-        re.DOTALL,
-    )
-    match = marker_pattern.search(readme_text)
+    sections = [
+        (README_FILE, "results", generate_readme_results),
+        (DOCS_DIR / "MODEL_CARD.md", "model_card_results", generate_model_card_results),
+        (DOCS_DIR / "TRAINING.md", "training_results", generate_training_results),
+    ]
 
-    if not match:
-        errors.append("README.md does not contain <!-- BEGIN:generated:results --> marker section")
-        return errors
+    for target_file, marker_name, generator_fn in sections:
+        if not target_file.exists():
+            errors.append(f"{target_file.relative_to(ROOT_DIR)} not found")
+            continue
 
-    expected = generate_readme_results()
-    actual = match.group(1).strip()
+        file_text = target_file.read_text(encoding="utf-8")
+        marker_pattern = re.compile(
+            rf"<!-- BEGIN:generated:{marker_name} -->\n(.*?)\n<!-- END:generated:{marker_name} -->",
+            re.DOTALL,
+        )
+        match = marker_pattern.search(file_text)
 
-    if actual != expected.strip():
-        if update:
-            new_text = marker_pattern.sub(
-                f"<!-- BEGIN:generated:results -->\n{expected}\n<!-- END:generated:results -->",
-                readme_text,
-            )
-            README_FILE.write_text(new_text, encoding="utf-8")
-            print("Updated README.md generated results marker section.")
-        else:
+        if not match:
             errors.append(
-                "README.md results section does not match generated output. "
-                "Run 'python scripts/check_claims.py --update' to sync."
+                f"{target_file.relative_to(ROOT_DIR)} does not contain "
+                f"<!-- BEGIN:generated:{marker_name} --> marker section"
             )
+            continue
+
+        expected = generator_fn()
+        actual = match.group(1).strip()
+
+        if actual != expected.strip():
+            if update:
+                new_text = marker_pattern.sub(
+                    f"<!-- BEGIN:generated:{marker_name} -->\n"
+                    f"{expected}\n<!-- END:generated:{marker_name} -->",
+                    file_text,
+                )
+                target_file.write_text(new_text, encoding="utf-8")
+                rel_path = target_file.relative_to(ROOT_DIR)
+                print(f"Updated {rel_path} generated {marker_name} marker section.")
+            else:
+                rel_path = target_file.relative_to(ROOT_DIR)
+                errors.append(
+                    f"{rel_path} '{marker_name}' section does not match generator. "
+                    "Run 'python scripts/check_claims.py --update' to sync."
+                )
 
     return errors
 

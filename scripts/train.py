@@ -6,17 +6,46 @@ Evaluates checkpoints strictly on the validation split. Never touches test sets 
 
 import argparse
 import csv
+import hashlib
 import json
 import math
+import os
 import random
 import shutil
+import subprocess
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import yaml
 
 from news_sentiment.evaluation.metrics import compute_classification_metrics
+
+
+def get_git_commit() -> str:
+    """Retrieve current Git commit SHA."""
+    try:
+        res = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return res.stdout.strip()
+    except Exception:
+        return "unknown"
+
+
+def get_file_sha256(path: Path) -> str:
+    """Compute SHA-256 hash of a file."""
+    if not path.exists():
+        return "unknown"
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def load_jsonl_dataset(path: Path) -> list[dict[str, Any]]:
@@ -64,6 +93,7 @@ class MetricLogger:
             "f1_positive",
             "f1_neutral",
             "f1_negative",
+            "run_mode",
         ]
         if not self.csv_path.exists():
             with self.csv_path.open("w", newline="", encoding="utf-8") as f:
@@ -72,9 +102,11 @@ class MetricLogger:
 
     def log(self, record: dict[str, Any]) -> None:
         """Append metric row to CSV."""
+        rec = dict(record)
+        rec.setdefault("run_mode", "real")
         with self.csv_path.open("a", newline="", encoding="utf-8") as f:
             writer = csv.DictWriter(f, fieldnames=self.fieldnames)
-            row = {k: record.get(k, "") for k in self.fieldnames}
+            row = {k: rec.get(k, "") for k in self.fieldnames}
             writer.writerow(row)
 
 
@@ -258,6 +290,7 @@ def run_hf_training(
             AutoModelForSequenceClassification,
             AutoTokenizer,
             Trainer,
+            TrainerCallback,
             TrainingArguments,
             set_seed,
         )
@@ -266,9 +299,7 @@ def run_hf_training(
             "PyTorch and Transformers are required for full model training. "
             "Install them with: pip install 'news-sentiment[ml]'\n"
             "Or run training on free GPU in Google Colab / Kaggle via "
-            "notebooks/finetune_sentiment.ipynb.\n"
-            "To test the training pipeline locally on CPU without PyTorch, "
-            "run with: python scripts/train.py --dry-run"
+            "notebooks/02_finetune.ipynb."
         ) from exc
 
     output_dir = Path(config["training"]["output_dir"])
@@ -364,7 +395,40 @@ def run_hf_training(
             seed=seed,
             report_to="none",
             logging_steps=10,
+            save_safetensors=True,
         )
+
+        class LoggingCallback(TrainerCallback):
+            """Logs per-epoch validation metrics with run_mode 'real'."""
+
+            def __init__(self, current_seed: int) -> None:
+                self.current_seed = current_seed
+
+            def on_evaluate(
+                self,
+                args: Any,
+                state: Any,
+                control: Any,
+                metrics: dict[str, Any] | None = None,
+                **kwargs: Any,
+            ) -> None:
+                if metrics:
+                    logger.log(
+                        {
+                            "run_id": f"seed_{self.current_seed}",
+                            "seed": self.current_seed,
+                            "epoch": int(state.epoch) if state.epoch is not None else 0,
+                            "step": state.global_step,
+                            "split": "validation",
+                            "loss": round(float(metrics.get("eval_loss", 0.0)), 4),
+                            "accuracy": round(float(metrics.get("eval_accuracy", 0.0)), 4),
+                            "macro_f1": round(float(metrics.get("eval_macro_f1", 0.0)), 4),
+                            "f1_positive": round(float(metrics.get("eval_f1_positive", 0.0)), 4),
+                            "f1_neutral": round(float(metrics.get("eval_f1_neutral", 0.0)), 4),
+                            "f1_negative": round(float(metrics.get("eval_f1_negative", 0.0)), 4),
+                            "run_mode": "real",
+                        }
+                    )
 
         trainer = Trainer(
             model=model,
@@ -373,6 +437,7 @@ def run_hf_training(
             eval_dataset=val_dataset,
             tokenizer=tokenizer,
             compute_metrics=compute_metrics,
+            callbacks=[LoggingCallback(seed)],
         )
 
         trainer.train()
@@ -382,23 +447,7 @@ def run_hf_training(
         seed_val_accs.append(val_acc)
         seed_val_f1s.append(val_f1)
 
-        logger.log(
-            {
-                "run_id": f"seed_{seed}",
-                "seed": seed,
-                "epoch": config["training"]["num_train_epochs"],
-                "step": trainer.state.global_step,
-                "split": "validation",
-                "loss": round(float(val_eval.get("eval_loss", 0.0)), 4),
-                "accuracy": val_acc,
-                "macro_f1": val_f1,
-                "f1_positive": round(float(val_eval.get("eval_f1_positive", 0.0)), 4),
-                "f1_neutral": round(float(val_eval.get("eval_f1_neutral", 0.0)), 4),
-                "f1_negative": round(float(val_eval.get("eval_f1_negative", 0.0)), 4),
-            }
-        )
-
-        # Save checkpoint for this seed
+        # Save checkpoint for this seed with safetensors
         trainer.save_model(str(seed_output_dir / "best"))
 
         if val_f1 > best_val_f1:
@@ -415,6 +464,22 @@ def run_hf_training(
             test_acc = round(float(test_eval.get("eval_accuracy", 0.0)), 4)
             seed_test_f1s.append(test_f1)
             seed_test_accs.append(test_acc)
+            logger.log(
+                {
+                    "run_id": f"seed_{seed}",
+                    "seed": seed,
+                    "epoch": config["training"]["num_train_epochs"],
+                    "step": trainer.state.global_step,
+                    "split": "test",
+                    "loss": round(float(test_eval.get("eval_loss", 0.0)), 4),
+                    "accuracy": test_acc,
+                    "macro_f1": test_f1,
+                    "f1_positive": round(float(test_eval.get("eval_f1_positive", 0.0)), 4),
+                    "f1_neutral": round(float(test_eval.get("eval_f1_neutral", 0.0)), 4),
+                    "f1_negative": round(float(test_eval.get("eval_f1_negative", 0.0)), 4),
+                    "run_mode": "real",
+                }
+            )
 
         # Evaluate on in-domain test set
         id_f1, id_acc = 0.0, 0.0
@@ -439,11 +504,14 @@ def run_hf_training(
             }
         )
 
-    # Copy the overall best seed model to best_dir
+    # Save the overall best seed model to best_dir with model.safetensors
     if best_seed_model_dir and best_seed_model_dir.exists():
         if best_dir.exists():
             shutil.rmtree(best_dir)
-        shutil.copytree(best_seed_model_dir, best_dir)
+        best_dir.mkdir(parents=True, exist_ok=True)
+        best_model = AutoModelForSequenceClassification.from_pretrained(best_seed_model_dir)
+        best_model.save_pretrained(best_dir, safe_serialization=True)
+        tokenizer.save_pretrained(best_dir)
 
     mean_val_f1, std_val_f1 = calculate_mean_std(seed_val_f1s)
     mean_val_acc, std_val_acc = calculate_mean_std(seed_val_accs)
@@ -457,9 +525,19 @@ def run_hf_training(
     domain_gap_acc = round(mean_test_acc - mean_id_acc, 4) if has_test else 0.0
     rel_f1_drop = round((domain_gap_f1 / mean_test_f1) * 100, 2) if mean_test_f1 > 0 else 0.0
 
+    train_path = Path(config["data"]["train_path"])
     summary = {
+        "provenance": {
+            "git_commit": get_git_commit(),
+            "run_mode": "real",
+            "model_id": base_model_id,
+            "model_revision": "best_checkpoint",
+            "dataset": "financial_phrasebank_train",
+            "dataset_sha256": get_file_sha256(train_path),
+            "created_at": datetime.now(UTC).isoformat(),
+        },
         "status": "completed",
-        "mode": "huggingface_trainer",
+        "mode": "real",
         "model_architecture": base_model_id,
         "best_seed": best_seed,
         "seeds": seeds,
@@ -496,12 +574,17 @@ def run_hf_training(
 
     # Optional Push to Hub
     if config.get("hub", {}).get("push_to_hub", False):
+        token = os.environ.get("HF_TOKEN")
+        if not token:
+            raise ValueError(
+                "HF_TOKEN environment variable must be set to push to Hugging Face Hub."
+            )
         hub_id = config["hub"].get("hub_model_id")
         if hub_id:
             print(f"Pushing best model checkpoint to Hugging Face Hub: {hub_id}...")
             best_model = AutoModelForSequenceClassification.from_pretrained(best_dir)
-            best_model.push_to_hub(hub_id)
-            tokenizer.push_to_hub(hub_id)
+            best_model.push_to_hub(hub_id, token=token)
+            tokenizer.push_to_hub(hub_id, token=token)
             summary["hub_model_id"] = hub_id
 
     return summary
@@ -523,11 +606,6 @@ def main() -> int:
     )
     parser.add_argument("--lr", type=float, default=None, help="Override learning rate.")
     parser.add_argument("--batch-size", type=int, default=None, help="Override batch size.")
-    parser.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="Execute simulated training for offline verification.",
-    )
     parser.add_argument(
         "--push-to-hub", action="store_true", help="Push best model to Hugging Face Hub."
     )
@@ -577,50 +655,22 @@ def main() -> int:
     print(f"Seeds to train: {config['training']['seeds']}")
     print(f"Base model: {config['model']['base_model']}")
 
-    if args.dry_run:
-        import tempfile
-
-        temp_dir_obj = tempfile.TemporaryDirectory(prefix="simulated_train_")
-        temp_dir = Path(temp_dir_obj.name)
-        sim_output_dir = temp_dir / "models"
-        sim_logging_dir = temp_dir / "reports"
-        sim_output_dir.mkdir(parents=True, exist_ok=True)
-        sim_logging_dir.mkdir(parents=True, exist_ok=True)
-        csv_logger = MetricLogger(sim_logging_dir / "metrics.csv")
-
-        print("\n[Running in Dry-Run Mode — simulated output writing only to temporary directory]")
-        summary = run_dry_run_training(
+    try:
+        summary = run_hf_training(
             config=config,
             train_data=train_data,
             val_data=val_data,
             test_data=test_data,
             indomain_data=indomain_data,
             logger=csv_logger,
-            output_dir=sim_output_dir,
         )
-        summary_path = sim_logging_dir / "run_summary.json"
-        summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
-        print(f"\nWrote simulated training summary report to temporary directory: {summary_path}")
-    else:
-        logging_dir = Path(config["training"]["logging_dir"])
-        logging_dir.mkdir(parents=True, exist_ok=True)
-        csv_logger = MetricLogger(logging_dir / "metrics.csv")
-        try:
-            summary = run_hf_training(
-                config=config,
-                train_data=train_data,
-                val_data=val_data,
-                test_data=test_data,
-                indomain_data=indomain_data,
-                logger=csv_logger,
-            )
-        except RuntimeError as exc:
-            print(f"\n{exc}", file=sys.stderr)
-            return 1
+    except RuntimeError as exc:
+        print(f"\n{exc}", file=sys.stderr)
+        return 1
 
-        summary_path = logging_dir / "run_summary.json"
-        summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
-        print(f"\nWrote training summary report to: {summary_path}")
+    summary_path = logging_dir / "run_summary.json"
+    summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    print(f"\nWrote training summary report to: {summary_path}")
 
     # Display results table
     v = summary["validation_metrics"]
