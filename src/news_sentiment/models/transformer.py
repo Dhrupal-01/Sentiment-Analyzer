@@ -87,12 +87,14 @@ class HFTransformerModel(SentimentModel):
                 "Install the ML extra with: pip install 'news-sentiment[ml]'"
             ) from exc
 
+        device = 0 if torch.cuda.is_available() else -1
         self._pipeline = pipeline(
             "text-classification",
             model=self.model_id,
             revision=self.revision,
             top_k=None,
             truncation=True,
+            device=device,
         )
         return self._pipeline
 

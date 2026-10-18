@@ -75,97 +75,113 @@ def _run_captum_ig(
     except ImportError:
         return None
 
-    pipe = getattr(model, "_pipeline", None)
+    get_pipe = getattr(model, "_get_pipeline", None)
+    pipe = get_pipe() if get_pipe is not None else getattr(model, "_pipeline", None)
     if pipe is None:
         return None
 
-    hf_model: PreTrainedModel = pipe.model
-    tokenizer: PreTrainedTokenizer = pipe.tokenizer
+    try:
+        hf_model: PreTrainedModel = pipe.model
+        tokenizer: PreTrainedTokenizer = pipe.tokenizer
 
-    # Determine embedding layer (e.g. roberta.embeddings, distilbert.embeddings)
-    embedding_layer = None
-    for attr in ["roberta", "bert", "distilbert", "deberta"]:
-        if hasattr(hf_model, attr):
-            sub_mod = getattr(hf_model, attr)
-            if hasattr(sub_mod, "embeddings"):
-                embedding_layer = sub_mod.embeddings
-                break
+        # Determine embedding layer (e.g. roberta.embeddings, distilbert.embeddings)
+        embedding_layer = None
+        for attr in ["roberta", "bert", "distilbert", "deberta"]:
+            if hasattr(hf_model, attr):
+                sub_mod = getattr(hf_model, attr)
+                if hasattr(sub_mod, "embeddings"):
+                    embedding_layer = sub_mod.embeddings
+                    break
 
-    if embedding_layer is None and hasattr(hf_model, "get_input_embeddings"):
-        embedding_layer = hf_model.get_input_embeddings()
+        if embedding_layer is None and hasattr(hf_model, "get_input_embeddings"):
+            embedding_layer = hf_model.get_input_embeddings()
 
-    if embedding_layer is None:
+        if embedding_layer is None:
+            return None
+
+        # Resolve label indices dynamically from model.config.label2id
+        config = getattr(hf_model, "config", None)
+        label2id = getattr(config, "label2id", None) or {}
+        norm_label2id = {str(k).lower(): int(v) for k, v in label2id.items()}
+
+        pos_idx = norm_label2id.get("positive")
+        neg_idx = norm_label2id.get("negative")
+
+        if pos_idx is None or neg_idx is None:
+            id2label = getattr(config, "id2label", None) or {}
+            for idx, lbl in id2label.items():
+                lbl_lower = str(lbl).lower()
+                if lbl_lower == "positive" and pos_idx is None:
+                    pos_idx = int(idx)
+                elif lbl_lower == "negative" and neg_idx is None:
+                    neg_idx = int(idx)
+
+        if (pos_idx is None or neg_idx is None) and hasattr(model, "label_mapping"):
+            label_map = getattr(model, "label_mapping", {})
+            for raw_k, canonical_v in label_map.items():
+                if raw_k in label2id:
+                    if canonical_v == "positive" and pos_idx is None:
+                        pos_idx = int(label2id[raw_k])
+                    elif canonical_v == "negative" and neg_idx is None:
+                        neg_idx = int(label2id[raw_k])
+
+        if pos_idx is None:
+            pos_idx = 2
+        if neg_idx is None:
+            neg_idx = 0
+
+        # Model device placement
+        device = None
+        if hasattr(hf_model, "parameters"):
+            try:
+                device = next(hf_model.parameters()).device
+            except Exception:
+                device = None
+
+        # Forward function outputting P(positive) - P(negative)
+        def forward_func(inputs: torch.Tensor, attention_mask: torch.Tensor) -> torch.Tensor:
+            outputs = hf_model(inputs, attention_mask=attention_mask)
+            logits = outputs.logits
+            probs = torch.softmax(logits, dim=-1)
+            num_classes = probs.shape[-1]
+            if pos_idx < num_classes and neg_idx < num_classes:
+                return probs[:, pos_idx] - probs[:, neg_idx]
+            if pos_idx < num_classes:
+                return probs[:, pos_idx]
+            return probs[:, -1]
+
+        encoded = tokenizer(text, return_tensors="pt")
+        input_ids = encoded["input_ids"]
+        attention_mask = encoded["attention_mask"]
+        if device is not None and getattr(device, "type", "") == "cuda":
+            input_ids = input_ids.to(device)
+            attention_mask = attention_mask.to(device)
+
+        # Use the pad token as the baseline
+        pad_id = getattr(tokenizer, "pad_token_id", None)
+        if pad_id is None:
+            pad_id = getattr(tokenizer, "eos_token_id", None)
+        if pad_id is None:
+            pad_id = 0
+        baselines = torch.full_like(input_ids, pad_id)
+
+        lig = LayerIntegratedGradients(forward_func, embedding_layer)
+        attributions, _ = lig.attribute(
+            inputs=input_ids,
+            baselines=baselines,
+            additional_forward_args=(attention_mask,),
+            n_steps=n_steps,
+            return_convergence_delta=True,
+        )
+
+        # Sum along embedding dimension
+        token_weights = attributions.sum(dim=-1).squeeze(0).detach().cpu().numpy()
+        tokens = tokenizer.convert_ids_to_tokens(input_ids.squeeze(0).tolist())
+    except Exception as exc:
+        import logging
+
+        logging.getLogger(__name__).warning("Captum IG failed for text: %s", exc)
         return None
-
-    # Resolve label indices dynamically from model.config.label2id
-    # FinBERT uses {positive: 0, negative: 1, neutral: 2}
-    # RoBERTa uses {negative: 0, neutral: 1, positive: 2}
-    config = getattr(hf_model, "config", None)
-    label2id = getattr(config, "label2id", None) or {}
-    norm_label2id = {str(k).lower(): int(v) for k, v in label2id.items()}
-
-    pos_idx = norm_label2id.get("positive")
-    neg_idx = norm_label2id.get("negative")
-
-    if pos_idx is None or neg_idx is None:
-        id2label = getattr(config, "id2label", None) or {}
-        for idx, lbl in id2label.items():
-            lbl_lower = str(lbl).lower()
-            if lbl_lower == "positive" and pos_idx is None:
-                pos_idx = int(idx)
-            elif lbl_lower == "negative" and neg_idx is None:
-                neg_idx = int(idx)
-
-    if (pos_idx is None or neg_idx is None) and hasattr(model, "label_mapping"):
-        label_map = getattr(model, "label_mapping", {})
-        for raw_k, canonical_v in label_map.items():
-            if raw_k in label2id:
-                if canonical_v == "positive" and pos_idx is None:
-                    pos_idx = int(label2id[raw_k])
-                elif canonical_v == "negative" and neg_idx is None:
-                    neg_idx = int(label2id[raw_k])
-
-    if pos_idx is None:
-        pos_idx = 2
-    if neg_idx is None:
-        neg_idx = 0
-
-    # Forward function outputting P(positive) - P(negative)
-    def forward_func(inputs: torch.Tensor, attention_mask: torch.Tensor) -> torch.Tensor:
-        outputs = hf_model(inputs, attention_mask=attention_mask)
-        logits = outputs.logits
-        probs = torch.softmax(logits, dim=-1)
-        num_classes = probs.shape[-1]
-        if pos_idx < num_classes and neg_idx < num_classes:
-            return probs[:, pos_idx] - probs[:, neg_idx]
-        if pos_idx < num_classes:
-            return probs[:, pos_idx]
-        return probs[:, -1]
-
-    encoded = tokenizer(text, return_tensors="pt")
-    input_ids = encoded["input_ids"]
-    attention_mask = encoded["attention_mask"]
-
-    # Use the pad token as the baseline
-    pad_id = getattr(tokenizer, "pad_token_id", None)
-    if pad_id is None:
-        pad_id = getattr(tokenizer, "eos_token_id", None)
-    if pad_id is None:
-        pad_id = 0
-    baselines = torch.full_like(input_ids, pad_id)
-
-    lig = LayerIntegratedGradients(forward_func, embedding_layer)
-    attributions, _ = lig.attribute(
-        inputs=input_ids,
-        baselines=baselines,
-        additional_forward_args=(attention_mask,),
-        n_steps=n_steps,
-        return_convergence_delta=True,
-    )
-
-    # Sum along embedding dimension
-    token_weights = attributions.sum(dim=-1).squeeze(0).detach().cpu().numpy()
-    tokens = tokenizer.convert_ids_to_tokens(input_ids.squeeze(0).tolist())
 
     special_tokens: set[str] = set()
     special_attrs = [

@@ -89,7 +89,8 @@ def check_method_real_support(
         return True, "Supported"
 
     if method == "integrated_gradients":
-        pipe = getattr(model, "_pipeline", None)
+        get_pipe = getattr(model, "_get_pipeline", None)
+        pipe = get_pipe() if get_pipe is not None else getattr(model, "_pipeline", None)
         if pipe is None:
             return (
                 False,
@@ -106,7 +107,8 @@ def check_method_real_support(
         return True, "Supported"
 
     if method == "shap":
-        pipe = getattr(model, "_pipeline", None)
+        get_pipe = getattr(model, "_get_pipeline", None)
+        pipe = get_pipe() if get_pipe is not None else getattr(model, "_pipeline", None)
         if pipe is None:
             return (
                 False,

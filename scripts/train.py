@@ -378,25 +378,33 @@ def run_hf_training(
         )
 
         t_cfg = config["training"]
-        training_args = TrainingArguments(
-            output_dir=str(seed_output_dir),
-            learning_rate=float(t_cfg["learning_rate"]),
-            per_device_train_batch_size=int(t_cfg["per_device_train_batch_size"]),
-            per_device_eval_batch_size=int(t_cfg["per_device_eval_batch_size"]),
-            num_train_epochs=int(t_cfg["num_train_epochs"]),
-            weight_decay=float(t_cfg["weight_decay"]),
-            warmup_ratio=float(t_cfg["warmup_ratio"]),
-            eval_strategy="epoch",
-            save_strategy="epoch",
-            load_best_model_at_end=True,
-            metric_for_best_model="macro_f1",
-            greater_is_better=True,
-            save_total_limit=1,
-            seed=seed,
-            report_to="none",
-            logging_steps=10,
-            save_safetensors=True,
-        )
+        import inspect
+
+        ta_kwargs: dict[str, Any] = {
+            "output_dir": str(seed_output_dir),
+            "learning_rate": float(t_cfg["learning_rate"]),
+            "per_device_train_batch_size": int(t_cfg["per_device_train_batch_size"]),
+            "per_device_eval_batch_size": int(t_cfg["per_device_eval_batch_size"]),
+            "num_train_epochs": int(t_cfg["num_train_epochs"]),
+            "weight_decay": float(t_cfg["weight_decay"]),
+            "warmup_ratio": float(t_cfg["warmup_ratio"]),
+            "save_strategy": "epoch",
+            "load_best_model_at_end": True,
+            "metric_for_best_model": "macro_f1",
+            "greater_is_better": True,
+            "save_total_limit": 1,
+            "seed": seed,
+            "report_to": "none",
+            "logging_steps": 10,
+            "save_safetensors": True,
+        }
+        sig = inspect.signature(TrainingArguments.__init__)
+        if "eval_strategy" in sig.parameters:
+            ta_kwargs["eval_strategy"] = "epoch"
+        else:
+            ta_kwargs["evaluation_strategy"] = "epoch"
+
+        training_args = TrainingArguments(**ta_kwargs)
 
         class LoggingCallback(TrainerCallback):
             """Logs per-epoch validation metrics with run_mode 'real'."""

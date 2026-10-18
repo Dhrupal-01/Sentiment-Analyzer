@@ -32,6 +32,10 @@ def _load_fine_tuned_model() -> SentimentModel:
             alt_path = inner_pkg_root / "models" / "fine_tuned" / "best"
             if alt_path.exists():
                 target_path = alt_path
+            elif (Path.cwd() / "configs" / "train.yaml").exists():
+                cwd_path = Path.cwd() / "models" / "fine_tuned" / "best"
+                if cwd_path.exists():
+                    target_path = cwd_path
 
     if target_path.is_file() and target_path.name in ("model.safetensors", "pytorch_model.bin"):
         has_weights = True

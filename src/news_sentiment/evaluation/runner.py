@@ -232,23 +232,23 @@ class BenchmarkRunner:
         out_json.write_text(json.dumps(serializable, indent=2), encoding="utf-8")
 
         # Also write per-model evaluation JSON files for reports/eval/*.json
-        for outputs in results.values():
-            for o in outputs:
-                per_model_path = self.output_dir / f"{o.model_name}.json"
-                model_prov = {
-                    "git_commit": _get_git_commit(),
-                    "run_mode": "real",
-                    "model_id": o.model_name,
-                    "model_revision": o.model_version,
-                    "dataset": "financial_phrasebank_test",
-                    "dataset_sha256": _get_file_sha256(fpb_test_path),
-                    "created_at": datetime.now(UTC).isoformat(),
-                }
-                model_data = {
-                    "provenance": model_prov,
-                    "model_evaluation": asdict(o),
-                }
-                per_model_path.write_text(json.dumps(model_data, indent=2), encoding="utf-8")
+        fpb_outputs = results.get("financial_phrasebank", [])
+        for o in fpb_outputs:
+            per_model_path = self.output_dir / f"{o.model_name}.json"
+            model_prov = {
+                "git_commit": _get_git_commit(),
+                "run_mode": "real",
+                "model_id": o.model_name,
+                "model_revision": o.model_version,
+                "dataset": "financial_phrasebank_test",
+                "dataset_sha256": _get_file_sha256(fpb_test_path),
+                "created_at": datetime.now(UTC).isoformat(),
+            }
+            model_data = {
+                "provenance": model_prov,
+                "model_evaluation": asdict(o),
+            }
+            per_model_path.write_text(json.dumps(model_data, indent=2), encoding="utf-8")
 
         # Render Markdown
         md_content = self.render_markdown_report(results, training_summary=training_summary)

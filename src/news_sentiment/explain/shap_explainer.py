@@ -1,4 +1,4 @@
-"""SHAP partition explainer for sentiment models using shap library with fallback."""
+from typing import Any
 
 from news_sentiment.explain.base import BaseExplainer, Explanation, TokenAttribution
 from news_sentiment.explain.tokenizer import remove_token_by_span, tokenize_with_spans
@@ -15,15 +15,22 @@ def _run_real_shap(
     except ImportError:
         return None
 
-    pipe = getattr(model, "_pipeline", None)
+    get_pipe = getattr(model, "_get_pipeline", None)
+    pipe = get_pipe() if get_pipe is not None else getattr(model, "_pipeline", None)
     if pipe is None:
         return None
 
     try:
-        # Create scoring function for SHAP
-        def score_func(texts: list[str]) -> list[float]:
-            preds = model.predict(texts)
-            return [p.score for p in preds]
+        # Create scoring function for SHAP returning numpy float array if available
+        def score_func(texts: Any) -> Any:
+            text_list = [str(t) for t in texts]
+            preds = model.predict(text_list)
+            try:
+                import numpy as np  # type: ignore[import-not-found]
+
+                return np.array([p.score for p in preds], dtype=float)
+            except ImportError:
+                return [p.score for p in preds]
 
         explainer = shap.Explainer(score_func, masker=shap.maskers.Text(tokenizer=r"\W+"))
         shap_values = explainer([text])
@@ -34,11 +41,20 @@ def _run_real_shap(
 
         result: list[TokenAttribution] = []
         for tok, val in zip(tokens, values, strict=False):
-            clean_tok = tok.strip()
+            clean_tok = str(tok).strip()
             if clean_tok:
-                result.append(TokenAttribution(token=clean_tok, weight=round(float(val), 4)))
+                if hasattr(val, "item") and getattr(val, "size", 1) == 1:
+                    weight_val = float(val.item())
+                elif hasattr(val, "__len__") and len(val) > 0:
+                    weight_val = float(val[0])
+                else:
+                    weight_val = float(val)
+                result.append(TokenAttribution(token=clean_tok, weight=round(weight_val, 4)))
         return result
-    except Exception:
+    except Exception as exc:
+        import logging
+
+        logging.getLogger(__name__).warning("SHAP execution error: %s", exc)
         return None
 
 

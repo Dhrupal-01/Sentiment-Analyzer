@@ -518,7 +518,12 @@ def main() -> int:
         try:
             with summary_path.open("r", encoding="utf-8") as f:
                 loaded = json.load(f)
-            if loaded.get("run_mode") == "real" or loaded.get("mode") == "real":
+            is_real = (
+                loaded.get("provenance", {}).get("run_mode") == "real"
+                or loaded.get("run_mode") == "real"
+                or loaded.get("mode") == "real"
+            )
+            if is_real:
                 training_summary = loaded
                 print(f"Loaded verified training run summary from: {summary_path}")
             else:
