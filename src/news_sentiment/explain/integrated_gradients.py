@@ -1,4 +1,4 @@
-"""Integrated Gradients explainer for transformer models using Captum with fallback."""
+"""Integrated Gradients explainer for transformer models (Captum), with an occlusion fallback."""
 
 import logging
 from dataclasses import dataclass
@@ -58,9 +58,10 @@ def _captum_piece_attributions(
             )
             return None
 
-        # Attribute to the word (input) embeddings only. The full embeddings module also adds
-        # position embeddings and LayerNorm, which mix positions, so a token whose input
-        # equals its baseline could still receive attribution there.
+        # Attribute to the word (input) embeddings only. RoBERTa computes position ids from
+        # the input ids and skips pad tokens, so in the <pad> baseline the special tokens
+        # change position (</s> moves forward); at the output of the full embeddings module
+        # they would then differ from the input and receive attribution.
         embedding_layer = hf_model.get_input_embeddings()
 
         # Resolve label indices dynamically from model.config.label2id
@@ -200,9 +201,10 @@ def _run_captum_ig(
 class IntegratedGradientsExplainer(BaseExplainer):
     """Integrated Gradients explainer for sequence classification models.
 
-    Computes path-integrated gradients of model score with respect to token embeddings.
-    Seamlessly utilizes Captum when installed, with a deterministic gradient-saliency
-    path integration fallback for zero-GPU/testing environments.
+    Computes Integrated Gradients of the model score with respect to the word embeddings
+    using Captum. When Captum, torch, a Hugging Face pipeline or a fast tokenizer is not
+    available, it falls back to leave-one-out occlusion and labels the result
+    is_approximation=True, approximation_of="occlusion".
     """
 
     def __init__(self, n_steps: int = 50) -> None:
@@ -238,8 +240,8 @@ class IntegratedGradientsExplainer(BaseExplainer):
                 attributions=captum_attrs,
             )
 
-        # High-fidelity path-integral gradient approximation
-        # Evaluates gradient along straight-line interpolation between baseline and input
+        # Fallback: leave-one-out occlusion, not a gradient method. Each word's weight is
+        # score(text) - score(text without that word), and the result is labelled as such.
         spans = tokenize_with_spans(clean_text)
         if not spans:
             return Explanation(
