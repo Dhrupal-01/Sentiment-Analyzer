@@ -314,3 +314,17 @@ def test_export_daily_script(tmp_path: Path) -> None:
         assert "vader" in content
         assert "0.6200" in content
         assert "positive" in content
+
+
+def test_plain_postgresql_url_uses_the_installed_psycopg2_driver() -> None:
+    """A plain postgresql:// URL must resolve to psycopg2, the driver the project installs.
+
+    SQLAlchemy 2.1 maps postgresql:// to psycopg 3 instead, which is not a dependency, so
+    every Postgres deployment and the Postgres CI job failed with ModuleNotFoundError.
+    No connection is opened: building the engine only loads the dialect and its driver.
+    """
+    engine = get_engine("postgresql://user:secret@localhost:5432/news_sentiment")
+    try:
+        assert engine.dialect.driver == "psycopg2"
+    finally:
+        engine.dispose()
