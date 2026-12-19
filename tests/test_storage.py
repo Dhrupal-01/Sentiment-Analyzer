@@ -1,5 +1,6 @@
 """Tests for storage layer, repository operations, deduplication, and audit trails."""
 
+import logging
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -328,3 +329,17 @@ def test_plain_postgresql_url_uses_the_installed_psycopg2_driver() -> None:
         assert engine.dialect.driver == "psycopg2"
     finally:
         engine.dispose()
+
+
+def test_run_migrations_keeps_existing_loggers_enabled(tmp_path: Path) -> None:
+    """Migrations at API startup must not silence loggers that already exist.
+
+    alembic/env.py configures logging with fileConfig, which by default disables every
+    existing logger, so all warnings from modules imported before startup were dropped.
+    """
+    probe = logging.getLogger("news_sentiment.tests.migration_probe")
+    assert probe.disabled is False
+
+    run_migrations(f"sqlite:///{tmp_path / 'migrated.db'}")
+
+    assert probe.disabled is False

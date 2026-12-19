@@ -12,9 +12,10 @@ from news_sentiment.storage.models import Base
 # access to the values within the .ini file in use.
 config = context.config
 
-# Interpret the config file for Python logging.
+# Interpret the config file for Python logging. Keep existing loggers enabled: the API runs
+# migrations at startup, and the default would silence every logger created before then.
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # Set database URL dynamically from application settings if not set in config
 settings = get_settings()
