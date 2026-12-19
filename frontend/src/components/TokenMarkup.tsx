@@ -111,15 +111,27 @@ export const METHOD_OPTIONS = [
 
 export type Method = (typeof METHOD_OPTIONS)[number]['value'];
 
-export function methodNote(method: Method, model: string): string {
+export function methodNote(
+  method: Method,
+  model: string,
+  isApproximation?: boolean,
+  approximationOf?: string | null,
+): string {
   if (method === 'occlusion') {
     return 'Each word is removed in turn and the headline is scored again. A word’s weight is how much the score changes without it.';
   }
   const name = method === 'shap' ? 'SHAP' : 'Integrated gradients';
+  const approxTarget = approximationOf ? `word removal (${approximationOf})` : 'word removal';
+  const approxPrefix = isApproximation
+    ? `[Approximation] This explanation is an approximation based on ${approxTarget}. `
+    : '';
+
   if (model === 'vader') {
-    return `VADER is a word list with rules, not a neural network, so the server cannot run ${name} on it directly and returns its approximation built from word removal instead.`;
+    return `${approxPrefix}VADER is a word list with rules, not a neural network, so the server cannot run ${name} on it directly and returns its approximation built from word removal instead.`;
   }
-  return method === 'shap'
-    ? 'SHAP averages each word’s effect over many combinations of the other words. When the SHAP library is not installed on the server, an approximation is returned instead.'
-    : 'Integrated gradients follows the model’s gradients from an empty input to the headline. When Captum is not installed on the server, an approximation is returned instead.';
+  const baseNote =
+    method === 'shap'
+      ? 'SHAP averages each word’s effect over many combinations of the other words. When the SHAP library is not installed on the server, an approximation is returned instead.'
+      : 'Integrated gradients follows the model’s gradients from an empty input to the headline. When Captum is not installed on the server, an approximation is returned instead.';
+  return `${approxPrefix}${baseNote}`;
 }

@@ -3,7 +3,7 @@
 import time
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from news_sentiment.config.logging import get_logger
@@ -14,7 +14,7 @@ from news_sentiment.models.metrics import (
     compare_model_predictions,
 )
 from news_sentiment.storage.database import get_db_session
-from news_sentiment.storage.models import Article, Prediction
+from news_sentiment.storage.models import Article, ArticleTopic, Prediction
 
 logger = get_logger(__name__)
 
@@ -71,7 +71,10 @@ class InferencePipeline:
             )
 
             if topic:
-                stmt = stmt.where(Article.topic == topic)
+                clean_top = topic.strip().lower()
+                stmt = stmt.join(ArticleTopic, ArticleTopic.article_id == Article.id).where(
+                    func.lower(ArticleTopic.topic) == clean_top
+                )
 
             stmt = stmt.order_by(Article.id.asc())
             if limit:
@@ -140,7 +143,13 @@ class InferencePipeline:
                 self.score_unprocessed(model=m, topic=topic, limit=limit, session=s)
 
             # Query all articles for this topic up to limit
-            stmt = select(Article).where(Article.topic == topic).order_by(Article.id.asc())
+            clean_top = topic.strip().lower()
+            stmt = (
+                select(Article)
+                .join(ArticleTopic, ArticleTopic.article_id == Article.id)
+                .where(func.lower(ArticleTopic.topic) == clean_top)
+                .order_by(Article.id.asc())
+            )
             if limit:
                 stmt = stmt.limit(limit)
             articles = list(s.scalars(stmt).all())
@@ -154,6 +163,21 @@ class InferencePipeline:
                     disagreements=[],
                 )
 
+            # Load predictions in one single query across all articles and models
+            article_ids = [art.id for art in articles]
+            model_conds = [
+                (Prediction.model_name == m.name) & (Prediction.model_version == m.version)
+                for m in models
+            ]
+            preds_stmt = select(Prediction).where(
+                Prediction.article_id.in_(article_ids),
+                or_(*model_conds),
+            )
+            all_preds = list(s.scalars(preds_stmt).all())
+            pred_map: dict[tuple[int, str, str], Prediction] = {
+                (p.article_id, p.model_name, p.model_version): p for p in all_preds
+            }
+
             # Collect predictions for each article per model
             model_labels: dict[str, list[str]] = {m.name: [] for m in models}
             article_model_preds: list[tuple[Article, dict[str, Prediction]]] = []
@@ -161,13 +185,7 @@ class InferencePipeline:
             for art in articles:
                 preds_for_art: dict[str, Prediction] = {}
                 for m in models:
-                    pred = s.scalar(
-                        select(Prediction).where(
-                            (Prediction.article_id == art.id)
-                            & (Prediction.model_name == m.name)
-                            & (Prediction.model_version == m.version)
-                        )
-                    )
+                    pred = pred_map.get((art.id, m.name, m.version))
                     if pred:
                         preds_for_art[m.name] = pred
 

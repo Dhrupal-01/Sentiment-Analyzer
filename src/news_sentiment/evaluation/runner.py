@@ -1,7 +1,10 @@
 """End-to-end benchmark evaluation runner and report generation."""
 
+import hashlib
 import json
+import subprocess
 from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +19,31 @@ from news_sentiment.evaluation.metrics import EvaluationReport, compute_classifi
 from news_sentiment.models.base import SentimentModel
 from news_sentiment.storage.database import get_db_session
 from news_sentiment.storage.repository import AnnotationRepository
+
+
+def _get_git_commit() -> str:
+    """Retrieve current Git commit SHA."""
+    try:
+        res = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return res.stdout.strip()
+    except Exception:
+        return "unknown"
+
+
+def _get_file_sha256(path: Path) -> str:
+    """Compute SHA-256 hash of a file."""
+    if not path.exists():
+        return "unknown"
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 @dataclass(frozen=True)
@@ -170,15 +198,57 @@ class BenchmarkRunner:
         out_json = json_path or (self.output_dir / "benchmark_results.json")
         out_md = md_path or (self.output_dir / "evaluation_report.md")
 
+        fpb_test_path = Path("data/benchmarks/financial_phrasebank/test.jsonl")
+        model_names: list[str] = []
+        model_versions: list[str] = []
+        for outputs in results.values():
+            for o in outputs:
+                if o.model_name not in model_names:
+                    model_names.append(o.model_name)
+                    model_versions.append(o.model_version)
+
+        provenance = {
+            "git_commit": _get_git_commit(),
+            "run_mode": "real",
+            "model_id": ",".join(model_names) if model_names else "none",
+            "model_revision": ",".join(model_versions) if model_versions else "none",
+            "dataset": "financial_phrasebank_test",
+            "dataset_sha256": _get_file_sha256(fpb_test_path),
+            "created_at": datetime.now(UTC).isoformat(),
+        }
+
         # Serialized JSON
-        serializable: dict[str, Any] = {}
+        serializable: dict[str, Any] = {
+            "provenance": provenance,
+        }
         for ds_name, outputs in results.items():
             serializable[ds_name] = [asdict(o) for o in outputs]
 
-        if training_summary:
+        if training_summary and (
+            training_summary.get("run_mode") == "real" or training_summary.get("mode") == "real"
+        ):
             serializable["training_summary"] = training_summary
 
         out_json.write_text(json.dumps(serializable, indent=2), encoding="utf-8")
+
+        # Also write per-model evaluation JSON files for reports/eval/*.json
+        fpb_outputs = results.get("financial_phrasebank", [])
+        for o in fpb_outputs:
+            per_model_path = self.output_dir / f"{o.model_name}.json"
+            model_prov = {
+                "git_commit": _get_git_commit(),
+                "run_mode": "real",
+                "model_id": o.model_name,
+                "model_revision": o.model_version,
+                "dataset": "financial_phrasebank_test",
+                "dataset_sha256": _get_file_sha256(fpb_test_path),
+                "created_at": datetime.now(UTC).isoformat(),
+            }
+            model_data = {
+                "provenance": model_prov,
+                "model_evaluation": asdict(o),
+            }
+            per_model_path.write_text(json.dumps(model_data, indent=2), encoding="utf-8")
 
         # Render Markdown
         md_content = self.render_markdown_report(results, training_summary=training_summary)

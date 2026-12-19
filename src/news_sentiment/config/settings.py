@@ -66,6 +66,10 @@ class Settings(BaseSettings):
         default=120,
         description="Maximum requests per minute per IP",
     )
+    trusted_proxies: list[str] = Field(
+        default=[],
+        description="Proxy IP addresses trusted to provide X-Forwarded-For headers",
+    )
     api_max_batch_size: int = Field(
         default=50,
         description="Maximum texts batch size for /analyze endpoint",
@@ -103,16 +107,49 @@ class Settings(BaseSettings):
         ],
         description="Default list of publisher RSS feed URLs for ingestion",
     )
-    active_models: list[str] | None = Field(
-        default=None,
+    active_models: list[str] = Field(
+        default=["vader"],
         description=(
-            "Optional list of active model names to preload "
+            "List of active model names to preload at startup "
             "(e.g. ['vader'] for memory-tight environments)"
         ),
     )
     cron_api_key: str | None = Field(
         default=None,
         description="Secret key required to invoke protected scheduled job endpoints",
+    )
+    known_outlets: list[str] = Field(
+        default=[
+            "reuters",
+            "bloomberg",
+            "associated press",
+            "ap",
+            "ap news",
+            "bbc",
+            "bbc news",
+            "cnn",
+            "cnbc",
+            "financial times",
+            "the guardian",
+            "the new york times",
+            "new york times",
+            "nytimes",
+            "nyt",
+            "the wall street journal",
+            "wall street journal",
+            "wsj",
+            "the washington post",
+            "washington post",
+            "npr",
+            "marketwatch",
+            "forbes",
+            "fortune",
+            "seeking alpha",
+            "investopedia",
+            "politico",
+            "axios",
+        ],
+        description="Known outlet and publisher names for title attribution stripping",
     )
 
 

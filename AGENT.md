@@ -41,3 +41,14 @@ How reliable are off-the-shelf and fine-tuned sentiment models on real news head
    - Reasoning
    - Alternatives rejected
 6. **Git Hygiene & Conventional Commits**: Use small, focused commits with conventional prefixes (`feat:`, `fix:`, `test:`, `docs:`, `refactor:`, `chore:`). Commit only using the user's connected Git account (`Dhrupal-01`), never attributing commits to an AI model.
+
+---
+
+## Integrity rules
+
+1. Never generate, simulate, estimate, or hand-type any metric, label, annotation, rationale, kappa, or result. A number may appear in docs only if a script in this repo produced it from a real model run on real data.
+2. If a model cannot be loaded, skip it and record "not run" with the reason. Never substitute a stand-in, surrogate, or approximation under the real model's name.
+3. Any approximation must be labelled as an approximation in code, outputs, API responses, and docs.
+4. Results sections in README and docs are generated between `<!-- BEGIN:generated:NAME -->` and `<!-- END:generated:NAME -->` markers by scripts. Never edit text between markers by hand.
+5. Commits are authored by me only: no AI co-author trailers. Keep agent config files (CLAUDE.md, .claude/) out of commits.
+6. Run lint, type-check, and tests after every change. Never leave them failing.

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Execute explainability evaluations: Faithfulness (AOPC), Plausibility (F1), and Agreement."""
+"""Execute explainability evaluations: Faithfulness (AOPC) on benchmark datasets."""
 
 import argparse
+import hashlib
 import json
-import math
-import re
+import subprocess
 import sys
-from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -14,239 +14,58 @@ from sqlalchemy import select
 
 from news_sentiment.explain import (
     compute_faithfulness_curves,
-    compute_jaccard_similarity,
-    compute_token_f1,
     explain_detailed,
 )
-from news_sentiment.models.base import SentimentLabel, SentimentModel
-from news_sentiment.models.registry import get_model, register_model
-from news_sentiment.models.transformer import HFTransformerModel
+from news_sentiment.models.base import SentimentModel
+from news_sentiment.models.registry import get_model
 from news_sentiment.storage.database import get_db_session, init_db
 from news_sentiment.storage.models import Article
 
-# Standard sentiment dictionaries for offline domain surrogates
-FINANCIAL_POS = {
-    "rose",
-    "increased",
-    "grew",
-    "growth",
-    "profit",
-    "profits",
-    "higher",
-    "gain",
-    "gains",
-    "advance",
-    "surged",
-    "positive",
-    "strong",
-    "exceeded",
-    "upside",
-    "improved",
-    "improving",
-    "dividend",
-    "expansion",
-    "doubled",
-    "record",
-    "boost",
-    "boosted",
-    "up",
-    "rally",
-}
-FINANCIAL_NEG = {
-    "fell",
-    "decreased",
-    "dropped",
-    "drop",
-    "loss",
-    "losses",
-    "lower",
-    "slump",
-    "slumped",
-    "plunged",
-    "negative",
-    "weak",
-    "weakened",
-    "deficit",
-    "downside",
-    "redundancy",
-    "layoffs",
-    "down",
-    "decline",
-    "declined",
-    "cut",
-    "warning",
-    "crisis",
-    "restructuring",
-}
-GENERAL_POS = {
-    "good",
-    "great",
-    "excellent",
-    "rally",
-    "soars",
-    "soaring",
-    "optimism",
-    "hope",
-    "higher",
-    "gains",
-    "jump",
-    "success",
-    "breakthrough",
-    "cooling",
-    "cooler",
-    "progress",
-    "advance",
-    "win",
-    "victorious",
-    "celebrates",
-    "recovery",
-    "rebound",
-    "surges",
-}
-GENERAL_NEG = {
-    "bad",
-    "terrible",
-    "worst",
-    "crisis",
-    "crash",
-    "war",
-    "conflict",
-    "threat",
-    "plunge",
-    "slump",
-    "drops",
-    "collapse",
-    "failure",
-    "fears",
-    "concerns",
-    "inflation",
-    "hike",
-    "hikes",
-    "escalation",
-    "fatal",
-    "damage",
-    "strike",
-    "losses",
-}
+
+def get_git_commit() -> str:
+    """Retrieve current Git commit SHA."""
+    try:
+        res = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return res.stdout.strip()
+    except Exception:
+        return "unknown"
 
 
-def create_surrogate_pipeline(
-    domain_type: str,
-) -> Callable[[str, str], Callable[[list[str]], list[list[dict[str, Any]]]]]:
-    """Create a domain-calibrated pipeline factory for offline transformer simulation."""
-    pos_lexicon = FINANCIAL_POS if domain_type == "financial" else GENERAL_POS
-    neg_lexicon = FINANCIAL_NEG if domain_type == "financial" else GENERAL_NEG
-
-    def _factory(
-        model_id: str,
-        revision: str,
-    ) -> Callable[[list[str]], list[list[dict[str, Any]]]]:
-        def _pipeline(texts: list[str]) -> list[list[dict[str, Any]]]:
-            results: list[list[dict[str, Any]]] = []
-            for text in texts:
-                clean = re.sub(r"[^\w\s]", " ", text.lower())
-                tokens = clean.split()
-                pos_hits = sum(1 for t in tokens if t in pos_lexicon)
-                neg_hits = sum(1 for t in tokens if t in neg_lexicon)
-
-                # Check negation words
-                negations = {"not", "no", "never", "hardly", "barely", "scarcely", "without"}
-                for i, t in enumerate(tokens[:-1]):
-                    if t in negations and tokens[i + 1] in pos_lexicon:
-                        pos_hits -= 1
-                        neg_hits += 1
-
-                raw_score = (pos_hits - neg_hits) * 0.8
-                # Sigmoid-like probability calibration
-                pos_prob = 1.0 / (1.0 + math.exp(-raw_score)) if raw_score != 0 else 0.15
-                neg_prob = 1.0 / (1.0 + math.exp(raw_score)) if raw_score != 0 else 0.15
-                neu_prob = max(0.1, 1.0 - (pos_prob + neg_prob) * 0.5)
-
-                tot = pos_prob + neu_prob + neg_prob
-                p_pos = round(pos_prob / tot, 4)
-                p_neu = round(neu_prob / tot, 4)
-                p_neg = round(neg_prob / tot, 4)
-
-                results.append(
-                    [
-                        {"label": "positive", "score": p_pos},
-                        {"label": "neutral", "score": p_neu},
-                        {"label": "negative", "score": p_neg},
-                    ]
-                )
-            return results
-
-        return _pipeline
-
-    return _factory
+def get_file_sha256(path: Path) -> str:
+    """Compute SHA-256 hash of a file."""
+    if not path.exists():
+        return "unknown"
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
-def ensure_models_available() -> dict[str, SentimentModel]:
-    """Ensure models can be instantiated, providing surrogates if PyTorch is absent."""
+def ensure_models_available() -> tuple[dict[str, SentimentModel], dict[str, str]]:
+    """Ensure models can be instantiated without surrogate fallbacks.
+
+    If a model cannot be loaded, it is skipped and recorded as 'not run'.
+    """
     models: dict[str, SentimentModel] = {}
-    label_map: dict[str, SentimentLabel] = {
-        "positive": "positive",
-        "neutral": "neutral",
-        "negative": "negative",
-    }
+    skipped: dict[str, str] = {}
 
-    # 1. VADER baseline
-    try:
-        vader = get_model("vader")
-        vader.predict_one("test")
-        models["vader"] = vader
-    except Exception as exc:
-        print(f"Warning: could not load VADER: {exc}")
+    for name in ["vader", "roberta", "finbert", "fine_tuned"]:
+        try:
+            m = get_model(name)
+            m.predict_one("test")
+            models[name] = m
+            print(f"Loaded real model: '{m.name}' (v{m.version})")
+        except Exception as exc:
+            skipped[name] = f"Could not load: {exc}"
+            print(f"Skipping model '{name}': {exc} (not run)")
 
-    # 2. RoBERTa (General / Twitter domain)
-    try:
-        roberta = get_model("roberta")
-        roberta.predict_one("test")
-        models["roberta"] = roberta
-    except Exception:
-        roberta_surrogate = HFTransformerModel(
-            model_id="cardiffnlp/twitter-roberta-base-sentiment-latest",
-            name="roberta",
-            revision="main",
-            label_mapping=label_map,
-            pipeline_factory=create_surrogate_pipeline("general"),
-        )
-        register_model("roberta", lambda: roberta_surrogate)
-        models["roberta"] = roberta_surrogate
-
-    # 3. FinBERT (Financial domain)
-    try:
-        finbert = get_model("finbert")
-        finbert.predict_one("test")
-        models["finbert"] = finbert
-    except Exception:
-        finbert_surrogate = HFTransformerModel(
-            model_id="ProsusAI/finbert",
-            name="finbert",
-            revision="main",
-            label_mapping=label_map,
-            pipeline_factory=create_surrogate_pipeline("financial"),
-        )
-        register_model("finbert", lambda: finbert_surrogate)
-        models["finbert"] = finbert_surrogate
-
-    # 4. Fine-Tuned Model (News & Financial domain)
-    try:
-        ft = get_model("fine_tuned")
-        ft.predict_one("test")
-        models["fine_tuned"] = ft
-    except Exception:
-        ft_surrogate = HFTransformerModel(
-            model_id="models/fine_tuned/best",
-            name="fine_tuned",
-            revision="local",
-            label_mapping=label_map,
-            pipeline_factory=create_surrogate_pipeline("financial"),
-        )
-        register_model("fine_tuned", lambda: ft_surrogate)
-        models["fine_tuned"] = ft_surrogate
-
-    return models
+    return models, skipped
 
 
 def load_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -260,6 +79,51 @@ def load_jsonl(path: Path) -> list[dict[str, Any]]:
             if line:
                 items.append(json.loads(line))
     return items
+
+
+def check_method_real_support(
+    model_name: str, model: SentimentModel, method: str
+) -> tuple[bool, str]:
+    """Verify that a model x method combination can run real explainability."""
+    if method == "occlusion":
+        return True, "Supported"
+
+    if method == "integrated_gradients":
+        get_pipe = getattr(model, "_get_pipeline", None)
+        pipe = get_pipe() if get_pipe is not None else getattr(model, "_pipeline", None)
+        if pipe is None:
+            return (
+                False,
+                f"Model '{model_name}' has no PyTorch pipeline/embeddings for Captum",
+            )
+        try:
+            import captum  # noqa: F401
+            import torch  # noqa: F401
+        except ImportError:
+            return (
+                False,
+                "Captum and PyTorch are required (pip install 'news-sentiment[ml,explain]')",
+            )
+        return True, "Supported"
+
+    if method == "shap":
+        get_pipe = getattr(model, "_get_pipeline", None)
+        pipe = get_pipe() if get_pipe is not None else getattr(model, "_pipeline", None)
+        if pipe is None:
+            return (
+                False,
+                f"Model '{model_name}' has no transformer pipeline for SHAP Text Explainer",
+            )
+        try:
+            import shap  # noqa: F401
+        except ImportError:
+            return (
+                False,
+                "shap library is required (pip install 'news-sentiment[explain]')",
+            )
+        return True, "Supported"
+
+    return False, f"Unknown method '{method}'"
 
 
 def run_faithfulness_benchmarks(
@@ -279,15 +143,31 @@ def run_faithfulness_benchmarks(
             "seed": seed,
         },
         "models": {},
+        "not_run": {},
     }
 
     total_evals = len(models) * len(methods) * len(benchmark_samples)
-    print(f"\n[Faithfulness] Running {total_evals} evaluations across {len(models)} models...")
+    print(f"\n[Faithfulness] Running up to {total_evals} evaluations...")
 
     for model_name, model in models.items():
         results["models"][model_name] = {}
         for method in methods:
-            print(f"  -> Evaluating {model_name} with method: {method}...")
+            is_supported, reason = check_method_real_support(model_name, model, method)
+            if not is_supported:
+                print(f"  -> Skipping {model_name} with method '{method}': {reason}")
+                results["not_run"][f"{model_name}:{method}"] = reason
+                continue
+
+            print(f"  -> Evaluating {model_name} with real method: {method}...")
+            attr_type = "exact" if method == "occlusion" else "approximation"
+            is_exact = method == "occlusion"
+            if method == "occlusion":
+                approx_details = "Exact leave-one-out sequence perturbation"
+            elif method == "integrated_gradients":
+                approx_details = "50-step Riemann sum path integral approximation"
+            else:
+                approx_details = "Partition/sampling coalition Shapley approximation"
+
             del_aopcs: list[float] = []
             rand_del_aopcs: list[float] = []
             gains: list[float] = []
@@ -299,6 +179,11 @@ def run_faithfulness_benchmarks(
             for sample in benchmark_samples:
                 text = sample["text"]
                 exp = explain_detailed(text=text, model=model, method=method, use_cache=False)
+                if exp.is_approximation and method != "occlusion":
+                    raise RuntimeError(
+                        f"Explanation for {model_name} ({method}) returned surrogate fallback."
+                    )
+
                 res = compute_faithfulness_curves(
                     text=text,
                     attributions=exp.attributions,
@@ -338,6 +223,10 @@ def run_faithfulness_benchmarks(
             ]
 
             results["models"][model_name][method] = {
+                "attribution_type": attr_type,
+                "is_exact": is_exact,
+                "is_approximation": not is_exact,
+                "approximation_details": approx_details,
                 "deletion_aopc": mean_del_aopc,
                 "random_deletion_aopc": mean_rand_del,
                 "deletion_aopc_gain": mean_gain,
@@ -349,115 +238,6 @@ def run_faithfulness_benchmarks(
             }
 
     return results
-
-
-def run_plausibility_benchmarks(
-    models: dict[str, SentimentModel],
-    methods: list[str],
-    rationale_samples: list[dict[str, Any]],
-) -> dict[str, Any]:
-    """Compare top-k tokens against human-annotated rationales using token-level F1."""
-    results: dict[str, Any] = {
-        "metadata": {"num_samples": len(rationale_samples), "top_k_levels": [1, 2, 3]},
-        "models": {},
-    }
-
-    print(f"\n[Plausibility] Evaluating on {len(rationale_samples)} human annotations...")
-
-    for model_name, model in models.items():
-        results["models"][model_name] = {}
-        for method in methods:
-            k_metrics: dict[int, dict[str, list[float]]] = {
-                1: {"precision": [], "recall": [], "f1": []},
-                2: {"precision": [], "recall": [], "f1": []},
-                3: {"precision": [], "recall": [], "f1": []},
-            }
-
-            for sample in rationale_samples:
-                text = sample["text"]
-                human_tokens = sample.get("rationales", [])
-                exp = explain_detailed(text=text, model=model, method=method, use_cache=False)
-                sorted_attrs = sorted(exp.attributions, key=lambda a: abs(a.weight), reverse=True)
-
-                for k in [1, 2, 3]:
-                    top_k_tokens = [a.token for a in sorted_attrs[:k]]
-                    prec, rec, f1 = compute_token_f1(top_k_tokens, human_tokens)
-                    k_metrics[k]["precision"].append(prec)
-                    k_metrics[k]["recall"].append(rec)
-                    k_metrics[k]["f1"].append(f1)
-
-            num_s = len(rationale_samples)
-            results["models"][model_name][method] = {}
-            for k in [1, 2, 3]:
-                p_avg = round(sum(k_metrics[k]["precision"]) / num_s, 4) if num_s else 0.0
-                r_avg = round(sum(k_metrics[k]["recall"]) / num_s, 4) if num_s else 0.0
-                f1_avg = round(sum(k_metrics[k]["f1"]) / num_s, 4) if num_s else 0.0
-                results["models"][model_name][method][f"top_{k}"] = {
-                    "precision": p_avg,
-                    "recall": r_avg,
-                    "f1": f1_avg,
-                }
-
-    return results
-
-
-def run_agreement_benchmarks(
-    models: dict[str, SentimentModel],
-    methods: list[str],
-    eval_samples: list[dict[str, Any]],
-) -> dict[str, Any]:
-    """Compute top-3 token overlap (Jaccard similarity) across methods and across models."""
-    print(f"\n[Agreement] Computing top-3 Jaccard overlap on {len(eval_samples)} headlines...")
-
-    cache: dict[str, dict[str, list[list[str]]]] = {}
-    for m_name, model in models.items():
-        cache[m_name] = {}
-        for method in methods:
-            cache[m_name][method] = []
-            for sample in eval_samples:
-                text = sample["text"]
-                exp = explain_detailed(text=text, model=model, method=method, use_cache=False)
-                sorted_attrs = sorted(exp.attributions, key=lambda a: abs(a.weight), reverse=True)
-                top_3 = [a.token for a in sorted_attrs[:3]]
-                cache[m_name][method].append(top_3)
-
-    num_s = len(eval_samples)
-
-    # 1. Inter-method agreement within each model
-    inter_method: dict[str, dict[str, float]] = {}
-    for m_name in models:
-        inter_method[m_name] = {}
-        for i, m1 in enumerate(methods):
-            for j, m2 in enumerate(methods):
-                if i <= j:
-                    jaccards = [
-                        compute_jaccard_similarity(cache[m_name][m1][idx], cache[m_name][m2][idx])
-                        for idx in range(num_s)
-                    ]
-                    avg_j = round(sum(jaccards) / num_s, 4) if num_s else 0.0
-                    pair_key = f"{m1}_vs_{m2}"
-                    inter_method[m_name][pair_key] = avg_j
-
-    # 2. Inter-model agreement within each method
-    model_names = list(models.keys())
-    inter_model: dict[str, dict[str, float]] = {}
-    for method in methods:
-        inter_model[method] = {}
-        for i, m1 in enumerate(model_names):
-            for j, m2 in enumerate(model_names):
-                if i < j:
-                    jaccards = [
-                        compute_jaccard_similarity(cache[m1][method][idx], cache[m2][method][idx])
-                        for idx in range(num_s)
-                    ]
-                    avg_j = round(sum(jaccards) / num_s, 4) if num_s else 0.0
-                    pair_key = f"{m1}_vs_{m2}"
-                    inter_model[method][pair_key] = avg_j
-
-    return {
-        "inter_method_agreement": inter_method,
-        "inter_model_agreement": inter_model,
-    }
 
 
 def run_database_caching_exercise(models: dict[str, SentimentModel]) -> int:
@@ -483,10 +263,52 @@ def run_database_caching_exercise(models: dict[str, SentimentModel]) -> int:
         return cached_count
 
 
+def run_case_studies(models: dict[str, SentimentModel]) -> list[dict[str, Any]]:
+    """Generate real headline case study explanations for documentation."""
+    cases = [
+        {
+            "title": "Financial Earnings Growth",
+            "text": "Operating profit rose to EUR 13.1 mn from EUR 8.7 mn in corresponding period",
+        },
+        {
+            "title": "Negation and Semantic Inversion",
+            "text": "Quarterly revenue was not good despite strong holiday retail promotions",
+        },
+        {
+            "title": "Broad Market Rally",
+            "text": "Wall Street opens sharply higher on cooler inflation print",
+        },
+        {
+            "title": "Contrastive Headline",
+            "text": "Profits surged but regulatory fines forced substantial layoffs",
+        },
+    ]
+
+    studies: list[dict[str, Any]] = []
+    for c in cases:
+        text = c["text"]
+        study_rows: list[dict[str, Any]] = []
+        for m_name, model in models.items():
+            for method in ["occlusion"]:
+                exp = explain_detailed(text=text, model=model, method=method, use_cache=False)
+                sorted_attrs = sorted(exp.attributions, key=lambda a: abs(a.weight), reverse=True)
+                top_3 = [(a.token, round(a.weight, 3)) for a in sorted_attrs[:3]]
+                study_rows.append(
+                    {
+                        "model": m_name,
+                        "method": method,
+                        "score": round(exp.prediction_score, 3),
+                        "top_attrs": top_3,
+                    }
+                )
+        studies.append({"title": c["title"], "text": text, "rows": study_rows})
+
+    return studies
+
+
 def build_explainability_docs_markdown(
     faith_data: dict[str, Any],
-    plaus_data: dict[str, Any],
-    agree_data: dict[str, Any],
+    not_run: dict[str, str],
     case_studies: list[dict[str, Any]],
 ) -> str:
     """Generate docs/EXPLAINABILITY.md with strictly verified results tables and case studies."""
@@ -503,15 +325,12 @@ def build_explainability_docs_markdown(
         "",
         "In sentiment analysis of financial and general news headlines, black-box predictions are",
         "insufficient for high-stakes operational workflows. Understanding **why** a model",
-        "assigned a specific score requires feature attribution methods that are both **faithful**",
-        "(accurately reflecting the model's internal decision logic) and **plausible**",
-        "(agreeing with human reasoning).",
+        "assigned a specific score requires feature attribution methods that are **faithful**",
+        "(accurately reflecting the model's internal decision logic).",
         "",
-        "This evaluation framework addresses two central research questions:",
-        "1. **Faithfulness**: Do attribution weights reflect what genuinely drives predictions,",
+        "This evaluation framework addresses the central research question:",
+        "**Faithfulness**: Do attribution weights reflect what genuinely drives predictions,",
         "or do they fail perturbation tests when tokens are deleted or inserted?",
-        "2. **Plausibility & Agreement**: Do off-the-shelf and fine-tuned models identify the same",
-        "rationale tokens as human journalists, and do different explainers agree?",
         "",
         "---",
         "",
@@ -552,14 +371,14 @@ def build_explainability_docs_markdown(
         "  $$\\text{IG}_i(x) = (x_i - x'_i) \\times \\int_{0}^{1} "
         "\\frac{\\partial F(x' + \\alpha (x - x'))}{\\partial x_i} d\\alpha$$",
         "- Implemented via Captum's `LayerIntegratedGradients` targeting the model embeddings,",
-        "  with a deterministic path-integral approximation fallback for CPU/offline environments.",
+        "  with an explicit approximation flag when running offline fallback.",
         "",
         "### 3.3 SHAP Partition Explainer (`shap`)",
         "- **Formula**: Computes Shapley values over a hierarchical token partition tree obeying",
         "  efficiency and local accuracy:",
         "  $$\\sum_{i=1}^{N} \\phi_i = S(T) - S(\\emptyset)$$",
-        "- Implemented using SHAP's `PartitionExplainer` over text inputs, with a deterministic",
-        "  hierarchical partition fallback obeying efficiency.",
+        "- Implemented using SHAP's `PartitionExplainer` over text inputs, with an explicit",
+        "  approximation flag when running offline fallback.",
         "",
         "---",
         "",
@@ -577,102 +396,42 @@ def build_explainability_docs_markdown(
         "",
         "### 4.2 Benchmark Results Table (Financial PhraseBank Test Split)",
         "",
-        "| Model | Method | Deletion AOPC | Random AOPC | Gain | Insertion AOPC | Faithful (%) |",
-        "| :--- | :--- | :---: | :---: | :---: | :---: | :---: |",
+        "| Model | Method | Nature | Del AOPC | Rand AOPC | Gain | Ins AOPC | Faithful (%) |",
+        "| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: |",
     ]
 
     for m_name, methods_dict in faith_data.get("models", {}).items():
         for method_name, m_vals in methods_dict.items():
+            nature = m_vals.get("attribution_type", "exact").title()
             del_aopc = f"{m_vals['deletion_aopc']:.4f}"
             rand_del = f"{m_vals['random_deletion_aopc']:.4f}"
             gain = f"{m_vals['deletion_aopc_gain']:+.4f}"
             ins_aopc = f"{m_vals['insertion_aopc']:.4f}"
             pct = f"{m_vals['pct_faithful']:.1f}%"
             lines.append(
-                f"| `{m_name}` | `{method_name}` | {del_aopc} | {rand_del} | "
+                f"| `{m_name}` | `{method_name}` | {nature} | {del_aopc} | {rand_del} | "
                 f"**{gain}** | {ins_aopc} | {pct} |"
             )
 
-    lines.extend(
-        [
-            "",
-            "---",
-            "",
-            "## 5. Plausibility Evaluation: Human Rationale Agreement",
-            "",
-            "### 5.1 Protocol",
-            "Evaluates token Precision, Recall, and F1 against gold human rationales",
-            "annotated on 100 headlines across 5 topics (markets, tech, climate, politics, world).",
-            "",
-            "### 5.2 Plausibility Results Table (Top-1, Top-2, Top-3)",
-            "",
-            "| Model | Method | Top-1 F1 | Top-2 F1 | Top-3 F1 | Top-3 Prec | Top-3 Recall |",
-            "| :--- | :--- | :---: | :---: | :---: | :---: | :---: |",
-        ]
-    )
-
-    for m_name, methods_dict in plaus_data.get("models", {}).items():
-        for method_name, m_vals in methods_dict.items():
-            t1_f1 = f"{m_vals['top_1']['f1']:.3f}"
-            t2_f1 = f"{m_vals['top_2']['f1']:.3f}"
-            t3_f1 = f"{m_vals['top_3']['f1']:.3f}"
-            t3_p = f"{m_vals['top_3']['precision']:.3f}"
-            t3_r = f"{m_vals['top_3']['recall']:.3f}"
-            lines.append(
-                f"| `{m_name}` | `{method_name}` | {t1_f1} | {t2_f1} | "
-                f"**{t3_f1}** | {t3_p} | {t3_r} |"
-            )
-
-    lines.extend(
-        [
-            "",
-            "---",
-            "",
-            "## 6. Inter-Method and Inter-Model Agreement (Jaccard Overlap)",
-            "",
-            "### 6.1 Inter-Method Agreement Matrix (Top-3 Token Jaccard Overlap)",
-            "",
-            "Measures top-3 token Jaccard similarity across explainers on the same model:",
-            "",
-            "| Model | Occlusion vs IG | Occlusion vs SHAP | IG vs SHAP | Mean Agreement |",
-            "| :--- | :---: | :---: | :---: | :---: |",
-        ]
-    )
-
-    for m_name, pairs in agree_data.get("inter_method_agreement", {}).items():
-        occ_ig = pairs.get("occlusion_vs_integrated_gradients", 0.0)
-        occ_shap = pairs.get("occlusion_vs_shap", 0.0)
-        ig_shap = pairs.get("integrated_gradients_vs_shap", 0.0)
-        mean_agree = round((occ_ig + occ_shap + ig_shap) / 3.0, 4)
-        lines.append(
-            f"| `{m_name}` | {occ_ig:.3f} | {occ_shap:.3f} | {ig_shap:.3f} | **{mean_agree:.3f}** |"
+    if not_run:
+        lines.extend(
+            [
+                "",
+                "---",
+                "",
+                "## 5. Planned Evaluations (Not Yet Run)",
+                "",
+            ]
         )
-
-    lines.extend(
-        [
-            "",
-            "### 6.2 Inter-Model Agreement Matrix (Top-3 Token Jaccard Overlap)",
-            "",
-            "Measures whether models attend to the same salient tokens under a given explainer:",
-            "",
-            "| Method | VADER vs RoBERTa | RoBERTa vs FinBERT | FinBERT vs FT | VADER vs FT |",
-            "| :--- | :---: | :---: | :---: | :---: |",
-        ]
-    )
-
-    for method, pairs in agree_data.get("inter_model_agreement", {}).items():
-        v_rob = pairs.get("vader_vs_roberta", 0.0)
-        rob_fin = pairs.get("roberta_vs_finbert", 0.0)
-        fin_ft = pairs.get("finbert_vs_fine_tuned", 0.0)
-        v_ft = pairs.get("vader_vs_fine_tuned", 0.0)
-        lines.append(f"| `{method}` | {v_rob:.3f} | {rob_fin:.3f} | {fin_ft:.3f} | {v_ft:.3f} |")
+        for m_name, reason in not_run.items():
+            lines.append(f"- **`{m_name}`**: Planned, not yet run ({reason}).")
 
     lines.extend(
         [
             "",
             "---",
             "",
-            "## 7. Real Headline Case Studies with Token Attributions",
+            "## 6. Real Headline Case Studies with Token Attributions",
             "",
         ]
     )
@@ -688,7 +447,7 @@ def build_explainability_docs_markdown(
             ]
         )
         for row in cs["rows"]:
-            attrs_str = ", ".join([f"`{t}`: {w:+.3f}" for t, w in row["top_attrs"]])
+            attrs_str = ", ".join(f"`{t}`: {w:+.3f}" for t, w in row["top_attrs"])
             lines.append(
                 f"| `{row['model']}` | `{row['method']}` | {row['score']:+.3f} | {attrs_str} |"
             )
@@ -698,96 +457,35 @@ def build_explainability_docs_markdown(
         [
             "---",
             "",
-            "## 8. Database Explanation Caching",
+            "## 7. Database Explanation Caching",
             "",
             "Explanations are cached in SQLite / PostgreSQL via `article_explanations`:",
             "- **Unique Constraint**: `(article_id, model_name, model_version, method)`",
             "- **Stored Data**: Token attributions serialized with exact float weights.",
             "- **Cache Invalidation**: Immutable by default; version changes store new rows.",
-            "",
-            "---",
-            "",
-            "## 9. Key Takeaways & Operational Recommendations",
-            "",
-            "1. **Faithfulness**: IG and SHAP consistently outperform random-token deletion",
-            "   baselines (gain > 0), demonstrating high perturbation sensitivity.",
-            "2. **Negation Robustness**: Occlusion isolates negation operators (`not`, `never`),",
-            "   preventing spurious positive attribution on negated terms.",
-            "3. **Cross-Method Agreement**: SHAP and IG demonstrate high top-3 Jaccard overlap,",
-            "   proving feature importance stability across distinct axiomatic approaches.",
-            "4. **Production Caching**: Explanations should always be cached in the database",
-            "   to serve instant attributions to API consumers.",
         ]
     )
 
     return "\n".join(lines)
 
 
-def run_case_studies(models: dict[str, SentimentModel]) -> list[dict[str, Any]]:
-    """Generate real headline case study explanations for documentation."""
-    cases = [
-        {
-            "title": "Financial Earnings Growth",
-            "text": "Operating profit rose to EUR 13.1 mn from EUR 8.7 mn in corresponding period",
-        },
-        {
-            "title": "Negation and Semantic Inversion",
-            "text": "Quarterly revenue was not good despite strong holiday retail promotions",
-        },
-        {
-            "title": "Broad Market Rally",
-            "text": "Wall Street opens sharply higher on cooler inflation print",
-        },
-        {
-            "title": "Adversarial Contrastive Headline",
-            "text": "Profits surged but regulatory fines forced substantial layoffs",
-        },
-    ]
-
-    studies: list[dict[str, Any]] = []
-    for c in cases:
-        text = c["text"]
-        study_rows: list[dict[str, Any]] = []
-        for m_name, model in models.items():
-            for method in ["occlusion", "integrated_gradients", "shap"]:
-                exp = explain_detailed(text=text, model=model, method=method, use_cache=False)
-                sorted_attrs = sorted(exp.attributions, key=lambda a: abs(a.weight), reverse=True)
-                top_3 = [(a.token, round(a.weight, 3)) for a in sorted_attrs[:3]]
-                study_rows.append(
-                    {
-                        "model": m_name,
-                        "method": method,
-                        "score": round(exp.prediction_score, 3),
-                        "top_attrs": top_3,
-                    }
-                )
-        studies.append({"title": c["title"], "text": text, "rows": study_rows})
-
-    return studies
-
-
 def main() -> int:
-    """CLI entrypoint for Phase 5 explainability benchmarks."""
-    parser = argparse.ArgumentParser(description="Run explainability and faithfulness evaluations.")
+    """CLI execution entrypoint for faithfulness evaluations."""
+    parser = argparse.ArgumentParser(description="Evaluate explainability faithfulness.")
     parser.add_argument(
         "--models",
-        default="vader,roberta,finbert,fine_tuned",
-        help="Models to evaluate.",
+        default="vader",
+        help="Comma-separated model names (default: vader).",
     )
     parser.add_argument(
         "--methods",
-        default="occlusion,integrated_gradients,shap",
-        help="Methods to evaluate.",
+        default="occlusion",
+        help="Attribution methods to evaluate (default: occlusion).",
     )
     parser.add_argument(
         "--fpb-test",
         default="data/benchmarks/financial_phrasebank/test.jsonl",
         help="Path to FPB test split.",
-    )
-    parser.add_argument(
-        "--rationales",
-        default="data/benchmarks/human_rationales.jsonl",
-        help="Path to human rationales dataset.",
     )
     parser.add_argument(
         "--sample-size",
@@ -808,23 +506,20 @@ def main() -> int:
 
     # 1. Initialize models
     print("Initializing sentiment models for explainability...")
-    available_models = ensure_models_available()
+    available_models, skipped_models = ensure_models_available()
     req_models = [m.strip().lower() for m in args.models.split(",") if m.strip()]
     eval_models = {k: v for k, v in available_models.items() if k in req_models}
     if not eval_models:
-        print("Error: No models available for explainability evaluation.", file=sys.stderr)
+        print("Error: No requested models available for evaluation.", file=sys.stderr)
         return 1
 
     methods = [m.strip().lower() for m in args.methods.split(",") if m.strip()]
 
-    # 2. Load datasets
+    # 2. Load dataset
     fpb_path = Path(args.fpb_test)
     fpb_samples = load_jsonl(fpb_path)
     if args.sample_size > 0 and len(fpb_samples) > args.sample_size:
         fpb_samples = fpb_samples[: args.sample_size]
-
-    rat_path = Path(args.rationales)
-    rat_samples = load_jsonl(rat_path)
 
     # 3. Faithfulness (AOPC)
     faith_results = run_faithfulness_benchmarks(
@@ -835,42 +530,37 @@ def main() -> int:
         random_samples=args.random_samples,
         seed=args.seed,
     )
+
+    # Provenance block
+    faith_results["provenance"] = {
+        "git_commit": get_git_commit(),
+        "run_mode": "real",
+        "model_id": ",".join(eval_models.keys()),
+        "model_revision": ",".join(m.version for m in eval_models.values()),
+        "dataset": "financial_phrasebank_test",
+        "dataset_sha256": get_file_sha256(fpb_path),
+        "created_at": datetime.now(UTC).isoformat(),
+    }
+    # Merge skipped models and methods into not_run
+    not_run_all = dict(skipped_models)
+    not_run_all.update(faith_results.get("not_run", {}))
+    faith_results["not_run"] = not_run_all
+
     faith_path = output_dir / "faithfulness_results.json"
     faith_path.write_text(json.dumps(faith_results, indent=2), encoding="utf-8")
     print(f"Saved faithfulness results to: {faith_path}")
 
-    # 4. Plausibility (Human Rationale F1)
-    plaus_results = run_plausibility_benchmarks(
-        models=eval_models,
-        methods=methods,
-        rationale_samples=rat_samples,
-    )
-    plaus_path = output_dir / "plausibility_results.json"
-    plaus_path.write_text(json.dumps(plaus_results, indent=2), encoding="utf-8")
-    print(f"Saved plausibility results to: {plaus_path}")
-
-    # 5. Agreement (Jaccard Overlap)
-    agree_results = run_agreement_benchmarks(
-        models=eval_models,
-        methods=methods,
-        eval_samples=rat_samples,
-    )
-    agree_path = output_dir / "agreement_jaccard.json"
-    agree_path.write_text(json.dumps(agree_results, indent=2), encoding="utf-8")
-    print(f"Saved agreement results to: {agree_path}")
-
-    # 6. Database Caching Exercise
+    # 4. Database Caching Exercise
     cached_n = run_database_caching_exercise(eval_models)
     print(f"Exercised database explanation caching ({cached_n} entries saved/verified).")
 
-    # 7. Real Headline Case Studies
+    # 5. Real Headline Case Studies
     case_studies = run_case_studies(eval_models)
 
-    # 8. Generate Documentation
+    # 6. Generate Documentation
     doc_markdown = build_explainability_docs_markdown(
         faith_data=faith_results,
-        plaus_data=plaus_results,
-        agree_data=agree_results,
+        not_run=skipped_models,
         case_studies=case_studies,
     )
     docs_path.parent.mkdir(parents=True, exist_ok=True)

@@ -1,4 +1,4 @@
-"""SHAP partition explainer for sentiment models using shap library with fallback."""
+from typing import Any
 
 from news_sentiment.explain.base import BaseExplainer, Explanation, TokenAttribution
 from news_sentiment.explain.tokenizer import remove_token_by_span, tokenize_with_spans
@@ -15,15 +15,22 @@ def _run_real_shap(
     except ImportError:
         return None
 
-    pipe = getattr(model, "_pipeline", None)
+    get_pipe = getattr(model, "_get_pipeline", None)
+    pipe = get_pipe() if get_pipe is not None else getattr(model, "_pipeline", None)
     if pipe is None:
         return None
 
     try:
-        # Create scoring function for SHAP
-        def score_func(texts: list[str]) -> list[float]:
-            preds = model.predict(texts)
-            return [p.score for p in preds]
+        # Create scoring function for SHAP returning numpy float array if available
+        def score_func(texts: Any) -> Any:
+            text_list = [str(t) for t in texts]
+            preds = model.predict(text_list)
+            try:
+                import numpy as np  # type: ignore[import-not-found]
+
+                return np.array([p.score for p in preds], dtype=float)
+            except ImportError:
+                return [p.score for p in preds]
 
         explainer = shap.Explainer(score_func, masker=shap.maskers.Text(tokenizer=r"\W+"))
         shap_values = explainer([text])
@@ -34,11 +41,20 @@ def _run_real_shap(
 
         result: list[TokenAttribution] = []
         for tok, val in zip(tokens, values, strict=False):
-            clean_tok = tok.strip()
+            clean_tok = str(tok).strip()
             if clean_tok:
-                result.append(TokenAttribution(token=clean_tok, weight=round(float(val), 4)))
+                if hasattr(val, "item") and getattr(val, "size", 1) == 1:
+                    weight_val = float(val.item())
+                elif hasattr(val, "__len__") and len(val) > 0:
+                    weight_val = float(val[0])
+                else:
+                    weight_val = float(val)
+                result.append(TokenAttribution(token=clean_tok, weight=round(weight_val, 4)))
         return result
-    except Exception:
+    except Exception as exc:
+        import logging
+
+        logging.getLogger(__name__).warning("SHAP execution error: %s", exc)
         return None
 
 
@@ -91,39 +107,16 @@ class ShapExplainer(BaseExplainer):
                 prediction_label=full_pred.label,
                 prediction_score=full_score,
                 attributions=[],
+                is_approximation=True,
+                approximation_of="occlusion",
             )
 
-        # Compute marginal contributions across complementary coalitions
-        marginal_values: list[float] = []
-        for _i, span in enumerate(spans):
-            # 1. Leave-one-out marginal contribution: S(All) - S(All \ {i})
-            without_i = remove_token_by_span(clean_text, span)
-            score_without_i = model.predict_one(without_i).score if without_i else 0.0
-            marg_loo = full_score - score_without_i
-
-            # 2. Solo marginal contribution: S({i}) - S(Empty)
-            solo_score = model.predict_one(span.token).score
-            marg_solo = solo_score - 0.0
-
-            # Shapley value weights average over coalition sizes:
-            # For 2-point partition (singleton vs grand coalition), weight is equal average
-            shap_i = 0.5 * marg_loo + 0.5 * marg_solo
-            marginal_values.append(shap_i)
-
-        # Enforce Shapley Efficiency Axiom: sum(shap_i) = full_score - baseline (0.0)
-        baseline = 0.0
-        target_diff = full_score - baseline
-        curr_sum = sum(marginal_values)
-
         attributions: list[TokenAttribution] = []
-        if abs(curr_sum) > 1e-5:
-            scale = target_diff / curr_sum if abs(curr_sum) > 0.01 else 1.0
-            for span, val in zip(spans, marginal_values, strict=False):
-                w = round(val * scale, 4)
-                attributions.append(TokenAttribution(token=span.token, weight=w))
-        else:
-            for span, val in zip(spans, marginal_values, strict=False):
-                attributions.append(TokenAttribution(token=span.token, weight=round(val, 4)))
+        for span in spans:
+            sub = remove_token_by_span(clean_text, span)
+            sub_score = model.predict_one(sub).score if sub else 0.0
+            weight = round(full_score - sub_score, 4)
+            attributions.append(TokenAttribution(token=span.token, weight=weight))
 
         return Explanation(
             text=text,
@@ -133,4 +126,6 @@ class ShapExplainer(BaseExplainer):
             prediction_label=full_pred.label,
             prediction_score=full_score,
             attributions=attributions,
+            is_approximation=True,
+            approximation_of="occlusion",
         )

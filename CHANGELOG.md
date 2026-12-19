@@ -29,8 +29,8 @@ Initial production release of the News Sentiment Analyzer: an end-to-end multi-m
 
 #### Phase 3: Labeled Benchmark Dataset & Evaluation Suite
 - Stratified news headline labeling CLI (`newsent label`) with interactive terminal UI.
-- Gold standard in-domain test dataset (`data/benchmarks/in_domain_test.jsonl`, $N = 300$) balanced across 5 news beats (`markets`, `tech`, `climate`, `politics`, `world`).
-- Dual-annotator agreement protocol achieving Cohen's Kappa $\kappa = 0.814$.
+- Synthetic in-domain development dataset (`data/benchmarks/synthetic_dev_set.jsonl`, $N = 300$) for pipeline testing across 5 news beats (`markets`, `tech`, `climate`, `politics`, `world`).
+- Dual-annotator agreement protocol tooling (`newsent label-agreement`).
 - Financial PhraseBank benchmark integration ($N = 2,264$) with 100% agreement subset and immutable split indices (`seed=42`).
 - Benchmark contamination detection registry (`news_sentiment.evaluation.contamination`) flagging in-sample memorization.
 - Percentile bootstrap confidence interval generation ($B = 1,000$) for Macro-F1 with zero manual entry in reports.

@@ -23,6 +23,7 @@ dependencies = [
     "tenacity>=8.2.0",
     "feedparser>=6.0.10",
     "vaderSentiment>=3.3.2",
+    "psycopg2-binary>=2.9.0",
 ]
 
 [project.optional-dependencies]
@@ -34,10 +35,13 @@ dev = [
     "pre-commit>=3.7.0",
     "httpx>=0.27.0",
     "respx>=0.23.0",
+    "pytest-socket>=0.7.0",
 ]
 ml = [
     "transformers>=4.40.0",
     "torch>=2.0.0",
+    "accelerate>=0.28.0",
+    "safetensors>=0.4.0",
 ]
 explain = [
     "captum>=0.7.0",
@@ -53,7 +57,7 @@ packages = ["src/news_sentiment"]
 [tool.ruff]
 target-version = "py311"
 line-length = 100
-src = ["src", "tests"]
+src = ["src", "tests", "scripts"]
 
 [tool.ruff.lint]
 select = [
@@ -92,6 +96,7 @@ module = [
     "torch.*",
     "captum.*",
     "shap.*",
+    "yaml",
 ]
 ignore_missing_imports = true
 
@@ -102,7 +107,7 @@ python_files = ["test_*.py"]
 markers = [
     "slow: marks tests as slow (deselected by default, run with -m slow)",
 ]
-addopts = "--cov=news_sentiment --cov-report=term-missing -m 'not slow'"
+addopts = "--cov=news_sentiment --cov-report=term-missing --disable-socket --allow-unix-socket -m 'not slow'"
 filterwarnings = [
     "ignore::starlette.exceptions.StarletteDeprecationWarning",
     "ignore::DeprecationWarning:feedparser.*",

@@ -1,5 +1,6 @@
 """Tests for sentiment models, registry, transformer wrappers, and statistical metrics."""
 
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -218,18 +219,44 @@ def test_transformer_empty_texts() -> None:
 
 
 @pytest.mark.slow
-def test_real_transformer_model_slow() -> None:
-    """Integration test with actual Hugging Face model (skipped by default)."""
+def test_pinned_roberta_real_inference_slow() -> None:
+    """Slow integration test loading real pinned RoBERTa model from HF Hub."""
     pytest.importorskip("transformers")
     pytest.importorskip("torch")
+    from news_sentiment.models.registry import ROBERTA_REVISION
 
     model = HFTransformerModel(
         model_id="cardiffnlp/twitter-roberta-base-sentiment-latest",
+        revision=ROBERTA_REVISION,
         name="roberta",
     )
     res = model.predict(["Exceptional technological innovation announced!"])
     assert len(res) == 1
     assert res[0].label in ("positive", "neutral", "negative")
+    assert -1.0 <= res[0].score <= 1.0
+
+
+@pytest.mark.slow
+def test_pinned_finbert_real_inference_slow() -> None:
+    """Slow integration test loading real pinned FinBERT model from HF Hub."""
+    pytest.importorskip("transformers")
+    pytest.importorskip("torch")
+    from news_sentiment.models.registry import FINBERT_REVISION
+
+    model = HFTransformerModel(
+        model_id="ProsusAI/finbert",
+        revision=FINBERT_REVISION,
+        name="finbert",
+        label_mapping={
+            "LABEL_0": "positive",
+            "LABEL_1": "negative",
+            "LABEL_2": "neutral",
+        },
+    )
+    res = model.predict(["Operating profit fell by 15% due to higher input costs."])
+    assert len(res) == 1
+    assert res[0].label in ("positive", "neutral", "negative")
+    assert -1.0 <= res[0].score <= 1.0
 
 
 # ---------------------------------------------------------------------------
@@ -433,3 +460,46 @@ def test_inference_pipeline_compare_models_report() -> None:
             "Stocks soaring to record highs",
             "Markets hit by devastating crash and collapse",
         )
+
+
+def test_fine_tuned_model_loader(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Verify fine-tuned loader checks env first, resolves to package root, requires weights."""
+    from news_sentiment.models.registry import _INSTANCES, _load_fine_tuned_model
+
+    _INSTANCES.pop("fine_tuned", None)
+
+    # 1. When FINE_TUNED_MODEL_PATH is set but weights file is missing, RuntimeError is raised
+    model_dir = tmp_path / "custom_model"
+    model_dir.mkdir()
+    monkeypatch.setenv("FINE_TUNED_MODEL_PATH", str(model_dir))
+    with pytest.raises(RuntimeError, match=r"model\.safetensors or pytorch_model\.bin"):
+        _load_fine_tuned_model()
+
+    # 2. When valid weights file exists in FINE_TUNED_MODEL_PATH, it loads successfully
+    (model_dir / "model.safetensors").write_bytes(b"dummy-weights")
+    model = _load_fine_tuned_model()
+    assert model.name == "fine_tuned"
+    assert model.model_id == str(model_dir)
+
+    # 3. When FINE_TUNED_MODEL_PATH is unset, it never loads from working directory
+    monkeypatch.delenv("FINE_TUNED_MODEL_PATH", raising=False)
+    cwd_model_dir = tmp_path / "cwd_dir"
+    fake_cwd_target = cwd_model_dir / "models" / "fine_tuned" / "best"
+    fake_cwd_target.mkdir(parents=True)
+    (fake_cwd_target / "model.safetensors").write_bytes(b"cwd-weights")
+
+    monkeypatch.chdir(cwd_model_dir)
+    # The loader must check relative to package root, not cwd.
+    # Package root models/fine_tuned/best has no weights in test environment.
+    with pytest.raises(RuntimeError, match=r"model\.safetensors or pytorch_model\.bin"):
+        _load_fine_tuned_model()
+
+
+def test_pinned_model_revisions() -> None:
+    """Verify RoBERTa and FinBERT are pinned to full commit hashes on Hugging Face Hub."""
+    from news_sentiment.models.registry import FINBERT_REVISION, ROBERTA_REVISION
+
+    assert len(ROBERTA_REVISION) == 40
+    assert ROBERTA_REVISION == "3216a57f2a0d9c45a2e6c20157c20c49fb4bf9c7"
+    assert len(FINBERT_REVISION) == 40
+    assert FINBERT_REVISION == "0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031"

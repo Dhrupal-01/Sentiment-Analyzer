@@ -2,9 +2,10 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -18,7 +19,7 @@ from news_sentiment.config.logging import configure_logging, get_logger
 from news_sentiment.config.settings import Settings, get_settings
 from news_sentiment.models.base import SentimentModel
 from news_sentiment.models.registry import get_model, list_models
-from news_sentiment.storage.database import init_db
+from news_sentiment.storage.database import get_db_session, run_migrations
 
 logger = get_logger(__name__)
 
@@ -46,6 +47,54 @@ def preload_registered_models(
     return loaded
 
 
+def seed_topics_from_config(
+    session: Session, config_path: Path = Path("configs/topics.yaml")
+) -> None:
+    """Ensure configs/topics.yaml exists and seed its topics into the database if missing."""
+    import yaml
+
+    from news_sentiment.storage.repository import TopicRepository
+
+    default_topics = [
+        {"name": "markets", "query": "stock market equities trading S&P 500", "is_active": True},
+        {
+            "name": "economy",
+            "query": "inflation gdp interest rates recession federal reserve",
+            "is_active": True,
+        },
+        {
+            "name": "technology",
+            "query": "artificial intelligence chips software semiconductor tech",
+            "is_active": True,
+        },
+        {
+            "name": "crypto",
+            "query": "bitcoin cryptocurrency ethereum blockchain digital assets",
+            "is_active": True,
+        },
+    ]
+
+    if not config_path.exists():
+        config_path.parent.mkdir(parents=True, exist_ok=True)
+        with config_path.open("w", encoding="utf-8") as f:
+            yaml.dump({"topics": default_topics}, f, default_flow_style=False)
+
+    try:
+        with config_path.open("r", encoding="utf-8") as f:
+            data = yaml.safe_load(f) or {}
+            topics_data = data.get("topics", [])
+    except Exception as exc:
+        logger.warning("Could not read %s: %s", config_path, exc)
+        return
+
+    for item in topics_data:
+        name = item.get("name", "").strip().lower()
+        query = item.get("query", "").strip()
+        if name and not TopicRepository.get_topic(session, name):
+            TopicRepository.add_topic(session, name=name, query=query)
+    session.commit()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Manage application startup, database schema initialization, and model preloading."""
@@ -59,21 +108,32 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         extra={"environment": settings.environment, "version": settings.app_version},
     )
 
-    # 1. Initialize database schema
-    try:
-        init_db()
-        logger.info("Database schema initialized successfully")
-    except Exception as exc:
-        logger.error("Failed to initialize database schema: %s", exc)
+    # 1. Run database migrations
+    if settings.environment != "testing":
+        try:
+            run_migrations(settings.database_url)
+            logger.info("Database migrations applied successfully")
+        except Exception as exc:
+            logger.error("Failed to apply database migrations: %s", exc)
 
-    # 2. Configure rate limiter settings
+    # 2. Seed topics from configs/topics.yaml
+    if settings.environment != "testing":
+        try:
+            with get_db_session() as session:
+                seed_topics_from_config(session)
+            logger.info("Database topics seeded from configs/topics.yaml")
+        except Exception as exc:
+            logger.warning("Could not seed topics from config: %s", exc)
+
+    # 3. Configure rate limiter settings
     rate_limiter = get_rate_limiter()
     rate_limiter.requests_per_minute = settings.api_rate_limit_per_minute
+    rate_limiter.trusted_proxies = settings.trusted_proxies
     rate_limiter.enabled = (
         settings.environment != "testing" or settings.api_rate_limit_per_minute > 0
     )
 
-    # 3. Preload all registered models once at startup (CPU inference)
+    # 4. Preload all registered models once at startup (CPU inference)
     preloaded = preload_registered_models(settings.active_models)
     app.state.models = preloaded
     logger.info("Completed startup model preloading: %s", list(preloaded.keys()))
@@ -129,14 +189,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         summary="Service liveness and health probe",
         description="Check API status, database connectivity, and preloaded models.",
     )
-    def root_health_check(session: Annotated[Session, Depends(get_db)]) -> HealthResponse:
+    def root_health_check(
+        request: Request,
+        session: Annotated[Session, Depends(get_db)],
+    ) -> HealthResponse:
         db_status = "connected"
         try:
             session.execute(text("SELECT 1"))
         except Exception:
             db_status = "error"
 
-        models = list_models()
+        models_loaded = (
+            list(request.app.state.models.keys())
+            if hasattr(request.app.state, "models") and isinstance(request.app.state.models, dict)
+            else []
+        )
+        models_registered = list_models()
         overall = "healthy" if db_status == "connected" else "degraded"
 
         return HealthResponse(
@@ -145,7 +213,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             version=app_settings.app_version,
             environment=app_settings.environment,
             database=db_status,
-            models_loaded=models,
+            models_loaded=models_loaded,
+            models_registered=models_registered,
         )
 
     @application.get("/", tags=["System"], summary="API service index")

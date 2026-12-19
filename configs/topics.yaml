@@ -1,0 +1,13 @@
+topics:
+  - name: markets
+    query: stock market equities trading S&P 500
+    is_active: true
+  - name: economy
+    query: inflation gdp interest rates recession federal reserve
+    is_active: true
+  - name: technology
+    query: artificial intelligence chips software semiconductor tech
+    is_active: true
+  - name: crypto
+    query: bitcoin cryptocurrency ethereum blockchain digital assets
+    is_active: true

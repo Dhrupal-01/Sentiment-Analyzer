@@ -1,4 +1,4 @@
-name: Daily Headline Collection & Inference
+name: Daily Headline Collection & Persistence
 
 on:
   schedule:
@@ -16,48 +16,82 @@ on:
         default: '50'
 
 jobs:
-  scheduled-job:
-    name: Run Daily Collection & Inference
+  collect-and-analyze:
+    name: Trigger Remote Collection & Analysis
     runs-on: ubuntu-latest
+    env:
+      API_BASE_URL: ${{ secrets.API_BASE_URL }}
+      CRON_API_KEY: ${{ secrets.CRON_API_KEY }}
     steps:
-      - name: Trigger Remote Protected API Endpoint (if configured)
-        if: "${{ env.API_BASE_URL != '' }}"
-        env:
-          API_BASE_URL: ${{ secrets.API_BASE_URL }}
-          CRON_API_KEY: ${{ secrets.CRON_API_KEY }}
+      - name: Validate API_BASE_URL is configured
+        if: ${{ env.API_BASE_URL == '' }}
+        run: |
+          echo "::error::API_BASE_URL secret is unset! Daily collection requires a deployed API instance."
+          exit 1
+
+      - name: Validate CRON_API_KEY is configured
+        if: ${{ env.CRON_API_KEY == '' }}
+        run: |
+          echo "::error::CRON_API_KEY secret is unset! Daily collection requires an authorized API key."
+          exit 1
+
+      - name: Call Deployed API Protected Endpoint
+        if: ${{ env.API_BASE_URL != '' }}
         run: |
           echo "Calling deployed API protected endpoint at ${API_BASE_URL}..."
-          curl -sS -X POST "${API_BASE_URL}/api/v1/jobs/collect-and-analyze" \
+          SOURCE="${{ inputs.source || 'gdelt' }}"
+          LIMIT="${{ inputs.limit || '50' }}"
+          curl -sS -f -X POST "${API_BASE_URL}/api/v1/jobs/collect-and-analyze" \
             -H "Content-Type: application/json" \
             -H "X-API-Key: ${CRON_API_KEY}" \
-            -d '{"source": "gdelt", "limit_per_topic": 50, "models": ["vader"]}'
+            -d "{\"source\": \"${SOURCE}\", \"limit_per_topic\": ${LIMIT}, \"models\": [\"vader\"]}"
 
-      - name: Checkout Repository (Standalone Runner Fallback)
-        if: "${{ env.API_BASE_URL == '' }}"
+  export-daily-data:
+    name: Export Daily Data & Commit to Data Branch
+    needs: collect-and-analyze
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DATABASE_READ_URL: ${{ secrets.DATABASE_READ_URL }}
+    steps:
+      - name: Checkout Repository
         uses: actions/checkout@v4
         with:
-          env:
-            API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          fetch-depth: 0
 
       - name: Set up Python 3.11
-        if: "${{ env.API_BASE_URL == '' }}"
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
           cache: 'pip'
 
       - name: Install Dependencies
-        if: "${{ env.API_BASE_URL == '' }}"
         run: |
           python -m pip install --upgrade pip
-          pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
           pip install -e "."
 
-      - name: Execute Collection and Inference Pipeline
-        if: "${{ env.API_BASE_URL == '' }}"
-        env:
-          NEWS_SOURCE: ${{ github.event.inputs.source || 'gdelt' }}
-          COLLECTION_LIMIT: ${{ github.event.inputs.limit || '50' }}
-          ACTIVE_MODELS: 'vader'
+      - name: Export Daily Articles and Predictions
         run: |
-          ./scripts/scheduled_collection.sh
+          python scripts/export_daily.py
+
+      - name: Commit and Push CSVs to Data Branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          if git ls-remote --exit-code --heads origin data; then
+            git checkout data
+          else
+            git checkout -b data
+          fi
+
+          mkdir -p data/daily
+          python scripts/export_daily.py
+
+          git add data/daily/*.csv
+          if git diff --staged --quiet; then
+            echo "No new daily data to commit."
+          else
+            git commit -m "chore(data): persist daily collection export [skip ci]"
+            git push origin data
+          fi

@@ -136,6 +136,14 @@ class ExplainResponse(BaseModel):
     attributions: list[TokenAttributionItem] = Field(
         ..., description="Ordered list of token attributions"
     )
+    is_approximation: bool = Field(
+        default=False,
+        description="True if an approximation was substituted when primary method was unavailable",
+    )
+    approximation_of: str | None = Field(
+        default=None,
+        description="Approximation method name (e.g. 'occlusion') if is_approximation is True",
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -300,6 +308,9 @@ class ModelEvaluationMetrics(BaseModel):
         default=None, description="95% non-parametric bootstrap confidence interval"
     )
     sample_size: int = Field(default=0, description="Test split evaluation sample count")
+    provenance: dict[str, Any] | None = Field(
+        default=None, description="Evaluation run provenance and hash"
+    )
 
 
 class ModelExplainabilityMetrics(BaseModel):
@@ -328,8 +339,9 @@ class ModelMetadataItem(BaseModel):
     contamination_reason: str | None = Field(
         default=None, description="Contamination explanation if flagged"
     )
-    evaluation_metrics: ModelEvaluationMetrics | None = Field(
-        default=None, description="Benchmark classification metrics"
+    evaluation_metrics: dict[str, ModelEvaluationMetrics] | None = Field(
+        default=None,
+        description="Benchmark classification metrics partitioned by dataset name",
     )
     explainability_metrics: ModelExplainabilityMetrics | None = Field(
         default=None, description="Faithfulness and plausibility explainability metrics"
@@ -352,6 +364,7 @@ class HealthResponse(BaseModel):
     environment: str = Field(..., description="Active execution environment")
     database: str = Field(..., description="Database connection health ('connected' or 'error')")
     models_loaded: list[str] = Field(..., description="List of preloaded sentiment models")
+    models_registered: list[str] = Field(..., description="List of registered sentiment models")
 
 
 # ---------------------------------------------------------------------------
@@ -385,3 +398,29 @@ class JobCollectAndAnalyzeResponse(BaseModel):
     duplicates_found: int = Field(..., description="Duplicate headlines detected and recorded")
     articles_scored: dict[str, int] = Field(..., description="Articles scored mapped by model name")
     elapsed_seconds: float = Field(..., description="Total wall-clock duration of the job run")
+
+
+class JobAcceptedResponse(BaseModel):
+    """Asynchronous job acceptance acknowledgement."""
+
+    run_id: str = Field(..., description="Unique job execution tracking ID")
+    status: str = Field(default="accepted", description="Job acceptance status ('accepted')")
+    message: str = Field(
+        default="Job accepted and running in background.",
+        description="Human-readable job status description",
+    )
+
+
+class JobStatusResponse(BaseModel):
+    """Status report for an asynchronous background job."""
+
+    run_id: str = Field(..., description="Unique job execution tracking ID")
+    status: str = Field(
+        ..., description="Current job status ('pending', 'running', 'completed', 'failed')"
+    )
+    started_at: str | None = Field(default=None, description="ISO timestamp when job started")
+    ended_at: str | None = Field(default=None, description="ISO timestamp when job ended")
+    result: JobCollectAndAnalyzeResponse | None = Field(
+        default=None, description="Execution metrics if completed"
+    )
+    error: str | None = Field(default=None, description="Error message if failed")

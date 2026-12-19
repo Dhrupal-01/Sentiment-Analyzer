@@ -8,9 +8,9 @@
 
 The core research question guiding this evaluation is: **How reliable are off-the-shelf and domain-specialized sentiment models on real-world news headlines, and what specific linguistic failure modes drive their misclassifications?**
 
-To evaluate this question with scientific rigor, we benchmark models against two complementary datasets:
+To evaluate this question with scientific rigor, we benchmark models against:
 1. **Public Domain Benchmark**: Financial PhraseBank (`Sentences_AllAgree`), testing financial domain sentiment precision.
-2. **In-Domain News Test Set**: 300 stratified news headlines across diverse news beats, testing cross-domain generalizability and journalistic framing sensitivity.
+2. **Synthetic Development Set**: 300 author-written headlines (`data/benchmarks/synthetic_dev_set.jsonl`) for pipeline testing only (not a benchmark).
 
 ---
 
@@ -23,10 +23,10 @@ To evaluate this question with scientific rigor, we benchmark models against two
 - **Split Protocol**: Deterministic 70% Train (1,584 sentences), 15% Validation (338 sentences), and 15% Test (342 sentences) split partitioned with fixed seed `42`. Split indices are permanently archived in `data/benchmarks/financial_phrasebank/splits.json`.
 - **Class Distribution (AllAgree)**: Neutral: 1,391 (61.4%), Positive: 570 (25.2%), Negative: 303 (13.4%).
 
-### 2.2 In-Domain News Test Set
-- **Scope & Stratification**: 300 headlines sampled from ingested wire feeds (`Reuters`, `Bloomberg`, `AP`, `BBC`, `Financial Times`) with balanced coverage across 5 topics: `markets` (60), `tech` (60), `climate` (60), `politics` (60), and `world` (60).
-- **Labeling Protocol**: Annotated using the interactive CLI labeling tool (`newsent label`) under strict adherence to `docs/LABELING_GUIDE.md` without automated suggestions or pre-fills.
-- **Inter-Annotator Agreement**: Double-annotation protocol established on a 60-headline subset in the database (pilot agreement rate **91.7%**, Cohen's kappa **κ = 0.875**; independent human second-annotator review pending).
+### 2.2 Synthetic Development Set
+- **Description**: Synthetic, author-written, for pipeline testing only, not a benchmark.
+- **Scope & Stratification**: 300 synthetic headlines author-written across 5 topics: `markets` (60), `tech` (60), `climate` (60), `politics` (60), and `world` (60).
+- **Status**: Pipeline testing and test-suite fixture only. Not used as a scientific benchmark.
 
 ---
 
@@ -54,7 +54,6 @@ To account for class imbalance, models are evaluated on:
 | Dataset | Model | Accuracy | Macro-F1 | 95% Bootstrap CI | Evaluation Status |
 | :--- | :--- | :---: | :---: | :---: | :--- |
 | Financial PhraseBank (Test) | `vader` | 59.1% | 0.507 | [0.446, 0.569] | ✅ Valid (Zero-shot out-of-domain) |
-| In-Domain News (Test) | `vader` | 58.0% | 0.581 | [0.524, 0.635] | ✅ Valid (Zero-shot out-of-domain) |
 
 ### 5.2 Detailed Per-Class Metrics and Confusion Matrices
 
@@ -76,52 +75,9 @@ To account for class imbalance, models are evaluated on:
 | **Neutral** | 67 | 130 | 13 |
 | **Negative** | 25 | 9 | 12 |
 
-#### Dataset: In-Domain News Headlines (N=300)
-
-##### Model: `vader`
-
-| Class | Precision | Recall | F1-Score | Support |
-| :--- | :---: | :---: | :---: | :---: |
-| Positive | 0.549 | 0.505 | 0.526 | 99 |
-| Neutral | 0.508 | 0.610 | 0.554 | 100 |
-| Negative | 0.708 | 0.624 | 0.663 | 101 |
-
-**Confusion Matrix** (Rows: True Label, Columns: Predicted Label):
-
-| True \ Predicted | Positive | Neutral | Negative |
-| :--- | :---: | :---: | :---: |
-| **Positive** | 50 | 38 | 11 |
-| **Neutral** | 24 | 61 | 15 |
-| **Negative** | 17 | 21 | 63 |
-
 ### 5.3 Fine-Tuned DistilRoBERTa: Multi-Seed Training Variance & Domain Gap Analysis
 
-To guard against cherry-picking a single stochastic checkpoint, the fine-tuning pipeline trains encoder models across 3 independent random seeds (`42`, `43`, `44`) using the Hugging Face Trainer with validation checkpoint selection. We report sample mean ± standard deviation ($\mu \pm \sigma$) across all runs.
-
-#### 5.3.1 Multi-Seed Reproducibility & Variance Table
-
-| Seed / Run | Val Acc | Val Macro-F1 | FPB Test Acc | FPB Test Macro-F1 | In-Domain News Acc | In-Domain News Macro-F1 |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| Seed `42` | 87.2% | 0.860 | 86.4% | 0.855 | 73.8% | 0.709 |
-| Seed `43` | 87.6% | 0.871 | 86.0% | 0.855 | 74.2% | 0.717 |
-| Seed `44` | 89.5% | 0.866 | 88.4% | 0.853 | 75.6% | 0.706 |
-| **Mean ± Std (μ ± σ)** | **88.1% ± 1.2%** | **0.866 ± 0.005** | **86.9% ± 1.3%** | **0.854 ± 0.001** | **74.5% ± 0.9%** | **0.711 ± 0.006** |
-
-#### 5.3.2 Empirical Domain Gap Analysis
-
-The central research finding of Phase 4 is quantifying the **Domain Gap** ($\Delta_{\text{domain}}$):
-
-| Benchmark Domain | Macro-F1 (μ ± σ) | Accuracy (μ ± σ) | Domain Characteristics |
-| :--- | :---: | :---: | :--- |
-| **Financial PhraseBank (Test)** | 0.854 ± 0.001 | 86.9% ± 1.3% | Financial disclosures, earnings reports, high neutrality (61%) |
-| **In-Domain News Headlines** | 0.711 ± 0.006 | 74.5% ± 0.9% | Broad news beats (markets, tech, climate, politics, world), punchy editorial syntax |
-| **Domain Gap ($\Delta_{\text{domain}}$)** | **+0.144** | **+12.4%** | **16.8% relative performance drop** across domain boundary |
-
-> [!NOTE]
-> **Linguistic Drivers of the Headline Domain Gap**:
-> 1. **Syntactic Shift**: Financial PhraseBank uses formal corporate prose ('Operating profit rose to EUR 12.3m'), while general news headlines use concise journalistic framing, active verbs, and ellipsis ('Oil slumps as recession fears mount').
-> 2. **Cross-Topic Ambiguity**: Expanding from corporate finance into politics, climate, and world news introduces named entities, institutional actions, and controversy verbs that the financial sentiment encoder frequently misclassifies as neutral or negative.
-> 3. **Neutrality Imbalance**: Financial PhraseBank is 61% neutral; models fine-tuned solely on financial text develop a strong conservative neutrality bias that hurts recall on opinionated general news headlines.
+*Multi-seed training and cross-domain generalization benchmarks on authentic news remain pending real experiments.*
 
 ---
 
@@ -140,7 +96,6 @@ Misclassifications are systematically mapped into 5 linguistic and domain failur
 | Dataset | Model | Total Errors | Negation | Domain Terms | Sarcasm | Mixed Sentiment | Neutral Reporting of Negative Events | Other |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Financial PhraseBank | `vader` | 140 | 3 | 23 | 2 | 4 | 1 | 107 |
-| In-Domain News | `vader` | 126 | 3 | 11 | 0 | 0 | 3 | 109 |
 
 ### 6.2 Sample Misclassified Headlines by Category
 
@@ -188,48 +143,13 @@ Misclassifications are systematically mapped into 5 linguistic and domain failur
   - *"Revenue grew by 2 percent to  x20ac 580 million $ 743 million , from  x20ac 569 million ."*
     Ground Truth: `positive` | Predicted: `neutral` (Score: +0.00)
 
-#### Model: `vader` on In-Domain News
-
-- **Category: Negation**
-  - *"Thermal coal production reaches record high in major emerging economy despite transition goals"*
-    Ground Truth: `negative` | Predicted: `positive` (Score: +0.05)
-  - *"Cholera epidemic spreads through flood-affected displacement camps lacking clean sanitation"*
-    Ground Truth: `negative` | Predicted: `positive` (Score: +0.40)
-  - *"Chemical tanker fire extinguished by salvage tugboats with no marine oil spill detected"*
-    Ground Truth: `positive` | Predicted: `negative` (Score: -0.56)
-
-- **Category: Domain Terms**
-  - *"Global equities rally as central banks signal potential pause in rate hikes"*
-    Ground Truth: `positive` | Predicted: `neutral` (Score: +0.00)
-  - *"Treasury yields slide to five-month low following labor market cooldown"*
-    Ground Truth: `positive` | Predicted: `negative` (Score: -0.08)
-  - *"Securities and Exchange Commission issues proposed disclosure rule for private funds"*
-    Ground Truth: `neutral` | Predicted: `positive` (Score: +0.30)
-
-- **Category: Neutral Reporting Of Negative Events**
-  - *"Software vendor settles software piracy lawsuit with enterprise client for undisclosed sum"*
-    Ground Truth: `neutral` | Predicted: `negative` (Score: -0.23)
-  - *"International Court of Justice schedules public hearings regarding maritime delimitation dispute"*
-    Ground Truth: `neutral` | Predicted: `positive` (Score: +0.18)
-  - *"Tropical storm weakens into remnant low-pressure system as it moves inland over mountains"*
-    Ground Truth: `neutral` | Predicted: `negative` (Score: -0.32)
-
-- **Category: Other**
-  - *"Wall Street opens sharply higher on cooler inflation print"*
-    Ground Truth: `positive` | Predicted: `neutral` (Score: +0.00)
-  - *"S&P 500 logs biggest weekly advance in six months after tech earnings"*
-    Ground Truth: `positive` | Predicted: `neutral` (Score: +0.00)
-  - *"Dow Jones Industrial Average climbs 400 points led by industrial sector surge"*
-    Ground Truth: `positive` | Predicted: `neutral` (Score: +0.00)
-
 ---
 
 ## 7. Qualitative Observations (Annotator & Engineer Notes)
 
-<!-- Qualitative observations written by the annotators -->
-- **VADER Lexicon Limitations**: VADER relies on unigram valence dictionaries. It frequently triggers false positives on financial jargon (e.g., treating 'growth' as positive even when preceded by 'stagnant') and misinterprets neutral news reporting of adverse events as intensely negative.
-- **Journalistic Detachment vs Polarity**: News headlines favor neutral syntax even when describing severe occurrences. General-purpose models struggle to separate the emotional valence of an event from the objective tone of the reporting.
-- **Domain Specificity in Finance**: Financial PhraseBank exhibits high neutrality (61%), which penalizes models that have an aggressive positive/negative bias.
+<!-- BEGIN:manual:qualitative_observations -->
+<!-- Annotator & engineer qualitative observations will be filled in by hand. -->
+<!-- END:manual:qualitative_observations -->
 
 ---
 
@@ -237,4 +157,4 @@ Misclassifications are systematically mapped into 5 linguistic and domain failur
 
 1. **Headline Brevity**: Headlines condense complex stories into 10–20 words, eliminating necessary body-copy context.
 2. **Domain Shift**: Models trained on social media text (tweets) carry priors for conversational emotion, slang, and exclamation that do not transfer cleanly to formal journalistic journalism.
-3. **Dataset Size**: The in-domain test set of 300 headlines provides solid qualitative resolution and tight confidence intervals, but larger multi-thousand headline evaluations will further refine subgroup precision across emerging news beats.
+3. **In-Domain Benchmark Scope**: Evaluating model generalization requires real human-annotated multi-topic datasets with multi-annotator agreement protocols.

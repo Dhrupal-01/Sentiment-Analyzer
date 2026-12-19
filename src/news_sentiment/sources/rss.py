@@ -1,5 +1,6 @@
 """Publisher RSS feed source implementation using feedparser."""
 
+import re
 import time
 import urllib.parse
 from datetime import UTC, datetime
@@ -54,11 +55,14 @@ class RssFeedSource(BaseNewsSource):
         if not query or not query.strip():
             return True
 
-        keywords = [k.lower() for k in query.split() if k]
-        title = str(getattr(entry, "title", "")).lower()
-        summary = str(getattr(entry, "summary", "")).lower()
+        keywords = [k.strip() for k in query.split() if k.strip()]
+        title = str(getattr(entry, "title", ""))
+        summary = str(getattr(entry, "summary", ""))
+        text = f"{title} {summary}"
 
-        return any(k in title or k in summary for k in keywords)
+        return any(
+            re.search(rf"\b{re.escape(k)}\b", text, re.IGNORECASE) is not None for k in keywords
+        )
 
     def fetch_headlines(
         self,

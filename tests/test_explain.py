@@ -45,6 +45,15 @@ def test_tokenize_with_spans() -> None:
     assert text[spans[1].start : spans[1].end] == "jumped"
 
 
+def test_tokenize_hyphenated_words() -> None:
+    """Verify hyphenated words like 'low-earth' are treated as one token, not splitting '-'."""
+    text = "Satellite launched into low-earth orbit."
+    spans = tokenize_with_spans(text)
+    tokens = [s.token for s in spans]
+    assert "low-earth" in tokens
+    assert "-" not in tokens
+
+
 def test_vader_negation_not_good() -> None:
     """Verify leave-one-out occlusion attributes negative weight to 'not' for 'not good'.
 
@@ -475,3 +484,186 @@ def test_run_captum_ig_mocked() -> None:
         expl = IntegratedGradientsExplainer().explain("surge profit", model)
         assert expl.attributions == attrs
         assert expl.method == "integrated_gradients"
+
+
+def test_captum_ig_finbert_label2id_and_pad_baseline() -> None:
+    """Verify Captum IG resolves label2id from FinBERT config and passes pad token baseline."""
+    import sys
+    from unittest.mock import MagicMock, patch
+
+    from news_sentiment.explain.integrated_gradients import _run_captum_ig
+
+    class MockFinBert(SentimentModel):
+        @property
+        def name(self) -> str:
+            return "finbert"
+
+        @property
+        def version(self) -> str:
+            return "1.0"
+
+        def predict(self, texts: list[str]) -> list[Prediction]:
+            return [
+                Prediction(
+                    label="positive",
+                    score=0.9,
+                    probabilities={"positive": 0.9, "negative": 0.1},
+                )
+            ]
+
+    model = MockFinBert()
+    mock_torch = MagicMock()
+    mock_probs = MagicMock()
+    mock_probs.shape = [1, 3]
+    captured_forward_diff = MagicMock()
+    # FinBERT: positive is 0, negative is 1
+    mock_probs.__getitem__ = MagicMock(
+        side_effect=lambda idx: MagicMock(
+            __sub__=lambda s, o: captured_forward_diff if idx[1] == 0 else MagicMock()
+        )
+    )
+    mock_torch.softmax.return_value = mock_probs
+
+    mock_captum_attr = MagicMock()
+    mock_lig = MagicMock()
+    mock_attr_tensor = MagicMock()
+    attr_detached = mock_attr_tensor.sum.return_value.squeeze.return_value.detach.return_value
+    attr_detached.cpu.return_value.numpy.return_value = [0.1, 0.4, 0.2]
+    mock_lig.attribute.return_value = (mock_attr_tensor, None)
+    mock_captum_attr.LayerIntegratedGradients.return_value = mock_lig
+
+    mock_tf = MagicMock()
+    mock_pipe = MagicMock()
+    mock_hf_model = MagicMock()
+    mock_hf_model.bert.embeddings = MagicMock()
+    # FinBERT label order: positive=0, negative=1, neutral=2
+    mock_hf_model.config.label2id = {"positive": 0, "negative": 1, "neutral": 2}
+    mock_pipe.model = mock_hf_model
+
+    mock_tokenizer = MagicMock()
+    mock_input_ids = MagicMock()
+    mock_input_ids.squeeze.return_value.tolist.return_value = [101, 102, 103]
+    mock_tokenizer.return_value = {
+        "input_ids": mock_input_ids,
+        "attention_mask": MagicMock(),
+    }
+    mock_tokenizer.pad_token_id = 0
+    mock_tokenizer.cls_token = "[CLS]"
+    mock_tokenizer.sep_token = "[SEP]"
+    mock_tokenizer.pad_token = "[PAD]"
+    # Test WordPiece subword merging: "un", "##bel", "##ievable"
+    mock_tokenizer.convert_ids_to_tokens.return_value = ["un", "##bel", "##ievable"]
+    mock_pipe.tokenizer = mock_tokenizer
+    model._pipeline = mock_pipe  # type: ignore[attr-defined]
+
+    with patch.dict(
+        sys.modules,
+        {
+            "torch": mock_torch,
+            "captum": MagicMock(),
+            "captum.attr": mock_captum_attr,
+            "transformers": mock_tf,
+        },
+    ):
+        attrs = _run_captum_ig("unbelievable", model)
+        assert attrs is not None
+        # Subwords "un" + "##bel" + "##ievable" merged into single whole word "unbelievable"
+        assert len(attrs) == 1
+        assert attrs[0].token == "unbelievable"
+        assert attrs[0].weight == pytest.approx(0.7, abs=1e-4)
+
+        # Verify baselines passed to lig.attribute used pad_token_id
+        _, kwargs = mock_lig.attribute.call_args
+        assert "baselines" in kwargs
+        mock_torch.full_like.assert_called_with(mock_input_ids, 0)
+
+
+def test_captum_ig_bpe_subword_merging() -> None:
+    """Verify Captum IG merges BPE tokens (Ġ and continuation tokens) into whole words."""
+    from news_sentiment.explain.integrated_gradients import _merge_subwords
+
+    tokens = ["<s>", "Ġlow", "-", "earth", "Ġorbit", "</s>"]
+    weights = [0.0, 0.2, 0.05, 0.15, 0.4, 0.0]
+    special = {"<s>", "</s>", "<pad>"}
+
+    result = _merge_subwords(tokens, weights, special)
+    assert len(result) == 2
+    assert result[0].token == "low-earth"
+    assert result[0].weight == pytest.approx(0.4, abs=1e-4)
+    assert result[1].token == "orbit"
+    assert result[1].weight == pytest.approx(0.4, abs=1e-4)
+
+    # Test BPE split word without hyphen
+    tokens_bpe = ["Ġun", "bel", "ievable", "Ġrally"]
+    weights_bpe = [0.1, 0.2, 0.15, 0.5]
+    result_bpe = _merge_subwords(tokens_bpe, weights_bpe, set())
+    assert len(result_bpe) == 2
+    assert result_bpe[0].token == "unbelievable"
+    assert result_bpe[0].weight == pytest.approx(0.45, abs=1e-4)
+    assert result_bpe[1].token == "rally"
+    assert result_bpe[1].weight == pytest.approx(0.5, abs=1e-4)
+
+
+def test_explainer_fallback_sign_matches_occlusion() -> None:
+    """Verify explainer fallback does not flip signs on AI safety headline."""
+    text = "AI safety research institute established with $50 million non-profit endowment"
+    model = VaderModel()
+    occ = OcclusionExplainer().explain(text, model)
+    ig = IntegratedGradientsExplainer().explain(text, model)
+    shap = ShapExplainer().explain(text, model)
+
+    occ_weights = [a.weight for a in occ.attributions]
+    ig_weights = [a.weight for a in ig.attributions]
+    shap_weights = [a.weight for a in shap.attributions]
+
+    assert len(occ_weights) == len(ig_weights) == len(shap_weights)
+
+    for o_w, ig_w in zip(occ_weights, ig_weights, strict=True):
+        if o_w != 0:
+            assert (o_w > 0) == (ig_w > 0), f"Sign mismatch: occlusion={o_w}, ig={ig_w}"
+        assert -1.0 <= ig_w <= 1.0
+
+    for o_w, sh_w in zip(occ_weights, shap_weights, strict=True):
+        if o_w != 0:
+            assert (o_w > 0) == (sh_w > 0), f"Sign mismatch: occlusion={o_w}, shap={sh_w}"
+        assert -1.0 <= sh_w <= 1.0
+
+
+def test_explainer_fallback_property_test_phrasebank() -> None:
+    """Property test over 200 Financial PhraseBank sentences checking sign match with occlusion."""
+    import json
+    from pathlib import Path
+
+    train_path = Path("data/benchmarks/financial_phrasebank/train.jsonl")
+    sentences: list[str] = []
+    with open(train_path, encoding="utf-8") as f:
+        for line in f:
+            if line.strip():
+                item = json.loads(line)
+                sentences.append(item["text"])
+            if len(sentences) >= 200:
+                break
+
+    model = VaderModel()
+    ig_explainer = IntegratedGradientsExplainer()
+    shap_explainer = ShapExplainer()
+    occ_explainer = OcclusionExplainer()
+
+    for text in sentences:
+        occ = occ_explainer.explain(text, model)
+        ig = ig_explainer.explain(text, model)
+        shap = shap_explainer.explain(text, model)
+
+        for o_a, ig_a in zip(occ.attributions, ig.attributions, strict=True):
+            if o_a.weight != 0 and ig_a.weight != 0:
+                assert (o_a.weight > 0) == (ig_a.weight > 0), (
+                    f"IG sign mismatch on '{text}': occ={o_a.weight}, ig={ig_a.weight}"
+                )
+            assert -1.0 <= ig_a.weight <= 1.0
+
+        for o_a, sh_a in zip(occ.attributions, shap.attributions, strict=True):
+            if o_a.weight != 0 and sh_a.weight != 0:
+                assert (o_a.weight > 0) == (sh_a.weight > 0), (
+                    f"SHAP sign mismatch on '{text}': occ={o_a.weight}, shap={sh_a.weight}"
+                )
+            assert -1.0 <= sh_a.weight <= 1.0

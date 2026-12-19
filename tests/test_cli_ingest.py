@@ -90,7 +90,7 @@ def test_cli_ingest_and_collect(monkeypatch: pytest.MonkeyPatch) -> None:
             ["ingest", "--topic", "technology", "--source", "gdelt", "--limit", "10"],
         )
         assert res_reingest.exit_code == 0
-        assert "1 fetched, 0 inserted, 1 duplicates" in res_reingest.output
+        assert "1 fetched, 0 inserted, 0 duplicates recorded, 1 already seen" in res_reingest.output
 
         # 3. Test collect with configured topic
         runner.invoke(app, ["topics", "add", "technology", "--query", "tech AI"])

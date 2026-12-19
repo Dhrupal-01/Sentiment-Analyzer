@@ -147,10 +147,11 @@ def test_run_dry_run_training(tmp_path: Path) -> None:
         test_data=test_data,
         indomain_data=indomain_data,
         logger=logger,
+        output_dir=out_dir,
     )
 
-    assert summary["status"] == "completed"
-    assert summary["mode"] == "dry_run_simulation"
+    assert summary["status"] == "simulated"
+    assert summary["mode"] == "simulated"
     assert summary["seeds"] == [42, 43]
     assert len(summary["per_seed_results"]) == 2
 
@@ -163,7 +164,7 @@ def test_run_dry_run_training(tmp_path: Path) -> None:
     gap = summary["domain_gap"]
     assert gap["macro_f1_drop"] > 0.05
     assert gap["relative_f1_degradation_pct"] > 5.0
-    assert "Macro-F1 drops by" in gap["description"]
+    assert "Simulated test gap" in gap["description"]
 
     # Mock checkpoint config saved to best/
     best_config = out_dir / "best" / "config.json"

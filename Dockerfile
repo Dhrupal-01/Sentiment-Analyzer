@@ -58,7 +58,8 @@ ENV PYTHONUNBUFFERED=1 \
     LOG_LEVEL=INFO \
     API_HOST=0.0.0.0 \
     API_PORT=8000 \
-    DATABASE_URL=sqlite:////app/data/news_sentiment.db
+    DATABASE_URL=sqlite:////app/data/news_sentiment.db \
+    ACTIVE_MODELS='["vader"]'
 
 # Create application data directory with proper ownership
 RUN mkdir -p /app/data && chown -R newsent:newsent /app
@@ -66,6 +67,8 @@ RUN mkdir -p /app/data && chown -R newsent:newsent /app
 # Copy application code and assets
 COPY --chown=newsent:newsent pyproject.toml README.md alembic.ini ./
 COPY --chown=newsent:newsent alembic/ ./alembic/
+COPY --chown=newsent:newsent configs/ ./configs/
+COPY --chown=newsent:newsent reports/ ./reports/
 COPY --chown=newsent:newsent src/ ./src/
 COPY --chown=newsent:newsent data/ ./data/
 
@@ -77,7 +80,7 @@ EXPOSE 8000
 
 # Container healthcheck
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD curl -f http://localhost:8000/api/v1/health || exit 1
+    CMD curl -f http://localhost:8000/health || exit 1
 
 # Default startup command
 CMD ["uvicorn", "news_sentiment.api.main:app", "--host", "0.0.0.0", "--port", "8000"]

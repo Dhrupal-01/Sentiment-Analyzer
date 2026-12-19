@@ -7,10 +7,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
-from news_sentiment.api.errors import BadRequestError, NotFoundError
+from news_sentiment.api.errors import BadRequestError, ModelUnavailableError, NotFoundError
 from news_sentiment.api.schemas import (
     AnalyzeResponse,
     DailyTrendItem,
@@ -37,7 +37,7 @@ from news_sentiment.evaluation.contamination import check_contamination
 from news_sentiment.explain import explain_detailed
 from news_sentiment.models.base import SentimentModel
 from news_sentiment.models.registry import get_model, get_model_domain, list_models
-from news_sentiment.storage.models import Article, Prediction, Topic
+from news_sentiment.storage.models import Article, ArticleTopic, Prediction, Topic
 from news_sentiment.storage.repository import TopicRepository
 
 # In-memory LRU cache for explanation requests without article_id
@@ -73,6 +73,12 @@ def analyze_texts(
     for name in selected_names:
         try:
             loaded_models[name] = get_model(name)
+        except (RuntimeError, ImportError, OSError) as exc:
+            raise ModelUnavailableError(
+                model_name=name,
+                message=f"Model '{name}' is unavailable: {exc}",
+                details={"model": name, "error": str(exc)},
+            ) from exc
         except Exception as exc:
             raise BadRequestError(
                 f"Failed to load model '{name}': {exc}",
@@ -83,7 +89,14 @@ def analyze_texts(
     # Pre-predict across batch for efficiency
     batch_preds: dict[str, list[Any]] = {}
     for m_name, model in loaded_models.items():
-        batch_preds[m_name] = model.predict(texts)
+        try:
+            batch_preds[m_name] = model.predict(texts)
+        except (RuntimeError, ImportError, OSError) as exc:
+            raise ModelUnavailableError(
+                model_name=m_name,
+                message=f"Model '{m_name}' is unavailable: {exc}",
+                details={"model": m_name, "error": str(exc)},
+            ) from exc
 
     for i, text in enumerate(texts):
         text_preds: dict[str, ModelPredictionItem] = {}
@@ -140,6 +153,12 @@ def explain_text(
             f"Unknown model '{model_name}'. Available: {list_models()}",
             details={"requested_model": model_name, "available_models": list_models()},
         ) from exc
+    except (RuntimeError, ImportError, OSError) as exc:
+        raise ModelUnavailableError(
+            model_name=clean_model,
+            message=f"Model '{clean_model}' is unavailable: {exc}",
+            details={"model": clean_model, "error": str(exc)},
+        ) from exc
 
     # Check memory cache if no article_id was specified
     cache_key = (text.strip(), clean_model, clean_method)
@@ -149,14 +168,21 @@ def explain_text(
         return _IN_MEMORY_EXPLAIN_CACHE[cache_key]
 
     # Compute explanation (explain_detailed checks DB cache automatically when article_id is set)
-    detailed = explain_detailed(
-        text=text,
-        model=model,
-        method=clean_method,
-        article_id=article_id,
-        session=session,
-        use_cache=True,
-    )
+    try:
+        detailed = explain_detailed(
+            text=text,
+            model=model,
+            method=clean_method,
+            article_id=article_id,
+            session=session,
+            use_cache=True,
+        )
+    except (RuntimeError, ImportError, OSError) as exc:
+        raise ModelUnavailableError(
+            model_name=clean_model,
+            message=f"Model '{clean_model}' is unavailable: {exc}",
+            details={"model": clean_model, "error": str(exc)},
+        ) from exc
 
     token_items = [
         TokenAttributionItem(token=a.token, weight=round(a.weight, 4))
@@ -171,6 +197,8 @@ def explain_text(
         prediction_label=detailed.prediction_label,
         prediction_score=round(detailed.prediction_score, 4),
         attributions=token_items,
+        is_approximation=detailed.is_approximation,
+        approximation_of=detailed.approximation_of,
     )
 
     # Store in memory cache if not tied to an article_id
@@ -189,8 +217,15 @@ def list_topics_service(
     """Retrieve all configured topics alongside their current article counts."""
     topics = TopicRepository.list_topics(session, active_only=active_only)
 
-    counts_stmt = select(Article.topic, func.count(Article.id)).group_by(Article.topic)
-    counts_map = dict(session.execute(counts_stmt).all())
+    topic_subq = (
+        select(ArticleTopic.topic.label("topic"), ArticleTopic.article_id.label("article_id"))
+        .union(select(Article.topic.label("topic"), Article.id.label("article_id")))
+        .subquery()
+    )
+    counts_stmt = select(topic_subq.c.topic, func.count(topic_subq.c.article_id)).group_by(
+        topic_subq.c.topic
+    )
+    counts_map: dict[str, int] = dict(session.execute(counts_stmt).all())
 
     topic_items: list[TopicResponse] = [
         TopicResponse(
@@ -219,8 +254,14 @@ def create_topic_service(
     session.commit()
     session.refresh(topic)
 
+    topic_subq = select(ArticleTopic.article_id).where(ArticleTopic.topic == topic.name)
     art_count = (
-        session.scalar(select(func.count(Article.id)).where(Article.topic == topic.name)) or 0
+        session.scalar(
+            select(func.count(Article.id)).where(
+                (Article.topic == topic.name) | (Article.id.in_(topic_subq))
+            )
+        )
+        or 0
     )
 
     return TopicResponse(
@@ -252,7 +293,13 @@ def get_topic_headlines_service(
             details={"topic_id": topic_id},
         )
 
-    stmt = select(Article).where(Article.topic == topic.name)
+    clean_topic_name = topic.name.strip().lower()
+    topic_subq = select(ArticleTopic.article_id).where(
+        func.lower(ArticleTopic.topic) == clean_topic_name
+    )
+    stmt = select(Article).where(
+        (func.lower(Article.topic) == clean_topic_name) | (Article.id.in_(topic_subq))
+    )
 
     if start_date:
         stmt = stmt.where(Article.published_at >= start_date)
@@ -334,7 +381,7 @@ def get_topic_summary_service(
     start_date: datetime | None = None,
     end_date: datetime | None = None,
 ) -> TopicSummaryResponse:
-    """Compute overall sentiment distribution and average score for a topic."""
+    """Compute overall sentiment distribution and average score for a topic using SQL GROUP BY."""
     topic = session.get(Topic, topic_id)
     if not topic:
         raise NotFoundError(
@@ -343,11 +390,18 @@ def get_topic_summary_service(
         )
 
     clean_model = model_name.strip().lower()
+    clean_topic = topic.name.strip().lower()
+
     stmt = (
-        select(Prediction)
+        select(
+            Prediction.label,
+            func.count(Prediction.id).label("cnt"),
+            func.sum(Prediction.score).label("total_score"),
+        )
         .join(Article, Article.id == Prediction.article_id)
+        .join(ArticleTopic, ArticleTopic.article_id == Article.id)
         .where(
-            Article.topic == topic.name,
+            func.lower(ArticleTopic.topic) == clean_topic,
             Prediction.model_name == clean_model,
         )
     )
@@ -357,17 +411,30 @@ def get_topic_summary_service(
     if end_date:
         stmt = stmt.where(Article.published_at <= end_date)
 
-    predictions = list(session.scalars(stmt).all())
-    total = len(predictions)
+    stmt = stmt.group_by(Prediction.label)
+    rows = session.execute(stmt).all()
 
-    pos = sum(1 for p in predictions if p.label == "positive")
-    neu = sum(1 for p in predictions if p.label == "neutral")
-    neg = sum(1 for p in predictions if p.label == "negative")
+    pos = 0
+    neu = 0
+    neg = 0
+    sum_score = 0.0
 
+    for lbl, cnt, s_score in rows:
+        c = int(cnt or 0)
+        s = float(s_score or 0.0)
+        sum_score += s
+        if lbl == "positive":
+            pos = c
+        elif lbl == "neutral":
+            neu = c
+        elif lbl == "negative":
+            neg = c
+
+    total = pos + neu + neg
     pos_pct = round((pos / total) * 100, 2) if total > 0 else 0.0
     neu_pct = round((neu / total) * 100, 2) if total > 0 else 0.0
     neg_pct = round((neg / total) * 100, 2) if total > 0 else 0.0
-    avg_score = round(sum(p.score for p in predictions) / total, 4) if total > 0 else 0.0
+    avg_score = round(sum_score / total, 4) if total > 0 else 0.0
 
     return TopicSummaryResponse(
         topic_id=topic.id,
@@ -390,7 +457,7 @@ def get_topic_trend_service(
     start_date: datetime | None = None,
     end_date: datetime | None = None,
 ) -> TopicTrendResponse:
-    """Generate daily time-series sentiment and volume trends for a topic."""
+    """Generate daily time-series sentiment and volume trends for a topic using SQL GROUP BY."""
     topic = session.get(Topic, topic_id)
     if not topic:
         raise NotFoundError(
@@ -399,11 +466,28 @@ def get_topic_trend_service(
         )
 
     clean_model = model_name.strip().lower()
+    clean_topic = topic.name.strip().lower()
+    day_col = func.date(func.coalesce(Article.published_at, Article.fetched_at)).label("day")
+
     stmt = (
-        select(Article.published_at, Article.fetched_at, Prediction.score, Prediction.label)
+        select(
+            day_col,
+            func.count(Prediction.id).label("volume"),
+            func.avg(Prediction.score).label("avg_score"),
+            func.coalesce(func.sum(case((Prediction.label == "positive", 1), else_=0)), 0).label(
+                "pos"
+            ),
+            func.coalesce(func.sum(case((Prediction.label == "neutral", 1), else_=0)), 0).label(
+                "neu"
+            ),
+            func.coalesce(func.sum(case((Prediction.label == "negative", 1), else_=0)), 0).label(
+                "neg"
+            ),
+        )
         .join(Prediction, Prediction.article_id == Article.id)
+        .join(ArticleTopic, ArticleTopic.article_id == Article.id)
         .where(
-            Article.topic == topic.name,
+            func.lower(ArticleTopic.topic) == clean_topic,
             Prediction.model_name == clean_model,
         )
     )
@@ -413,34 +497,20 @@ def get_topic_trend_service(
     if end_date:
         stmt = stmt.where(Article.published_at <= end_date)
 
+    stmt = stmt.group_by(day_col).order_by(day_col.asc())
     rows = session.execute(stmt).all()
 
-    # Aggregate by calendar date
-    day_groups: dict[str, list[tuple[float, str]]] = {}
-    for r in rows:
-        ts = r[0] or r[1]
-        date_str = ts.strftime("%Y-%m-%d")
-        day_groups.setdefault(date_str, []).append((r[2], r[3]))
-
     time_series: list[DailyTrendItem] = []
-    for d_str in sorted(day_groups.keys()):
-        points = day_groups[d_str]
-        scores = [p[0] for p in points]
-        labels = [p[1] for p in points]
-        vol = len(points)
-        avg_s = round(sum(scores) / vol, 4) if vol > 0 else 0.0
-        pos = sum(1 for lbl in labels if lbl == "positive")
-        neu = sum(1 for lbl in labels if lbl == "neutral")
-        neg = sum(1 for lbl in labels if lbl == "negative")
-
+    for raw_day, vol, avg_s, pos, neu, neg in rows:
+        d_str = raw_day.strftime("%Y-%m-%d") if hasattr(raw_day, "strftime") else str(raw_day)[:10]
         time_series.append(
             DailyTrendItem(
                 date=d_str,
-                average_score=avg_s,
-                headline_volume=vol,
-                positive_count=pos,
-                neutral_count=neu,
-                negative_count=neg,
+                average_score=round(float(avg_s), 4) if avg_s is not None else 0.0,
+                headline_volume=int(vol),
+                positive_count=int(pos),
+                neutral_count=int(neu),
+                negative_count=int(neg),
             )
         )
 
@@ -496,22 +566,31 @@ def get_models_registry_service() -> ModelsRegistryResponse:
         domain = get_model_domain(name)
         contam = check_contamination(name, "financial_phrasebank")
 
-        # Parse evaluation metrics from benchmark results
-        eval_metrics: ModelEvaluationMetrics | None = None
-        for _ds, records in bench_data.items():
-            if isinstance(records, list):
-                for rec in records:
-                    if rec.get("model_name") == name and "metrics" in rec:
-                        m = rec["metrics"]
-                        eval_metrics = ModelEvaluationMetrics(
-                            accuracy=m.get("accuracy", 0.0),
-                            macro_f1=m.get("macro_f1", 0.0),
-                            bootstrap_ci_macro_f1=m.get("bootstrap_ci_macro_f1"),
-                            sample_size=m.get("sample_size", 0),
+        # Parse evaluation metrics from benchmark results keyed by dataset name
+        eval_metrics: dict[str, ModelEvaluationMetrics] = {}
+        prov = bench_data.get("provenance")
+        for ds_key, records in bench_data.items():
+            if ds_key == "provenance" or not isinstance(records, list):
+                continue
+            for rec in records:
+                if rec.get("model_name") == name and "metrics" in rec:
+                    m = rec["metrics"]
+                    ds_name = (
+                        rec.get("dataset_name")
+                        if rec.get("dataset_name") and "test" in rec.get("dataset_name")
+                        else (
+                            prov.get("dataset")
+                            if prov and prov.get("dataset")
+                            else f"{ds_key}_test"
                         )
-                        break
-            if eval_metrics:
-                break
+                    )
+                    eval_metrics[ds_name] = ModelEvaluationMetrics(
+                        accuracy=m.get("accuracy", 0.0),
+                        macro_f1=m.get("macro_f1", 0.0),
+                        bootstrap_ci_macro_f1=m.get("bootstrap_ci_macro_f1"),
+                        sample_size=m.get("sample_size", 0),
+                        provenance=prov,
+                    )
 
         # Parse explainability metrics
         explain_metrics: ModelExplainabilityMetrics | None = None
@@ -531,7 +610,7 @@ def get_models_registry_service() -> ModelsRegistryResponse:
                 domain=domain,
                 is_contaminated=contam.is_contaminated,
                 contamination_reason=contam.reason,
-                evaluation_metrics=eval_metrics,
+                evaluation_metrics=eval_metrics if eval_metrics else None,
                 explainability_metrics=explain_metrics,
             )
         )

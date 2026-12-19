@@ -299,7 +299,14 @@ function ReadingCard({
           <TokenMarkup text={text} attributions={reading.explanation.attributions} compact />
           <MarkupLegend />
           <WeightList attributions={reading.explanation.attributions} count={4} />
-          <p className="method-note">{methodNote(method, reading.model)}</p>
+          <p className="method-note">
+            {methodNote(
+              method,
+              reading.model,
+              reading.explanation?.is_approximation,
+              reading.explanation?.approximation_of,
+            )}
+          </p>
         </>
       ) : reading.explanationError ? (
         <Notice tone="error" title="No explanation for this model">

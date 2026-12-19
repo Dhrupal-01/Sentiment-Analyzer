@@ -88,6 +88,30 @@ class RateLimitExceededError(APIException):
         )
 
 
+class ModelUnavailableError(APIException):
+    """Model unavailable exception (HTTP 503)."""
+
+    def __init__(
+        self,
+        model_name: str,
+        message: str | None = None,
+        details: Any = None,
+    ) -> None:
+        if isinstance(details, dict):
+            det = dict(details)
+        elif details:
+            det = {"details": details}
+        else:
+            det = {}
+        det["model"] = model_name
+        super().__init__(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            code="MODEL_UNAVAILABLE",
+            message=message or f"Model '{model_name}' is currently unavailable.",
+            details=det,
+        )
+
+
 def register_error_handlers(app: FastAPI, debug: bool = False) -> None:
     """Register custom exception handlers on FastAPI application for consistent error responses."""
 

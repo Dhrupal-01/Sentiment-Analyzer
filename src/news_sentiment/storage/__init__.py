@@ -5,6 +5,7 @@ from news_sentiment.storage.database import (
     get_engine,
     get_session_factory,
     init_db,
+    run_migrations,
 )
 from news_sentiment.storage.dedup import normalize_title, normalize_url
 from news_sentiment.storage.models import (
@@ -12,6 +13,7 @@ from news_sentiment.storage.models import (
     ArticleAnnotation,
     ArticleDuplicate,
     ArticleExplanation,
+    ArticleTopic,
     Base,
     IngestionRun,
     Prediction,
@@ -32,6 +34,7 @@ __all__ = [
     "ArticleDuplicate",
     "ArticleExplanation",
     "ArticleRepository",
+    "ArticleTopic",
     "Base",
     "ExplanationRepository",
     "IngestionRun",
@@ -45,4 +48,5 @@ __all__ = [
     "init_db",
     "normalize_title",
     "normalize_url",
+    "run_migrations",
 ]

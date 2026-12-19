@@ -28,13 +28,17 @@ install:
 	-$(BIN)pre-commit install
 
 lint:
-	$(BIN)ruff check src tests
-	$(BIN)ruff format --check src tests
+	$(BIN)ruff check src tests scripts
+	$(BIN)ruff format --check src tests scripts
 	$(BIN)mypy src
+	$(PYTHON) scripts/check_claims.py
+
+check-claims:
+	$(PYTHON) scripts/check_claims.py
 
 format:
-	$(BIN)ruff check --fix src tests
-	$(BIN)ruff format src tests
+	$(BIN)ruff check --fix src tests scripts
+	$(BIN)ruff format src tests scripts
 
 test:
 	$(BIN)pytest

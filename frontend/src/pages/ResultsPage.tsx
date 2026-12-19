@@ -11,8 +11,12 @@ export default function ResultsPage({
   loading: boolean;
   error: string | null;
 }) {
-  const evaluated = models.filter((m) => m.evaluation_metrics);
-  const notEvaluated = models.filter((m) => !m.evaluation_metrics);
+  const evaluated = models.filter(
+    (m) => m.evaluation_metrics && Object.keys(m.evaluation_metrics).length > 0,
+  );
+  const notEvaluated = models.filter(
+    (m) => !m.evaluation_metrics || Object.keys(m.evaluation_metrics).length === 0,
+  );
 
   return (
     <div className="page">
@@ -84,8 +88,10 @@ export default function ResultsPage({
 }
 
 function ModelCard({ model }: { model: ModelMetadataItem }) {
-  const evaluation = model.evaluation_metrics;
-  const explain = evaluation ? model.explainability_metrics : null;
+  const evalMetricsMap = model.evaluation_metrics;
+  const datasets = evalMetricsMap ? Object.keys(evalMetricsMap) : [];
+  const hasEvaluation = datasets.length > 0;
+  const explain = hasEvaluation ? model.explainability_metrics : null;
   return (
     <article className="panel model-card">
       <div>
@@ -101,21 +107,31 @@ function ModelCard({ model }: { model: ModelMetadataItem }) {
 
       <dl className="stats">
         <dt className="stats__title">Benchmark</dt>
-        {evaluation ? (
-          <>
-            <dt>Accuracy</dt>
-            <dd>{(evaluation.accuracy * 100).toFixed(1)}%</dd>
-            <dt>Macro-F1</dt>
-            <dd>{evaluation.macro_f1.toFixed(3)}</dd>
-            <dt>95% interval</dt>
-            <dd>
-              {evaluation.bootstrap_ci_macro_f1
-                ? `${evaluation.bootstrap_ci_macro_f1[0]?.toFixed(3)} to ${evaluation.bootstrap_ci_macro_f1[1]?.toFixed(3)}`
-                : 'Not reported'}
-            </dd>
-            <dt>Test headlines</dt>
-            <dd>{evaluation.sample_size}</dd>
-          </>
+        {hasEvaluation ? (
+          datasets.map((datasetName) => {
+            const evaluation = evalMetricsMap?.[datasetName];
+            if (!evaluation) return null;
+            return (
+              <div key={datasetName} style={{ display: 'contents' }}>
+                <dt>Dataset</dt>
+                <dd>
+                  <code>{datasetName}</code>
+                </dd>
+                <dt>Accuracy</dt>
+                <dd>{(evaluation.accuracy * 100).toFixed(1)}%</dd>
+                <dt>Macro-F1</dt>
+                <dd>{evaluation.macro_f1.toFixed(3)}</dd>
+                <dt>95% interval</dt>
+                <dd>
+                  {evaluation.bootstrap_ci_macro_f1
+                    ? `${evaluation.bootstrap_ci_macro_f1[0]?.toFixed(3)} to ${evaluation.bootstrap_ci_macro_f1[1]?.toFixed(3)}`
+                    : 'Not reported'}
+                </dd>
+                <dt>Test headlines</dt>
+                <dd>{evaluation.sample_size}</dd>
+              </div>
+            );
+          })
         ) : (
           <dd className="stats__empty">
             Not evaluated. No stored benchmark run exists for this model.
@@ -136,7 +152,7 @@ function ModelCard({ model }: { model: ModelMetadataItem }) {
           </>
         ) : (
           <dd className="stats__empty">
-            {evaluation
+            {hasEvaluation
               ? 'No explanation evaluation stored.'
               : 'Hidden until the model itself is benchmarked.'}
           </dd>
@@ -175,7 +191,10 @@ function IntervalChart({ models }: { models: ModelMetadataItem[] }) {
           </g>
         ))}
         {models.map((model, i) => {
-          const m = model.evaluation_metrics!;
+          const evalMap = model.evaluation_metrics ?? {};
+          const entry = Object.entries(evalMap)[0];
+          if (!entry) return null;
+          const [datasetName, m] = entry;
           const cy = top + i * rowHeight + rowHeight / 2;
           const [lo, hi] = m.bootstrap_ci_macro_f1 ?? [m.macro_f1, m.macro_f1];
           return (
@@ -206,7 +225,7 @@ function IntervalChart({ models }: { models: ModelMetadataItem[] }) {
               />
               <circle className="ci-chart__point" cx={x(m.macro_f1)} cy={cy} r={6} />
               <text className="ci-chart__value" x={x(hi ?? m.macro_f1) + 10} y={cy + 4}>
-                {m.macro_f1.toFixed(3)} (n = {m.sample_size})
+                {m.macro_f1.toFixed(3)} ({datasetName}, n = {m.sample_size})
               </text>
             </g>
           );

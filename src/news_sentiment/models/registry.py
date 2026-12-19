@@ -20,29 +20,50 @@ FINE_TUNED_LABEL_MAPPING = {
 
 def _load_fine_tuned_model() -> SentimentModel:
     """Load the fine-tuned sequence classification model from local disk or hub."""
-    local_path = Path("models/fine_tuned/best")
-    if local_path.exists():
-        return HFTransformerModel(
-            model_id=str(local_path),
-            name="fine_tuned",
-            revision="local",
-            label_mapping=FINE_TUNED_LABEL_MAPPING,  # type: ignore[arg-type]
-        )
-
     env_path = os.getenv("FINE_TUNED_MODEL_PATH")
     if env_path:
-        return HFTransformerModel(
-            model_id=env_path,
-            name="fine_tuned",
-            revision="main",
-            label_mapping=FINE_TUNED_LABEL_MAPPING,  # type: ignore[arg-type]
+        target_path = Path(env_path)
+    else:
+        # Resolve path relative to package/repo root, never the current working directory
+        pkg_root = Path(__file__).resolve().parents[3]
+        target_path = pkg_root / "models" / "fine_tuned" / "best"
+        if not target_path.exists():
+            inner_pkg_root = Path(__file__).resolve().parents[1]
+            alt_path = inner_pkg_root / "models" / "fine_tuned" / "best"
+            if alt_path.exists():
+                target_path = alt_path
+            elif (Path.cwd() / "configs" / "train.yaml").exists():
+                cwd_path = Path.cwd() / "models" / "fine_tuned" / "best"
+                if cwd_path.exists():
+                    target_path = cwd_path
+
+    if target_path.is_file() and target_path.name in ("model.safetensors", "pytorch_model.bin"):
+        has_weights = True
+        model_id = str(target_path.parent)
+    else:
+        has_weights = (target_path / "model.safetensors").is_file() or (
+            target_path / "pytorch_model.bin"
+        ).is_file()
+        model_id = str(target_path)
+
+    if not has_weights:
+        raise RuntimeError(
+            f"Fine-tuned model checkpoint not found or missing weights in '{target_path}'. "
+            "Expected model.safetensors or pytorch_model.bin. "
+            "Train the model using 'python scripts/train.py' or set FINE_TUNED_MODEL_PATH."
         )
 
-    raise RuntimeError(
-        "Fine-tuned model checkpoint not found at 'models/fine_tuned/best'. "
-        "Train the model using 'python scripts/train.py' or set FINE_TUNED_MODEL_PATH."
+    return HFTransformerModel(
+        model_id=model_id,
+        name="fine_tuned",
+        revision="local",
+        label_mapping=FINE_TUNED_LABEL_MAPPING,  # type: ignore[arg-type]
     )
 
+
+# Pinned commit hashes on Hugging Face Hub for reproducible research evaluations
+ROBERTA_REVISION = "3216a57f2a0d9c45a2e6c20157c20c49fb4bf9c7"
+FINBERT_REVISION = "0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031"
 
 # Registry storing factory callables for lazy instantiation
 _REGISTRY: dict[str, Callable[[], SentimentModel]] = {
@@ -50,12 +71,12 @@ _REGISTRY: dict[str, Callable[[], SentimentModel]] = {
     "roberta": lambda: HFTransformerModel(
         model_id="cardiffnlp/twitter-roberta-base-sentiment-latest",
         name="roberta",
-        revision="main",
+        revision=ROBERTA_REVISION,
     ),
     "finbert": lambda: HFTransformerModel(
         model_id="ProsusAI/finbert",
         name="finbert",
-        revision="main",
+        revision=FINBERT_REVISION,
     ),
     "fine_tuned": _load_fine_tuned_model,
 }

@@ -4,7 +4,7 @@ import random
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from news_sentiment.storage.dedup import normalize_title, normalize_url
@@ -13,6 +13,7 @@ from news_sentiment.storage.models import (
     ArticleAnnotation,
     ArticleDuplicate,
     ArticleExplanation,
+    ArticleTopic,
     IngestionRun,
     Topic,
 )
@@ -23,15 +24,16 @@ class TopicRepository:
 
     @staticmethod
     def add_topic(session: Session, name: str, query: str) -> Topic:
-        """Create and persist a new tracking topic."""
-        existing = session.scalar(select(Topic).where(Topic.name == name))
+        """Create and persist a new tracking topic (case-insensitive name check)."""
+        clean_name = name.strip()
+        existing = session.scalar(select(Topic).where(func.lower(Topic.name) == clean_name.lower()))
         if existing:
-            existing.query = query
+            existing.query = query.strip()
             existing.is_active = True
             session.flush()
             return existing
 
-        topic = Topic(name=name, query=query, is_active=True)
+        topic = Topic(name=clean_name, query=query.strip(), is_active=True)
         session.add(topic)
         session.flush()
         return topic
@@ -47,8 +49,9 @@ class TopicRepository:
 
     @staticmethod
     def get_topic(session: Session, name: str) -> Topic | None:
-        """Retrieve a topic by name."""
-        return session.scalar(select(Topic).where(Topic.name == name))
+        """Retrieve a topic by name (case-insensitive)."""
+        clean_name = name.strip().lower()
+        return session.scalar(select(Topic).where(func.lower(Topic.name) == clean_name))
 
 
 class ArticleRepository:
@@ -72,22 +75,21 @@ class ArticleRepository:
             - If duplicate: returns (canonical_article, False, reason) and audits the duplicate.
         """
         canonical_url = normalize_url(url)
-        canonical_title = normalize_title(title)
+        canonical_title = normalize_title(title, outlet=outlet)
 
         # Check 1: Exact URL match
         existing_by_url = session.scalar(select(Article).where(Article.url == canonical_url))
         if existing_by_url:
-            dup = ArticleDuplicate(
-                canonical_article_id=existing_by_url.id,
-                duplicate_url=canonical_url,
-                duplicate_title=title,
-                provider=provider,
-                topic=topic,
-                reason="exact_url",
+            # Re-fetching a URL that is already stored must not add an ArticleDuplicate row
+            has_link = session.scalar(
+                select(ArticleTopic).where(
+                    (ArticleTopic.article_id == existing_by_url.id) & (ArticleTopic.topic == topic)
+                )
             )
-            session.add(dup)
+            if not has_link:
+                session.add(ArticleTopic(article_id=existing_by_url.id, topic=topic))
             session.flush()
-            return existing_by_url, False, "exact_url"
+            return existing_by_url, False, "already_seen"
 
         # Check 2: Near-duplicate title match
         existing_by_title = session.scalar(
@@ -103,6 +105,14 @@ class ArticleRepository:
                 reason="normalized_title",
             )
             session.add(dup)
+            has_link = session.scalar(
+                select(ArticleTopic).where(
+                    (ArticleTopic.article_id == existing_by_title.id)
+                    & (ArticleTopic.topic == topic)
+                )
+            )
+            if not has_link:
+                session.add(ArticleTopic(article_id=existing_by_title.id, topic=topic))
             session.flush()
             return existing_by_title, False, "normalized_title"
 
@@ -118,7 +128,35 @@ class ArticleRepository:
         )
         session.add(article)
         session.flush()
+        existing_link = session.scalar(
+            select(ArticleTopic).where(
+                (ArticleTopic.article_id == article.id) & (ArticleTopic.topic == topic)
+            )
+        )
+        if not existing_link:
+            session.add(ArticleTopic(article_id=article.id, topic=topic))
+            session.flush()
         return article, True, None
+
+    @staticmethod
+    def list_articles_by_topic(
+        session: Session,
+        topic: str,
+        limit: int | None = None,
+    ) -> list[Article]:
+        """Fetch all articles associated with a topic via article_topics or articles.topic."""
+        clean_topic = topic.strip().lower()
+        topic_subq = select(ArticleTopic.article_id).where(
+            func.lower(ArticleTopic.topic) == clean_topic
+        )
+        stmt = (
+            select(Article)
+            .where((func.lower(Article.topic) == clean_topic) | (Article.id.in_(topic_subq)))
+            .order_by(Article.id.asc())
+        )
+        if limit:
+            stmt = stmt.limit(limit)
+        return list(session.scalars(stmt).all())
 
 
 class IngestionRunRepository:
@@ -147,6 +185,7 @@ class IngestionRunRepository:
         fetched: int,
         inserted: int,
         duplicates: int,
+        already_seen: int = 0,
         errors: str | None = None,
         status: str = "completed",
     ) -> IngestionRun | None:
@@ -157,6 +196,7 @@ class IngestionRunRepository:
             run.articles_fetched = fetched
             run.articles_inserted = inserted
             run.duplicates_found = duplicates
+            run.already_seen = already_seen
             run.errors = errors
             run.status = status
             session.flush()

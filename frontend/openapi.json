@@ -704,7 +704,7 @@
           "Jobs & Automation"
         ],
         "summary": "Trigger scheduled collection and model analysis",
-        "description": "Ingest fresh headlines for active topics and run model inference on unprocessed articles.",
+        "description": "Enqueue background collection of headlines and model inference on unprocessed articles.",
         "operationId": "run_collect_and_analyze_job_api_v1_jobs_collect_and_analyze_post",
         "parameters": [
           {
@@ -751,12 +751,87 @@
           }
         },
         "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobAcceptedResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{run_id}": {
+      "get": {
+        "tags": [
+          "Jobs & Automation"
+        ],
+        "summary": "Retrieve background job execution status",
+        "description": "Check the execution state and metrics of an accepted background job.",
+        "operationId": "get_job_status_api_v1_jobs__run_id__get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/JobCollectAndAnalyzeResponse"
+                  "$ref": "#/components/schemas/JobStatusResponse"
                 }
               }
             }
@@ -1113,6 +1188,24 @@
             "type": "array",
             "title": "Attributions",
             "description": "Ordered list of token attributions"
+          },
+          "is_approximation": {
+            "type": "boolean",
+            "title": "Is Approximation",
+            "description": "True if an approximation was substituted when primary method was unavailable",
+            "default": false
+          },
+          "approximation_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approximation Of",
+            "description": "Approximation method name (e.g. 'occlusion') if is_approximation is True"
           }
         },
         "type": "object",
@@ -1296,6 +1389,14 @@
             "type": "array",
             "title": "Models Loaded",
             "description": "List of preloaded sentiment models"
+          },
+          "models_registered": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Models Registered",
+            "description": "List of registered sentiment models"
           }
         },
         "type": "object",
@@ -1305,10 +1406,38 @@
           "version",
           "environment",
           "database",
-          "models_loaded"
+          "models_loaded",
+          "models_registered"
         ],
         "title": "HealthResponse",
         "description": "System health, environment info, and runtime dependency status."
+      },
+      "JobAcceptedResponse": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "title": "Run Id",
+            "description": "Unique job execution tracking ID"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Job acceptance status ('accepted')",
+            "default": "accepted"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Human-readable job status description",
+            "default": "Job accepted and running in background."
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id"
+        ],
+        "title": "JobAcceptedResponse",
+        "description": "Asynchronous job acceptance acknowledgement."
       },
       "JobCollectAndAnalyzeRequest": {
         "properties": {
@@ -1405,6 +1534,74 @@
         "title": "JobCollectAndAnalyzeResponse",
         "description": "Execution summary report for scheduled collection and analysis job."
       },
+      "JobStatusResponse": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "title": "Run Id",
+            "description": "Unique job execution tracking ID"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Current job status ('pending', 'running', 'completed', 'failed')"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At",
+            "description": "ISO timestamp when job started"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At",
+            "description": "ISO timestamp when job ended"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobCollectAndAnalyzeResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Execution metrics if completed"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "Error message if failed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "status"
+        ],
+        "title": "JobStatusResponse",
+        "description": "Status report for an asynchronous background job."
+      },
       "ModelEvaluationMetrics": {
         "properties": {
           "accuracy": {
@@ -1437,6 +1634,19 @@
             "title": "Sample Size",
             "description": "Test split evaluation sample count",
             "default": 0
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provenance",
+            "description": "Evaluation run provenance and hash"
           }
         },
         "type": "object",
@@ -1511,13 +1721,17 @@
           "evaluation_metrics": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ModelEvaluationMetrics"
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/ModelEvaluationMetrics"
+                },
+                "type": "object"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "Benchmark classification metrics"
+            "title": "Evaluation Metrics",
+            "description": "Benchmark classification metrics partitioned by dataset name"
           },
           "explainability_metrics": {
             "anyOf": [

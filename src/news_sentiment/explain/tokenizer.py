@@ -16,10 +16,10 @@ class TokenSpan:
 def tokenize_with_spans(text: str) -> list[TokenSpan]:
     """Tokenize text into words and punctuation while tracking character offsets.
 
-    Uses a word/punctuation regex pattern (\\w+|[^\\w\\s]) to preserve exact positions.
+    Uses pattern r"\\w+(?:-\\w+)+|\\w+|[^\\w\\s]" to treat hyphenated words as single tokens.
     """
     spans: list[TokenSpan] = []
-    for match in re.finditer(r"\w+|[^\w\s]", text):
+    for match in re.finditer(r"\w+(?:-\w+)+|\w+|[^\w\s]", text):
         spans.append(
             TokenSpan(
                 token=match.group(0),

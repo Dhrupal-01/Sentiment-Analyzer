@@ -75,9 +75,47 @@ class Article(Base):
         back_populates="article",
         cascade="all, delete-orphan",
     )
+    topics: Mapped[list["ArticleTopic"]] = relationship(
+        back_populates="article",
+        cascade="all, delete-orphan",
+    )
+
+    def __init__(self, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        if "topic" in kwargs and kwargs["topic"]:
+            t = kwargs["topic"]
+            if not any(at.topic == t for at in self.topics):
+                self.topics.append(ArticleTopic(topic=t))
 
     def __repr__(self) -> str:
         return f"<Article(id={self.id}, title='{self.title[:30]}...', outlet='{self.outlet}')>"
+
+
+class ArticleTopic(Base):
+    """Many-to-many link table associating articles with news topics."""
+
+    __tablename__ = "article_topics"
+
+    article_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("articles.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    topic: Mapped[str] = mapped_column(
+        String(100),
+        primary_key=True,
+        index=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        nullable=False,
+    )
+
+    article: Mapped["Article"] = relationship(back_populates="topics")
+
+    def __repr__(self) -> str:
+        return f"<ArticleTopic(article_id={self.article_id}, topic='{self.topic}')>"
 
 
 class ArticleDuplicate(Base):
@@ -128,6 +166,7 @@ class IngestionRun(Base):
     articles_fetched: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     articles_inserted: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     duplicates_found: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    already_seen: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     errors: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(30), default="in_progress", nullable=False)
 
@@ -159,7 +198,7 @@ class Prediction(Base):
         index=True,
     )
     model_name: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
-    model_version: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    model_version: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     label: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
     score: Mapped[float] = mapped_column(Float, nullable=False)
     probabilities: Mapped[dict[str, float]] = mapped_column(JSON, nullable=False)
@@ -246,7 +285,7 @@ class ArticleExplanation(Base):
         index=True,
     )
     model_name: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
-    model_version: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    model_version: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     method: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     prediction_label: Mapped[str] = mapped_column(String(20), nullable=False)
     prediction_score: Mapped[float] = mapped_column(Float, nullable=False)

@@ -27,6 +27,7 @@ class IngestionSummary:
     articles_fetched: int
     articles_inserted: int
     duplicates_found: int
+    already_seen: int = 0
     errors: str | None = None
 
 
@@ -57,6 +58,7 @@ class IngestionService:
             fetched_count = 0
             inserted_count = 0
             duplicates_count = 0
+            already_seen_count = 0
             error_msg: str | None = None
 
             try:
@@ -64,7 +66,7 @@ class IngestionService:
                 fetched_count = len(articles)
 
                 for item in articles:
-                    _, is_inserted, _ = ArticleRepository.ingest_article(
+                    _, is_inserted, reason = ArticleRepository.ingest_article(
                         session=s,
                         title=item.title,
                         url=item.url,
@@ -75,6 +77,8 @@ class IngestionService:
                     )
                     if is_inserted:
                         inserted_count += 1
+                    elif reason == "already_seen":
+                        already_seen_count += 1
                     else:
                         duplicates_count += 1
 
@@ -84,6 +88,7 @@ class IngestionService:
                     fetched=fetched_count,
                     inserted=inserted_count,
                     duplicates=duplicates_count,
+                    already_seen=already_seen_count,
                     status="completed",
                 )
 
@@ -96,6 +101,7 @@ class IngestionService:
                     fetched=fetched_count,
                     inserted=inserted_count,
                     duplicates=duplicates_count,
+                    already_seen=already_seen_count,
                     errors=error_msg,
                     status="failed",
                 )
@@ -108,6 +114,7 @@ class IngestionService:
                     fetched=fetched_count,
                     inserted=inserted_count,
                     duplicates=duplicates_count,
+                    already_seen=already_seen_count,
                     errors=error_msg,
                     status="failed",
                 )
@@ -118,6 +125,7 @@ class IngestionService:
                 articles_fetched=fetched_count,
                 articles_inserted=inserted_count,
                 duplicates_found=duplicates_count,
+                already_seen=already_seen_count,
                 errors=error_msg,
             )
 
