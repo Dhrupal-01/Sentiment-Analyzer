@@ -31,7 +31,7 @@ Each line in `data/benchmarks/synthetic_dev_set.jsonl` is a JSON record:
 ```json
 {
   "id": 1,
-  "text": "Wall Street opens sharply higher on cooler inflation print",
+  "text": "<headline text>",
   "label": "positive",
   "topic": "markets",
   "outlet": "SyntheticNews"

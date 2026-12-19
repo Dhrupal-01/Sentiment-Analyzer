@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `data/benchmarks/human_rationales.jsonl` and its plausibility results (2026-10-14): the rationales were synthetic, not human annotations.
 - Numbers in `docs/EXPLAINABILITY.md` that did not come from real runs (2026-12-19): faithfulness results for RoBERTa, FinBERT and the fine-tuned model, VADER results for Integrated Gradients and SHAP, a plausibility study, and agreement tables and case studies for models that never ran. The file is now regenerated from a VADER-only run.
 - Case studies in `docs/EXPLAINABILITY.md` whose sentences came from no dataset or from the synthetic development set, and an in-domain error row in `docs/ERROR_ANALYSIS.md` that no run produced (2026-12-19).
+- From `docs/ERROR_ANALYSIS.md` (2026-12-19): the claim of an in-domain headline benchmark, which was the synthetic development set; three in-domain case studies and the taxonomy examples, which were synthetic or not from any dataset; and the sections on cross-domain transfer and recommendations, which no run supports. Its examples are now VADER's own Financial PhraseBank errors, explained by VADER's lexicon scores.
 
 ---
 

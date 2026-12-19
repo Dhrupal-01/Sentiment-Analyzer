@@ -624,3 +624,24 @@ def test_evaluation_markdown_lists_every_model_that_did_not_run(tmp_path: Path) 
     for text in (doc, md):
         assert "- `fine_tuned`: Could not load: x" in text
         assert "- `roberta`: not requested in this run" in text
+
+
+def test_no_synthetic_sentence_appears_in_the_docs() -> None:
+    """synthetic_dev_set.jsonl is for tests only, so no document may quote one of its sentences."""
+    import json
+    from pathlib import Path
+
+    synthetic = Path("data/benchmarks/synthetic_dev_set.jsonl")
+    sentences = [json.loads(line)["text"] for line in synthetic.read_text().splitlines() if line]
+    documents = [Path("README.md"), *sorted(p for p in Path("docs").rglob("*") if p.is_file())]
+
+    found = []
+    for doc in documents:
+        try:
+            text = doc.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        found.extend(f"{doc}: {s}" for s in sentences if s in text)
+
+    assert sentences
+    assert found == []
