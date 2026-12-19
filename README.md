@@ -54,7 +54,7 @@ flowchart TD
         FT[Fine-Tuned DistilRoBERTa]
         OCC[Leave-One-Out Occlusion]
         IG[Integrated Gradients - Captum]
-        SHAP_E[SHAP Partition Explainer]
+        SHAP_E[SHAP Permutation Explainer]
     end
 
     subgraph API["4. FastAPI Backend (/api/v1)"]

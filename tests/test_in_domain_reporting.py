@@ -580,3 +580,16 @@ def test_not_run_reasons_contain_no_local_paths(
     expected = "Could not load: no weights in 'models/fine_tuned/best'"
     assert eval_reason["broken"] == expected
     assert faith_reasons["broken"] == expected
+
+
+def test_explainability_docs_describe_the_methods_as_implemented() -> None:
+    """SHAP is a Permutation explainer over words and IG maps pieces by offsets (ADR-034/035)."""
+    from scripts.faithfulness import build_explainability_docs_markdown
+
+    doc = build_explainability_docs_markdown(faith_data={"models": {}}, not_run={}, case_studies=[])
+
+    assert "Partition" not in doc
+    assert "shap.explainers.Permutation" in doc
+    assert "one player per word" in doc
+    assert "character offsets" in doc
+    assert "path-integral approximation fallback" not in doc

@@ -170,9 +170,9 @@ def run_faithfulness_benchmarks(
             if method == "occlusion":
                 approx_details = "Exact leave-one-out sequence perturbation"
             elif method == "integrated_gradients":
-                approx_details = "50-step Riemann sum path integral approximation"
+                approx_details = "Captum Layer Integrated Gradients, 50 steps, word embeddings"
             else:
-                approx_details = "Partition/sampling coalition Shapley approximation"
+                approx_details = "Permutation Shapley values, one player per word"
 
             del_aopcs: list[float] = []
             rand_del_aopcs: list[float] = []
@@ -376,15 +376,18 @@ def build_explainability_docs_markdown(
         "  baseline embedding $x'$ to input $x$:",
         "  $$\\text{IG}_i(x) = (x_i - x'_i) \\times \\int_{0}^{1} "
         "\\frac{\\partial F(x' + \\alpha (x - x'))}{\\partial x_i} d\\alpha$$",
-        "- Implemented via Captum's `LayerIntegratedGradients` targeting the model embeddings,",
-        "  with an explicit approximation flag when running offline fallback.",
+        "- Implemented via Captum's `LayerIntegratedGradients` on the word embeddings",
+        "  (`get_input_embeddings()`), with a `<pad>` baseline that keeps special tokens",
+        "  unchanged. Tokenizer pieces are mapped onto words by character offsets.",
+        "- Without Captum, a fast tokenizer or a Hugging Face model, the explainer falls back",
+        "  to leave-one-out occlusion and labels the result `is_approximation: true`.",
         "",
-        "### 3.3 SHAP Partition Explainer (`shap`)",
-        "- **Formula**: Computes Shapley values over a hierarchical token partition tree obeying",
-        "  efficiency and local accuracy:",
+        "### 3.3 SHAP (`shap`)",
+        "- **Formula**: Shapley values with one player per word, so that",
         "  $$\\sum_{i=1}^{N} \\phi_i = S(T) - S(\\emptyset)$$",
-        "- Implemented using SHAP's `PartitionExplainer` over text inputs, with an explicit",
-        "  approximation flag when running offline fallback.",
+        "- Implemented with `shap.explainers.Permutation` over a binary word mask (all-zero",
+        "  background, fixed seed); the sum above holds exactly. Without shap, the explainer",
+        "  falls back to leave-one-out occlusion and labels the result `is_approximation: true`.",
         "",
         "---",
         "",

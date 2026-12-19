@@ -132,7 +132,7 @@ The codebase uses a strict `src/` layout under the root package `news_sentiment`
 | `news_sentiment.sources` | Ingestion connectors | `BaseSourceClient`, `GDELTSourceClient`, `RSSSourceClient`, `NewsAPISourceClient`, `IngestionService` |
 | `news_sentiment.storage` | Persistence & schema | SQLAlchemy declarative models (`Article`, `ArticlePrediction`, `ArticleAnnotation`, `Topic`, `IngestionRun`), `TopicRepository`, `ArticleRepository`, Alembic migrations |
 | `news_sentiment.models` | Inference abstraction | `SentimentModel`, `PredictionResult`, `VaderModel`, `HFTransformerModel`, `InferencePipeline`, model registry |
-| `news_sentiment.explain` | Explainability engine | `BaseExplainer`, `OcclusionExplainer`, `IntegratedGradientsExplainer`, `ShapPartitionExplainer`, `ExplanationService` |
+| `news_sentiment.explain` | Explainability engine | `BaseExplainer`, `OcclusionExplainer`, `IntegratedGradientsExplainer`, `ShapExplainer`, `explain_detailed` |
 | `news_sentiment.evaluation`| Empirical evaluation | Faithfulness metrics (AOPC deletion/insertion, plausibility token-F1), classification benchmarks, bootstrap CIs, contamination check |
 | `news_sentiment.api` | Web service API | FastAPI routes (`/health`, `/api/v1/health`, `/api/v1/topics`, `/api/v1/analyze`, `/api/v1/explain`, `/api/v1/models`, `/api/v1/jobs/collect-and-analyze`) |
 | `news_sentiment.cli` | Command-line tool | `newsent` Typer CLI: `version`, `collect`, `analyze`, `compare`, `topics`, `label`, `label-agreement`, `explain` |
@@ -183,8 +183,8 @@ Explainability answers *why* a model made a specific prediction. The evaluation 
 
 1. **Attribution Methods**:
    - **Leave-One-Out Occlusion**: Token masking with negation-aware delta attribution.
-   - **Integrated Gradients**: Path-integral gradient baselines via Captum for transformer embeddings.
-   - **SHAP Partition Explainer**: Game-theoretic Shapley value estimation using hierarchical text partitioning.
+   - **Integrated Gradients**: Captum Layer Integrated Gradients on the word embeddings, mapped onto words by character offsets.
+   - **SHAP**: Shapley values with one player per word, using shap's Permutation explainer over a binary word mask.
 2. **Faithfulness Benchmarking**:
    - **Progressive Deletion Curves (AOPC)**: If top attributed tokens are causally important, deleting them progressively causes rapid decay in model confidence. Evaluated against a 10-permutation random-token baseline.
    - **Progressive Insertion Curves**: Verifies sufficiency when restoring top tokens into neutral baselines.

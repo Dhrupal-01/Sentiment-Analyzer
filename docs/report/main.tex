@@ -45,7 +45,7 @@ dhrupalpatel@example.com}
 \maketitle
 
 \begin{abstract}
-Automated sentiment analysis of news headlines plays a critical role in media monitoring and economic surveillance. However, operational deployment is frequently impeded by distribution shift across reporting styles and the opacity of deep representations. In this paper, we establish an evaluation and explainability framework for news headline sentiment analysis. We benchmark rule-based lexicons (VADER) on the Financial PhraseBank benchmark test split ($N=342$), with evaluations for off-the-shelf transformers (Twitter-RoBERTa, FinBERT) and domain fine-tuned models planned. Furthermore, we implement axiomatic feature attribution using Leave-One-Out Occlusion, Layer Integrated Gradients, and SHAP Partitioning, evaluating faithfulness via progressive token perturbation curves (AOPC). Comprehensive cross-domain experiments, full model fine-tuning runs, and human rationale plausibility studies remain pending real experimental runs.
+Automated sentiment analysis of news headlines plays a critical role in media monitoring and economic surveillance. However, operational deployment is frequently impeded by distribution shift across reporting styles and the opacity of deep representations. In this paper, we establish an evaluation and explainability framework for news headline sentiment analysis. We benchmark rule-based lexicons (VADER) on the Financial PhraseBank benchmark test split ($N=342$), with evaluations for off-the-shelf transformers (Twitter-RoBERTa, FinBERT) and domain fine-tuned models planned. Furthermore, we implement axiomatic feature attribution using Leave-One-Out Occlusion, Layer Integrated Gradients, and SHAP, evaluating faithfulness via progressive token perturbation curves (AOPC). Comprehensive cross-domain experiments, full model fine-tuning runs, and human rationale plausibility studies remain pending real experimental runs.
 \end{abstract}
 
 \section{Introduction}
@@ -167,7 +167,7 @@ We evaluate three feature attribution algorithms:
     \begin{equation}
         \text{IG}_i(x) = (x_i - x'_i) \int_0^1 \frac{\partial F(x' + \alpha(x - x'))}{\partial x_i} d\alpha
     \end{equation}
-    \item \textbf{SHAP Partition Explainer}: Computes Shapley values over a hierarchical token partition tree obeying efficiency and additivity~\cite{lundberg2017unified}.
+    \item \textbf{SHAP}: Computes Shapley values with one player per word, using shap's Permutation explainer over a binary word mask, so the values sum exactly to the score of the text minus the score of the empty text~\cite{lundberg2017unified}.
 \end{enumerate}
 
 Where deep models cannot be loaded, explainers record an explicit approximation flag (\texttt{is\_approximation: true}, \texttt{approximation\_of: "occlusion"}).
