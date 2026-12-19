@@ -8,9 +8,9 @@
 
 The core research question guiding this evaluation is: **How reliable are off-the-shelf and domain-specialized sentiment models on real-world news headlines, and what specific linguistic failure modes drive their misclassifications?**
 
-To evaluate this question with scientific rigor, we benchmark models against:
+Models are benchmarked against:
 1. **Public Domain Benchmark**: Financial PhraseBank (`Sentences_AllAgree`), testing financial domain sentiment precision.
-2. **Synthetic Development Set**: 300 author-written headlines (`data/benchmarks/synthetic_dev_set.jsonl`) for pipeline testing only (not a benchmark).
+2. **In-domain headlines**: evaluated only when a human-annotated set is passed with `--in-domain-path`. None has been run yet.
 
 ---
 
@@ -53,11 +53,18 @@ To account for class imbalance, models are evaluated on:
 
 | Dataset | Model | Accuracy | Macro-F1 | 95% Bootstrap CI | Evaluation Status |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| Financial PhraseBank (Test) | `vader` | 59.1% | 0.507 | [0.446, 0.569] | ✅ Valid (Zero-shot out-of-domain) |
+| Financial PhraseBank (test, N=342) | `vader` | 59.1% | 0.507 | [0.446, 0.569] | ✅ Valid (Zero-shot out-of-domain) |
+
+**Not run** (no results in this report):
+
+- `finbert`: not requested in this run
+- `fine_tuned`: not requested in this run
+- `in_domain_benchmark`: not requested in this run (no --in-domain-path given)
+- `roberta`: not requested in this run
 
 ### 5.2 Detailed Per-Class Metrics and Confusion Matrices
 
-#### Dataset: Financial PhraseBank (Test Split, N=342)
+#### Dataset: Financial PhraseBank (test, N=342)
 
 ##### Model: `vader`
 
@@ -95,11 +102,11 @@ Misclassifications are systematically mapped into 5 linguistic and domain failur
 
 | Dataset | Model | Total Errors | Negation | Domain Terms | Sarcasm | Mixed Sentiment | Neutral Reporting of Negative Events | Other |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Financial PhraseBank | `vader` | 140 | 3 | 23 | 2 | 4 | 1 | 107 |
+| Financial PhraseBank (test, N=342) | `vader` | 140 | 3 | 23 | 2 | 4 | 1 | 107 |
 
 ### 6.2 Sample Misclassified Headlines by Category
 
-#### Model: `vader` on Financial PhraseBank
+#### Model: `vader` on Financial PhraseBank (test, N=342)
 
 - **Category: Negation**
   - *"No other ev3 devices were involved in this action ."*

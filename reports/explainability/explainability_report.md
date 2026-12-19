@@ -9,7 +9,7 @@
 ## 1. Executive Summary & Research Question
 
 In sentiment analysis of financial and general news headlines, black-box predictions are
-insufficient for operational workflows. Understanding **why** a model
+insufficient for high-stakes operational workflows. Understanding **why** a model
 assigned a specific score requires feature attribution methods that are **faithful**
 (accurately reflecting the model's internal decision logic).
 
@@ -54,15 +54,18 @@ weight in `[-1.0, 1.0]`:
 - **Formula**: Approximates the path integral of gradients along the straight line from a
   baseline embedding $x'$ to input $x$:
   $$\text{IG}_i(x) = (x_i - x'_i) \times \int_{0}^{1} \frac{\partial F(x' + \alpha (x - x'))}{\partial x_i} d\alpha$$
-- Implemented via Captum's `LayerIntegratedGradients` targeting the model embeddings,
-  with an explicit approximation flag when running offline fallback.
+- Implemented via Captum's `LayerIntegratedGradients` on the word embeddings
+  (`get_input_embeddings()`), with a `<pad>` baseline that keeps special tokens
+  unchanged. Tokenizer pieces are mapped onto words by character offsets.
+- Without Captum, a fast tokenizer or a Hugging Face model, the explainer falls back
+  to leave-one-out occlusion and labels the result `is_approximation: true`.
 
-### 3.3 SHAP Partition Explainer (`shap`)
-- **Formula**: Computes Shapley values over a hierarchical token partition tree obeying
-  efficiency and local accuracy:
+### 3.3 SHAP (`shap`)
+- **Formula**: Shapley values with one player per word, so that
   $$\sum_{i=1}^{N} \phi_i = S(T) - S(\emptyset)$$
-- Implemented using SHAP's `PartitionExplainer` over text inputs, with an explicit
-  approximation flag when running offline fallback.
+- Implemented with `shap.explainers.Permutation` over a binary word mask (all-zero
+  background, fixed seed); the sum above holds exactly. Without shap, the explainer
+  falls back to leave-one-out occlusion and labels the result `is_approximation: true`.
 
 ---
 
@@ -79,49 +82,31 @@ To test whether attribution weights reflect actual model mechanisms:
 
 ### 4.2 Benchmark Results Table (Financial PhraseBank Test Split)
 
-| Model | Method | Deletion AOPC | Random AOPC | Gain | Insertion AOPC | Faithful (%) |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| `vader` | `occlusion` | 0.3172 | 0.0557 | **+0.2615** | 0.3164 | 70.0% |
+| Model | Method | Nature | Del AOPC | Rand AOPC | Gain | Ins AOPC | Faithful (%) |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| `vader` | `occlusion` | Exact | 0.3174 | 0.0448 | **+0.2725** | 0.3164 | 73.3% |
 
 ---
 
 ## 5. Planned Evaluations (Not Yet Run)
 
-- **RoBERTa (`cardiffnlp/twitter-roberta-base-sentiment-latest`)**: Not yet run; real model loading and faithfulness evaluation pending.
-- **FinBERT (`ProsusAI/finbert`)**: Not yet run; real model loading and faithfulness evaluation pending.
-- **Fine-Tuned Model**: Not yet run; real model training and faithfulness evaluation pending.
+- **`finbert`**: Planned, not yet run (not requested in this run).
+- **`fine_tuned`**: Planned, not yet run (not requested in this run).
+- **`roberta`**: Planned, not yet run (not requested in this run).
 
 ---
 
-## 6. Real Headline Case Studies with Token Attributions
+## 6. Case Study with Token Attributions
 
-### Case Study: Financial Earnings Growth
-> Headline: *"Operating profit rose to EUR 13.1 mn from EUR 8.7 mn in corresponding period"*
+Explained by every model in this run. The sentence is copied verbatim from the
+Financial PhraseBank test split.
+
+### Case Study: Financial Earnings Growth (Financial PhraseBank test id 3)
+> Headline: *"Operating profit rose to EUR 13.1 mn from EUR 8.7 mn in the corresponding period in 2007 representing 7.7 % of net sales ."*
 
 | Model | Method | Predicted Score | Top Attributions (Token: Weight) |
 | :--- | :--- | :---: | :--- |
 | `vader` | `occlusion` | +0.440 | `profit`: +0.440, `Operating`: +0.000, `rose`: +0.000 |
-
-### Case Study: Negation and Semantic Inversion
-> Headline: *"Quarterly revenue was not good despite strong holiday retail promotions"*
-
-| Model | Method | Predicted Score | Top Attributions (Token: Weight) |
-| :--- | :--- | :---: | :--- |
-| `vader` | `occlusion` | -0.341 | `good`: -0.833, `despite`: +0.407, `holiday`: -0.303 |
-
-### Case Study: Broad Market Rally
-> Headline: *"Wall Street opens sharply higher on cooler inflation print"*
-
-| Model | Method | Predicted Score | Top Attributions (Token: Weight) |
-| :--- | :--- | :---: | :--- |
-| `vader` | `occlusion` | +0.000 | `Wall`: +0.000, `Street`: +0.000, `opens`: +0.000 |
-
-### Case Study: Contrastive Headline
-> Headline: *"Profits surged but regulatory fines forced substantial layoffs"*
-
-| Model | Method | Predicted Score | Top Attributions (Token: Weight) |
-| :--- | :--- | :---: | :--- |
-| `vader` | `occlusion` | -0.214 | `forced`: -0.700, `but`: -0.392, `substantial`: +0.253 |
 
 ---
 

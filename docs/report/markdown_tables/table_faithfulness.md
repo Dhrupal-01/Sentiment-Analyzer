@@ -1,3 +1,3 @@
 | Model | Method | Deletion AOPC | Random Baseline | Gain (Δ_AOPC) | Insertion AOPC | Faithful (%) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| VADER | Occlusion | 0.3172 | 0.0557 | **+0.2615** | 0.3164 | 70.0% |
+| VADER | Occlusion | 0.3174 | 0.0448 | **+0.2725** | 0.3164 | 73.3% |

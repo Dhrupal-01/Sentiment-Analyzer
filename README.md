@@ -163,7 +163,7 @@ Every metric reported in this project is reproducible via `make eval` and `scrip
 
 | Model | Method | Deletion AOPC | Random Baseline | Faithfulness Gain | % Faithful |
 | :--- | :--- | :---: | :---: | :---: | :---: |
-| **VADER** | Leave-One-Out Occlusion | 0.3172 | 0.0557 | +0.2615 | 70.0% |
+| **VADER** | Leave-One-Out Occlusion | 0.3174 | 0.0448 | +0.2725 | 73.3% |
 
 ### Planned, Not Yet Run
 - **Twitter-RoBERTa**: Evaluation pending environment with PyTorch/transformers dependencies and model weights.

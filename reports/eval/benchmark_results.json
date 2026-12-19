@@ -1,12 +1,12 @@
 {
   "provenance": {
-    "git_commit": "92e80f12ca01d82f56e8925a5b1f695c9e2e19cc",
+    "git_commit": "2e006f6efed79e7a3e482b485c31d4c52b000c4d",
     "run_mode": "real",
     "model_id": "vader",
     "model_revision": "3.3.2",
     "dataset": "financial_phrasebank_test",
     "dataset_sha256": "03ae156a0785cfd8c54b9fae157deabd1d5200ab3305da647a0c7ac1cf40e46e",
-    "created_at": "2026-10-14T20:00:00+00:00"
+    "created_at": "2026-12-19T16:20:24.455836+00:00"
   },
   "financial_phrasebank": [
     {
@@ -235,9 +235,9 @@
     }
   ],
   "not_run": {
-    "roberta": "Model not loaded; PyTorch/transformers optional ML dependency or weights not present",
-    "finbert": "Model not loaded; PyTorch/transformers optional ML dependency or weights not present",
-    "fine_tuned": "Model not trained/available",
-    "in_domain_benchmark": "Planned, not yet run. Genuine human-annotated multi-beat headline benchmark pending annotation; synthetic_dev_set.jsonl is for pipeline testing only."
+    "finbert": "not requested in this run",
+    "fine_tuned": "not requested in this run",
+    "in_domain_benchmark": "not requested in this run (no --in-domain-path given)",
+    "roberta": "not requested in this run"
   }
 }
