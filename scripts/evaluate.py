@@ -10,6 +10,7 @@ from typing import Any
 from news_sentiment.evaluation.benchmarks import (
     NOT_REQUESTED_REASON,
     ensure_financial_phrasebank,
+    redact_local_paths,
     reject_synthetic_dataset,
 )
 from news_sentiment.evaluation.runner import (
@@ -468,7 +469,7 @@ def main() -> int:
             available_models.append(m)
             print(f"Loaded model: '{m.name}' (v{m.version})")
         except (RuntimeError, ImportError, OSError) as exc:
-            not_run[name] = f"Could not load: {exc}"
+            not_run[name] = redact_local_paths(f"Could not load: {exc}")
             print(
                 f"Skipping model '{name}': {exc} (optional [ml] extra not installed or no weights)"
             )

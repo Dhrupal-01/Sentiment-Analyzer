@@ -127,6 +127,35 @@ def check_forbidden_patterns() -> list[str]:
     return errors
 
 
+# One or two backslashes: JSON files store a Windows path as C:\\Users
+LOCAL_PATH_PATTERN = re.compile(r"/Users/|/home/|C:\\{1,2}Users", re.IGNORECASE)
+
+
+def check_no_local_paths() -> list[str]:
+    """Fail if any text file in reports/ or docs/ contains a home-directory path.
+
+    Such paths publish a local username (e.g. a model-loading error that names
+    /Users/<name>/...). Scripts redact them before writing; this catches any that slip by.
+    """
+    errors: list[str] = []
+    for base in (REPORTS_DIR, DOCS_DIR):
+        if not base.exists():
+            continue
+        for path in sorted(base.rglob("*")):
+            if not path.is_file():
+                continue
+            try:
+                content = path.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                continue
+            for i, line in enumerate(content.splitlines(), start=1):
+                match = LOCAL_PATH_PATTERN.search(line)
+                if match:
+                    rel = path.relative_to(ROOT_DIR)
+                    errors.append(f"Local home-directory path '{match.group()}' at {rel}:{i}")
+    return errors
+
+
 def generate_readme_results() -> str:
     """Generate the markdown content between <!-- BEGIN:generated:results --> markers."""
     bench_file = REPORTS_DIR / "eval" / "benchmark_results.json"
@@ -380,19 +409,25 @@ def main() -> int:
 
     all_errors: list[str] = []
 
-    print("[1/3] Checking reports provenance...")
+    print("[1/4] Checking reports provenance...")
     prov_errors = check_reports_provenance()
     all_errors.extend(prov_errors)
     if not prov_errors:
         print("  ✓ All reports files have provenance.run_mode == 'real'")
 
-    print("[2/3] Checking for forbidden unsupported metrics...")
+    print("[2/4] Checking for forbidden unsupported metrics...")
     pattern_errors = check_forbidden_patterns()
     all_errors.extend(pattern_errors)
     if not pattern_errors:
         print("  ✓ No forbidden unsupported metrics found across README, docs, and reports")
 
-    print("[3/3] Checking generated marker sections...")
+    print("[3/4] Checking for local home-directory paths...")
+    path_errors = check_no_local_paths()
+    all_errors.extend(path_errors)
+    if not path_errors:
+        print("  ✓ No /Users/, /home/ or C:\\Users paths in reports/ or docs/")
+
+    print("[4/4] Checking generated marker sections...")
     marker_errors = check_marker_sections(update=args.update)
     all_errors.extend(marker_errors)
     if not marker_errors:

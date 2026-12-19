@@ -50,3 +50,28 @@ def test_update_handles_backslashes_in_generated_text(
     assert check_claims.check_marker_sections(update=False) == []
     card = (tmp_path / "docs" / "MODEL_CARD.md").read_text(encoding="utf-8")
     assert "$\\mu \\pm \\sigma$" in card
+
+
+def test_check_claims_fails_on_local_home_paths(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A path under a home directory in reports/ or docs/ would publish a local username."""
+    import scripts.check_claims as check_claims
+
+    (tmp_path / "reports" / "eval").mkdir(parents=True)
+    (tmp_path / "docs" / "report").mkdir(parents=True)
+    (tmp_path / "reports" / "eval" / "a.json").write_text('{"why": "C:\\\\Users\\\\bob\\\\m"}')
+    (tmp_path / "docs" / "b.md").write_text("weights in /Users/alice/models\n")
+    (tmp_path / "docs" / "report" / "c.tex").write_text("cache at /home/carol/.cache\n")
+    (tmp_path / "docs" / "clean.md").write_text("weights in models/fine_tuned/best\n")
+    monkeypatch.setattr(check_claims, "ROOT_DIR", tmp_path)
+    monkeypatch.setattr(check_claims, "REPORTS_DIR", tmp_path / "reports")
+    monkeypatch.setattr(check_claims, "DOCS_DIR", tmp_path / "docs")
+
+    errors = check_claims.check_no_local_paths()
+
+    assert len(errors) == 3
+    joined = "\n".join(errors)
+    for name in ("reports/eval/a.json", "docs/b.md", "docs/report/c.tex"):
+        assert name in joined
+    assert "clean.md" not in joined

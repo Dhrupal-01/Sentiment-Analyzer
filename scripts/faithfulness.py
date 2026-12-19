@@ -12,7 +12,7 @@ from typing import Any
 
 from sqlalchemy import select
 
-from news_sentiment.evaluation.benchmarks import NOT_REQUESTED_REASON
+from news_sentiment.evaluation.benchmarks import NOT_REQUESTED_REASON, redact_local_paths
 from news_sentiment.explain import (
     compute_faithfulness_curves,
     explain_detailed,
@@ -68,7 +68,7 @@ def ensure_models_available(
             models[name] = m
             print(f"Loaded real model: '{m.name}' (v{m.version})")
         except Exception as exc:
-            skipped[name] = f"Could not load: {exc}"
+            skipped[name] = redact_local_paths(f"Could not load: {exc}")
             print(f"Skipping model '{name}': {exc} (not run)")
 
     return models, skipped

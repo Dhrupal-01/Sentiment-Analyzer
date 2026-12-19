@@ -362,3 +362,17 @@ def test_benchmark_runner_full_suite() -> None:
         md_text = md_path.read_text(encoding="utf-8")
         assert "Multi-Seed Reproducibility" in md_text
         assert "Seed `42`" in md_text
+
+
+def test_redact_local_paths_removes_home_and_repo_directories() -> None:
+    from pathlib import Path
+
+    from news_sentiment.evaluation.benchmarks import redact_local_paths
+
+    repo = Path.cwd().resolve()
+    assert redact_local_paths(f"missing in '{repo}/models/fine_tuned/best'") == (
+        "missing in 'models/fine_tuned/best'"
+    )
+    assert redact_local_paths(f"cache at {Path.home()}/.cache/hf") == "cache at ~/.cache/hf"
+    assert redact_local_paths("at /home/alice/x and /Users/bob/y") == "at ~/x and ~/y"
+    assert redact_local_paths("at C:\\Users\\carol\\z") == "at ~\\z"

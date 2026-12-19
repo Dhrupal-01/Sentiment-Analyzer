@@ -544,3 +544,39 @@ def test_faithfulness_loads_only_requested_models(monkeypatch: pytest.MonkeyPatc
     assert sorted(loaded) == ["broken", "fixed"]
     assert list(models) == ["fixed"]
     assert skipped == {"broken": "Could not load: no weights", "other": "not requested in this run"}
+
+
+def test_not_run_reasons_contain_no_local_paths(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A load error naming an absolute path must not publish it in reports/."""
+    import json
+
+    import scripts.evaluate as evaluate
+    import scripts.faithfulness as faithfulness
+
+    def fake_get_model(name: str) -> SentimentModel:
+        if name == "broken":
+            raise RuntimeError(f"no weights in '{Path.cwd().resolve()}/models/fine_tuned/best'")
+        return FixedModel()
+
+    for module in (evaluate, faithfulness):
+        monkeypatch.setattr(module, "get_model", fake_get_model)
+        monkeypatch.setattr(module, "list_models", lambda: ["broken", "fixed"])
+    monkeypatch.setattr(evaluate, "init_db", lambda: None)
+    monkeypatch.setattr(evaluate, "ensure_financial_phrasebank", lambda: {})
+    monkeypatch.setattr(BenchmarkRunner, "load_financial_phrasebank_test", lambda self: _items(6))
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["evaluate.py", "--models", "fixed,broken", "--output-dir", str(tmp_path)]
+        + ["--docs-path", str(tmp_path / "EVALUATION.md")],
+    )
+
+    assert evaluate.main() == 0
+    eval_reason = json.loads((tmp_path / "benchmark_results.json").read_text())["not_run"]
+    _, faith_reasons = faithfulness.ensure_models_available(["fixed", "broken"])
+
+    expected = "Could not load: no weights in 'models/fine_tuned/best'"
+    assert eval_reason["broken"] == expected
+    assert faith_reasons["broken"] == expected
