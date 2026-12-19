@@ -106,13 +106,13 @@ METHOD_ALIASES = {
     "integrated_gradients": re.compile(r"integrated[_ ]gradients", re.IGNORECASE),
     "shap": re.compile(r"\bshap\b", re.IGNORECASE),
 }
-# A result-like number: a decimal or a percentage. Not part of an identifier, version, arXiv id,
-# DOI or code span (arXiv:1908.10063, 10.18653/v1, 4.57.6, `13.1`), not a size (125M, 1.6 GB),
-# and not the confidence level of an interval (95% CI).
+# A result-like number: a decimal or a percentage, which may end a sentence ("of 0.612.").
+# Not part of an identifier, version, arXiv id, DOI or code span (arXiv:1908.10063, 10.18653/v1,
+# 4.57.6, `13.1`), not a size (125M, 1.6 GB), and not the level of an interval (95% CI).
 RESULT_NUMBER = re.compile(
     r"(?<![\w:/.`])(?:"
     r"\d+(?:\.\d+)?(?=\s?\\?%)(?!\s?\\?%\s*(?:CI\b|confidence|empirical))"
-    r"|[+-]?\d+\.\d+(?![\w/.%`])(?!\s?[KMGT]i?B\b)"
+    r"|[+-]?\d+\.\d+(?![\w/%`]|\.\w)(?!\s?[KMGT]i?B\b)"
     r")"
 )
 _INTEGER_CELL = re.compile(r"[*`\s]*([+-]?\d+)[*`\s]*")
@@ -173,6 +173,20 @@ def _numbers_in(value: Any) -> list[float]:
     return []
 
 
+def _result_numbers(item: dict[str, Any]) -> list[float]:
+    """A benchmark entry's results: its metrics and error counts.
+
+    Not the score of each misclassified sentence, which could match an invented figure by chance.
+    """
+    errors = item.get("error_analysis") or {}
+    counts = [
+        errors.get("total_samples"),
+        errors.get("total_errors"),
+        errors.get("category_counts"),
+    ]
+    return _numbers_in(item.get("metrics", {})) + _numbers_in(counts)
+
+
 def _reported_results() -> tuple[dict[str, list[float]], set[tuple[str, str]], set[str]]:
     """What reports/ hold: numbers per model, (model, method) pairs, and not_run names."""
     numbers: dict[str, list[float]] = {}
@@ -182,12 +196,16 @@ def _reported_results() -> tuple[dict[str, list[float]], set[tuple[str, str]], s
             continue
         for item in items:
             if item.get("metrics", {}).get("sample_size", 0) > 0:
-                numbers.setdefault(item["model_name"], []).extend(_numbers_in(item))
+                numbers.setdefault(item["model_name"], []).extend(_result_numbers(item))
     methods: set[tuple[str, str]] = set()
     for model, by_method in faith.get("models", {}).items():
         for method, values in by_method.items():
             numbers.setdefault(model, []).extend(_numbers_in(values))
             methods.add((model, method))
+    for study in faith.get("case_studies", []):
+        for row in study.get("rows", []):
+            case_numbers = [row.get("score"), [w for _, w in row.get("top_attrs", [])]]
+            numbers.setdefault(row["model"], []).extend(_numbers_in(case_numbers))
     summary_file = REPORTS_DIR / "training" / "run_summary.json"
     if summary_file.exists():
         summary = load_json(summary_file)
@@ -211,6 +229,71 @@ def _matches_a_value(token: str, values: list[float]) -> bool:
     return False
 
 
+# A sentence that states a result for a model names one of these metrics.
+METRIC_WORDS = re.compile(r"accura|\bf1\b|\baopc\b|faithful", re.IGNORECASE)
+# A line that starts a new block of prose rather than continuing the sentence above it.
+_BLOCK_START = re.compile(r"^\s*(?:\||>|\\|[-*+]\s|\d+\.\s)")
+# A heading or LaTeX comment stands alone: it neither continues nor is continued.
+_STANDALONE = re.compile(r"^\s*(?:#|%)")
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+
+
+def _prose_sentences(lines: list[str]) -> list[tuple[int, str]]:
+    """The sentences of every prose paragraph outside tables, with the line each starts on.
+
+    Wrapped lines are joined first, so a sentence split across lines is still one sentence.
+    A list item, quote, LaTeX command or table row starts a new paragraph; a heading or a
+    LaTeX comment is a paragraph of its own.
+    """
+    paragraphs: list[list[tuple[int, str]]] = []
+    for i, line in enumerate(lines, start=1):
+        if not line.strip() or _is_table_row(line):
+            paragraphs.append([])
+        elif _STANDALONE.match(line):
+            paragraphs.extend([[(i, line.strip())], []])
+        elif _BLOCK_START.match(line) or not paragraphs or not paragraphs[-1]:
+            paragraphs.append([(i, line.strip())])
+        else:
+            paragraphs[-1].append((i, line.strip()))
+
+    sentences: list[tuple[int, str]] = []
+    for paragraph in paragraphs:
+        text, starts = "", []
+        for line_no, part in paragraph:
+            starts.append((len(text) + (1 if text else 0), line_no))
+            text = f"{text} {part}" if text else part
+        offset = 0
+        for sentence in _SENTENCE_END.split(text):
+            begin = text.index(sentence, offset)
+            line_no = max(n for pos, n in starts if pos <= begin) if starts else 0
+            if sentence:
+                sentences.append((line_no, sentence))
+            offset = begin + len(sentence)
+    return sentences
+
+
+def _check_prose_results(rel: Path, lines: list[str], numbers: dict[str, list[float]]) -> list[str]:
+    """A sentence naming a model with results and a metric may only use that model's numbers."""
+    errors: list[str] = []
+    for line_no, sentence in _prose_sentences(lines):
+        if not METRIC_WORDS.search(sentence):
+            continue
+        reported = [
+            name
+            for name, alias in MODEL_ALIASES.items()
+            if alias.search(sentence) and name in numbers
+        ]
+        if not reported:
+            continue
+        values = [v for m in reported for v in numbers[m]]
+        for token in _numbers_on_line(sentence, row=False):
+            if not _matches_a_value(token, values):
+                errors.append(
+                    f"{rel}:{line_no}: a number not in reports/ for {', '.join(reported)} '{token}'"
+                )
+    return errors
+
+
 def check_model_numbers() -> list[str]:
     """Compare the results the documents cite with reports/.
 
@@ -218,12 +301,16 @@ def check_model_numbers() -> list[str]:
       model under not_run has no numbers anywhere.
     - A table row for a model with results may only hold numbers from that model's entries, and
       may name an attribution method only if the model has faithfulness results for it.
+    - A prose sentence that names a model with results and a metric (accuracy, F1, AOPC,
+      faithful) may only use numbers from that model's entries.
     """
     numbers, methods, not_run = _reported_results()
     errors: list[str] = []
     for path in _document_files():
         rel = path.relative_to(ROOT_DIR)
-        for i, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        lines = path.read_text(encoding="utf-8").splitlines()
+        errors.extend(_check_prose_results(rel, lines, numbers))
+        for i, line in enumerate(lines, start=1):
             row = _is_table_row(line)
             found = _numbers_on_line(line, row)
             if not found:
@@ -248,7 +335,9 @@ def check_model_numbers() -> list[str]:
             values = [v for m in reported for v in numbers[m]]
             for token in found:
                 if not _matches_a_value(token, values):
-                    errors.append(f"{rel}:{i}: a number not in reports/ '{token}'")
+                    errors.append(
+                        f"{rel}:{i}: a number not in reports/ for {', '.join(reported)} '{token}'"
+                    )
     return errors
 
 

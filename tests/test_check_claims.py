@@ -239,3 +239,49 @@ def test_the_documents_in_the_repository_pass() -> None:
     import scripts.check_claims as check_claims
 
     assert check_claims.check_model_numbers() == []
+
+
+def test_prose_results_for_a_model_must_come_from_reports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A sentence naming a model with results and a metric may only use its numbers in reports/."""
+    doc = "\n".join(
+        [
+            "VADER reaches 71.9% accuracy.",
+            "",
+            "On the test split, VADER has a Macro-F1",
+            "of 0.612, which is not in reports/.",
+            "",
+            "VADER has a Macro-F1 of 0.612.",
+            "% BEGIN:generated:x",
+            "VADER reaches 71.9% accuracy",
+            "",
+            "VADER reaches 59.1% accuracy and a Macro-F1 of 0.507 [95% CI: 0.446, 0.569].",
+            "",
+            "VADER uses thresholds of ±0.05: positive if the compound score is at least 0.05.",
+            "",
+            "Its deletion AOPC gain is +0.2725 for VADER occlusion, with 73.3% faithful.",
+        ]
+    )
+    check_claims = _tree_with_doc(tmp_path, monkeypatch, doc)
+
+    errors = check_claims.check_model_numbers()
+
+    assert errors == [
+        "docs/x.md:1: a number not in reports/ for vader '71.9%'",
+        "docs/x.md:3: a number not in reports/ for vader '0.612'",
+        "docs/x.md:6: a number not in reports/ for vader '0.612'",
+        "docs/x.md:8: a number not in reports/ for vader '71.9%'",
+    ]
+
+
+def test_per_sentence_scores_are_not_results(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only metrics, error counts and faithfulness values count, not each sentence's score."""
+    doc = "| VADER | 0.296 |"
+    check_claims = _tree_with_doc(tmp_path, monkeypatch, doc)
+
+    assert check_claims.check_model_numbers() == [
+        "docs/x.md:1: a number not in reports/ for vader '0.296'"
+    ]
