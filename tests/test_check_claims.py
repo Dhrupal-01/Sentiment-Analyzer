@@ -165,3 +165,77 @@ def test_latex_end_markers_comment_out_nothing() -> None:
 
     assert markers
     assert [m for m in markers if not re.fullmatch(r"% (BEGIN|END):generated:\w+", m)] == []
+
+
+def _tree_with_doc(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, doc: str, name: str = "docs/x.md"
+) -> object:
+    import scripts.check_claims as check_claims
+
+    shutil.copytree(Path.cwd() / "reports", tmp_path / "reports")
+    (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / name).write_text(doc, encoding="utf-8")
+    _use_tree(monkeypatch, check_claims, tmp_path)
+    return check_claims
+
+
+def test_numbers_for_a_model_that_did_not_run_fail(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A model under not_run has no results, so no document may give numbers for it."""
+    doc = "\n".join(
+        [
+            "| `roberta` | `occlusion` | 0.1111 | 1.0% |",
+            "FinBERT reached a Macro-F1 of 0.2222 here.",
+            "Fine-tuned DistilRoBERTa & 0.3333 & 0.4444 \\\\",
+            "FinBERT (Araci, 2019), arXiv:1908.10063, has about 110M parameters.",
+            "- `roberta`: not requested in this run",
+        ]
+    )
+    check_claims = _tree_with_doc(tmp_path, monkeypatch, doc)
+
+    errors = check_claims.check_model_numbers()
+
+    assert len(errors) == 3
+    assert "docs/x.md:1" in errors[0] and "'roberta'" in errors[0] and "not_run" in errors[0]
+    assert "docs/x.md:2" in errors[1] and "'finbert'" in errors[1]
+    assert "docs/x.md:3" in errors[2] and "'fine_tuned'" in errors[2]
+
+
+def test_a_reported_model_row_must_match_reports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Numbers in a model's table row must be values from its entries in reports/."""
+    doc = "\n".join(
+        [
+            "| VADER | 59.1% | 0.507 [0.446, 0.569] | 140 |",
+            "| VADER (Baseline) | 54.7% | 0.507 [0.447, 0.564] | 155 |",
+            "| `vader` | `shap` | 0.3174 | 0.0448 |",
+            "VADER & Occlusion & 0.3174 & 0.0448 & +0.2725 & 73.3\\% \\\\",
+        ]
+    )
+    check_claims = _tree_with_doc(tmp_path, monkeypatch, doc, "CHANGELOG.md")
+
+    errors = check_claims.check_model_numbers()
+
+    assert [e.split(":")[1] for e in errors] == ["2", "2", "2", "2", "3"]
+    assert {"'54.7%'", "'0.447'", "'0.564'", "'155'"} <= {e.split()[-1] for e in errors[:4]}
+    assert "'shap'" in errors[4]
+
+
+def test_a_real_result_is_never_banned(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A model can really score 0.875: if reports/ say so, the documents may say so too."""
+    check_claims = _tree_with_doc(tmp_path, monkeypatch, "| VADER | 87.5% | 0.875 |")
+    bench_path = tmp_path / "reports" / "eval" / "benchmark_results.json"
+    bench = json.loads(bench_path.read_text(encoding="utf-8"))
+    bench["financial_phrasebank"][0]["metrics"].update(accuracy=0.875, macro_f1=0.875)
+    bench_path.write_text(json.dumps(bench), encoding="utf-8")
+
+    assert check_claims.check_model_numbers() == []
+    assert not hasattr(check_claims, "FORBIDDEN_PATTERN")
+
+
+def test_the_documents_in_the_repository_pass() -> None:
+    import scripts.check_claims as check_claims
+
+    assert check_claims.check_model_numbers() == []
