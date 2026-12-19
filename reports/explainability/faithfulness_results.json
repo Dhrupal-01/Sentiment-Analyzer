@@ -41,12 +41,39 @@
     "roberta": "not requested in this run"
   },
   "provenance": {
-    "git_commit": "2e006f6efed79e7a3e482b485c31d4c52b000c4d",
+    "git_commit": "66490922cccc19399fff843a8536c13d16c9035c",
     "run_mode": "real",
     "model_id": "vader",
     "model_revision": "3.3.2",
     "dataset": "financial_phrasebank_test",
     "dataset_sha256": "03ae156a0785cfd8c54b9fae157deabd1d5200ab3305da647a0c7ac1cf40e46e",
-    "created_at": "2026-12-19T16:20:24.943115+00:00"
-  }
+    "created_at": "2026-12-19T17:04:27.639802+00:00"
+  },
+  "case_studies": [
+    {
+      "title": "Financial Earnings Growth (Financial PhraseBank test id 3)",
+      "text": "Operating profit rose to EUR 13.1 mn from EUR 8.7 mn in the corresponding period in 2007 representing 7.7 % of net sales .",
+      "rows": [
+        {
+          "model": "vader",
+          "method": "occlusion",
+          "score": 0.44,
+          "top_attrs": [
+            [
+              "profit",
+              0.44
+            ],
+            [
+              "Operating",
+              0.0
+            ],
+            [
+              "rose",
+              0.0
+            ]
+          ]
+        }
+      ]
+    }
+  ]
 }
