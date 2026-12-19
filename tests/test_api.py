@@ -844,3 +844,32 @@ def test_same_headline_two_topics_appears_under_both(
     items_b = res_b.json()["items"]
     assert len(items_b) == 1
     assert items_b[0]["title"] == "Shared Headline Across Topics"
+
+
+def test_lifespan_uses_the_settings_given_to_create_app(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Startup must follow create_app(settings=...), not whatever the environment says.
+
+    lifespan read get_settings(), so a test app in "testing" mode still ran migrations and
+    seeded topics into the database named by the environment whenever ENVIRONMENT was not
+    "testing" (e.g. the Postgres CI job, where the seeded topics then collided with the
+    test's own rows).
+    """
+    from unittest.mock import patch
+
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    get_settings.cache_clear()
+    given = Settings(environment="testing", database_url="sqlite://", active_models=["vader"])
+    try:
+        with (
+            patch("news_sentiment.api.main.run_migrations") as migrations,
+            patch("news_sentiment.api.main.seed_topics_from_config") as seed,
+            patch("news_sentiment.api.main.preload_registered_models", return_value={}) as load,
+            TestClient(create_app(settings=given)),
+        ):
+            pass
+    finally:
+        get_settings.cache_clear()
+
+    migrations.assert_not_called()
+    seed.assert_not_called()
+    load.assert_called_once_with(["vader"])
