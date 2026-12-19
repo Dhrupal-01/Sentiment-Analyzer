@@ -687,6 +687,31 @@ def test_captum_ig_needs_a_fast_tokenizer() -> None:
     mock_lig.attribute.assert_not_called()
 
 
+def test_captum_ig_logs_why_it_falls_back(caplog: pytest.LogCaptureFixture) -> None:
+    """A transformer model that cannot get real IG must say why, not fall back silently."""
+    import logging
+    import sys
+    from unittest.mock import patch
+
+    from news_sentiment.explain.integrated_gradients import _run_captum_ig
+
+    model = _PipeModel()
+    modules, pipe, _, _ = _mock_captum_ig(
+        token_weights=[0.4], offsets=[(0, 5)], special_mask=[0], is_fast=False
+    )
+    model._pipeline = pipe  # type: ignore[attr-defined]
+
+    with caplog.at_level(logging.WARNING, logger="news_sentiment.explain.integrated_gradients"):
+        with patch.dict(sys.modules, modules):
+            assert _run_captum_ig("surge", model) is None
+        assert "fast tokenizer" in caplog.text
+
+        caplog.clear()
+        with patch.dict(sys.modules, {**modules, "captum.attr": None}):
+            assert _run_captum_ig("surge", model) is None
+        assert "captum" in caplog.text.lower()
+
+
 def test_captum_ig_raises_when_a_piece_lands_on_no_word() -> None:
     """An alignment error is a bug: it must surface, not turn into a silent fallback."""
     import sys

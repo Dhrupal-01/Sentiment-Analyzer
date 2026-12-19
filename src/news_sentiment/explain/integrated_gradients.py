@@ -1,11 +1,14 @@
 """Integrated Gradients explainer for transformer models using Captum with fallback."""
 
+import logging
 from dataclasses import dataclass
 
 from news_sentiment.explain.alignment import align_to_words
 from news_sentiment.explain.base import BaseExplainer, Explanation, TokenAttribution
 from news_sentiment.explain.tokenizer import normalize_whitespace, rebuild_text, tokenize_with_spans
 from news_sentiment.models.base import SentimentModel
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -25,27 +28,34 @@ def _captum_piece_attributions(
 ) -> IGPieceAttributions | None:
     """Layer Integrated Gradients with Captum, one weight per tokenizer piece.
 
-    Returns None if Captum, torch, a pipeline or a fast tokenizer is missing, or if the
-    Captum run itself fails (logged); the explainer then falls back to occlusion and labels
-    the result as an approximation.
+    Returns None, and logs why, if Captum, torch or transformers is missing, the model has no
+    Hugging Face pipeline (e.g. VADER; logged at DEBUG, as this is expected), the tokenizer is
+    not a fast one, or the Captum run itself fails. The explainer then falls back to
+    occlusion and labels the result as an approximation.
     """
     try:
         import torch
         from captum.attr import LayerIntegratedGradients
         from transformers import PreTrainedModel, PreTrainedTokenizer
-    except ImportError:
+    except ImportError as exc:
+        logger.warning("Integrated Gradients needs captum, torch and transformers: %s", exc)
         return None
 
     get_pipe = getattr(model, "_get_pipeline", None)
     pipe = get_pipe() if get_pipe is not None else getattr(model, "_pipeline", None)
     if pipe is None:
+        logger.debug("Model %r has no Hugging Face pipeline; no gradients to integrate", model.name)
         return None
 
     try:
         hf_model: PreTrainedModel = pipe.model
         tokenizer: PreTrainedTokenizer = pipe.tokenizer
         if not getattr(tokenizer, "is_fast", False):
-            # Character offsets need a fast (Rust) tokenizer.
+            logger.warning(
+                "Integrated Gradients needs a fast tokenizer for character offsets; "
+                "model %r has a slow one",
+                model.name,
+            )
             return None
 
         # Attribute to the word (input) embeddings only. The full embeddings module also adds
@@ -145,9 +155,7 @@ def _captum_piece_attributions(
         special_mask = encoded["special_tokens_mask"].squeeze(0).tolist()
         convergence_delta = float(delta.detach().abs().max())
     except Exception as exc:
-        import logging
-
-        logging.getLogger(__name__).warning("Captum IG failed for text: %s", exc)
+        logger.warning("Captum Integrated Gradients failed: %s", exc)
         return None
 
     return IGPieceAttributions(
