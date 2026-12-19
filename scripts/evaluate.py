@@ -16,6 +16,7 @@ from news_sentiment.evaluation.benchmarks import (
 from news_sentiment.evaluation.runner import (
     BenchmarkRunner,
     dataset_title,
+    render_not_run_markdown,
     render_training_summary_markdown,
 )
 from news_sentiment.models.base import SentimentModel
@@ -167,6 +168,8 @@ def build_evaluation_docs_markdown(
             lines.append(
                 f"| {ds_name} | `{m_name}` | {acc_str} | {f1_str} | {ci_str} | {status_str} |"
             )
+
+    lines.extend(render_not_run_markdown(results_data.get("not_run")))
 
     lines.extend(
         [

@@ -62,6 +62,15 @@ def _mean_std_strings(m: dict[str, float]) -> tuple[str, str]:
     return acc, f1
 
 
+def render_not_run_markdown(not_run: dict[str, str] | None) -> list[str]:
+    """List the models and benchmarks a run did not evaluate, each with its reason."""
+    if not not_run:
+        return []
+    lines = ["", "**Not run** (no results in this report):", ""]
+    lines.extend(f"- `{name}`: {reason}" for name, reason in sorted(not_run.items()))
+    return lines
+
+
 def render_training_summary_markdown(summary: dict[str, Any], heading: str = "###") -> list[str]:
     """Render multi-seed training results as Markdown.
 
@@ -335,7 +344,9 @@ class BenchmarkRunner:
             per_model_path.write_text(json.dumps(model_data, indent=2), encoding="utf-8")
 
         # Render Markdown
-        md_content = self.render_markdown_report(results, training_summary=training_summary)
+        md_content = self.render_markdown_report(
+            results, training_summary=training_summary, not_run=not_run
+        )
         out_md.write_text(md_content, encoding="utf-8")
 
         return out_json, out_md
@@ -344,6 +355,7 @@ class BenchmarkRunner:
         self,
         results: dict[str, list[ModelEvaluationOutput]],
         training_summary: dict[str, Any] | None = None,
+        not_run: dict[str, str] | None = None,
     ) -> str:
         """Render complete evaluation results into GitHub-flavored Markdown."""
         lines: list[str] = [
@@ -377,6 +389,8 @@ class BenchmarkRunner:
                     lines.append(
                         f"| {ds_title} | `{o.model_name}` | {acc_pct} | {f1_val} | {status_str} |"
                     )
+
+        lines.extend(render_not_run_markdown(not_run))
 
         if training_summary and training_summary.get("validation_metrics"):
             lines.extend(["", "---", "", "## 2. Fine-Tuned Model: Multi-Seed Variance", ""])

@@ -607,3 +607,20 @@ def test_case_study_headlines_come_from_the_benchmark_test_split() -> None:
 
     assert CASE_STUDIES
     assert [c["text"] for c in CASE_STUDIES if c["text"] not in real] == []
+
+
+def test_evaluation_markdown_lists_every_model_that_did_not_run(tmp_path: Path) -> None:
+    """A results table without the models that never ran must say that they never ran."""
+    from scripts.evaluate import build_evaluation_docs_markdown
+
+    not_run = {"roberta": "not requested in this run", "fine_tuned": "Could not load: x"}
+    results = {k: [asdict(o) for o in v] for k, v in _evaluations(tmp_path).items()}
+    results["not_run"] = not_run
+    doc = build_evaluation_docs_markdown(results)
+    md = BenchmarkRunner(output_dir=tmp_path).render_markdown_report(
+        _evaluations(tmp_path), not_run=not_run
+    )
+
+    for text in (doc, md):
+        assert "- `fine_tuned`: Could not load: x" in text
+        assert "- `roberta`: not requested in this run" in text
