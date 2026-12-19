@@ -465,34 +465,42 @@ def test_shap_explainer_uses_word_shap_and_falls_back_without_shap() -> None:
     assert fallback.approximation_of == "occlusion"
 
 
-def test_run_captum_ig_mocked() -> None:
-    """Verify _run_captum_ig with mocked torch and captum modules."""
-    import sys
-    from unittest.mock import MagicMock, patch
+class _PipeModel(SentimentModel):
+    """Test double that exposes a (mock) HF pipeline, as HFTransformerModel does."""
 
-    from news_sentiment.explain.integrated_gradients import _run_captum_ig
+    def __init__(self, name: str = "pipemodel") -> None:
+        self._name = name
 
-    class PipeModel(SentimentModel):
-        @property
-        def name(self) -> str:
-            return "pipemodel"
+    @property
+    def name(self) -> str:
+        return self._name
 
-        @property
-        def version(self) -> str:
-            return "1.0"
+    @property
+    def version(self) -> str:
+        return "1.0"
 
-        def predict(self, texts: list[str]) -> list[Prediction]:
-            return [
-                Prediction(
-                    label="positive",
-                    score=0.8,
-                    probabilities={"positive": 0.8, "neutral": 0.2, "negative": 0.0},
-                )
-                for _ in texts
-            ]
+    def predict(self, texts: list[str]) -> list[Prediction]:
+        return [
+            Prediction(
+                label="positive",
+                score=0.8,
+                probabilities={"positive": 0.8, "neutral": 0.2, "negative": 0.0},
+            )
+            for _ in texts
+        ]
 
-    model = PipeModel()
-    assert _run_captum_ig("test", model) is None
+
+def _mock_captum_ig(
+    token_weights: list[float],
+    offsets: list[tuple[int, int]],
+    special_mask: list[int],
+    embeddings_attr: str = "roberta",
+    label2id: dict[str, int] | None = None,
+    pad_token_id: int | None = None,
+    is_fast: bool = True,
+) -> tuple[dict[str, Any], Any, Any, Any]:
+    """Mock torch / captum / tokenizer so _run_captum_ig returns the given piece weights."""
+    from unittest.mock import MagicMock
 
     mock_torch = MagicMock()
     mock_probs = MagicMock()
@@ -500,171 +508,167 @@ def test_run_captum_ig_mocked() -> None:
     mock_probs.__getitem__ = MagicMock(return_value=MagicMock(__sub__=lambda s, o: MagicMock()))
     mock_torch.softmax.return_value = mock_probs
 
-    mock_captum_attr = MagicMock()
     mock_lig = MagicMock()
     mock_attr_tensor = MagicMock()
-    attr_detached = mock_attr_tensor.sum.return_value.squeeze.return_value.detach.return_value
-    attr_detached.cpu.return_value.numpy.return_value = [0.45, 0.25]
+    detached = mock_attr_tensor.sum.return_value.squeeze.return_value.detach.return_value
+    detached.cpu.return_value.numpy.return_value = token_weights
     mock_lig.attribute.return_value = (mock_attr_tensor, None)
+    mock_captum_attr = MagicMock()
     mock_captum_attr.LayerIntegratedGradients.return_value = mock_lig
 
-    mock_tf = MagicMock()
-    mock_pipe = MagicMock()
-    mock_hf_model = MagicMock()
-    mock_hf_model.roberta.embeddings = MagicMock()
-    mock_pipe.model = mock_hf_model
+    hf_model = MagicMock()
+    getattr(hf_model, embeddings_attr).embeddings = MagicMock()
+    if label2id is not None:
+        hf_model.config.label2id = label2id
 
-    mock_tokenizer = MagicMock()
-    mock_input_ids = MagicMock()
-    mock_input_ids.squeeze.return_value.tolist.return_value = [101, 102]
-    mock_tokenizer.return_value = {
-        "input_ids": mock_input_ids,
+    input_ids = MagicMock()
+    offset_mapping = MagicMock()
+    offset_mapping.squeeze.return_value.tolist.return_value = [list(o) for o in offsets]
+    special = MagicMock()
+    special.squeeze.return_value.tolist.return_value = special_mask
+    tokenizer = MagicMock()
+    tokenizer.is_fast = is_fast
+    tokenizer.pad_token_id = pad_token_id
+    tokenizer.return_value = {
+        "input_ids": input_ids,
         "attention_mask": MagicMock(),
+        "offset_mapping": offset_mapping,
+        "special_tokens_mask": special,
     }
-    mock_tokenizer.cls_token = "[CLS]"
-    mock_tokenizer.sep_token = "[SEP]"
-    mock_tokenizer.pad_token = "[PAD]"
-    mock_tokenizer.convert_ids_to_tokens.return_value = ["surge", "profit"]
-    mock_pipe.tokenizer = mock_tokenizer
 
-    model._pipeline = mock_pipe  # type: ignore[attr-defined]
-
-    with patch.dict(
-        sys.modules,
-        {
-            "torch": mock_torch,
-            "captum": MagicMock(),
-            "captum.attr": mock_captum_attr,
-            "transformers": mock_tf,
-        },
-    ):
-        attrs = _run_captum_ig("surge profit", model)
-        assert attrs is not None
-        assert len(attrs) == 2
-        assert attrs[0].token == "surge"
-
-        # Also exercise IntegratedGradientsExplainer.explain branch
-        expl = IntegratedGradientsExplainer().explain("surge profit", model)
-        assert expl.attributions == attrs
-        assert expl.method == "integrated_gradients"
+    pipe = MagicMock()
+    pipe.model = hf_model
+    pipe.tokenizer = tokenizer
+    modules = {
+        "torch": mock_torch,
+        "captum": MagicMock(),
+        "captum.attr": mock_captum_attr,
+        "transformers": MagicMock(),
+    }
+    return modules, pipe, mock_lig, mock_torch
 
 
-def test_captum_ig_finbert_label2id_and_pad_baseline() -> None:
-    """Verify Captum IG resolves label2id from FinBERT config and passes pad token baseline."""
+def test_run_captum_ig_mocked() -> None:
+    """Captum path: special tokens and zero-width pieces are skipped, pieces map to words."""
     import sys
-    from unittest.mock import MagicMock, patch
+    from unittest.mock import patch
 
     from news_sentiment.explain.integrated_gradients import _run_captum_ig
 
-    class MockFinBert(SentimentModel):
-        @property
-        def name(self) -> str:
-            return "finbert"
+    model = _PipeModel()
+    assert _run_captum_ig("test", model) is None  # no pipeline
 
-        @property
-        def version(self) -> str:
-            return "1.0"
-
-        def predict(self, texts: list[str]) -> list[Prediction]:
-            return [
-                Prediction(
-                    label="positive",
-                    score=0.9,
-                    probabilities={"positive": 0.9, "negative": 0.1},
-                )
-            ]
-
-    model = MockFinBert()
-    mock_torch = MagicMock()
-    mock_probs = MagicMock()
-    mock_probs.shape = [1, 3]
-    captured_forward_diff = MagicMock()
-    # FinBERT: positive is 0, negative is 1
-    mock_probs.__getitem__ = MagicMock(
-        side_effect=lambda idx: MagicMock(
-            __sub__=lambda s, o: captured_forward_diff if idx[1] == 0 else MagicMock()
-        )
+    # <s> surge profit (zero-width) </s>: the special and zero-width weights must not leak
+    modules, pipe, _, _ = _mock_captum_ig(
+        token_weights=[9.0, 0.45, 0.25, 7.0, 9.0],
+        offsets=[(0, 0), (0, 5), (6, 12), (12, 12), (0, 0)],
+        special_mask=[1, 0, 0, 0, 1],
     )
-    mock_torch.softmax.return_value = mock_probs
+    model._pipeline = pipe  # type: ignore[attr-defined]
 
-    mock_captum_attr = MagicMock()
-    mock_lig = MagicMock()
-    mock_attr_tensor = MagicMock()
-    attr_detached = mock_attr_tensor.sum.return_value.squeeze.return_value.detach.return_value
-    attr_detached.cpu.return_value.numpy.return_value = [0.1, 0.4, 0.2]
-    mock_lig.attribute.return_value = (mock_attr_tensor, None)
-    mock_captum_attr.LayerIntegratedGradients.return_value = mock_lig
+    with patch.dict(sys.modules, modules):
+        attrs = _run_captum_ig("surge profit", model)
+        assert attrs == [
+            TokenAttribution(token="surge", weight=0.45),
+            TokenAttribution(token="profit", weight=0.25),
+        ]
+        _, kwargs = pipe.tokenizer.call_args
+        assert kwargs["return_offsets_mapping"] is True
+        assert kwargs["return_special_tokens_mask"] is True
 
-    mock_tf = MagicMock()
-    mock_pipe = MagicMock()
-    mock_hf_model = MagicMock()
-    mock_hf_model.bert.embeddings = MagicMock()
-    # FinBERT label order: positive=0, negative=1, neutral=2
-    mock_hf_model.config.label2id = {"positive": 0, "negative": 1, "neutral": 2}
-    mock_pipe.model = mock_hf_model
+        expl = IntegratedGradientsExplainer().explain("surge  profit", model)
+        assert expl.attributions == attrs
+        assert expl.method == "integrated_gradients"
+        assert expl.is_approximation is False
 
-    mock_tokenizer = MagicMock()
-    mock_input_ids = MagicMock()
-    mock_input_ids.squeeze.return_value.tolist.return_value = [101, 102, 103]
-    mock_tokenizer.return_value = {
-        "input_ids": mock_input_ids,
-        "attention_mask": MagicMock(),
-    }
-    mock_tokenizer.pad_token_id = 0
-    mock_tokenizer.cls_token = "[CLS]"
-    mock_tokenizer.sep_token = "[SEP]"
-    mock_tokenizer.pad_token = "[PAD]"
-    # Test WordPiece subword merging: "un", "##bel", "##ievable"
-    mock_tokenizer.convert_ids_to_tokens.return_value = ["un", "##bel", "##ievable"]
-    mock_pipe.tokenizer = mock_tokenizer
-    model._pipeline = mock_pipe  # type: ignore[attr-defined]
 
-    with patch.dict(
-        sys.modules,
-        {
-            "torch": mock_torch,
-            "captum": MagicMock(),
-            "captum.attr": mock_captum_attr,
-            "transformers": mock_tf,
-        },
-    ):
+def test_captum_ig_finbert_label2id_and_pad_baseline() -> None:
+    """FinBERT label order is read from config; WordPiece pieces merge by offsets."""
+    import sys
+    from unittest.mock import patch
+
+    from news_sentiment.explain.integrated_gradients import _run_captum_ig
+
+    # [CLS] un ##bel ##ievable [SEP]
+    modules, pipe, mock_lig, mock_torch = _mock_captum_ig(
+        token_weights=[5.0, 0.1, 0.4, 0.2, 5.0],
+        offsets=[(0, 0), (0, 2), (2, 5), (5, 12), (0, 0)],
+        special_mask=[1, 0, 0, 0, 1],
+        embeddings_attr="bert",
+        label2id={"positive": 0, "negative": 1, "neutral": 2},
+        pad_token_id=0,
+    )
+    model = _PipeModel(name="finbert")
+    model._pipeline = pipe  # type: ignore[attr-defined]
+
+    with patch.dict(sys.modules, modules):
         attrs = _run_captum_ig("unbelievable", model)
         assert attrs is not None
-        # Subwords "un" + "##bel" + "##ievable" merged into single whole word "unbelievable"
-        assert len(attrs) == 1
-        assert attrs[0].token == "unbelievable"
+        assert [a.token for a in attrs] == ["unbelievable"]
         assert attrs[0].weight == pytest.approx(0.7, abs=1e-4)
 
-        # Verify baselines passed to lig.attribute used pad_token_id
         _, kwargs = mock_lig.attribute.call_args
         assert "baselines" in kwargs
-        mock_torch.full_like.assert_called_with(mock_input_ids, 0)
+        mock_torch.full_like.assert_called_with(pipe.tokenizer.return_value["input_ids"], 0)
 
 
-def test_captum_ig_bpe_subword_merging() -> None:
-    """Verify Captum IG merges BPE tokens (Ġ and continuation tokens) into whole words."""
-    from news_sentiment.explain.integrated_gradients import _merge_subwords
+def test_captum_ig_maps_bpe_pieces_by_offsets() -> None:
+    """RoBERTa BPE: the first word has no "Ġ" marker and must not raise IndexError."""
+    import sys
+    from unittest.mock import patch
 
-    tokens = ["<s>", "Ġlow", "-", "earth", "Ġorbit", "</s>"]
-    weights = [0.0, 0.2, 0.05, 0.15, 0.4, 0.0]
-    special = {"<s>", "</s>", "<pad>"}
+    from news_sentiment.explain.integrated_gradients import _run_captum_ig
 
-    result = _merge_subwords(tokens, weights, special)
-    assert len(result) == 2
-    assert result[0].token == "low-earth"
-    assert result[0].weight == pytest.approx(0.4, abs=1e-4)
-    assert result[1].token == "orbit"
-    assert result[1].weight == pytest.approx(0.4, abs=1e-4)
+    # <s> low - earth Ġorbit </s>  ->  words "low-earth", "orbit"
+    modules, pipe, _, _ = _mock_captum_ig(
+        token_weights=[0.0, 0.2, 0.05, 0.15, 0.4, 0.0],
+        offsets=[(0, 0), (0, 3), (3, 4), (4, 9), (10, 15), (0, 0)],
+        special_mask=[1, 0, 0, 0, 0, 1],
+    )
+    model = _PipeModel()
+    model._pipeline = pipe  # type: ignore[attr-defined]
 
-    # Test BPE split word without hyphen
-    tokens_bpe = ["Ġun", "bel", "ievable", "Ġrally"]
-    weights_bpe = [0.1, 0.2, 0.15, 0.5]
-    result_bpe = _merge_subwords(tokens_bpe, weights_bpe, set())
-    assert len(result_bpe) == 2
-    assert result_bpe[0].token == "unbelievable"
-    assert result_bpe[0].weight == pytest.approx(0.45, abs=1e-4)
-    assert result_bpe[1].token == "rally"
-    assert result_bpe[1].weight == pytest.approx(0.5, abs=1e-4)
+    with patch.dict(sys.modules, modules):
+        attrs = _run_captum_ig("low-earth orbit", model)
+
+    assert attrs is not None
+    assert [a.token for a in attrs] == ["low-earth", "orbit"]
+    assert [a.weight for a in attrs] == pytest.approx([0.4, 0.4])
+
+
+def test_captum_ig_needs_a_fast_tokenizer() -> None:
+    import sys
+    from unittest.mock import patch
+
+    from news_sentiment.explain.integrated_gradients import _run_captum_ig
+
+    modules, pipe, mock_lig, _ = _mock_captum_ig([0.1], [(0, 5)], [0], is_fast=False)
+    model = _PipeModel()
+    model._pipeline = pipe  # type: ignore[attr-defined]
+
+    with patch.dict(sys.modules, modules):
+        assert _run_captum_ig("surge", model) is None
+    mock_lig.attribute.assert_not_called()
+
+
+def test_captum_ig_raises_when_a_piece_lands_on_no_word() -> None:
+    """An alignment error is a bug: it must surface, not turn into a silent fallback."""
+    import sys
+    from unittest.mock import patch
+
+    from news_sentiment.explain.integrated_gradients import _run_captum_ig
+
+    # The middle piece covers only the space between the two words
+    modules, pipe, _, _ = _mock_captum_ig(
+        token_weights=[0.1, 0.2, 0.3],
+        offsets=[(0, 5), (5, 6), (6, 12)],
+        special_mask=[0, 0, 0],
+    )
+    model = _PipeModel()
+    model._pipeline = pipe  # type: ignore[attr-defined]
+
+    with patch.dict(sys.modules, modules), pytest.raises(ValueError, match="overlaps no word"):
+        _run_captum_ig("surge profit", model)
 
 
 def test_explainer_fallback_sign_matches_occlusion() -> None:

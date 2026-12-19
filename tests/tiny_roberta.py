@@ -121,3 +121,22 @@ def build_tiny_roberta(target_dir: Path, seed: int = 0) -> Path:
     )
     RobertaForMaskedLM(config).save_pretrained(target_dir)
     return target_dir
+
+
+def build_tiny_classifier(target_dir: Path, seed: int = 0) -> Path:
+    """Write a tiny random RoBERTa sequence classifier (labels as in configs/train.yaml)."""
+    import torch
+    from transformers import AutoTokenizer, RobertaForSequenceClassification
+
+    base_dir = build_tiny_roberta(target_dir / "base", seed=seed)
+    torch.manual_seed(seed)
+    model = RobertaForSequenceClassification.from_pretrained(
+        base_dir,
+        num_labels=3,
+        id2label={0: "negative", 1: "neutral", 2: "positive"},
+        label2id={"negative": 0, "neutral": 1, "positive": 2},
+    )
+    out_dir = target_dir / "classifier"
+    model.save_pretrained(out_dir)
+    AutoTokenizer.from_pretrained(base_dir).save_pretrained(out_dir)
+    return out_dir
