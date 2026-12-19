@@ -551,16 +551,17 @@ def main() -> int:
     not_run_all.update(faith_results.get("not_run", {}))
     faith_results["not_run"] = not_run_all
 
+    # 4. Case study. Saved with the results, so its numbers in the docs come from reports/.
+    case_studies = run_case_studies(eval_models)
+    faith_results["case_studies"] = case_studies
+
     faith_path = output_dir / "faithfulness_results.json"
     faith_path.write_text(json.dumps(faith_results, indent=2), encoding="utf-8")
     print(f"Saved faithfulness results to: {faith_path}")
 
-    # 4. Database Caching Exercise
+    # 5. Database Caching Exercise
     cached_n = run_database_caching_exercise(eval_models)
     print(f"Exercised database explanation caching ({cached_n} entries saved/verified).")
-
-    # 5. Case study
-    case_studies = run_case_studies(eval_models)
 
     # 6. Generate Documentation
     doc_markdown = build_explainability_docs_markdown(
