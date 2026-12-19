@@ -1,7 +1,7 @@
 # Evaluating Cross-Domain Generalization and Feature Attribution Faithfulness in News Headline Sentiment Analysis
 
-**Author**: Dhrupal Patel  
-**Affiliation**: Department of Computer Science  
+**Author**: Dhrupalsinh Solanki  
+**Affiliation**: Department of Computer Engineering, LDRP Institute of Technology and Research, Gandhinagar, Gujarat, India  
 **Format**: Technical Report (Conference Submission Format)  
 **BibTeX Reference**: [docs/report/references.bib](references.bib)
 
