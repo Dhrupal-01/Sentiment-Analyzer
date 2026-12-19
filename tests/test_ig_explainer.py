@@ -32,6 +32,8 @@ def test_ig_handles_first_token_without_space_marker(tiny_model: SentimentModel)
     """RoBERTa's first word has no "Ġ" marker; that used to raise IndexError."""
     expl = IntegratedGradientsExplainer(n_steps=8).explain(COMPANYS, tiny_model)
     assert expl.attributions
+    # The occlusion fallback also returns attributions; it must not be what ran here
+    assert expl.is_approximation is False
 
 
 @pytest.mark.parametrize("text", TRICKY_SENTENCES)

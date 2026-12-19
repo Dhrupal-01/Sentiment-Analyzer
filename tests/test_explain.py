@@ -620,6 +620,34 @@ def test_captum_ig_finbert_label2id_and_baseline() -> None:
     assert kwargs["baselines"] is mock_torch.where.return_value
 
 
+def test_captum_ig_skips_special_tokens_by_mask_not_by_offsets() -> None:
+    """A special token is skipped because the mask says so, even if its span is not empty.
+
+    Fast tokenizers usually give special tokens the span (0, 0), which the zero-width check
+    would drop anyway; this case gives them real spans, so only the mask can skip them.
+    """
+    import sys
+    from unittest.mock import patch
+
+    from news_sentiment.explain.integrated_gradients import _run_captum_ig
+
+    modules, pipe, _, _ = _mock_captum_ig(
+        token_weights=[9.0, 0.45, 0.25, 9.0],
+        offsets=[(0, 5), (0, 5), (6, 12), (6, 12)],
+        special_mask=[1, 0, 0, 1],
+    )
+    model = _PipeModel()
+    model._pipeline = pipe  # type: ignore[attr-defined]
+
+    with patch.dict(sys.modules, modules):
+        attrs = _run_captum_ig("surge profit", model)
+
+    assert attrs == [
+        TokenAttribution(token="surge", weight=0.45),
+        TokenAttribution(token="profit", weight=0.25),
+    ]
+
+
 def test_captum_ig_maps_bpe_pieces_by_offsets() -> None:
     """RoBERTa BPE: the first word has no "Ġ" marker and must not raise IndexError."""
     import sys
