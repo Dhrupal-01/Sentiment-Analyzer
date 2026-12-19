@@ -1,5 +1,7 @@
 """Offline tests for news ingestion sources with mocked HTTP responses."""
 
+from collections.abc import Iterator
+
 import pytest
 import respx
 
@@ -317,3 +319,32 @@ def test_sources_factory() -> None:
 
     with pytest.raises(SourceConfigurationError):
         get_source("unsupported_provider")
+
+
+@pytest.fixture
+def kolkata_local_time(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Run with the process's local time zone set to Asia/Kolkata (UTC+05:30)."""
+    import time
+
+    monkeypatch.setenv("TZ", "Asia/Kolkata")
+    time.tzset()
+    yield
+    monkeypatch.undo()
+    time.tzset()
+
+
+def test_rss_times_are_read_as_gmt(kolkata_local_time: None) -> None:
+    """feedparser gives published_parsed in GMT; it must not be read as local time.
+
+    time.mktime treats the struct as local time, which shifted every RSS timestamp by the
+    server's UTC offset (5h30m earlier on a machine set to India time).
+    """
+    import time
+    from datetime import UTC, datetime
+
+    from news_sentiment.sources.rss import RssFeedSource
+
+    source = RssFeedSource(feed_urls=["https://feeds.example.com/rss"])
+    gmt = time.struct_time((2026, 10, 1, 10, 0, 0, 3, 274, 0))  # 10:00 GMT
+
+    assert source._parse_time_struct(gmt) == datetime(2026, 10, 1, 10, 0, tzinfo=UTC)

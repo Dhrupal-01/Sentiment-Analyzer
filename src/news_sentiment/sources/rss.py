@@ -1,5 +1,6 @@
 """Publisher RSS feed source implementation using feedparser."""
 
+import calendar
 import re
 import time
 import urllib.parse
@@ -45,7 +46,8 @@ class RssFeedSource(BaseNewsSource):
         if not time_struct:
             return None
         try:
-            timestamp = time.mktime(time_struct)
+            # feedparser's *_parsed fields are GMT; time.mktime would read them as local time
+            timestamp = calendar.timegm(time_struct)
             return datetime.fromtimestamp(timestamp, tz=UTC)
         except (ValueError, OverflowError):
             return None
