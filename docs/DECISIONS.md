@@ -293,6 +293,7 @@ This document tracks all non-trivial technical and architectural decisions for t
 
 ## ADR-023: Dual Transformer Explainers: Captum Integrated Gradients and SHAP Partitioning
 - **Date**: 2026-10-10
+- **Status**: Partly superseded: SHAP by ADR-034, subword merging for Integrated Gradients by ADR-035.
 - **Decision**: Implement both Integrated Gradients (via `captum.attr.LayerIntegratedGradients` on input word embeddings) and SHAP (via `shap.explainers.PartitionExplainer` over text coalitions) for transformer models. Provide deterministic fallback algorithms (path-integral Riemann approximation and hierarchical partition Shapley calculation) when GPU or heavyweight dependencies are absent.
 - **Reasoning**:
   - Axiomatic comparison: Integrated Gradients guarantees Completeness and Implementation Invariance; SHAP satisfies Efficiency, Symmetry, and Additivity. Comparing both allows empirical assessment of whether gradient-based and game-theoretic methods converge on identical salient tokens in news headlines.
@@ -382,3 +383,93 @@ This document tracks all non-trivial technical and architectural decisions for t
   - SemVer tags: Rejected because Git tags on Hugging Face Hub can be force-updated or deleted by repository owners.
 
 
+
+---
+
+## ADR-030: Supporting transformers 4.57 and 5.x in the Training Path
+- **Date**: 2026-12-19
+- **Decision**: Declare `transformers>=4.57,<6` in the `ml` extra and write `scripts/train.py` against the API both lines share: `Trainer(processing_class=...)` instead of `tokenizer=`, no `save_safetensors` argument, and `warmup_steps` computed by `compute_warmup_steps()` as `ceil(warmup_ratio * ceil(n_train / batch_size) * epochs)` instead of passing `warmup_ratio`. `configs/train.yaml` keeps `warmup_ratio` as the setting people edit. CI runs the pipeline smoke test (ADR-036) on `transformers==4.57.*` and `transformers==5.*`.
+- **Reasoning**:
+  - transformers 5.x removed `warmup_ratio` and `save_safetensors` from `TrainingArguments`, so `train.py` crashed before training started. Colab and Kaggle images move between major versions without notice.
+  - Converting the ratio to steps once, in a tested pure function, keeps the warmup schedule identical on both versions.
+- **Alternatives Rejected**:
+  - Pinning `transformers<5`: Rejected because fresh notebook environments install 5.x and the pin would silently diverge from what users actually run.
+  - Branching on `transformers.__version__`: Rejected because two code paths double what must be tested; the shared subset is enough.
+
+---
+
+## ADR-031: Explicit In-Domain Source, Synthetic-Data Guards, and Null for Splits Not Evaluated
+- **Date**: 2026-12-19
+- **Decision**: Evaluate in-domain news only from an explicit `--in-domain-path` (or `data.in_domain_path` in the training config). When it is unset, write `null` for in-domain metrics and the domain gap and leave those rows out of every table, figure and model card, instead of writing `0.000`. `reject_synthetic_dataset()` refuses `data/benchmarks/synthetic_dev_set.jsonl` wherever a dataset is evaluated; `export_daily.py` and the evaluation runner drop articles whose provider is `synthetic_dev_set`; `scripts/seed_in_domain_data.py` refuses to run unless `ENVIRONMENT=testing`. Pre-written findings were removed from `scripts/evaluate.py`.
+- **Reasoning**:
+  - The synthetic dev set is author-written test fixture text. Reporting it as Indian financial news would answer the research question with invented data.
+  - `0.000` reads as a measured result. `null` says "not evaluated", and omitting the row prevents a domain gap computed against nothing.
+  - Findings written before the numbers exist cannot be honest; reports state only what scripts computed.
+- **Alternatives Rejected**:
+  - Falling back to the synthetic set when no real in-domain data exists: Rejected as substituting fabricated data for a missing measurement.
+  - Writing `0.0` with a footnote: Rejected because downstream scripts and readers consume the number, not the footnote.
+
+---
+
+## ADR-032: API Scores Keyed by Their Own Dataset, with Nullable Plausibility
+- **Date**: 2026-12-19
+- **Decision**: Key evaluation results in the API by the dataset they were computed on (`ds_key`) rather than a fixed label, and make `plausibility_top3_f1` nullable in the response schema. The dashboard shows a readable dataset name (for example "Financial PhraseBank (test)") and does not show `pct_faithful` on the results page.
+- **Reasoning**:
+  - A fixed key attached PhraseBank scores to whatever dataset the page claimed to show.
+  - Plausibility needs human rationales; where none exist the honest value is "none", not zero.
+  - Faithfulness percentages without the matching baseline and dataset context were easy to misread, so the results page shows faithfulness only where it is explained.
+- **Alternatives Rejected**:
+  - Keeping the old key and relabelling in the frontend: Rejected because the API contract itself would still be wrong for other clients.
+
+---
+
+## ADR-033: One Text-Rebuild Rule for Every Perturbation
+- **Date**: 2026-12-19
+- **Decision**: Every perturbation (occlusion, SHAP coalitions, and the deletion and insertion faithfulness curves) builds its text with `rebuild_text(text, spans, keep)`, which keeps the original gap between adjacent kept words and joins across removed words with one space. Repeated whitespace is collapsed once, by `normalize_whitespace`, at the start of `explain()` and `compute_faithfulness_curves()`.
+- **Reasoning**:
+  - Each explainer used its own string surgery, so "remove word i" produced different texts in different places and the faithfulness curves scored texts the explainers never saw.
+  - Keeping original gaps preserves tokenization of things like `13.1`, `S&P` and `non-life`, which naive split-and-join breaks.
+  - Normalising once at the entry points means spans, perturbations and the displayed tokens all refer to the same string.
+- **Alternatives Rejected**:
+  - Joining kept words with single spaces everywhere: Rejected because it changes punctuation attachment and therefore the model input.
+  - Normalising inside each helper: Rejected because repeated normalisation can shift offsets between steps.
+
+---
+
+## ADR-034: SHAP over a Binary Word Mask with Exact Additivity
+- **Date**: 2026-12-19
+- **Decision**: Compute SHAP with `shap.explainers.Permutation` over one player per word: the explained point is the all-ones mask, the background is the all-zero mask, coalitions are scored on `rebuild_text` output (the empty text scores 0.0), the seed is fixed, and `max_evals = max(500, 2 * n_words + 1)`. Values must sum to `score(text) - score(empty)`. The coalition-free fallback is labelled `is_approximation=True`. Supersedes the PartitionExplainer part of ADR-023.
+- **Reasoning**:
+  - SHAP's text masker splits on its own tokenizer, so its players did not match the words shown to users and could not be aligned without guessing.
+  - Permutation over an explicit mask has exact additivity, which can be asserted in tests, and its output is word-aligned by construction.
+- **Alternatives Rejected**:
+  - `PartitionExplainer` with the text masker: Rejected because the hierarchy depends on tokenizer pieces and the values cannot be mapped to words without loss.
+  - KernelSHAP: Rejected because it is a regression estimate without exact additivity.
+
+---
+
+## ADR-035: Integrated Gradients Mapped to Words by Character Offsets, with a Special-Token-Preserving Baseline
+- **Date**: 2026-12-19
+- **Decision**: Integrated Gradients tokenizes with `return_offsets_mapping=True` and `return_special_tokens_mask=True` (a fast tokenizer is required), drops special and zero-width pieces, and maps the remaining pieces onto words with `align_to_words(spans, pieces)`. A piece overlapping one word gives that word its whole weight; a piece spanning k words is split equally among them; total weight is preserved; a zero-width, reversed or word-less piece raises `ValueError`. The baseline replaces only non-special tokens with the pad token and keeps `<s>`/`</s>` (or `[CLS]`/`[SEP]`) unchanged, and attribution is taken at `hf_model.get_input_embeddings()`. Supersedes the subword-merging part of ADR-023; `_merge_subwords` is deleted.
+- **Reasoning**:
+  - Merging by `Ġ`/`##` markers raised `IndexError` on RoBERTa when the first piece had no marker, and mis-joined words such as `company's`. Character offsets are tokenizer-independent.
+  - Special tokens are not words. If the baseline changed them, part of the attribution landed on them and was discarded, so word weights no longer summed to `score(text) - score(baseline)`. Keeping them fixed gives them exactly zero, and completeness holds within Captum's convergence delta; both are tested.
+  - The full embeddings module adds position embeddings and LayerNorm, which mix positions; the word-embedding layer keeps one input vector per piece.
+  - Raising on unmappable pieces makes alignment bugs loud instead of silently dropping weight.
+- **Alternatives Rejected**:
+  - Splitting a multi-word piece by character count: Rejected because character length is not evidence of contribution; an equal split is the neutral assumption and is documented.
+  - Detecting special tokens by zero-width offsets: Rejected because byte-level BPE also produces zero-width non-special pieces (e.g. a lone `Ġ` from a double space).
+  - An all-pad baseline including special tokens: Rejected for the completeness leak above.
+
+---
+
+## ADR-036: An Offline End-to-End Smoke Test That Cannot Pass by Skipping
+- **Date**: 2026-12-19
+- **Decision**: `tests/test_pipeline_smoke.py` builds a tiny random RoBERTa (byte-level BPE trained on the PhraseBank train split, hidden size 64, 2 layers, 4 heads), trains it for one epoch through `scripts/train.py` on train-split sentences only, loads it with `get_model("fine_tuned")`, and runs occlusion, Integrated Gradients and SHAP on sentences containing `13.1`, `company's`, `S&P` and `non-life`. It asserts the word-alignment rule, `is_approximation == False`, and that `compute_faithfulness_curves` runs. Missing ML extras skip the test locally but fail it when `CI` is set, and the CI job also fails if the JUnit report shows any skip or no tests.
+- **Reasoning**:
+  - The unit tests mock Captum and SHAP, so they could not catch the transformers 5.x and RoBERTa offset failures that broke real runs.
+  - A random tiny model keeps the test offline and fast, and it reports no number, so it cannot leak into results.
+  - A skipped test shows green while testing nothing; CI must prove the pipeline ran.
+- **Alternatives Rejected**:
+  - Downloading a real checkpoint in CI: Rejected for network dependence, runtime, and the risk of results being confused with reported ones.
+  - Using the synthetic dev set or test split as training data: Rejected; the synthetic set is for unit tests only and test splits stay quarantined (ADR-018).
