@@ -52,6 +52,7 @@ A detailed audit of research metrics revealed that:
 2. **Hard-Coded Metrics**: In `scripts/report_figures.py`, comparison metrics for FinBERT were hard-coded into plotting functions rather than dynamically read from evaluated models.
 3. **Cross-Domain Claims**: The domain gap claims were based on the simulated dry-run output rather than real model runs on a real dataset.
 4. **Unsupported Numbers**: Unverified claims have been purged across all documents, LaTeX sources, figures, and markdown tables.
+5. **Explainability Numbers Left After the Remediation** (found 2026-12-19): Item 4 missed `docs/EXPLAINABILITY.md`. It still published faithfulness results for RoBERTa, FinBERT and the fine-tuned model, VADER results for Integrated Gradients and SHAP, and a plausibility study, with agreement tables and case studies for models that never ran. None of these came from a real run. They were removed by regenerating the file from a VADER-only run, and `scripts/check_claims.py` now fails when a document gives numbers for a model without results in `reports/`.
 
 ### Verified Real Numbers Remaining in Repository
 

@@ -14,9 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - SHAP is computed with `shap.explainers.Permutation` over one player per word, and Integrated Gradients maps tokenizer pieces onto words by character offsets (ADR-034, ADR-035).
 - The notebooks are `01_evaluate_pretrained.ipynb`, `02_finetune.ipynb` and `03_faithfulness.ipynb`.
 - `POST /api/v1/topics` requires the API key; topic queries are terms separated by `OR`.
+- `scripts/check_claims.py` compares the numbers in the README, this changelog and `docs/` with `reports/`, instead of banning specific values.
 
 ### Removed
 - `data/benchmarks/human_rationales.jsonl` and its plausibility results (2026-10-14): the rationales were synthetic, not human annotations.
+- Numbers in `docs/EXPLAINABILITY.md` that did not come from real runs (2026-12-19): faithfulness results for RoBERTa, FinBERT and the fine-tuned model, VADER results for Integrated Gradients and SHAP, a plausibility study, and agreement tables and case studies for models that never ran. The file is now regenerated from a VADER-only run.
+- Case studies in `docs/EXPLAINABILITY.md` whose sentences came from no dataset or from the synthetic development set, and an in-domain error row in `docs/ERROR_ANALYSIS.md` that no run produced (2026-12-19).
 
 ---
 
