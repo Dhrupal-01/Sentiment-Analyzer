@@ -7,8 +7,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from news_sentiment.evaluation.benchmarks import ensure_financial_phrasebank
-from news_sentiment.evaluation.runner import BenchmarkRunner
+from news_sentiment.evaluation.benchmarks import (
+    ensure_financial_phrasebank,
+    reject_synthetic_dataset,
+)
+from news_sentiment.evaluation.runner import BenchmarkRunner, dataset_title
 from news_sentiment.models.base import SentimentModel
 from news_sentiment.models.registry import get_model, list_models
 from news_sentiment.storage.database import init_db
@@ -40,15 +43,14 @@ def build_evaluation_docs_markdown(
             "misclassifications?**"
         ),
         "",
-        "To evaluate this question with scientific rigor, we benchmark models against:",
+        "Models are benchmarked against:",
         (
             "1. **Public Domain Benchmark**: Financial PhraseBank (`Sentences_AllAgree`), "
             "testing financial domain sentiment precision."
         ),
         (
-            "2. **Synthetic Development Set**: 300 author-written headlines "
-            "(`data/benchmarks/synthetic_dev_set.jsonl`) for pipeline testing only "
-            "(not a benchmark)."
+            "2. **In-domain headlines**: evaluated only when a human-annotated set is passed "
+            "with `--in-domain-path`. None has been run yet."
         ),
         "",
         "---",
@@ -139,13 +141,9 @@ def build_evaluation_docs_markdown(
     for ds_key, outputs in results_data.items():
         if ds_key not in ("financial_phrasebank", "in_domain"):
             continue
-        ds_name = (
-            "Financial PhraseBank (Test)"
-            if ds_key == "financial_phrasebank"
-            else "In-Domain News (Test)"
-        )
         for o in outputs:
             m = o["metrics"]
+            ds_name = dataset_title(ds_key, m["sample_size"])
             m_name = o["model_name"]
             c = o["contamination"]
             if m["sample_size"] == 0:
@@ -175,11 +173,8 @@ def build_evaluation_docs_markdown(
     for ds_key, outputs in results_data.items():
         if ds_key not in ("financial_phrasebank", "in_domain"):
             continue
-        ds_title = (
-            "Financial PhraseBank (Test Split, N=342)"
-            if ds_key == "financial_phrasebank"
-            else "In-Domain News Headlines (N=300)"
-        )
+        sizes = [o["metrics"]["sample_size"] for o in outputs]
+        ds_title = dataset_title(ds_key, max(sizes) if sizes else 0)
         lines.extend([f"#### Dataset: {ds_title}", ""])
         for o in outputs:
             m = o["metrics"]
@@ -251,7 +246,7 @@ def build_evaluation_docs_markdown(
                 "",
                 (
                     "| Seed / Run | Val Acc | Val Macro-F1 | FPB Test Acc | FPB Test Macro-F1 | "
-                    "In-Domain News Acc | In-Domain News Macro-F1 |"
+                    "In-domain Acc | In-domain Macro-F1 |"
                 ),
                 "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
             ]
@@ -283,53 +278,17 @@ def build_evaluation_docs_markdown(
                 f"| **Mean ± Std (μ ± σ)** | **{v_acc_s}** | **{v_f1_s}** | "
                 f"**{t_acc_s}** | **{t_f1_s}** | **{id_acc_s}** | **{id_f1_s}** |",
                 "",
-                "#### 5.3.2 Empirical Domain Gap Analysis",
+                "#### 5.3.2 Domain Gap",
                 "",
+                "| Dataset | Macro-F1 (μ ± σ) | Accuracy (μ ± σ) |",
+                "| :--- | :---: | :---: |",
+                f"| Financial PhraseBank (test) | {t_f1_s} | {t_acc_s} |",
+                f"| In-domain headlines | {id_f1_s} | {id_acc_s} |",
                 (
-                    r"The central research finding of Phase 4 is quantifying the **Domain Gap** "
-                    r"($\Delta_{\text{domain}}$):"
-                ),
-                "",
-                (
-                    "| Benchmark Domain | Macro-F1 (μ ± σ) | Accuracy (μ ± σ) | "
-                    "Domain Characteristics |"
-                ),
-                "| :--- | :---: | :---: | :--- |",
-                (
-                    f"| **Financial PhraseBank (Test)** | {t_f1_s} | {t_acc_s} | "
-                    "Financial disclosures, earnings reports, high neutrality (61%) |"
-                ),
-                (
-                    f"| **In-Domain News Headlines** | {id_f1_s} | {id_acc_s} | "
-                    "Broad news beats (markets, tech, climate, politics, world), "
-                    "punchy editorial syntax |"
-                ),
-                (
-                    rf"| **Domain Gap ($\Delta_{{\text{{domain}}}}$)** | "
-                    f"**{gap.get('macro_f1_drop', 0.0):+.3f}** | "
-                    f"**{gap.get('accuracy_drop', 0.0) * 100:+.1f}%** | "
-                    f"**{gap.get('relative_f1_degradation_pct', 0.0):.1f}% relative "
-                    "performance drop** across domain boundary |"
-                ),
-                "",
-                "> [!NOTE]",
-                "> **Linguistic Drivers of the Headline Domain Gap**:",
-                (
-                    "> 1. **Syntactic Shift**: Financial PhraseBank uses formal corporate prose "
-                    "('Operating profit rose to EUR 12.3m'), while general news headlines use "
-                    "concise journalistic framing, active verbs, and ellipsis "
-                    "('Oil slumps as recession fears mount')."
-                ),
-                (
-                    "> 2. **Cross-Topic Ambiguity**: Expanding from corporate finance into "
-                    "politics, climate, and world news introduces named entities, "
-                    "institutional actions, and controversy verbs that the financial "
-                    "sentiment encoder frequently misclassifies as neutral or negative."
-                ),
-                (
-                    "> 3. **Neutrality Imbalance**: Financial PhraseBank is 61% neutral; models "
-                    "fine-tuned solely on financial text develop a strong conservative neutrality "
-                    "bias that hurts recall on opinionated general news headlines."
+                    rf"| Gap ($\Delta_{{\text{{domain}}}}$) | "
+                    f"{gap.get('macro_f1_drop', 0.0):+.3f} "
+                    f"({gap.get('relative_f1_degradation_pct', 0.0):.1f}% relative) | "
+                    f"{gap.get('accuracy_drop', 0.0) * 100:+.1f}% |"
                 ),
                 "",
             ]
@@ -393,9 +352,9 @@ def build_evaluation_docs_markdown(
     for ds_key, outputs in results_data.items():
         if ds_key not in ("financial_phrasebank", "in_domain"):
             continue
-        ds_name = "Financial PhraseBank" if ds_key == "financial_phrasebank" else "In-Domain News"
         for o in outputs:
             err = o["error_analysis"]
+            ds_name = dataset_title(ds_key, o["metrics"]["sample_size"])
             if o["metrics"]["sample_size"] == 0:
                 continue
             counts = err["category_counts"]
@@ -418,9 +377,9 @@ def build_evaluation_docs_markdown(
     for ds_key, outputs in results_data.items():
         if ds_key not in ("financial_phrasebank", "in_domain"):
             continue
-        ds_name = "Financial PhraseBank" if ds_key == "financial_phrasebank" else "In-Domain News"
         for o in outputs:
             err = o["error_analysis"]
+            ds_name = dataset_title(ds_key, o["metrics"]["sample_size"])
             m_name = o["model_name"]
             has_samples = any(err["samples_by_category"].values())
             if not has_samples:
@@ -497,11 +456,24 @@ def main() -> int:
         help="Directory to save output evaluation reports.",
     )
     parser.add_argument(
+        "--in-domain-path",
+        default=None,
+        help="Optional human-annotated in-domain JSONL. Not evaluated unless given.",
+    )
+    parser.add_argument(
         "--docs-path",
         default="docs/EVALUATION.md",
         help="Path to generate/update the evaluation markdown documentation.",
     )
     args = parser.parse_args()
+
+    in_domain_path = Path(args.in_domain_path) if args.in_domain_path else None
+    if in_domain_path is not None:
+        try:
+            reject_synthetic_dataset(in_domain_path)
+        except ValueError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
 
     init_db()
     output_dir = Path(args.output_dir)
@@ -555,12 +527,12 @@ def main() -> int:
 
     # 4. Execute benchmark runner
     runner = BenchmarkRunner(output_dir=output_dir)
-    ref_file = Path("data/benchmarks/synthetic_dev_set.jsonl")
 
-    print("\nRunning model evaluations on Financial PhraseBank and synthetic dev set...")
+    datasets = "Financial PhraseBank" + (f" and {in_domain_path}" if in_domain_path else "")
+    print(f"\nRunning model evaluations on {datasets}...")
     results = runner.run_all_evaluations(
         models=available_models,
-        reference_file=ref_file if ref_file.exists() else None,
+        reference_file=in_domain_path,
     )
 
     # 5. Save reports

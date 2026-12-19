@@ -87,12 +87,18 @@ def generate_benchmark_table(data: dict[str, Any]) -> tuple[str, str]:
             f"| {display_name} | {fpb_acc_md} | {fpb_f1} | {in_acc_md} | {in_f1} | {contam_md} |"
         )
 
+    in_sizes = [item["metrics"]["sample_size"] for item in data.get("in_domain", [])]
+    in_domain_caption = (
+        f"in-domain headlines ($N={max(in_sizes)}$)"
+        if in_sizes
+        else "in-domain headlines (not run)"
+    )
     latex = (
         "\\begin{table*}[t]\n"
         "\\centering\n"
         "\\small\n"
         "\\caption{Benchmark Performance across Financial PhraseBank ($N=342$) and "
-        "General News Headlines ($N=300$). "
+        f"{in_domain_caption}. "
         "Macro-F1 is reported with 95\\% empirical percentile bootstrap confidence intervals "
         "($B=1,000$). *FinBERT was pre-trained/fine-tuned directly on Financial PhraseBank "
         "(in-sample contaminated).}\n"
@@ -100,7 +106,7 @@ def generate_benchmark_table(data: dict[str, Any]) -> tuple[str, str]:
         "\\begin{tabular}{lccccr}\n"
         "\\toprule\n"
         "\\textbf{Model} & \\multicolumn{2}{c}{\\textbf{Financial PhraseBank (Test)}} & "
-        "\\multicolumn{2}{c}{\\textbf{In-Domain News Headlines}} & \\textbf{Status} \\\\\n"
+        "\\multicolumn{2}{c}{\\textbf{In-domain headlines}} & \\textbf{Status} \\\\\n"
         "\\cmidrule(lr){2-3} \\cmidrule(lr){4-5}\n"
         "& Accuracy & Macro-F1 (95\\% CI) & Accuracy & Macro-F1 (95\\% CI) & \\\\\n"
         "\\midrule\n" + "\n".join(rows_latex) + "\n"
@@ -138,7 +144,7 @@ def generate_multiseed_table(data: dict[str, Any]) -> tuple[str, str]:
             "\\toprule\n"
             "\\textbf{Run / Seed} & \\multicolumn{2}{c}{\\textbf{Validation}} & "
             "\\multicolumn{2}{c}{\\textbf{FPB Test}} & "
-            "\\multicolumn{2}{c}{\\textbf{In-Domain News}} \\\\\n"
+            "\\multicolumn{2}{c}{\\textbf{In-domain headlines}} \\\\\n"
             "\\midrule\n"
             "\\multicolumn{7}{c}{\\textit{Pending real training runs}} \\\\\n"
             "\\bottomrule\n"
@@ -147,7 +153,7 @@ def generate_multiseed_table(data: dict[str, Any]) -> tuple[str, str]:
         )
         md = (
             "| Run / Seed | Val Acc | Val Macro-F1 | FPB Test Acc | FPB Test Macro-F1 | "
-            "In-Domain News Acc | In-Domain News Macro-F1 |\n"
+            "In-domain Acc | In-domain Macro-F1 |\n"
             "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |\n"
             "| *Pending real training runs* | --- | --- | --- | --- | --- | --- |"
         )
@@ -226,7 +232,7 @@ def generate_multiseed_table(data: dict[str, Any]) -> tuple[str, str]:
         "\\toprule\n"
         "\\textbf{Run / Seed} & \\multicolumn{2}{c}{\\textbf{Validation ($N=338$)}} & "
         "\\multicolumn{2}{c}{\\textbf{FPB Test ($N=342$)}} & "
-        "\\multicolumn{2}{c}{\\textbf{In-Domain News ($N=300$)}} \\\\\n"
+        "\\multicolumn{2}{c}{\\textbf{In-domain headlines}} \\\\\n"
         "\\cmidrule(lr){2-3} \\cmidrule(lr){4-5} \\cmidrule(lr){6-7}\n"
         "& Accuracy & Macro-F1 & Accuracy & Macro-F1 & Accuracy & Macro-F1 \\\\\n"
         "\\midrule\n" + "\n".join(rows_latex) + "\n"
@@ -238,7 +244,7 @@ def generate_multiseed_table(data: dict[str, Any]) -> tuple[str, str]:
 
     md = (
         "| Run / Seed | Val Acc | Val Macro-F1 | FPB Test Acc | FPB Test Macro-F1 | "
-        "In-Domain News Acc | In-Domain News Macro-F1 |\n"
+        "In-domain Acc | In-domain Macro-F1 |\n"
         "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |\n"
         + "\n".join(rows_md)
         + "\n"
@@ -444,11 +450,11 @@ def generate_error_taxonomy_table(data: dict[str, Any]) -> tuple[str, str]:
         n_neu = c.get("neutral_reporting_of_negative_events", 0)
         n_oth = c.get("other", 0)
         rows_latex.append(
-            f"{m_name} (In-Domain) & {tot} & {n_neg} & {n_dom} & {n_sar} & "
+            f"{m_name} (in-domain) & {tot} & {n_neg} & {n_dom} & {n_sar} & "
             f"{n_mix} & {n_neu} & {n_oth} \\\\"
         )
         rows_md.append(
-            f"| {m_name} (In-Domain) | {tot} | {n_neg} | {n_dom} | {n_sar} | "
+            f"| {m_name} (in-domain) | {tot} | {n_neg} | {n_dom} | {n_sar} | "
             f"{n_mix} | {n_neu} | {n_oth} |"
         )
 
@@ -605,7 +611,7 @@ def generate_tikz_figures(
             f"\\addplot[fill=blue!60] coordinates {{{coords_fpb}}};\n"
             "\\addlegendentry{FPB Benchmark}\n"
             f"\\addplot[fill=red!60] coordinates {{{coords_in}}};\n"
-            "\\addlegendentry{In-Domain News}\n"
+            "\\addlegendentry{In-domain headlines}\n"
             "\\end{axis}\n"
             "\\end{tikzpicture}\n"
             "\\caption{Cross-Domain Generalization Gap across Sentiment Models.}\n"

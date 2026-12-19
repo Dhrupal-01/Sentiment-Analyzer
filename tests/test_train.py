@@ -36,7 +36,7 @@ def test_train_config_structure() -> None:
     assert Path(config["data"]["train_path"]).exists()
     assert Path(config["data"]["val_path"]).exists()
     assert Path(config["data"]["test_path"]).exists()
-    assert Path(config["data"]["in_domain_path"]).exists()
+    assert config["data"]["in_domain_path"] is None
 
     # Training parameters
     training_cfg = config["training"]

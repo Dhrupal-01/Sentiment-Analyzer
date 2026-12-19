@@ -1,0 +1,233 @@
+"""The synthetic dev set must never be evaluated or reported as in-domain news."""
+
+import sys
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from news_sentiment.evaluation.benchmarks import BenchmarkItem
+from news_sentiment.evaluation.runner import BenchmarkRunner, ModelEvaluationOutput
+from news_sentiment.models.base import Prediction, SentimentModel
+
+SYNTHETIC_PATH = "data/benchmarks/synthetic_dev_set.jsonl"
+
+# Conclusions that were typed into generators before any real in-domain data existed.
+PREWRITTEN_FINDINGS = [
+    "Linguistic Drivers",
+    "Headline Domain Gap",
+    "Syntactic Shift",
+    "Cross-Topic Ambiguity",
+    "Neutrality Imbalance",
+    "punchy editorial syntax",
+    "Broad news beats",
+    "N=300",
+    "General News Headlines",
+]
+
+
+class FixedModel(SentimentModel):
+    """Test double that always predicts the same label."""
+
+    @property
+    def name(self) -> str:
+        return "fixed"
+
+    @property
+    def version(self) -> str:
+        return "1.0"
+
+    def predict(self, texts: list[str]) -> list[Prediction]:
+        return [
+            Prediction(
+                label="positive",
+                score=0.5,
+                probabilities={"positive": 0.75, "neutral": 0.0, "negative": 0.25},
+            )
+            for _ in texts
+        ]
+
+
+def _items(n: int) -> list[BenchmarkItem]:
+    labels = ["positive", "neutral", "negative"]
+    return [BenchmarkItem(id=i, text=f"headline {i}", label=labels[i % 3]) for i in range(n)]
+
+
+def _evaluations(tmp_path: Path) -> dict[str, list[ModelEvaluationOutput]]:
+    runner = BenchmarkRunner(output_dir=tmp_path)
+    model = FixedModel()
+    return {
+        "financial_phrasebank": [
+            runner.evaluate_model_on_dataset(model, "financial_phrasebank", _items(9))
+        ],
+        "in_domain": [runner.evaluate_model_on_dataset(model, "in_domain", _items(5))],
+    }
+
+
+def _training_summary() -> dict[str, Any]:
+    metrics = {"accuracy_mean": 0.8, "accuracy_std": 0.01, "macro_f1_mean": 0.7}
+    metrics["macro_f1_std"] = 0.01
+    return {
+        "provenance": {"run_mode": "real"},
+        "mode": "real",
+        "validation_metrics": dict(metrics),
+        "financial_phrasebank_test_metrics": dict(metrics),
+        "in_domain_news_test_metrics": dict(metrics),
+        "domain_gap": {
+            "macro_f1_drop": 0.0,
+            "accuracy_drop": 0.0,
+            "relative_f1_degradation_pct": 0.0,
+        },
+        "per_seed_results": [
+            {
+                "seed": 42,
+                "val_accuracy": 0.8,
+                "val_macro_f1": 0.7,
+                "test_accuracy": 0.8,
+                "test_macro_f1": 0.7,
+                "indomain_accuracy": 0.8,
+                "indomain_macro_f1": 0.7,
+            }
+        ],
+    }
+
+
+def _assert_no_prewritten_findings(text: str) -> None:
+    for phrase in PREWRITTEN_FINDINGS:
+        assert phrase not in text, f"pre-written finding {phrase!r} in generated output"
+    assert "In-Domain News" not in text
+
+
+# --------------------------------------------------------------------------------------
+# Bug 4: the synthetic set is not evaluated outside tests and not labelled as news
+# --------------------------------------------------------------------------------------
+
+
+def test_train_config_leaves_in_domain_path_unset() -> None:
+    with Path("configs/train.yaml").open(encoding="utf-8") as f:
+        config = yaml.safe_load(f)
+    assert config["data"].get("in_domain_path") is None
+
+
+def test_train_main_refuses_synthetic_in_domain_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import scripts.train as train
+
+    with Path("configs/train.yaml").open(encoding="utf-8") as f:
+        config = yaml.safe_load(f)
+    config["data"]["in_domain_path"] = SYNTHETIC_PATH
+    config["training"]["logging_dir"] = str(tmp_path / "logs")
+    cfg_path = tmp_path / "train.yaml"
+    cfg_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+
+    calls: list[Any] = []
+    monkeypatch.setattr(train, "run_hf_training", lambda **kw: calls.append(kw))
+    monkeypatch.setattr(sys, "argv", ["train.py", "--config", str(cfg_path)])
+
+    assert train.main() != 0
+    assert calls == []
+
+
+def test_evaluate_main_does_not_evaluate_synthetic_set(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import scripts.evaluate as evaluate
+
+    captured: dict[str, Any] = {}
+
+    class StopAfterEvaluation(Exception):
+        pass
+
+    class RecordingRunner:
+        def __init__(self, output_dir: Path) -> None:
+            pass
+
+        def run_all_evaluations(self, **kwargs: Any) -> Any:
+            captured.update(kwargs)
+            raise StopAfterEvaluation
+
+    monkeypatch.setattr(evaluate, "init_db", lambda: None)
+    monkeypatch.setattr(evaluate, "ensure_financial_phrasebank", lambda: {})
+    monkeypatch.setattr(evaluate, "get_model", lambda name: FixedModel())
+    monkeypatch.setattr(evaluate, "BenchmarkRunner", RecordingRunner)
+    monkeypatch.chdir(Path.cwd())
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["evaluate.py", "--models", "fixed", "--output-dir", str(tmp_path)],
+    )
+
+    with pytest.raises(StopAfterEvaluation):
+        evaluate.main()
+
+    for value in captured.values():
+        assert "synthetic_dev_set" not in str(value)
+    assert captured.get("reference_file") is None
+    assert captured.get("in_domain_items") is None
+
+
+def test_evaluate_main_refuses_synthetic_in_domain_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import scripts.evaluate as evaluate
+
+    monkeypatch.setattr(evaluate, "init_db", lambda: None)
+    monkeypatch.setattr(evaluate, "ensure_financial_phrasebank", lambda: {})
+    monkeypatch.setattr(evaluate, "get_model", lambda name: FixedModel())
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["evaluate.py", "--models", "fixed", "--output-dir", str(tmp_path)]
+        + ["--in-domain-path", SYNTHETIC_PATH],
+    )
+    assert evaluate.main() != 0
+
+
+def test_runner_skips_in_domain_without_explicit_source(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import news_sentiment.evaluation.runner as runner_mod
+
+    def _no_db() -> Any:
+        raise AssertionError("runner read in-domain labels from the database implicitly")
+
+    monkeypatch.setattr(runner_mod, "get_db_session", _no_db)
+    runner = BenchmarkRunner(output_dir=tmp_path)
+    monkeypatch.setattr(runner, "load_financial_phrasebank_test", lambda: _items(6))
+
+    results = runner.run_all_evaluations(models=[FixedModel()])
+
+    assert "in_domain" not in results
+    assert len(results["financial_phrasebank"]) == 1
+
+
+def test_evaluation_docs_have_no_prewritten_findings(tmp_path: Path) -> None:
+    from scripts.evaluate import build_evaluation_docs_markdown
+
+    results = {k: [asdict(o) for o in v] for k, v in _evaluations(tmp_path).items()}
+    doc = build_evaluation_docs_markdown(results, training_summary=_training_summary())
+
+    _assert_no_prewritten_findings(doc)
+    assert "In-domain headlines (N=5)" in doc
+
+
+def test_runner_markdown_has_no_prewritten_findings(tmp_path: Path) -> None:
+    runner = BenchmarkRunner(output_dir=tmp_path)
+    md = runner.render_markdown_report(_evaluations(tmp_path), _training_summary())
+
+    _assert_no_prewritten_findings(md)
+    assert "In-domain headlines (N=5)" in md
+
+
+def test_report_figures_have_no_prewritten_findings(tmp_path: Path) -> None:
+    from scripts.report_figures import generate_benchmark_table, generate_multiseed_table
+
+    results = {k: [asdict(o) for o in v] for k, v in _evaluations(tmp_path).items()}
+    bench_latex, bench_md = generate_benchmark_table(results)
+    seed_latex, seed_md = generate_multiseed_table(_training_summary())
+
+    for text in (bench_latex, bench_md, seed_latex, seed_md):
+        _assert_no_prewritten_findings(text)

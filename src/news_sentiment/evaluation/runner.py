@@ -46,6 +46,15 @@ def _get_file_sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def dataset_title(ds_name: str, sample_size: int) -> str:
+    """Human-readable dataset title; N always comes from the data, never typed by hand."""
+    if ds_name == "financial_phrasebank":
+        return f"Financial PhraseBank (test, N={sample_size})"
+    if ds_name == "in_domain":
+        return f"In-domain headlines (N={sample_size})"
+    return f"{ds_name} (N={sample_size})"
+
+
 @dataclass(frozen=True)
 class ModelEvaluationOutput:
     """Evaluation output for a single model on a dataset."""
@@ -152,23 +161,26 @@ class BenchmarkRunner:
         annotator_id: str | None = None,
         reference_file: Path | None = None,
     ) -> dict[str, list[ModelEvaluationOutput]]:
-        """Run all models on both in-domain and Financial PhraseBank datasets."""
+        """Run all models on Financial PhraseBank and, if a source is given, in-domain data.
+
+        In-domain data is evaluated only when the caller names a source: in_domain_items,
+        a reference_file, or an annotator_id for database annotations. There is no implicit
+        fallback, so nothing is ever reported as in-domain by accident.
+        """
         # 1. Financial PhraseBank test split
         fpb_items = self.load_financial_phrasebank_test()
 
-        # 2. In-domain dataset
-        if in_domain_items is not None:
-            id_items = in_domain_items
-        else:
+        # 2. In-domain dataset, only from an explicit source
+        id_items: list[BenchmarkItem] | None = in_domain_items
+        if id_items is None and (reference_file is not None or annotator_id is not None):
             id_items = self.load_in_domain_dataset(
                 annotator_id=annotator_id,
                 reference_file=reference_file,
             )
 
-        results: dict[str, list[ModelEvaluationOutput]] = {
-            "financial_phrasebank": [],
-            "in_domain": [],
-        }
+        results: dict[str, list[ModelEvaluationOutput]] = {"financial_phrasebank": []}
+        if id_items is not None:
+            results["in_domain"] = []
 
         for model in models:
             res_fpb = self.evaluate_model_on_dataset(
@@ -178,12 +190,13 @@ class BenchmarkRunner:
             )
             results["financial_phrasebank"].append(res_fpb)
 
-            res_id = self.evaluate_model_on_dataset(
-                model=model,
-                dataset_name="in_domain",
-                items=id_items,
-            )
-            results["in_domain"].append(res_id)
+            if id_items is not None:
+                res_id = self.evaluate_model_on_dataset(
+                    model=model,
+                    dataset_name="in_domain",
+                    items=id_items,
+                )
+                results["in_domain"].append(res_id)
 
         return results
 
@@ -274,12 +287,8 @@ class BenchmarkRunner:
         ]
 
         for ds_name, outputs in results.items():
-            ds_title = (
-                "Financial PhraseBank (Test)"
-                if ds_name == "financial_phrasebank"
-                else "In-Domain News (Test)"
-            )
             for o in outputs:
+                ds_title = dataset_title(ds_name, o.metrics.sample_size)
                 ci_low, ci_high = o.metrics.bootstrap_ci_macro_f1
                 ci_str = f"[{ci_low:.3f}, {ci_high:.3f}]"
                 if o.contamination.is_contaminated:
@@ -315,7 +324,7 @@ class BenchmarkRunner:
                     "### 2.1 Multi-Seed Reproducibility",
                     "",
                     "| Run / Seed | Val Acc | Val Macro-F1 | FPB Test Acc | FPB Test Macro-F1 | "
-                    "In-Domain News Acc | In-Domain News Macro-F1 |",
+                    "In-domain Acc | In-domain Macro-F1 |",
                     "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
                 ]
             )
@@ -350,7 +359,7 @@ class BenchmarkRunner:
                     "### 2.2 Empirical Domain Gap",
                     "",
                     f"- **FPB Test Macro-F1**: {t_f1_s} (Accuracy: {t_acc_s})",
-                    f"- **In-Domain News Macro-F1**: {id_f1_s} (Accuracy: {id_acc_s})",
+                    f"- **In-domain Macro-F1**: {id_f1_s} (Accuracy: {id_acc_s})",
                     f"- **Domain Gap (Δ_domain)**: "
                     f"**{gap.get('macro_f1_drop', 0.0):+.3f} Macro-F1** "
                     f"({gap.get('relative_f1_degradation_pct', 0.0):.1f}% relative degradation)",
@@ -368,11 +377,8 @@ class BenchmarkRunner:
         )
 
         for ds_name, outputs in results.items():
-            ds_title = (
-                "Financial PhraseBank (AllAgree Test Split)"
-                if ds_name == "financial_phrasebank"
-                else "In-Domain News Headlines"
-            )
+            sizes = [o.metrics.sample_size for o in outputs]
+            ds_title = dataset_title(ds_name, max(sizes) if sizes else 0)
             lines.extend(
                 [
                     f"### Dataset: {ds_title}",
@@ -426,11 +432,8 @@ class BenchmarkRunner:
         )
 
         for ds_name, outputs in results.items():
-            ds_title = (
-                "Financial PhraseBank"
-                if ds_name == "financial_phrasebank"
-                else "In-Domain Headlines"
-            )
+            sizes = [o.metrics.sample_size for o in outputs]
+            ds_title = dataset_title(ds_name, max(sizes) if sizes else 0)
             hdr_cols = (
                 "| Model | Total Errors | Negation | Domain Terms | Sarcasm | "
                 "Mixed Sentiment | Neutral Reporting of Negative Events | Other |"

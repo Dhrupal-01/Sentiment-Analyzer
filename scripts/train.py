@@ -20,6 +20,7 @@ from typing import Any
 
 import yaml
 
+from news_sentiment.evaluation.benchmarks import reject_synthetic_dataset
 from news_sentiment.evaluation.metrics import compute_classification_metrics
 
 
@@ -580,10 +581,6 @@ def run_hf_training(
             "macro_f1_drop": domain_gap_f1,
             "accuracy_drop": domain_gap_acc,
             "relative_f1_degradation_pct": rel_f1_drop,
-            "description": (
-                f"Macro-F1 drops by {domain_gap_f1:.3f} "
-                "when transferring from Financial PhraseBank to broad in-domain news headlines."
-            ),
         },
         "best_checkpoint_path": str(best_dir),
     }
@@ -653,7 +650,14 @@ def main() -> int:
     train_path = Path(config["data"]["train_path"])
     val_path = Path(config["data"]["val_path"])
     test_path = Path(config["data"]["test_path"]) if args.eval_test else None
-    indomain_path = Path(config["data"]["in_domain_path"]) if args.eval_test else None
+    in_domain_cfg = config["data"].get("in_domain_path")
+    indomain_path = Path(in_domain_cfg) if in_domain_cfg and args.eval_test else None
+    if indomain_path is not None:
+        try:
+            reject_synthetic_dataset(indomain_path)
+        except ValueError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
 
     print(f"Loading training data from: {train_path}")
     print(f"Loading validation data from: {val_path}")
@@ -708,10 +712,10 @@ def main() -> int:
     print(f"FPB Test Macro-F1:       {t['macro_f1_mean']:.3f} ± {t['macro_f1_std']:.3f}")
     print(f"FPB Test Accuracy:       {fpb_acc_pct}")
     print("-" * 76)
-    print(f"In-Domain News Macro-F1: {id_m['macro_f1_mean']:.3f} ± {id_m['macro_f1_std']:.3f}")
-    print(f"In-Domain News Accuracy: {id_acc_pct}")
+    print(f"In-domain Macro-F1:      {id_m['macro_f1_mean']:.3f} ± {id_m['macro_f1_std']:.3f}")
+    print(f"In-domain Accuracy:      {id_acc_pct}")
     print("=" * 76)
-    print(f"DOMAIN GAP (Macro-F1):   {gap['macro_f1_drop']:+.3f} (FPB Test -> In-Domain News)")
+    print(f"DOMAIN GAP (Macro-F1):   {gap['macro_f1_drop']:+.3f} (FPB Test -> In-domain)")
     print(f"Relative Degradation:    {gap['relative_f1_degradation_pct']:.1f}% drop across domains")
     print("=" * 76)
 

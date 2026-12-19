@@ -18,7 +18,9 @@ data:
   train_path: "data/benchmarks/financial_phrasebank/train.jsonl"
   val_path: "data/benchmarks/financial_phrasebank/val.jsonl"
   test_path: "data/benchmarks/financial_phrasebank/test.jsonl"
-  in_domain_path: "data/benchmarks/synthetic_dev_set.jsonl"
+  # Optional human-annotated in-domain JSONL. Unset until a real annotated set exists.
+  # Never the synthetic dev set: train.py refuses it.
+  in_domain_path: null
   max_length: 128
 
 training:

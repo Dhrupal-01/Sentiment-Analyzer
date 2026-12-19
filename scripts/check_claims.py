@@ -200,9 +200,7 @@ def generate_readme_results() -> str:
         "- **Fine-Tuned DistilRoBERTa**: Real multi-seed training runs "
         "pending GPU/compute execution."
     )
-    lines.append(
-        "- **In-Domain News Benchmark**: Benchmark evaluation pending independent human annotation."
-    )
+    lines.append("- **In-domain headlines**: Not run. No human-annotated in-domain set exists yet.")
 
     return "\n".join(lines)
 
@@ -268,7 +266,7 @@ def generate_model_card_results() -> str:
             "",
             f"- **Best Seed**: {data.get('best_seed', 'N/A')}",
             f"- **FPB Test Macro-F1**: {t_mean}",
-            f"- **In-Domain News Macro-F1**: {id_mean}",
+            f"- **In-domain Macro-F1**: {id_mean}",
             f"- **Macro-F1 Drop ($\\Delta_{{\\text{{domain}}}}$)**: {gap_f1:+.3f} "
             f"({gap_rel:.1f}% relative drop)",
         ]
