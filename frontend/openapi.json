@@ -1670,16 +1670,22 @@
             "description": "Percentage of samples with positive faithfulness gain"
           },
           "plausibility_top3_f1": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Plausibility Top3 F1",
-            "description": "Token-level F1 against human rationale annotations"
+            "description": "Token-level F1 against human rationale annotations; null if not run"
           }
         },
         "type": "object",
         "required": [
           "deletion_aopc_gain",
-          "pct_faithful",
-          "plausibility_top3_f1"
+          "pct_faithful"
         ],
         "title": "ModelExplainabilityMetrics",
         "description": "Faithfulness and plausibility evaluation metrics from Phase 5."

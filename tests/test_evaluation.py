@@ -339,7 +339,11 @@ def test_benchmark_runner_full_suite() -> None:
                 "macro_f1_mean": 0.71,
                 "macro_f1_std": 0.006,
             },
-            "domain_gap": {"macro_f1_drop": -0.14, "relative_drop_pct": 16.8},
+            "domain_gap": {
+                "macro_f1_drop": 0.14,
+                "accuracy_drop": 0.12,
+                "relative_f1_degradation_pct": 16.5,
+            },
             "per_seed_results": [
                 {
                     "seed": 42,

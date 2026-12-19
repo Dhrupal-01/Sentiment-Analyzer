@@ -1,74 +1,85 @@
-from typing import Any
+"""SHAP explainer: exact-additivity Shapley values with one player per word."""
+
+import logging
 
 from news_sentiment.explain.base import BaseExplainer, Explanation, TokenAttribution
-from news_sentiment.explain.tokenizer import remove_token_by_span, tokenize_with_spans
+from news_sentiment.explain.tokenizer import (
+    TokenSpan,
+    normalize_whitespace,
+    rebuild_text,
+    tokenize_with_spans,
+)
 from news_sentiment.models.base import SentimentModel
 
+logger = logging.getLogger(__name__)
 
-def _run_real_shap(
+# Score of the empty coalition: no words, no evidence either way.
+EMPTY_TEXT_SCORE = 0.0
+ADDITIVITY_TOLERANCE = 1e-6
+SHAP_SEED = 42
+
+
+def _run_word_shap(
     text: str,
+    spans: list[TokenSpan],
     model: SentimentModel,
-) -> list[TokenAttribution] | None:
-    """Execute real SHAP Text Explainer if shap library is available."""
+    full_score: float,
+) -> list[float] | None:
+    """Shapley values of model.score over the words of text, or None if shap is missing.
+
+    The game: each word of tokenize_with_spans(text) is one player. A coalition is a binary
+    vector with one entry per word; its value is the model score of
+    rebuild_text(text, spans, coalition), and the empty coalition scores EMPTY_TEXT_SCORE.
+    shap.explainers.Permutation explains the all-ones vector against an all-zero
+    background, so the values sum to score(text) - score(empty) exactly.
+    """
     try:
+        import numpy as np  # type: ignore[import-not-found]
         import shap
     except ImportError:
         return None
 
-    get_pipe = getattr(model, "_get_pipeline", None)
-    pipe = get_pipe() if get_pipe is not None else getattr(model, "_pipeline", None)
-    if pipe is None:
-        return None
+    n_words = len(spans)
+    every_word = set(range(n_words))
+    # The two endpoints are fixed: the full text scores exactly full_score.
+    scores: dict[str, float] = {"": EMPTY_TEXT_SCORE, text: full_score}
 
-    try:
-        # Create scoring function for SHAP returning numpy float array if available
-        def score_func(texts: Any) -> Any:
-            text_list = [str(t) for t in texts]
-            preds = model.predict(text_list)
-            try:
-                import numpy as np  # type: ignore[import-not-found]
+    def coalition_scores(masks: "np.ndarray") -> "np.ndarray":
+        texts = [
+            rebuild_text(text, spans, {i for i in every_word if row[i] > 0.5}) for row in masks
+        ]
+        unseen = sorted({t for t in texts if t not in scores})
+        if unseen:
+            for t, pred in zip(unseen, model.predict(unseen), strict=True):
+                scores[t] = pred.score
+        return np.array([scores[t] for t in texts], dtype=float)
 
-                return np.array([p.score for p in preds], dtype=float)
-            except ImportError:
-                return [p.score for p in preds]
+    explainer = shap.explainers.Permutation(
+        coalition_scores, np.zeros((1, n_words)), seed=SHAP_SEED
+    )
+    result = explainer(np.ones((1, n_words)), max_evals=max(500, 2 * n_words + 1), silent=True)
+    values = [float(v) for v in np.asarray(result.values[0]).reshape(-1)]
 
-        explainer = shap.Explainer(score_func, masker=shap.maskers.Text(tokenizer=r"\W+"))
-        shap_values = explainer([text])
-
-        # Extract values for the text instance
-        values = shap_values.values[0]
-        tokens = shap_values.data[0]
-
-        result: list[TokenAttribution] = []
-        for tok, val in zip(tokens, values, strict=False):
-            clean_tok = str(tok).strip()
-            if clean_tok:
-                if hasattr(val, "item") and getattr(val, "size", 1) == 1:
-                    weight_val = float(val.item())
-                elif hasattr(val, "__len__") and len(val) > 0:
-                    weight_val = float(val[0])
-                else:
-                    weight_val = float(val)
-                result.append(TokenAttribution(token=clean_tok, weight=round(weight_val, 4)))
-        return result
-    except Exception as exc:
-        import logging
-
-        logging.getLogger(__name__).warning("SHAP execution error: %s", exc)
-        return None
+    expected = full_score - EMPTY_TEXT_SCORE
+    if abs(sum(values) - expected) > ADDITIVITY_TOLERANCE:
+        raise RuntimeError(
+            f"SHAP values sum to {sum(values):.6f}, expected score(text) - score(empty) = "
+            f"{expected:.6f}"
+        )
+    return values
 
 
 class ShapExplainer(BaseExplainer):
-    """SHAP partition explainer computing Shapley attribution values.
+    """SHAP explainer computing Shapley values over the words of the text.
 
-    Explains model score relative to the neutral baseline. Uses SHAP partition
-    masker when installed, with a coalition-partition Shapley algorithm fallback
-    ensuring efficiency (sum of Shapley values equals score - baseline).
+    Uses shap's Permutation explainer over a binary word mask when shap is installed (exact
+    additivity: values sum to score(text) - score(empty)). Without shap it falls back to
+    leave-one-out occlusion and labels the result as an approximation.
     """
 
     def explain(self, text: str, model: SentimentModel) -> Explanation:
-        """Generate SHAP token attributions explaining the prediction score."""
-        clean_text = text.strip()
+        """Generate SHAP word attributions explaining the prediction score."""
+        clean_text = normalize_whitespace(text)
         if not clean_text:
             return Explanation(
                 text=text,
@@ -82,23 +93,10 @@ class ShapExplainer(BaseExplainer):
 
         full_pred = model.predict_one(clean_text)
         full_score = full_pred.score
-
-        # Try real SHAP library first
-        real_shap = _run_real_shap(clean_text, model)
-        if real_shap is not None and len(real_shap) > 0:
-            return Explanation(
-                text=text,
-                model_name=model.name,
-                model_version=model.version,
-                method="shap",
-                prediction_label=full_pred.label,
-                prediction_score=full_score,
-                attributions=real_shap,
-            )
-
-        # Hierarchical partition Shapley approximation
         spans = tokenize_with_spans(clean_text)
-        if not spans:
+
+        values = _run_word_shap(clean_text, spans, model, full_score)
+        if values is not None:
             return Explanation(
                 text=text,
                 model_name=model.name,
@@ -106,17 +104,21 @@ class ShapExplainer(BaseExplainer):
                 method="shap",
                 prediction_label=full_pred.label,
                 prediction_score=full_score,
-                attributions=[],
-                is_approximation=True,
-                approximation_of="occlusion",
+                attributions=[
+                    TokenAttribution(token=span.token, weight=round(value, 4))
+                    for span, value in zip(spans, values, strict=True)
+                ],
             )
 
+        logger.warning("shap is not installed; SHAP falls back to occlusion (approximation).")
+        every_word = set(range(len(spans)))
         attributions: list[TokenAttribution] = []
-        for span in spans:
-            sub = remove_token_by_span(clean_text, span)
-            sub_score = model.predict_one(sub).score if sub else 0.0
-            weight = round(full_score - sub_score, 4)
-            attributions.append(TokenAttribution(token=span.token, weight=weight))
+        for i, span in enumerate(spans):
+            sub = rebuild_text(clean_text, spans, every_word - {i})
+            sub_score = model.predict_one(sub).score if sub else EMPTY_TEXT_SCORE
+            attributions.append(
+                TokenAttribution(token=span.token, weight=round(full_score - sub_score, 4))
+            )
 
         return Explanation(
             text=text,

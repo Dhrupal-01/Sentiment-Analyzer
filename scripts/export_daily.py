@@ -17,6 +17,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from news_sentiment.evaluation.benchmarks import SYNTHETIC_PROVIDER
 from news_sentiment.storage.database import get_db_session
 from news_sentiment.storage.models import Article, Prediction
 
@@ -46,6 +47,7 @@ def export_date(
         )
         .outerjoin(Prediction, Prediction.article_id == Article.id)
         .where(date_col == date_str)
+        .where(Article.provider != SYNTHETIC_PROVIDER)
         .order_by(Article.id.asc(), Prediction.model_name.asc())
     )
 
@@ -128,7 +130,11 @@ def main() -> int:
             date_col = func.date(func.coalesce(Article.published_at, Article.fetched_at))
             distinct_dates = list(
                 session.scalars(
-                    select(date_col).distinct().where(date_col.isnot(None)).order_by(date_col.asc())
+                    select(date_col)
+                    .distinct()
+                    .where(date_col.isnot(None))
+                    .where(Article.provider != SYNTHETIC_PROVIDER)
+                    .order_by(date_col.asc())
                 ).all()
             )
 

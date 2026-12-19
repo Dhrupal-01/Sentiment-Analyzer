@@ -87,12 +87,18 @@ def generate_benchmark_table(data: dict[str, Any]) -> tuple[str, str]:
             f"| {display_name} | {fpb_acc_md} | {fpb_f1} | {in_acc_md} | {in_f1} | {contam_md} |"
         )
 
+    in_sizes = [item["metrics"]["sample_size"] for item in data.get("in_domain", [])]
+    in_domain_caption = (
+        f"in-domain headlines ($N={max(in_sizes)}$)"
+        if in_sizes
+        else "in-domain headlines (not run)"
+    )
     latex = (
         "\\begin{table*}[t]\n"
         "\\centering\n"
         "\\small\n"
         "\\caption{Benchmark Performance across Financial PhraseBank ($N=342$) and "
-        "General News Headlines ($N=300$). "
+        f"{in_domain_caption}. "
         "Macro-F1 is reported with 95\\% empirical percentile bootstrap confidence intervals "
         "($B=1,000$). *FinBERT was pre-trained/fine-tuned directly on Financial PhraseBank "
         "(in-sample contaminated).}\n"
@@ -100,7 +106,7 @@ def generate_benchmark_table(data: dict[str, Any]) -> tuple[str, str]:
         "\\begin{tabular}{lccccr}\n"
         "\\toprule\n"
         "\\textbf{Model} & \\multicolumn{2}{c}{\\textbf{Financial PhraseBank (Test)}} & "
-        "\\multicolumn{2}{c}{\\textbf{In-Domain News Headlines}} & \\textbf{Status} \\\\\n"
+        "\\multicolumn{2}{c}{\\textbf{In-domain headlines}} & \\textbf{Status} \\\\\n"
         "\\cmidrule(lr){2-3} \\cmidrule(lr){4-5}\n"
         "& Accuracy & Macro-F1 (95\\% CI) & Accuracy & Macro-F1 (95\\% CI) & \\\\\n"
         "\\midrule\n" + "\n".join(rows_latex) + "\n"
@@ -119,12 +125,17 @@ def generate_benchmark_table(data: dict[str, Any]) -> tuple[str, str]:
 
 
 def generate_multiseed_table(data: dict[str, Any]) -> tuple[str, str]:
-    """Generate Table 2: Fine-Tuned Model Multi-Seed Telemetry and Domain Gap."""
+    """Generate Table 2: Fine-Tuned Model Multi-Seed Telemetry (and domain gap if measured).
+
+    A split whose summary metrics are null was not evaluated: it gets no column, and the
+    caption mentions a domain gap only when the summary contains one.
+    """
     seeds = data.get("per_seed_results", [])
-    val_m = data.get("validation_metrics", {})
-    fpb_m = data.get("financial_phrasebank_test_metrics", {})
-    in_m = data.get("in_domain_news_test_metrics", {})
-    gap = data.get("domain_gap", {})
+    splits = [
+        ("Validation ($N=338$)", "Val", "val", data.get("validation_metrics")),
+        ("FPB Test ($N=342$)", "FPB Test", "test", data.get("financial_phrasebank_test_metrics")),
+        ("In-domain headlines", "In-domain", "indomain", data.get("in_domain_news_test_metrics")),
+    ]
 
     if not seeds:
         latex = (
@@ -134,101 +145,77 @@ def generate_multiseed_table(data: dict[str, Any]) -> tuple[str, str]:
             "\\caption{Fine-Tuned DistilRoBERTa Multi-Seed Performance "
             "(Pending real experiments).}\n"
             "\\label{tab:multiseed}\n"
-            "\\begin{tabular}{lcccccc}\n"
+            "\\begin{tabular}{lcccc}\n"
             "\\toprule\n"
             "\\textbf{Run / Seed} & \\multicolumn{2}{c}{\\textbf{Validation}} & "
-            "\\multicolumn{2}{c}{\\textbf{FPB Test}} & "
-            "\\multicolumn{2}{c}{\\textbf{In-Domain News}} \\\\\n"
+            "\\multicolumn{2}{c}{\\textbf{FPB Test}} \\\\\n"
             "\\midrule\n"
-            "\\multicolumn{7}{c}{\\textit{Pending real training runs}} \\\\\n"
+            "\\multicolumn{5}{c}{\\textit{Pending real training runs}} \\\\\n"
             "\\bottomrule\n"
             "\\end{tabular}\n"
             "\\end{table*}"
         )
         md = (
-            "| Run / Seed | Val Acc | Val Macro-F1 | FPB Test Acc | FPB Test Macro-F1 | "
-            "In-Domain News Acc | In-Domain News Macro-F1 |\n"
-            "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |\n"
-            "| *Pending real training runs* | --- | --- | --- | --- | --- | --- |"
+            "| Run / Seed | Val Acc | Val Macro-F1 | FPB Test Acc | FPB Test Macro-F1 |\n"
+            "| :--- | :---: | :---: | :---: | :---: |\n"
+            "| *Pending real training runs* | --- | --- | --- | --- |"
         )
         return latex, md
+
+    present = [(tex, md_lb, key, m) for tex, md_lb, key, m in splits if m]
 
     rows_latex = []
     rows_md = []
     for s in seeds:
-        seed_id = s["seed"]
-        v_acc = f"{s['val_accuracy'] * 100:.1f}\\%"
-        v_f1 = f"{s['val_macro_f1']:.3f}"
-        t_acc = f"{s['test_accuracy'] * 100:.1f}\\%"
-        t_f1 = f"{s['test_macro_f1']:.3f}"
-        i_acc = f"{s['indomain_accuracy'] * 100:.1f}\\%"
-        i_f1 = f"{s['indomain_macro_f1']:.3f}"
-        rows_latex.append(
-            f"Seed {seed_id} & {v_acc} & {v_f1} & {t_acc} & {t_f1} & {i_acc} & {i_f1} \\\\"
-        )
-        rows_md.append(
-            f"| Seed {seed_id} | {s['val_accuracy'] * 100:.1f}% | {v_f1} | "
-            f"{s['test_accuracy'] * 100:.1f}% | {t_f1} | "
-            f"{s['indomain_accuracy'] * 100:.1f}% | {i_f1} |"
-        )
+        tex_cells = []
+        md_cells = []
+        for _, _, key, _ in present:
+            acc = s[f"{key}_accuracy"] * 100
+            f1 = s[f"{key}_macro_f1"]
+            tex_cells.append(f"{acc:.1f}\\% & {f1:.3f}")
+            md_cells.append(f"{acc:.1f}% | {f1:.3f}")
+        rows_latex.append(f"Seed {s['seed']} & " + " & ".join(tex_cells) + " \\\\")
+        rows_md.append(f"| Seed {s['seed']} | " + " | ".join(md_cells) + " |")
 
-    val_a = (
-        f"{val_m.get('accuracy_mean', 0) * 100:.1f}\\% $\\pm$ "
-        f"{val_m.get('accuracy_std', 0) * 100:.1f}\\%"
-    )
-    val_f = f"{val_m.get('macro_f1_mean', 0):.3f} $\\pm$ {val_m.get('macro_f1_std', 0):.3f}"
-    fpb_a = (
-        f"{fpb_m.get('accuracy_mean', 0) * 100:.1f}\\% $\\pm$ "
-        f"{fpb_m.get('accuracy_std', 0) * 100:.1f}\\%"
-    )
-    fpb_f = f"{fpb_m.get('macro_f1_mean', 0):.3f} $\\pm$ {fpb_m.get('macro_f1_std', 0):.3f}"
-    in_a = (
-        f"{in_m.get('accuracy_mean', 0) * 100:.1f}\\% $\\pm$ "
-        f"{in_m.get('accuracy_std', 0) * 100:.1f}\\%"
-    )
-    in_f = f"{in_m.get('macro_f1_mean', 0):.3f} $\\pm$ {in_m.get('macro_f1_std', 0):.3f}"
-
+    mean_tex = []
+    mean_md = []
+    for _, _, _, m in present:
+        acc_tex = f"{m['accuracy_mean'] * 100:.1f}\\% $\\pm$ {m['accuracy_std'] * 100:.1f}\\%"
+        f1_tex = f"{m['macro_f1_mean']:.3f} $\\pm$ {m['macro_f1_std']:.3f}"
+        mean_tex.append(f"\\textbf{{{acc_tex}}} & \\textbf{{{f1_tex}}}")
+        acc_md = f"{m['accuracy_mean'] * 100:.1f}% ± {m['accuracy_std'] * 100:.1f}%"
+        f1_md = f"{m['macro_f1_mean']:.3f} ± {m['macro_f1_std']:.3f}"
+        mean_md.append(f"**{acc_md}** | **{f1_md}**")
     mean_latex = (
-        f"\\textbf{{Mean $\\pm$ Std ($\\mu \\pm \\sigma$)}} & "
-        f"\\textbf{{{val_a}}} & \\textbf{{{val_f}}} & "
-        f"\\textbf{{{fpb_a}}} & \\textbf{{{fpb_f}}} & "
-        f"\\textbf{{{in_a}}} & \\textbf{{{in_f}}} \\\\"
+        "\\textbf{Mean $\\pm$ Std ($\\mu \\pm \\sigma$)} & " + " & ".join(mean_tex) + " \\\\"
     )
+    mean_row_md = "| **Mean ± Std (μ ± σ)** | " + " | ".join(mean_md) + " |"
 
-    v_a_md = (
-        f"{val_m.get('accuracy_mean', 0) * 100:.1f}% ± {val_m.get('accuracy_std', 0) * 100:.1f}%"
-    )
-    v_f_md = f"{val_m.get('macro_f1_mean', 0):.3f} ± {val_m.get('macro_f1_std', 0):.3f}"
-    f_a_md = (
-        f"{fpb_m.get('accuracy_mean', 0) * 100:.1f}% ± {fpb_m.get('accuracy_std', 0) * 100:.1f}%"
-    )
-    f_f_md = f"{fpb_m.get('macro_f1_mean', 0):.3f} ± {fpb_m.get('macro_f1_std', 0):.3f}"
-    i_a_md = f"{in_m.get('accuracy_mean', 0) * 100:.1f}% ± {in_m.get('accuracy_std', 0) * 100:.1f}%"
-    i_f_md = f"{in_m.get('macro_f1_mean', 0):.3f} ± {in_m.get('macro_f1_std', 0):.3f}"
+    caption = "Fine-Tuned DistilRoBERTa Multi-Seed Performance."
+    gap = data.get("domain_gap")
+    if gap and data.get("in_domain_news_test_metrics"):
+        caption = (
+            "Fine-Tuned DistilRoBERTa Multi-Seed Performance. "
+            rf"Cross-domain gap $\Delta_{{\text{{domain}}}} = {gap['macro_f1_drop']:+.3f}$ "
+            f"Macro-F1 ({gap['relative_f1_degradation_pct']:.1f}\\% relative)."
+        )
 
-    mean_md = (
-        f"| **Mean ± Std (μ ± σ)** | **{v_a_md}** | **{v_f_md}** | "
-        f"**{f_a_md}** | **{f_f_md}** | **{i_a_md}** | **{i_f_md}** |"
+    n_cols = 2 * len(present)
+    group_header = " & ".join(
+        f"\\multicolumn{{2}}{{c}}{{\\textbf{{{tex}}}}}" for tex, _, _, _ in present
     )
-
-    gap_drop = f"+{gap.get('macro_f1_drop', 0):.3f}"
-    gap_pct = f"{gap.get('relative_f1_degradation_pct', 0):.1f}\\% relative drop"
+    rules = " ".join(f"\\cmidrule(lr){{{2 + 2 * i}-{3 + 2 * i}}}" for i in range(len(present)))
     latex = (
         "\\begin{table*}[t]\n"
         "\\centering\n"
         "\\small\n"
-        "\\caption{Fine-Tuned DistilRoBERTa Multi-Seed Performance and Cross-Domain "
-        "Generalization Gap. "
-        rf"The cross-domain gap is $\Delta_{{\text{{domain}}}} = {gap_drop}$ "
-        f"Macro-F1 ({gap_pct}).}}\n"
+        f"\\caption{{{caption}}}\n"
         "\\label{tab:multiseed}\n"
-        "\\begin{tabular}{lcccccc}\n"
+        f"\\begin{{tabular}}{{l{'c' * n_cols}}}\n"
         "\\toprule\n"
-        "\\textbf{Run / Seed} & \\multicolumn{2}{c}{\\textbf{Validation ($N=338$)}} & "
-        "\\multicolumn{2}{c}{\\textbf{FPB Test ($N=342$)}} & "
-        "\\multicolumn{2}{c}{\\textbf{In-Domain News ($N=300$)}} \\\\\n"
-        "\\cmidrule(lr){2-3} \\cmidrule(lr){4-5} \\cmidrule(lr){6-7}\n"
-        "& Accuracy & Macro-F1 & Accuracy & Macro-F1 & Accuracy & Macro-F1 \\\\\n"
+        f"\\textbf{{Run / Seed}} & {group_header} \\\\\n"
+        f"{rules}\n"
+        "& " + " & ".join(["Accuracy & Macro-F1"] * len(present)) + " \\\\\n"
         "\\midrule\n" + "\n".join(rows_latex) + "\n"
         "\\midrule\n" + mean_latex + "\n"
         "\\bottomrule\n"
@@ -237,12 +224,15 @@ def generate_multiseed_table(data: dict[str, Any]) -> tuple[str, str]:
     )
 
     md = (
-        "| Run / Seed | Val Acc | Val Macro-F1 | FPB Test Acc | FPB Test Macro-F1 | "
-        "In-Domain News Acc | In-Domain News Macro-F1 |\n"
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |\n"
+        "| Run / Seed | "
+        + " | ".join(f"{lb} Acc | {lb} Macro-F1" for _, lb, _, _ in present)
+        + " |\n"
+        + "| :--- |"
+        + " :---: | :---: |" * len(present)
+        + "\n"
         + "\n".join(rows_md)
         + "\n"
-        + mean_md
+        + mean_row_md
     )
 
     return latex, md
@@ -444,11 +434,11 @@ def generate_error_taxonomy_table(data: dict[str, Any]) -> tuple[str, str]:
         n_neu = c.get("neutral_reporting_of_negative_events", 0)
         n_oth = c.get("other", 0)
         rows_latex.append(
-            f"{m_name} (In-Domain) & {tot} & {n_neg} & {n_dom} & {n_sar} & "
+            f"{m_name} (in-domain) & {tot} & {n_neg} & {n_dom} & {n_sar} & "
             f"{n_mix} & {n_neu} & {n_oth} \\\\"
         )
         rows_md.append(
-            f"| {m_name} (In-Domain) | {tot} | {n_neg} | {n_dom} | {n_sar} | "
+            f"| {m_name} (in-domain) | {tot} | {n_neg} | {n_dom} | {n_sar} | "
             f"{n_mix} | {n_neu} | {n_oth} |"
         )
 
@@ -605,7 +595,7 @@ def generate_tikz_figures(
             f"\\addplot[fill=blue!60] coordinates {{{coords_fpb}}};\n"
             "\\addlegendentry{FPB Benchmark}\n"
             f"\\addplot[fill=red!60] coordinates {{{coords_in}}};\n"
-            "\\addlegendentry{In-Domain News}\n"
+            "\\addlegendentry{In-domain headlines}\n"
             "\\end{axis}\n"
             "\\end{tikzpicture}\n"
             "\\caption{Cross-Domain Generalization Gap across Sentiment Models.}\n"

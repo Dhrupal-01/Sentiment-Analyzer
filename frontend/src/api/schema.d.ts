@@ -770,9 +770,9 @@ export interface components {
             pct_faithful: number;
             /**
              * Plausibility Top3 F1
-             * @description Token-level F1 against human rationale annotations
+             * @description Token-level F1 against human rationale annotations; null if not run
              */
-            plausibility_top3_f1: number;
+            plausibility_top3_f1?: number | null;
         };
         /**
          * ModelMetadataItem

@@ -1,6 +1,6 @@
 import type { ModelMetadataItem } from '../api/types';
 import { Notice, Skeleton, useElementWidth } from '../components/primitives';
-import { modelDisplayName } from '../lib/sentiment';
+import { datasetDisplayName, modelDisplayName } from '../lib/sentiment';
 
 export default function ResultsPage({
   models,
@@ -114,9 +114,7 @@ function ModelCard({ model }: { model: ModelMetadataItem }) {
             return (
               <div key={datasetName} style={{ display: 'contents' }}>
                 <dt>Dataset</dt>
-                <dd>
-                  <code>{datasetName}</code>
-                </dd>
+                <dd>{datasetDisplayName(datasetName)}</dd>
                 <dt>Accuracy</dt>
                 <dd>{(evaluation.accuracy * 100).toFixed(1)}%</dd>
                 <dt>Macro-F1</dt>
@@ -145,10 +143,12 @@ function ModelCard({ model }: { model: ModelMetadataItem }) {
           <>
             <dt>Faithfulness gain</dt>
             <dd>{explain.deletion_aopc_gain.toFixed(3)}</dd>
-            <dt>Faithful samples</dt>
-            <dd>{explain.pct_faithful.toFixed(1)}%</dd>
             <dt>Top-3 word match</dt>
-            <dd>{explain.plausibility_top3_f1.toFixed(3)}</dd>
+            <dd>
+              {explain.plausibility_top3_f1 == null
+                ? 'Not run'
+                : explain.plausibility_top3_f1.toFixed(3)}
+            </dd>
           </>
         ) : (
           <dd className="stats__empty">
@@ -225,7 +225,7 @@ function IntervalChart({ models }: { models: ModelMetadataItem[] }) {
               />
               <circle className="ci-chart__point" cx={x(m.macro_f1)} cy={cy} r={6} />
               <text className="ci-chart__value" x={x(hi ?? m.macro_f1) + 10} y={cy + 4}>
-                {m.macro_f1.toFixed(3)} ({datasetName}, n = {m.sample_size})
+                {m.macro_f1.toFixed(3)} ({datasetDisplayName(datasetName)}, n = {m.sample_size})
               </text>
             </g>
           );

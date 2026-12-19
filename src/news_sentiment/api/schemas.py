@@ -322,8 +322,9 @@ class ModelExplainabilityMetrics(BaseModel):
     pct_faithful: float = Field(
         ..., description="Percentage of samples with positive faithfulness gain"
     )
-    plausibility_top3_f1: float = Field(
-        ..., description="Token-level F1 against human rationale annotations"
+    plausibility_top3_f1: float | None = Field(
+        None,
+        description="Token-level F1 against human rationale annotations; null if not run",
     )
 
 

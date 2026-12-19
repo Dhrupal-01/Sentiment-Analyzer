@@ -4,8 +4,10 @@ Synthetic, author-written, for pipeline testing only, not a benchmark.
 """
 
 import json
+import sys
 from pathlib import Path
 
+from news_sentiment.config.settings import Settings
 from news_sentiment.storage.database import get_db_session, init_db
 from news_sentiment.storage.models import Article, ArticleAnnotation
 
@@ -1979,7 +1981,17 @@ RAW_CORPUS = [
 
 
 def seed_in_domain_corpus() -> None:
-    """Save in_domain_test.jsonl and seed database with articles and dual annotator labels."""
+    """Write the synthetic dev set and seed the database with it, for tests only.
+
+    Refuses to run unless ENVIRONMENT=testing, so synthetic headlines can never reach a
+    development or production database and be mistaken for collected news.
+    """
+    environment = Settings().environment
+    if environment != "testing":
+        raise RuntimeError(
+            "seed_in_domain_data.py writes synthetic, author-written headlines and refuses "
+            f"to run unless ENVIRONMENT=testing (current: {environment})."
+        )
     init_db()
 
     # 1. Write benchmark JSONL file
@@ -2040,4 +2052,8 @@ def seed_in_domain_corpus() -> None:
 
 
 if __name__ == "__main__":
-    seed_in_domain_corpus()
+    try:
+        seed_in_domain_corpus()
+    except RuntimeError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        sys.exit(1)

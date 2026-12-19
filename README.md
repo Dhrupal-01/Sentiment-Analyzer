@@ -168,7 +168,7 @@ Every metric reported in this project is reproducible via `make eval` and `scrip
 - **Twitter-RoBERTa**: Evaluation pending environment with PyTorch/transformers dependencies and model weights.
 - **FinBERT**: Evaluation pending environment with PyTorch/transformers dependencies and model weights.
 - **Fine-Tuned DistilRoBERTa**: Real multi-seed training runs pending GPU/compute execution.
-- **In-Domain News Benchmark**: Benchmark evaluation pending independent human annotation.
+- **In-domain headlines**: Not run. No human-annotated in-domain set exists yet.
 <!-- END:generated:results -->
 
 ---

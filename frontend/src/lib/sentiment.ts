@@ -60,6 +60,15 @@ export function modelDisplayName(model: string): string {
   return MODEL_DISPLAY[model] ?? model;
 }
 
+const DATASET_DISPLAY: Record<string, string> = {
+  financial_phrasebank: 'Financial PhraseBank (test)',
+  in_domain: 'In-domain headlines',
+};
+
+export function datasetDisplayName(dataset: string): string {
+  return DATASET_DISPLAY[dataset] ?? dataset;
+}
+
 export function compareByScore(a: number, b: number): number {
   return a - b;
 }

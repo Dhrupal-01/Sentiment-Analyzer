@@ -20,6 +20,7 @@ from typing import Any
 
 import yaml
 
+from news_sentiment.evaluation.benchmarks import reject_synthetic_dataset
 from news_sentiment.evaluation.metrics import compute_classification_metrics
 
 
@@ -60,6 +61,46 @@ def load_jsonl_dataset(path: Path) -> list[dict[str, Any]]:
             if line:
                 records.append(json.loads(line))
     return records
+
+
+def compute_warmup_steps(warmup_ratio: float, n_train: int, batch_size: int, epochs: int) -> int:
+    """Convert a warmup ratio into whole optimizer steps.
+
+    transformers 5.x removed TrainingArguments(warmup_ratio=...), so the ratio is
+    resolved here: ceil(ratio * steps_per_epoch * epochs), steps_per_epoch = ceil(n / batch).
+    """
+    steps_per_epoch = math.ceil(n_train / batch_size)
+    return math.ceil(warmup_ratio * steps_per_epoch * epochs)
+
+
+def summarize_split(f1s: list[float], accs: list[float]) -> dict[str, float] | None:
+    """Mean and std over seeds for one split, or None if the split was not evaluated."""
+    if not f1s:
+        return None
+    f1_mean, f1_std = calculate_mean_std(f1s)
+    acc_mean, acc_std = calculate_mean_std(accs)
+    return {
+        "macro_f1_mean": f1_mean,
+        "macro_f1_std": f1_std,
+        "accuracy_mean": acc_mean,
+        "accuracy_std": acc_std,
+    }
+
+
+def compute_domain_gap(
+    test_metrics: dict[str, float] | None, in_domain_metrics: dict[str, float] | None
+) -> dict[str, float] | None:
+    """FPB test minus in-domain, or None unless both splits were evaluated."""
+    if test_metrics is None or in_domain_metrics is None:
+        return None
+    f1_drop = round(test_metrics["macro_f1_mean"] - in_domain_metrics["macro_f1_mean"], 4)
+    acc_drop = round(test_metrics["accuracy_mean"] - in_domain_metrics["accuracy_mean"], 4)
+    test_f1 = test_metrics["macro_f1_mean"]
+    return {
+        "macro_f1_drop": f1_drop,
+        "accuracy_drop": acc_drop,
+        "relative_f1_degradation_pct": round(f1_drop / test_f1 * 100, 2) if test_f1 > 0 else 0.0,
+    }
 
 
 def calculate_mean_std(values: list[float]) -> tuple[float, float]:
@@ -378,8 +419,6 @@ def run_hf_training(
         )
 
         t_cfg = config["training"]
-        import inspect
-
         ta_kwargs: dict[str, Any] = {
             "output_dir": str(seed_output_dir),
             "learning_rate": float(t_cfg["learning_rate"]),
@@ -387,7 +426,13 @@ def run_hf_training(
             "per_device_eval_batch_size": int(t_cfg["per_device_eval_batch_size"]),
             "num_train_epochs": int(t_cfg["num_train_epochs"]),
             "weight_decay": float(t_cfg["weight_decay"]),
-            "warmup_ratio": float(t_cfg["warmup_ratio"]),
+            "warmup_steps": compute_warmup_steps(
+                warmup_ratio=float(t_cfg["warmup_ratio"]),
+                n_train=len(train_data),
+                batch_size=int(t_cfg["per_device_train_batch_size"]),
+                epochs=int(t_cfg["num_train_epochs"]),
+            ),
+            "eval_strategy": "epoch",
             "save_strategy": "epoch",
             "load_best_model_at_end": True,
             "metric_for_best_model": "macro_f1",
@@ -396,13 +441,7 @@ def run_hf_training(
             "seed": seed,
             "report_to": "none",
             "logging_steps": 10,
-            "save_safetensors": True,
         }
-        sig = inspect.signature(TrainingArguments.__init__)
-        if "eval_strategy" in sig.parameters:
-            ta_kwargs["eval_strategy"] = "epoch"
-        else:
-            ta_kwargs["evaluation_strategy"] = "epoch"
 
         training_args = TrainingArguments(**ta_kwargs)
 
@@ -443,7 +482,7 @@ def run_hf_training(
             args=training_args,
             train_dataset=train_dataset,
             eval_dataset=val_dataset,
-            tokenizer=tokenizer,
+            processing_class=tokenizer,
             compute_metrics=compute_metrics,
             callbacks=[LoggingCallback(seed)],
         )
@@ -464,7 +503,8 @@ def run_hf_training(
             best_seed_model_dir = seed_output_dir / "best"
 
         # Evaluate on test split (strictly after training has finished)
-        test_f1, test_acc = 0.0, 0.0
+        test_f1: float | None = None
+        test_acc: float | None = None
         if test_data:
             test_dataset = _prepare_dataset(test_data)
             test_eval = trainer.evaluate(test_dataset)
@@ -490,7 +530,8 @@ def run_hf_training(
             )
 
         # Evaluate on in-domain test set
-        id_f1, id_acc = 0.0, 0.0
+        id_f1: float | None = None
+        id_acc: float | None = None
         if indomain_data:
             id_dataset = _prepare_dataset(indomain_data)
             id_eval = trainer.evaluate(id_dataset)
@@ -521,17 +562,9 @@ def run_hf_training(
         best_model.save_pretrained(best_dir, safe_serialization=True)
         tokenizer.save_pretrained(best_dir)
 
-    mean_val_f1, std_val_f1 = calculate_mean_std(seed_val_f1s)
-    mean_val_acc, std_val_acc = calculate_mean_std(seed_val_accs)
-    mean_test_f1, std_test_f1 = calculate_mean_std(seed_test_f1s)
-    mean_test_acc, std_test_acc = calculate_mean_std(seed_test_accs)
-    mean_id_f1, std_id_f1 = calculate_mean_std(seed_indomain_f1s)
-    mean_id_acc, std_id_acc = calculate_mean_std(seed_indomain_accs)
-
-    has_test = bool(seed_test_f1s and seed_indomain_f1s)
-    domain_gap_f1 = round(mean_test_f1 - mean_id_f1, 4) if has_test else 0.0
-    domain_gap_acc = round(mean_test_acc - mean_id_acc, 4) if has_test else 0.0
-    rel_f1_drop = round((domain_gap_f1 / mean_test_f1) * 100, 2) if mean_test_f1 > 0 else 0.0
+    # Splits that were not evaluated are written as null, never as 0.0.
+    test_metrics = summarize_split(seed_test_f1s, seed_test_accs)
+    in_domain_metrics = summarize_split(seed_indomain_f1s, seed_indomain_accs)
 
     train_path = Path(config["data"]["train_path"])
     summary = {
@@ -550,33 +583,10 @@ def run_hf_training(
         "best_seed": best_seed,
         "seeds": seeds,
         "per_seed_results": per_seed_results,
-        "validation_metrics": {
-            "macro_f1_mean": mean_val_f1,
-            "macro_f1_std": std_val_f1,
-            "accuracy_mean": mean_val_acc,
-            "accuracy_std": std_val_acc,
-        },
-        "financial_phrasebank_test_metrics": {
-            "macro_f1_mean": mean_test_f1,
-            "macro_f1_std": std_test_f1,
-            "accuracy_mean": mean_test_acc,
-            "accuracy_std": std_test_acc,
-        },
-        "in_domain_news_test_metrics": {
-            "macro_f1_mean": mean_id_f1,
-            "macro_f1_std": std_id_f1,
-            "accuracy_mean": mean_id_acc,
-            "accuracy_std": std_id_acc,
-        },
-        "domain_gap": {
-            "macro_f1_drop": domain_gap_f1,
-            "accuracy_drop": domain_gap_acc,
-            "relative_f1_degradation_pct": rel_f1_drop,
-            "description": (
-                f"Macro-F1 drops by {domain_gap_f1:.3f} "
-                "when transferring from Financial PhraseBank to broad in-domain news headlines."
-            ),
-        },
+        "validation_metrics": summarize_split(seed_val_f1s, seed_val_accs),
+        "financial_phrasebank_test_metrics": test_metrics,
+        "in_domain_news_test_metrics": in_domain_metrics,
+        "domain_gap": compute_domain_gap(test_metrics, in_domain_metrics),
         "best_checkpoint_path": str(best_dir),
     }
 
@@ -596,6 +606,38 @@ def run_hf_training(
             summary["hub_model_id"] = hub_id
 
     return summary
+
+
+def _fmt_metrics(m: dict[str, float]) -> tuple[str, str]:
+    f1 = f"{m['macro_f1_mean']:.3f} ± {m['macro_f1_std']:.3f}"
+    acc = f"{m['accuracy_mean'] * 100:.1f}% ± {m['accuracy_std'] * 100:.1f}%"
+    return f1, acc
+
+
+def print_summary_table(summary: dict[str, Any]) -> None:
+    """Print the training summary; splits that were not evaluated are left out."""
+    rows = [
+        ("Validation", summary.get("validation_metrics")),
+        ("FPB Test", summary.get("financial_phrasebank_test_metrics")),
+        ("In-domain", summary.get("in_domain_news_test_metrics")),
+    ]
+    print("\n" + "=" * 76)
+    print("                 MULTI-SEED TRAINING REPORT")
+    print("=" * 76)
+    print(f"Best Seed:               {summary['best_seed']}")
+    for label, metrics in rows:
+        if metrics is None:
+            continue
+        f1, acc = _fmt_metrics(metrics)
+        print("-" * 76)
+        print(f"{label + ' Macro-F1:':<25}{f1}")
+        print(f"{label + ' Accuracy:':<25}{acc}")
+    gap = summary.get("domain_gap")
+    if gap is not None:
+        print("=" * 76)
+        print(f"DOMAIN GAP (Macro-F1):   {gap['macro_f1_drop']:+.3f} (FPB Test -> In-domain)")
+        print(f"Relative Degradation:    {gap['relative_f1_degradation_pct']:.1f}%")
+    print("=" * 76)
 
 
 def main() -> int:
@@ -645,7 +687,14 @@ def main() -> int:
     train_path = Path(config["data"]["train_path"])
     val_path = Path(config["data"]["val_path"])
     test_path = Path(config["data"]["test_path"]) if args.eval_test else None
-    indomain_path = Path(config["data"]["in_domain_path"]) if args.eval_test else None
+    in_domain_cfg = config["data"].get("in_domain_path")
+    indomain_path = Path(in_domain_cfg) if in_domain_cfg and args.eval_test else None
+    if indomain_path is not None:
+        try:
+            reject_synthetic_dataset(indomain_path)
+        except ValueError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
 
     print(f"Loading training data from: {train_path}")
     print(f"Loading validation data from: {val_path}")
@@ -680,32 +729,7 @@ def main() -> int:
     summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(f"\nWrote training summary report to: {summary_path}")
 
-    # Display results table
-    v = summary["validation_metrics"]
-    t = summary["financial_phrasebank_test_metrics"]
-    id_m = summary["in_domain_news_test_metrics"]
-    gap = summary["domain_gap"]
-
-    val_acc_pct = f"{v['accuracy_mean'] * 100:.1f}% ± {v['accuracy_std'] * 100:.1f}%"
-    fpb_acc_pct = f"{t['accuracy_mean'] * 100:.1f}% ± {t['accuracy_std'] * 100:.1f}%"
-    id_acc_pct = f"{id_m['accuracy_mean'] * 100:.1f}% ± {id_m['accuracy_std'] * 100:.1f}%"
-
-    print("\n" + "=" * 76)
-    print("                 MULTI-SEED TRAINING & DOMAIN GAP REPORT")
-    print("=" * 76)
-    print(f"Best Seed:               {summary['best_seed']}")
-    print(f"Validation Macro-F1:     {v['macro_f1_mean']:.3f} ± {v['macro_f1_std']:.3f}")
-    print(f"Validation Accuracy:     {val_acc_pct}")
-    print("-" * 76)
-    print(f"FPB Test Macro-F1:       {t['macro_f1_mean']:.3f} ± {t['macro_f1_std']:.3f}")
-    print(f"FPB Test Accuracy:       {fpb_acc_pct}")
-    print("-" * 76)
-    print(f"In-Domain News Macro-F1: {id_m['macro_f1_mean']:.3f} ± {id_m['macro_f1_std']:.3f}")
-    print(f"In-Domain News Accuracy: {id_acc_pct}")
-    print("=" * 76)
-    print(f"DOMAIN GAP (Macro-F1):   {gap['macro_f1_drop']:+.3f} (FPB Test -> In-Domain News)")
-    print(f"Relative Degradation:    {gap['relative_f1_degradation_pct']:.1f}% drop across domains")
-    print("=" * 76)
+    print_summary_table(summary)
 
     return 0
 

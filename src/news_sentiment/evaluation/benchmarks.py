@@ -14,6 +14,21 @@ FPB_RAW_URL = (
     "master/Sentences_AllAgree.txt"
 )
 
+# Author-written headlines for pipeline tests only. Never a benchmark, never in a result.
+SYNTHETIC_DEV_SET_PATH = DATA_DIR / "synthetic_dev_set.jsonl"
+SYNTHETIC_PROVIDER = "synthetic_dev_set"
+
+
+def reject_synthetic_dataset(path: Path) -> None:
+    """Raise ValueError if path is the synthetic dev set, which must never be evaluated."""
+    if path.resolve() == SYNTHETIC_DEV_SET_PATH.resolve() or path.name == (
+        SYNTHETIC_DEV_SET_PATH.name
+    ):
+        raise ValueError(
+            f"{path} is the synthetic dev set (author-written, for tests only). "
+            "It must never be evaluated or reported as in-domain data."
+        )
+
 
 @dataclass(frozen=True)
 class BenchmarkItem:
