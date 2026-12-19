@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from news_sentiment.evaluation.benchmarks import (
+    SYNTHETIC_PROVIDER,
     BenchmarkItem,
     ensure_financial_phrasebank,
     load_benchmark_split,
@@ -153,7 +154,8 @@ class BenchmarkRunner:
             )
             items: list[BenchmarkItem] = []
             for a in annos:
-                if a.article:
+                # Synthetic dev-set articles are author-written, never in-domain ground truth.
+                if a.article and a.article.provider != SYNTHETIC_PROVIDER:
                     items.append(
                         BenchmarkItem(
                             id=a.article.id,

@@ -357,3 +357,128 @@ def test_multiseed_table_omits_in_domain_columns_when_null() -> None:
         _assert_no_in_domain_rows(text)
         assert "in-domain" not in text.lower()
     assert "Seed 42" in md
+
+
+# --------------------------------------------------------------------------------------
+# Item 7: synthetic articles stay out of seeding outside tests, exports and the runner
+# --------------------------------------------------------------------------------------
+
+
+class SeedingProceeded(Exception):
+    pass
+
+
+def _seed_module(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
+    import scripts.seed_in_domain_data as seed
+
+    def _stop() -> None:
+        raise SeedingProceeded
+
+    monkeypatch.setattr(seed, "DATA_PATH", tmp_path / "synthetic_dev_set.jsonl")
+    monkeypatch.setattr(seed, "init_db", _stop)
+    return seed
+
+
+@pytest.mark.parametrize("environment", [None, "development", "production"])
+def test_seed_script_refuses_outside_testing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, environment: str | None
+) -> None:
+    seed = _seed_module(tmp_path, monkeypatch)
+    if environment is None:
+        monkeypatch.delenv("ENVIRONMENT", raising=False)
+    else:
+        monkeypatch.setenv("ENVIRONMENT", environment)
+
+    with pytest.raises(RuntimeError, match="ENVIRONMENT=testing"):
+        seed.seed_in_domain_corpus()
+    assert not (tmp_path / "synthetic_dev_set.jsonl").exists()
+
+
+def test_seed_script_runs_when_testing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    seed = _seed_module(tmp_path, monkeypatch)
+    monkeypatch.setenv("ENVIRONMENT", "testing")
+
+    with pytest.raises(SeedingProceeded):
+        seed.seed_in_domain_corpus()
+
+
+def _session_with_real_and_synthetic_articles() -> Any:
+    from datetime import UTC, datetime
+
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from news_sentiment.storage.database import init_db
+    from news_sentiment.storage.models import Article, ArticleAnnotation
+
+    engine = create_engine("sqlite:///:memory:")
+    init_db(engine)
+    session = Session(engine)
+    for provider, title, day in [
+        ("rss", "Real wire headline", 15),
+        ("synthetic_dev_set", "Author-written headline", 15),
+        ("synthetic_dev_set", "Another author-written headline", 16),
+    ]:
+        art = Article(
+            title=title,
+            normalized_title=title.lower(),
+            url=f"https://example.test/{provider}/{title.replace(' ', '-')}",
+            provider=provider,
+            topic="markets",
+            published_at=datetime(2026, 10, day, 8, 0, tzinfo=UTC),
+        )
+        session.add(art)
+        session.flush()
+        session.add(
+            ArticleAnnotation(article_id=art.id, annotator_id="annotator_1", label="neutral")
+        )
+    session.commit()
+    return session
+
+
+def _patch_db_session(monkeypatch: pytest.MonkeyPatch, module: Any, session: Any) -> None:
+    from contextlib import contextmanager
+
+    @contextmanager
+    def _session_scope() -> Any:
+        yield session
+
+    monkeypatch.setattr(module, "get_db_session", _session_scope)
+
+
+def test_export_daily_excludes_synthetic_articles(tmp_path: Path) -> None:
+    import scripts.export_daily as export_daily
+
+    session = _session_with_real_and_synthetic_articles()
+    count = export_daily.export_date(session, "2026-10-15", tmp_path)
+
+    content = (tmp_path / "2026-10-15.csv").read_text(encoding="utf-8")
+    assert count == 1
+    assert "Real wire headline" in content
+    assert "Author-written" not in content
+
+
+def test_export_daily_all_skips_synthetic_only_dates(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import scripts.export_daily as export_daily
+
+    session = _session_with_real_and_synthetic_articles()
+    _patch_db_session(monkeypatch, export_daily, session)
+    monkeypatch.setattr(sys, "argv", ["export_daily.py", "--all", "--output-dir", str(tmp_path)])
+
+    assert export_daily.main() == 0
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["2026-10-15.csv"]
+
+
+def test_runner_excludes_synthetic_database_annotations(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import news_sentiment.evaluation.runner as runner_mod
+
+    session = _session_with_real_and_synthetic_articles()
+    _patch_db_session(monkeypatch, runner_mod, session)
+
+    items = BenchmarkRunner(output_dir=tmp_path).load_in_domain_dataset(annotator_id="annotator_1")
+
+    assert [it.text for it in items] == ["Real wire headline"]
