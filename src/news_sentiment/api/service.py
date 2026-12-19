@@ -575,16 +575,9 @@ def get_models_registry_service() -> ModelsRegistryResponse:
             for rec in records:
                 if rec.get("model_name") == name and "metrics" in rec:
                     m = rec["metrics"]
-                    ds_name = (
-                        rec.get("dataset_name")
-                        if rec.get("dataset_name") and "test" in rec.get("dataset_name")
-                        else (
-                            prov.get("dataset")
-                            if prov and prov.get("dataset")
-                            else f"{ds_key}_test"
-                        )
-                    )
-                    eval_metrics[ds_name] = ModelEvaluationMetrics(
+                    # Always the record's own dataset key; provenance.dataset describes the
+                    # run as a whole and must never relabel an individual score.
+                    eval_metrics[ds_key] = ModelEvaluationMetrics(
                         accuracy=m.get("accuracy", 0.0),
                         macro_f1=m.get("macro_f1", 0.0),
                         bootstrap_ci_macro_f1=m.get("bootstrap_ci_macro_f1"),
@@ -596,11 +589,12 @@ def get_models_registry_service() -> ModelsRegistryResponse:
         explain_metrics: ModelExplainabilityMetrics | None = None
         m_faith = faith_data.get("models", {}).get(name, {}).get("occlusion")
         m_plaus = plaus_data.get("models", {}).get(name, {}).get("occlusion", {}).get("top_3")
-        if m_faith and m_plaus:
+        if m_faith:
+            # Faithfulness stands on its own; plausibility is null until it has been run.
             explain_metrics = ModelExplainabilityMetrics(
-                deletion_aopc_gain=m_faith.get("deletion_aopc_gain", 0.0),
-                pct_faithful=m_faith.get("pct_faithful", 0.0),
-                plausibility_top3_f1=m_plaus.get("f1", 0.0),
+                deletion_aopc_gain=m_faith["deletion_aopc_gain"],
+                pct_faithful=m_faith["pct_faithful"],
+                plausibility_top3_f1=m_plaus["f1"] if m_plaus else None,
             )
 
         items.append(

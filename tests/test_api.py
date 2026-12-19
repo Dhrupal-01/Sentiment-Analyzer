@@ -1,5 +1,8 @@
+import json
 from collections.abc import Generator
 from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
 
 import pytest
 import respx
@@ -444,12 +447,90 @@ def test_models_registry_endpoint(client: TestClient) -> None:
     assert "vader" in vader_meta["domain"].lower()
     assert vader_meta["is_contaminated"] is False
     assert isinstance(vader_meta["evaluation_metrics"], dict)
-    assert "financial_phrasebank_test" in vader_meta["evaluation_metrics"]
-    fpb_metrics = vader_meta["evaluation_metrics"]["financial_phrasebank_test"]
+    assert "financial_phrasebank" in vader_meta["evaluation_metrics"]
+    fpb_metrics = vader_meta["evaluation_metrics"]["financial_phrasebank"]
     assert fpb_metrics["sample_size"] == 342
     assert fpb_metrics["accuracy"] == pytest.approx(0.5906, abs=1e-4)
     assert fpb_metrics["provenance"] is not None
     assert fpb_metrics["provenance"]["dataset"] == "financial_phrasebank_test"
+
+
+def _write_registry_reports(root: Path, with_plausibility: bool) -> None:
+    def record(dataset: str, accuracy: float, n: int) -> dict[str, Any]:
+        return {
+            "model_name": "vader",
+            "dataset_name": dataset,
+            "metrics": {
+                "accuracy": accuracy,
+                "macro_f1": accuracy - 0.1,
+                "bootstrap_ci_macro_f1": [0.1, 0.9],
+                "sample_size": n,
+            },
+        }
+
+    (root / "reports" / "eval").mkdir(parents=True)
+    (root / "reports" / "explainability").mkdir(parents=True)
+    bench = {
+        "provenance": {"run_mode": "real", "dataset": "financial_phrasebank_test"},
+        "financial_phrasebank": [record("financial_phrasebank", 0.6, 342)],
+        "in_domain": [record("in_domain", 0.4, 25)],
+    }
+    (root / "reports" / "eval" / "benchmark_results.json").write_text(json.dumps(bench))
+    faith = {"models": {"vader": {"occlusion": {"deletion_aopc_gain": 0.26, "pct_faithful": 70.0}}}}
+    (root / "reports" / "explainability" / "faithfulness_results.json").write_text(
+        json.dumps(faith)
+    )
+    if with_plausibility:
+        plaus = {"models": {"vader": {"occlusion": {"top_3": {"f1": 0.5}}}}}
+        (root / "reports" / "explainability" / "plausibility_results.json").write_text(
+            json.dumps(plaus)
+        )
+
+
+def _vader_entry(client: TestClient) -> dict[str, Any]:
+    resp = client.get("/api/v1/models")
+    assert resp.status_code == status.HTTP_200_OK
+    return next(m for m in resp.json()["models"] if m["name"] == "vader")
+
+
+def test_models_registry_keys_scores_by_their_own_dataset(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An in_domain record must not be relabelled with provenance.dataset."""
+    _write_registry_reports(tmp_path, with_plausibility=True)
+    monkeypatch.chdir(tmp_path)
+
+    metrics = _vader_entry(client)["evaluation_metrics"]
+
+    assert set(metrics) == {"financial_phrasebank", "in_domain"}
+    assert metrics["financial_phrasebank"]["sample_size"] == 342
+    assert metrics["in_domain"]["sample_size"] == 25
+    assert metrics["in_domain"]["accuracy"] == pytest.approx(0.4)
+
+
+def test_models_registry_shows_faithfulness_without_plausibility(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Faithfulness results must not be hidden because no plausibility file exists."""
+    _write_registry_reports(tmp_path, with_plausibility=False)
+    monkeypatch.chdir(tmp_path)
+
+    explain = _vader_entry(client)["explainability_metrics"]
+
+    assert explain is not None
+    assert explain["deletion_aopc_gain"] == pytest.approx(0.26)
+    assert explain["plausibility_top3_f1"] is None
+
+
+def test_models_registry_includes_plausibility_when_present(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_registry_reports(tmp_path, with_plausibility=True)
+    monkeypatch.chdir(tmp_path)
+
+    explain = _vader_entry(client)["explainability_metrics"]
+
+    assert explain["plausibility_top3_f1"] == pytest.approx(0.5)
 
 
 def test_rate_limiter_exceeded() -> None:

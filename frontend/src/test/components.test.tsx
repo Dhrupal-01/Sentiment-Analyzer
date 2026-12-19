@@ -2,9 +2,11 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, apiClient } from '../api/client';
+import type { ModelMetadataItem } from '../api/types';
 import { ValenceMarker } from '../components/primitives';
 import { TokenMarkup } from '../components/TokenMarkup';
 import HeadlinesPage from '../pages/HeadlinesPage';
+import ResultsPage from '../pages/ResultsPage';
 import TryPage from '../pages/TryPage';
 
 afterEach(() => {
@@ -166,5 +168,49 @@ describe('HeadlinesPage', () => {
     const list = within(screen.getByRole('list'));
     expect(list.getByText('\u22120.60')).toBeInTheDocument();
     expect(list.getByText('Negative')).toBeInTheDocument();
+  });
+});
+
+describe('ResultsPage', () => {
+  const vader: ModelMetadataItem = {
+    name: 'vader',
+    version: '3.3.2',
+    domain: 'VADER lexicon',
+    is_contaminated: false,
+    contamination_reason: null,
+    evaluation_metrics: {
+      financial_phrasebank: {
+        accuracy: 0.5906,
+        macro_f1: 0.5068,
+        bootstrap_ci_macro_f1: [0.4463, 0.5685],
+        sample_size: 342,
+        provenance: null,
+      },
+    },
+    explainability_metrics: {
+      deletion_aopc_gain: 0.2615,
+      pct_faithful: 70,
+      plausibility_top3_f1: null,
+    },
+  };
+
+  it('labels datasets readably instead of showing the raw key', () => {
+    render(<ResultsPage models={[vader]} loading={false} error={null} />);
+    expect(screen.getAllByText('Financial PhraseBank (test)').length).toBeGreaterThan(0);
+    expect(screen.queryByText('financial_phrasebank')).toBeNull();
+  });
+
+  it('shows faithfulness when plausibility has not been run', () => {
+    render(<ResultsPage models={[vader]} loading={false} error={null} />);
+    expect(screen.getByText('Faithfulness gain')).toBeInTheDocument();
+    expect(screen.getByText('0.262')).toBeInTheDocument();
+    expect(screen.getByText('Top-3 word match')).toBeInTheDocument();
+    expect(screen.getByText('Not run')).toBeInTheDocument();
+  });
+
+  it('does not show the percentage of faithful samples', () => {
+    render(<ResultsPage models={[vader]} loading={false} error={null} />);
+    expect(screen.queryByText('Faithful samples')).toBeNull();
+    expect(screen.queryByText('70.0%')).toBeNull();
   });
 });
