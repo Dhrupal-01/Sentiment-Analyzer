@@ -482,3 +482,194 @@ def test_runner_excludes_synthetic_database_annotations(
     items = BenchmarkRunner(output_dir=tmp_path).load_in_domain_dataset(annotator_id="annotator_1")
 
     assert [it.text for it in items] == ["Real wire headline"]
+
+
+def test_evaluate_main_records_every_model_it_did_not_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """benchmark_results.json must say which models did not run, and why.
+
+    Models left out of --models are "not requested in this run"; a requested model that
+    fails to load keeps its error; the in-domain benchmark is not run without a path.
+    """
+    import json
+
+    import scripts.evaluate as evaluate
+
+    def fake_get_model(name: str) -> SentimentModel:
+        if name == "broken":
+            raise RuntimeError("Transformers or PyTorch is not installed.")
+        return FixedModel()
+
+    monkeypatch.setattr(evaluate, "init_db", lambda: None)
+    monkeypatch.setattr(evaluate, "ensure_financial_phrasebank", lambda: {})
+    monkeypatch.setattr(evaluate, "get_model", fake_get_model)
+    monkeypatch.setattr(evaluate, "list_models", lambda: ["broken", "fixed", "other"])
+    monkeypatch.setattr(BenchmarkRunner, "load_financial_phrasebank_test", lambda self: _items(6))
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["evaluate.py", "--models", "fixed,broken", "--output-dir", str(tmp_path)]
+        + ["--docs-path", str(tmp_path / "EVALUATION.md")],
+    )
+
+    assert evaluate.main() == 0
+
+    results = json.loads((tmp_path / "benchmark_results.json").read_text())
+    assert [o["model_name"] for o in results["financial_phrasebank"]] == ["fixed"]
+    assert results["not_run"] == {
+        "broken": "Could not load: Transformers or PyTorch is not installed.",
+        "other": "not requested in this run",
+        "in_domain_benchmark": "not requested in this run (no --in-domain-path given)",
+    }
+
+
+def test_faithfulness_loads_only_requested_models(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Unrequested models are not loaded and are recorded as not requested."""
+    import scripts.faithfulness as faithfulness
+
+    loaded: list[str] = []
+
+    def fake_get_model(name: str) -> SentimentModel:
+        loaded.append(name)
+        if name == "broken":
+            raise RuntimeError("no weights")
+        return FixedModel()
+
+    monkeypatch.setattr(faithfulness, "get_model", fake_get_model)
+    monkeypatch.setattr(faithfulness, "list_models", lambda: ["broken", "fixed", "other"])
+
+    models, skipped = faithfulness.ensure_models_available(["fixed", "broken"])
+
+    assert sorted(loaded) == ["broken", "fixed"]
+    assert list(models) == ["fixed"]
+    assert skipped == {"broken": "Could not load: no weights", "other": "not requested in this run"}
+
+
+def test_not_run_reasons_contain_no_local_paths(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A load error naming an absolute path must not publish it in reports/."""
+    import json
+
+    import scripts.evaluate as evaluate
+    import scripts.faithfulness as faithfulness
+
+    def fake_get_model(name: str) -> SentimentModel:
+        if name == "broken":
+            raise RuntimeError(f"no weights in '{Path.cwd().resolve()}/models/fine_tuned/best'")
+        return FixedModel()
+
+    for module in (evaluate, faithfulness):
+        monkeypatch.setattr(module, "get_model", fake_get_model)
+        monkeypatch.setattr(module, "list_models", lambda: ["broken", "fixed"])
+    monkeypatch.setattr(evaluate, "init_db", lambda: None)
+    monkeypatch.setattr(evaluate, "ensure_financial_phrasebank", lambda: {})
+    monkeypatch.setattr(BenchmarkRunner, "load_financial_phrasebank_test", lambda self: _items(6))
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["evaluate.py", "--models", "fixed,broken", "--output-dir", str(tmp_path)]
+        + ["--docs-path", str(tmp_path / "EVALUATION.md")],
+    )
+
+    assert evaluate.main() == 0
+    eval_reason = json.loads((tmp_path / "benchmark_results.json").read_text())["not_run"]
+    _, faith_reasons = faithfulness.ensure_models_available(["fixed", "broken"])
+
+    expected = "Could not load: no weights in 'models/fine_tuned/best'"
+    assert eval_reason["broken"] == expected
+    assert faith_reasons["broken"] == expected
+
+
+def test_explainability_docs_describe_the_methods_as_implemented() -> None:
+    """SHAP is a Permutation explainer over words and IG maps pieces by offsets (ADR-034/035)."""
+    from scripts.faithfulness import build_explainability_docs_markdown
+
+    doc = build_explainability_docs_markdown(faith_data={"models": {}}, not_run={}, case_studies=[])
+
+    assert "Partition" not in doc
+    assert "shap.explainers.Permutation" in doc
+    assert "one player per word" in doc
+    assert "character offsets" in doc
+    assert "path-integral approximation fallback" not in doc
+
+
+def test_case_study_headlines_come_from_the_benchmark_test_split() -> None:
+    """Case studies are published as real headlines, so each must be a real benchmark sentence."""
+    import json
+    from pathlib import Path
+
+    from scripts.faithfulness import CASE_STUDIES
+
+    split = Path("data/benchmarks/financial_phrasebank/test.jsonl")
+    real = {json.loads(line)["text"] for line in split.read_text().splitlines() if line.strip()}
+
+    assert CASE_STUDIES
+    assert [c["text"] for c in CASE_STUDIES if c["text"] not in real] == []
+
+
+def test_evaluation_markdown_lists_every_model_that_did_not_run(tmp_path: Path) -> None:
+    """A results table without the models that never ran must say that they never ran."""
+    from scripts.evaluate import build_evaluation_docs_markdown
+
+    not_run = {"roberta": "not requested in this run", "fine_tuned": "Could not load: x"}
+    results = {k: [asdict(o) for o in v] for k, v in _evaluations(tmp_path).items()}
+    results["not_run"] = not_run
+    doc = build_evaluation_docs_markdown(results)
+    md = BenchmarkRunner(output_dir=tmp_path).render_markdown_report(
+        _evaluations(tmp_path), not_run=not_run
+    )
+
+    for text in (doc, md):
+        assert "- `fine_tuned`: Could not load: x" in text
+        assert "- `roberta`: not requested in this run" in text
+
+
+def test_no_synthetic_sentence_appears_in_the_docs() -> None:
+    """synthetic_dev_set.jsonl is for tests only, so no document may quote one of its sentences."""
+    import json
+    from pathlib import Path
+
+    synthetic = Path("data/benchmarks/synthetic_dev_set.jsonl")
+    sentences = [json.loads(line)["text"] for line in synthetic.read_text().splitlines() if line]
+    documents = [Path("README.md"), *sorted(p for p in Path("docs").rglob("*") if p.is_file())]
+
+    found = []
+    for doc in documents:
+        try:
+            text = doc.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        found.extend(f"{doc}: {s}" for s in sentences if s in text)
+
+    assert sentences
+    assert found == []
+
+
+def test_case_study_numbers_are_saved_in_the_faithfulness_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every number in the docs comes from reports/, the case-study scores included."""
+    import json
+
+    import scripts.faithfulness as faithfulness
+
+    monkeypatch.setattr(faithfulness, "run_database_caching_exercise", lambda models: 0)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["faithfulness.py", "--models", "vader", "--sample-size", "3", "--random-samples", "2"]
+        + ["--output-dir", str(tmp_path), "--docs-path", str(tmp_path / "EXPLAINABILITY.md")],
+    )
+
+    assert faithfulness.main() == 0
+
+    saved = json.loads((tmp_path / "faithfulness_results.json").read_text())["case_studies"]
+    doc = (tmp_path / "EXPLAINABILITY.md").read_text()
+    assert [c["text"] for c in saved] == [c["text"] for c in faithfulness.CASE_STUDIES]
+    for study in saved:
+        for row in study["rows"]:
+            assert row["model"] == "vader"
+            attrs = ", ".join(f"`{t}`: {w:+.3f}" for t, w in row["top_attrs"])
+            assert f"| {row['score']:+.3f} | {attrs} |" in doc

@@ -25,6 +25,8 @@ dependencies = [
     "feedparser>=6.0.10",
     "vaderSentiment>=3.3.2",
     "psycopg2-binary>=2.9.0",
+    "httpx>=0.27.0",
+    "pyyaml>=6.0",
 ]
 
 [project.optional-dependencies]

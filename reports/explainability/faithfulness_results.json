@@ -1,13 +1,4 @@
 {
-  "provenance": {
-    "git_commit": "92e80f12ca01d82f56e8925a5b1f695c9e2e19cc",
-    "run_mode": "real",
-    "model_id": "vader",
-    "model_revision": "3.3.2",
-    "dataset": "financial_phrasebank_test",
-    "dataset_sha256": "03ae156a0785cfd8c54b9fae157deabd1d5200ab3305da647a0c7ac1cf40e46e",
-    "created_at": "2026-10-14T20:00:00+00:00"
-  },
   "metadata": {
     "num_samples": 60,
     "max_steps": 5,
@@ -17,18 +8,22 @@
   "models": {
     "vader": {
       "occlusion": {
-        "deletion_aopc": 0.3172,
-        "random_deletion_aopc": 0.0557,
-        "deletion_aopc_gain": 0.2615,
+        "attribution_type": "exact",
+        "is_exact": true,
+        "is_approximation": false,
+        "approximation_details": "Exact leave-one-out sequence perturbation",
+        "deletion_aopc": 0.3174,
+        "random_deletion_aopc": 0.0448,
+        "deletion_aopc_gain": 0.2725,
         "insertion_aopc": 0.3164,
-        "random_insertion_aopc": 0.0495,
-        "pct_faithful": 70.0,
+        "random_insertion_aopc": 0.0529,
+        "pct_faithful": 73.3,
         "avg_deletion_curve": [
-          0.0818,
-          0.0175,
-          0.0088,
-          0.0109,
-          0.0109
+          0.0805,
+          0.0098,
+          0.0011,
+          0.0032,
+          0.0032
         ],
         "avg_insertion_curve": [
           0.2495,
@@ -41,8 +36,44 @@
     }
   },
   "not_run": {
-    "roberta": "Model not loaded; PyTorch/transformers optional ML dependency or weights not present",
-    "finbert": "Model not loaded; PyTorch/transformers optional ML dependency or weights not present",
-    "fine_tuned": "Model not loaded; weights not trained/available"
-  }
+    "finbert": "not requested in this run",
+    "fine_tuned": "not requested in this run",
+    "roberta": "not requested in this run"
+  },
+  "provenance": {
+    "git_commit": "66490922cccc19399fff843a8536c13d16c9035c",
+    "run_mode": "real",
+    "model_id": "vader",
+    "model_revision": "3.3.2",
+    "dataset": "financial_phrasebank_test",
+    "dataset_sha256": "03ae156a0785cfd8c54b9fae157deabd1d5200ab3305da647a0c7ac1cf40e46e",
+    "created_at": "2026-12-19T17:04:27.639802+00:00"
+  },
+  "case_studies": [
+    {
+      "title": "Financial Earnings Growth (Financial PhraseBank test id 3)",
+      "text": "Operating profit rose to EUR 13.1 mn from EUR 8.7 mn in the corresponding period in 2007 representing 7.7 % of net sales .",
+      "rows": [
+        {
+          "model": "vader",
+          "method": "occlusion",
+          "score": 0.44,
+          "top_attrs": [
+            [
+              "profit",
+              0.44
+            ],
+            [
+              "Operating",
+              0.0
+            ],
+            [
+              "rose",
+              0.0
+            ]
+          ]
+        }
+      ]
+    }
+  ]
 }

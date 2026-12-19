@@ -6,6 +6,28 @@ from pathlib import Path
 
 import pytest
 
+GENERATED_DOCS = (
+    "README.md",
+    "docs/MODEL_CARD.md",
+    "docs/TRAINING.md",
+    "docs/AUDIT.md",
+    "docs/report/REPORT.md",
+    "docs/report/main.tex",
+)
+
+
+def _copy_generated_docs(repo: Path, dest: Path) -> None:
+    for name in GENERATED_DOCS:
+        (dest / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(repo / name, dest / name)
+
+
+def _use_tree(monkeypatch: pytest.MonkeyPatch, check_claims: object, root: Path) -> None:
+    monkeypatch.setattr(check_claims, "ROOT_DIR", root)
+    monkeypatch.setattr(check_claims, "REPORTS_DIR", root / "reports")
+    monkeypatch.setattr(check_claims, "README_FILE", root / "README.md")
+    monkeypatch.setattr(check_claims, "DOCS_DIR", root / "docs")
+
 
 def test_update_handles_backslashes_in_generated_text(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -16,9 +38,7 @@ def test_update_handles_backslashes_in_generated_text(
     repo = Path.cwd()
     shutil.copytree(repo / "reports", tmp_path / "reports")
     (tmp_path / "docs").mkdir()
-    shutil.copy(repo / "README.md", tmp_path / "README.md")
-    for name in ("MODEL_CARD.md", "TRAINING.md"):
-        shutil.copy(repo / "docs" / name, tmp_path / "docs" / name)
+    _copy_generated_docs(repo, tmp_path)
 
     split = {"macro_f1_mean": 0.8, "macro_f1_std": 0.01, "accuracy_mean": 0.85}
     split["accuracy_std"] = 0.01
@@ -50,3 +70,218 @@ def test_update_handles_backslashes_in_generated_text(
     assert check_claims.check_marker_sections(update=False) == []
     card = (tmp_path / "docs" / "MODEL_CARD.md").read_text(encoding="utf-8")
     assert "$\\mu \\pm \\sigma$" in card
+
+
+def test_check_claims_fails_on_local_home_paths(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A path under a home directory in reports/ or docs/ would publish a local username."""
+    import scripts.check_claims as check_claims
+
+    (tmp_path / "reports" / "eval").mkdir(parents=True)
+    (tmp_path / "docs" / "report").mkdir(parents=True)
+    (tmp_path / "reports" / "eval" / "a.json").write_text('{"why": "C:\\\\Users\\\\bob\\\\m"}')
+    (tmp_path / "docs" / "b.md").write_text("weights in /Users/alice/models\n")
+    (tmp_path / "docs" / "report" / "c.tex").write_text("cache at /home/carol/.cache\n")
+    (tmp_path / "docs" / "clean.md").write_text("weights in models/fine_tuned/best\n")
+    monkeypatch.setattr(check_claims, "ROOT_DIR", tmp_path)
+    monkeypatch.setattr(check_claims, "REPORTS_DIR", tmp_path / "reports")
+    monkeypatch.setattr(check_claims, "DOCS_DIR", tmp_path / "docs")
+
+    errors = check_claims.check_no_local_paths()
+
+    assert len(errors) == 3
+    joined = "\n".join(errors)
+    for name in ("reports/eval/a.json", "docs/b.md", "docs/report/c.tex"):
+        assert name in joined
+    assert "clean.md" not in joined
+
+
+def test_report_audit_and_latex_numbers_are_generated_from_reports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A changed result in reports/ makes REPORT.md, main.tex and AUDIT.md stale until --update."""
+    import scripts.check_claims as check_claims
+
+    repo = Path.cwd()
+    shutil.copytree(repo / "reports", tmp_path / "reports")
+    _copy_generated_docs(repo, tmp_path)
+    _use_tree(monkeypatch, check_claims, tmp_path)
+    assert check_claims.check_marker_sections(update=False) == []
+
+    bench_path = tmp_path / "reports" / "eval" / "benchmark_results.json"
+    bench = json.loads(bench_path.read_text(encoding="utf-8"))
+    vader = bench["financial_phrasebank"][0]
+    vader["metrics"]["accuracy"] = 0.6123
+    vader["error_analysis"]["total_errors"] = 133
+    bench_path.write_text(json.dumps(bench), encoding="utf-8")
+    faith_path = tmp_path / "reports" / "explainability" / "faithfulness_results.json"
+    faith = json.loads(faith_path.read_text(encoding="utf-8"))
+    faith["models"]["vader"]["occlusion"]["deletion_aopc_gain"] = 0.1234
+    faith_path.write_text(json.dumps(faith), encoding="utf-8")
+
+    stale = "\n".join(check_claims.check_marker_sections(update=False))
+    for name in ("docs/report/REPORT.md", "docs/report/main.tex", "docs/AUDIT.md"):
+        assert name in stale
+
+    check_claims.check_marker_sections(update=True)
+
+    assert check_claims.check_marker_sections(update=False) == []
+    report = (tmp_path / "docs/report/REPORT.md").read_text(encoding="utf-8")
+    tex = (tmp_path / "docs/report/main.tex").read_text(encoding="utf-8")
+    audit = (tmp_path / "docs/AUDIT.md").read_text(encoding="utf-8")
+    for text, accuracy in ((report, "61.2%"), (tex, "61.2\\%"), (audit, "61.2%")):
+        assert accuracy in text
+        assert "+0.1234" in text
+        assert "133" in text
+
+
+def test_readme_lists_the_models_reports_record_as_not_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The README's not-run list comes from not_run in reports/, with each reason."""
+    import scripts.check_claims as check_claims
+
+    repo = Path.cwd()
+    shutil.copytree(repo / "reports", tmp_path / "reports")
+    _use_tree(monkeypatch, check_claims, tmp_path)
+    bench_path = tmp_path / "reports" / "eval" / "benchmark_results.json"
+    bench = json.loads(bench_path.read_text(encoding="utf-8"))
+    bench["not_run"] = {"roberta": "Could not load: no weights"}
+    bench_path.write_text(json.dumps(bench), encoding="utf-8")
+
+    readme = check_claims.generate_readme_results()
+
+    assert "- `roberta`: Could not load: no weights" in readme
+    assert "PyTorch/transformers" not in readme
+
+
+def test_latex_end_markers_comment_out_nothing() -> None:
+    """In LaTeX, % comments out the rest of its line, so a marker line must hold only the marker."""
+    import re
+
+    tex = Path("docs/report/main.tex").read_text(encoding="utf-8")
+    markers = re.findall(r"^%.*generated:.*$", tex, flags=re.MULTILINE)
+
+    assert markers
+    assert [m for m in markers if not re.fullmatch(r"% (BEGIN|END):generated:\w+", m)] == []
+
+
+def _tree_with_doc(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, doc: str, name: str = "docs/x.md"
+) -> object:
+    import scripts.check_claims as check_claims
+
+    shutil.copytree(Path.cwd() / "reports", tmp_path / "reports")
+    (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / name).write_text(doc, encoding="utf-8")
+    _use_tree(monkeypatch, check_claims, tmp_path)
+    return check_claims
+
+
+def test_numbers_for_a_model_that_did_not_run_fail(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A model under not_run has no results, so no document may give numbers for it."""
+    doc = "\n".join(
+        [
+            "| `roberta` | `occlusion` | 0.1111 | 1.0% |",
+            "FinBERT reached a Macro-F1 of 0.2222 here.",
+            "Fine-tuned DistilRoBERTa & 0.3333 & 0.4444 \\\\",
+            "FinBERT (Araci, 2019), arXiv:1908.10063, has about 110M parameters.",
+            "- `roberta`: not requested in this run",
+        ]
+    )
+    check_claims = _tree_with_doc(tmp_path, monkeypatch, doc)
+
+    errors = check_claims.check_model_numbers()
+
+    assert len(errors) == 3
+    assert "docs/x.md:1" in errors[0] and "'roberta'" in errors[0] and "not_run" in errors[0]
+    assert "docs/x.md:2" in errors[1] and "'finbert'" in errors[1]
+    assert "docs/x.md:3" in errors[2] and "'fine_tuned'" in errors[2]
+
+
+def test_a_reported_model_row_must_match_reports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Numbers in a model's table row must be values from its entries in reports/."""
+    doc = "\n".join(
+        [
+            "| VADER | 59.1% | 0.507 [0.446, 0.569] | 140 |",
+            "| VADER (Baseline) | 54.7% | 0.507 [0.447, 0.564] | 155 |",
+            "| `vader` | `shap` | 0.3174 | 0.0448 |",
+            "VADER & Occlusion & 0.3174 & 0.0448 & +0.2725 & 73.3\\% \\\\",
+        ]
+    )
+    check_claims = _tree_with_doc(tmp_path, monkeypatch, doc, "CHANGELOG.md")
+
+    errors = check_claims.check_model_numbers()
+
+    assert [e.split(":")[1] for e in errors] == ["2", "2", "2", "2", "3"]
+    assert {"'54.7%'", "'0.447'", "'0.564'", "'155'"} <= {e.split()[-1] for e in errors[:4]}
+    assert "'shap'" in errors[4]
+
+
+def test_a_real_result_is_never_banned(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A model can really score 0.875: if reports/ say so, the documents may say so too."""
+    check_claims = _tree_with_doc(tmp_path, monkeypatch, "| VADER | 87.5% | 0.875 |")
+    bench_path = tmp_path / "reports" / "eval" / "benchmark_results.json"
+    bench = json.loads(bench_path.read_text(encoding="utf-8"))
+    bench["financial_phrasebank"][0]["metrics"].update(accuracy=0.875, macro_f1=0.875)
+    bench_path.write_text(json.dumps(bench), encoding="utf-8")
+
+    assert check_claims.check_model_numbers() == []
+    assert not hasattr(check_claims, "FORBIDDEN_PATTERN")
+
+
+def test_the_documents_in_the_repository_pass() -> None:
+    import scripts.check_claims as check_claims
+
+    assert check_claims.check_model_numbers() == []
+
+
+def test_prose_results_for_a_model_must_come_from_reports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A sentence naming a model with results and a metric may only use its numbers in reports/."""
+    doc = "\n".join(
+        [
+            "VADER reaches 71.9% accuracy.",
+            "",
+            "On the test split, VADER has a Macro-F1",
+            "of 0.612, which is not in reports/.",
+            "",
+            "VADER has a Macro-F1 of 0.612.",
+            "% BEGIN:generated:x",
+            "VADER reaches 71.9% accuracy",
+            "",
+            "VADER reaches 59.1% accuracy and a Macro-F1 of 0.507 [95% CI: 0.446, 0.569].",
+            "",
+            "VADER uses thresholds of ±0.05: positive if the compound score is at least 0.05.",
+            "",
+            "Its deletion AOPC gain is +0.2725 for VADER occlusion, with 73.3% faithful.",
+        ]
+    )
+    check_claims = _tree_with_doc(tmp_path, monkeypatch, doc)
+
+    errors = check_claims.check_model_numbers()
+
+    assert errors == [
+        "docs/x.md:1: a number not in reports/ for vader '71.9%'",
+        "docs/x.md:3: a number not in reports/ for vader '0.612'",
+        "docs/x.md:6: a number not in reports/ for vader '0.612'",
+        "docs/x.md:8: a number not in reports/ for vader '71.9%'",
+    ]
+
+
+def test_per_sentence_scores_are_not_results(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only metrics, error counts and faithfulness values count, not each sentence's score."""
+    doc = "| VADER | 0.296 |"
+    check_claims = _tree_with_doc(tmp_path, monkeypatch, doc)
+
+    assert check_claims.check_model_numbers() == [
+        "docs/x.md:1: a number not in reports/ for vader '0.296'"
+    ]

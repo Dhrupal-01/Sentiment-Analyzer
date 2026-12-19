@@ -313,7 +313,7 @@ def topics_add_cmd(
         typer.Option(
             "--query",
             "-q",
-            help="Search keywords query expression for news providers.",
+            help='Search terms separated by OR, e.g. "Nifty OR Sensex OR interest rates".',
         ),
     ],
 ) -> None:

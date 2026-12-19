@@ -54,7 +54,7 @@ flowchart TD
         FT[Fine-Tuned DistilRoBERTa]
         OCC[Leave-One-Out Occlusion]
         IG[Integrated Gradients - Captum]
-        SHAP_E[SHAP Partition Explainer]
+        SHAP_E[SHAP Permutation Explainer]
     end
 
     subgraph API["4. FastAPI Backend (/api/v1)"]
@@ -107,8 +107,9 @@ source .venv/bin/activate
 make install
 
 # Run database migrations and seed baseline topics
-newsent topics add "markets" --query "stocks economy inflation"
-newsent topics add "technology" --query "AI semiconductors software"
+# Queries are terms separated by OR; a multi-word term is matched as a phrase
+newsent topics add "markets" --query "stocks OR economy OR inflation"
+newsent topics add "technology" --query "AI OR semiconductors OR software"
 
 # Run tests and start backend server
 make test
@@ -162,13 +163,20 @@ Every metric reported in this project is reproducible via `make eval` and `scrip
 
 | Model | Method | Deletion AOPC | Random Baseline | Faithfulness Gain | % Faithful |
 | :--- | :--- | :---: | :---: | :---: | :---: |
-| **VADER** | Leave-One-Out Occlusion | 0.3172 | 0.0557 | +0.2615 | 70.0% |
+| **VADER** | Leave-One-Out Occlusion | 0.3174 | 0.0448 | +0.2725 | 73.3% |
 
-### Planned, Not Yet Run
-- **Twitter-RoBERTa**: Evaluation pending environment with PyTorch/transformers dependencies and model weights.
-- **FinBERT**: Evaluation pending environment with PyTorch/transformers dependencies and model weights.
-- **Fine-Tuned DistilRoBERTa**: Real multi-seed training runs pending GPU/compute execution.
-- **In-domain headlines**: Not run. No human-annotated in-domain set exists yet.
+### Not Run
+
+Evaluation (`reports/eval/benchmark_results.json`):
+- `finbert`: not requested in this run
+- `fine_tuned`: not requested in this run
+- `in_domain_benchmark`: not requested in this run (no --in-domain-path given)
+- `roberta`: not requested in this run
+
+Faithfulness (`reports/explainability/faithfulness_results.json`):
+- `finbert`: not requested in this run
+- `fine_tuned`: not requested in this run
+- `roberta`: not requested in this run
 <!-- END:generated:results -->
 
 ---

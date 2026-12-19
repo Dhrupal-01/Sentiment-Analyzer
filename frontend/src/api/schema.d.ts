@@ -1294,7 +1294,10 @@ export interface operations {
     create_topic_api_v1_topics_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-API-Key"?: string | null;
+                Authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1311,6 +1314,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TopicResponse"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Validation error on name or query length */

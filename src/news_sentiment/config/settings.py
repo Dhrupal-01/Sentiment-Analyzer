@@ -87,8 +87,8 @@ class Settings(BaseSettings):
         description="HTTP request timeout in seconds",
     )
     rate_limit_gdelt: float = Field(
-        default=1.0,
-        description="Minimum seconds interval between GDELT requests",
+        default=5.0,
+        description="Minimum seconds between GDELT requests (GDELT asks for at most one per 5 s)",
     )
     rate_limit_rss: float = Field(
         default=0.5,

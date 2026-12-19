@@ -337,6 +337,8 @@ class ExplanationRepository:
         prediction_label: str,
         prediction_score: float,
         attributions: list[dict[str, Any]],
+        is_approximation: bool = False,
+        approximation_of: str | None = None,
     ) -> ArticleExplanation:
         """Create or update a cached explanation for an article prediction."""
         existing = session.scalar(
@@ -351,6 +353,8 @@ class ExplanationRepository:
             existing.prediction_label = prediction_label
             existing.prediction_score = prediction_score
             existing.attributions = attributions
+            existing.is_approximation = is_approximation
+            existing.approximation_of = approximation_of
             session.flush()
             return existing
 
@@ -362,6 +366,8 @@ class ExplanationRepository:
             prediction_label=prediction_label,
             prediction_score=prediction_score,
             attributions=attributions,
+            is_approximation=is_approximation,
+            approximation_of=approximation_of,
         )
         session.add(explanation)
         session.flush()

@@ -8,12 +8,15 @@ from pathlib import Path
 from typing import Any
 
 from news_sentiment.evaluation.benchmarks import (
+    NOT_REQUESTED_REASON,
     ensure_financial_phrasebank,
+    redact_local_paths,
     reject_synthetic_dataset,
 )
 from news_sentiment.evaluation.runner import (
     BenchmarkRunner,
     dataset_title,
+    render_not_run_markdown,
     render_training_summary_markdown,
 )
 from news_sentiment.models.base import SentimentModel
@@ -165,6 +168,8 @@ def build_evaluation_docs_markdown(
             lines.append(
                 f"| {ds_name} | `{m_name}` | {acc_str} | {f1_str} | {ci_str} | {status_str} |"
             )
+
+    lines.extend(render_not_run_markdown(results_data.get("not_run")))
 
     lines.extend(
         [
@@ -453,6 +458,11 @@ def main() -> int:
     # 3. Resolve requested models
     model_names = [m.strip().lower() for m in args.models.split(",") if m.strip()]
     available_models: list[SentimentModel] = []
+    not_run: dict[str, str] = {
+        name: NOT_REQUESTED_REASON for name in list_models() if name not in model_names
+    }
+    if in_domain_path is None:
+        not_run["in_domain_benchmark"] = f"{NOT_REQUESTED_REASON} (no --in-domain-path given)"
 
     for name in model_names:
         try:
@@ -462,6 +472,7 @@ def main() -> int:
             available_models.append(m)
             print(f"Loaded model: '{m.name}' (v{m.version})")
         except (RuntimeError, ImportError, OSError) as exc:
+            not_run[name] = redact_local_paths(f"Could not load: {exc}")
             print(
                 f"Skipping model '{name}': {exc} (optional [ml] extra not installed or no weights)"
             )
@@ -483,7 +494,9 @@ def main() -> int:
     )
 
     # 5. Save reports
-    json_path, md_path = runner.save_reports(results, training_summary=training_summary)
+    json_path, md_path = runner.save_reports(
+        results, training_summary=training_summary, not_run=not_run
+    )
     print(f"Saved machine-readable results to: {json_path}")
     print(f"Saved evaluation markdown report to: {md_path}")
 

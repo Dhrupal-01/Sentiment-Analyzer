@@ -16,6 +16,7 @@ from news_sentiment.sources.exceptions import (
     SourceParseError,
     SourceRateLimitError,
 )
+from news_sentiment.sources.query import to_boolean_query
 
 
 class NewsApiSource(BaseNewsSource):
@@ -75,7 +76,7 @@ class NewsApiSource(BaseNewsSource):
                 provider=self.name,
             )
 
-        search_query = query.strip() if query and query.strip() else topic.strip()
+        search_query = to_boolean_query(query if query and query.strip() else topic)
         page_size = max(1, min(limit, 100))
 
         params = {

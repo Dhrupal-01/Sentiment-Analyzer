@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
-from news_sentiment.api.dependencies import get_db, rate_limit_check
+from news_sentiment.api.dependencies import get_db, rate_limit_check, require_api_key
 from news_sentiment.api.schemas import (
     ErrorResponse,
     PaginatedHeadlinesResponse,
@@ -52,10 +52,11 @@ def list_topics(
     summary="Create or update a tracking topic",
     description="Register a new thematic news topic and query string for automated ingestion.",
     responses={
+        401: {"model": ErrorResponse, "description": "Missing or invalid API key"},
         422: {"model": ErrorResponse, "description": "Validation error on name or query length"},
         429: {"model": ErrorResponse, "description": "Rate limit exceeded"},
     },
-    dependencies=[Depends(rate_limit_check)],
+    dependencies=[Depends(rate_limit_check), Depends(require_api_key)],
 )
 def create_topic(
     payload: TopicCreateRequest,

@@ -3,6 +3,7 @@
 import hashlib
 import json
 import random
+import re
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,6 +18,23 @@ FPB_RAW_URL = (
 # Author-written headlines for pipeline tests only. Never a benchmark, never in a result.
 SYNTHETIC_DEV_SET_PATH = DATA_DIR / "synthetic_dev_set.jsonl"
 SYNTHETIC_PROVIDER = "synthetic_dev_set"
+
+# Reason recorded under "not_run" for a model that a script run was not asked to evaluate
+NOT_REQUESTED_REASON = "not requested in this run"
+
+_HOME_DIRS = re.compile(r"(?:/Users/|/home/)[^/\s'\"]+|[A-Za-z]:\\Users\\[^\\\s'\"]+")
+
+
+def redact_local_paths(text: str) -> str:
+    """Remove local directories from text that is written to reports/ or docs/.
+
+    The repository root becomes a relative path and any home directory becomes "~", so a
+    load error such as "missing in '/Users/<name>/repo/models/x'" publishes no username.
+    """
+    root = str(Path.cwd().resolve())
+    text = text.replace(root + "/", "").replace(root + "\\", "").replace(root, ".")
+    text = text.replace(str(Path.home()), "~")
+    return _HOME_DIRS.sub("~", text)
 
 
 def reject_synthetic_dataset(path: Path) -> None:

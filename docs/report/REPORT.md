@@ -1,7 +1,7 @@
 # Evaluating Cross-Domain Generalization and Feature Attribution Faithfulness in News Headline Sentiment Analysis
 
-**Author**: Dhrupal Patel  
-**Affiliation**: Department of Computer Science  
+**Author**: Dhrupalsinh Solanki  
+**Affiliation**: Department of Computer Engineering, LDRP Institute of Technology and Research, Gandhinagar, Gujarat, India  
 **Format**: Technical Report (Conference Submission Format)  
 **BibTeX Reference**: [docs/report/references.bib](references.bib)
 
@@ -9,7 +9,7 @@
 
 ## Abstract
 
-Automated sentiment analysis of news headlines plays a critical role in media monitoring and economic surveillance. However, operational deployment is frequently impeded by distribution shift across reporting styles and the opacity of deep representations. In this paper, we establish an evaluation and explainability framework for news headline sentiment analysis. We benchmark rule-based lexicons (VADER) on the Financial PhraseBank benchmark test split ($N=342$), with evaluations for off-the-shelf transformers (Twitter-RoBERTa, FinBERT) and domain fine-tuned models planned. Furthermore, we implement axiomatic feature attribution using Leave-One-Out Occlusion, Layer Integrated Gradients, and SHAP Partitioning, evaluating faithfulness via progressive token perturbation curves (AOPC). Comprehensive cross-domain experiments, full model fine-tuning runs, and human rationale plausibility studies remain pending real experimental runs.
+Automated sentiment analysis of news headlines plays a critical role in media monitoring and economic surveillance. However, operational deployment is frequently impeded by distribution shift across reporting styles and the opacity of deep representations. In this paper, we establish an evaluation and explainability framework for news headline sentiment analysis. We benchmark rule-based lexicons (VADER) on the Financial PhraseBank benchmark test split ($N=342$), with evaluations for off-the-shelf transformers (Twitter-RoBERTa, FinBERT) and domain fine-tuned models planned. Furthermore, we implement axiomatic feature attribution using Leave-One-Out Occlusion, Layer Integrated Gradients, and SHAP, evaluating faithfulness via progressive token perturbation curves (AOPC). Comprehensive cross-domain experiments, full model fine-tuning runs, and human rationale plausibility studies remain pending real experimental runs.
 
 ---
 
@@ -72,7 +72,7 @@ Annotation schemas and Cohen's kappa verification tooling (`newsent label`, `new
 
 We establish evaluation interfaces for four distinct sentiment modeling approaches:
 1. **VADER (Rule-Based Baseline)**: A lexicon model evaluating valence intensity and rule-based modifications (Hutto & Gilbert, 2014). Predictions use standard thresholds: Positive if compound $\ge 0.05$, Negative if compound $\le -0.05$, else Neutral.
-2. **Twitter-RoBERTa**: `cardiffnlp/twitter-roberta-base-sentiment-latest`, an 82M-parameter encoder trained on social media text (Barbieri et al., 2020) [Planned].
+2. **Twitter-RoBERTa**: `cardiffnlp/twitter-roberta-base-sentiment-latest`, a RoBERTa-base encoder of about 125M parameters trained on social media text (Barbieri et al., 2020) [Planned].
 3. **FinBERT**: `ProsusAI/finbert`, a BERT model fine-tuned for financial sentiment (Araci, 2019) [Planned].
 4. **Fine-Tuned DistilRoBERTa**: `distilbert/distilroberta-base` fine-tuning on our Financial PhraseBank train split across three seeds with validation Macro-F1 checkpoint selection [Planned].
 
@@ -105,11 +105,13 @@ Evaluation on genuine in-domain news benchmarks remains pending.
 ### 6.1 Benchmark Performance Comparison
 The following table details benchmark results extracted directly from `reports/eval/benchmark_results.json`:
 
-| Model | FPB Accuracy | FPB Macro-F1 (95% CI) | News Accuracy | News Macro-F1 (95% CI) | Status |
-| :--- | :---: | :---: | :---: | :---: | :--- |
-| VADER (Baseline) | 54.7% | 0.507 [0.447, 0.564] | --- | --- | Uncontaminated |
+<!-- BEGIN:generated:report_benchmark -->
+| Model | Accuracy | Macro-F1 (95% CI) | Status |
+| :--- | :---: | :---: | :--- |
+| VADER | 59.1% | 0.507 [0.446, 0.569] | Uncontaminated |
 
-*Table 1: Benchmark Performance on Financial PhraseBank ($N=342$). Macro-F1 is reported with 95% empirical percentile bootstrap confidence intervals ($B=1,000$). Evaluations for Transformer architectures and in-domain human benchmarks are planned.*
+*Table 1: Benchmark Performance on Financial PhraseBank (test, $N=342$). Macro-F1 is reported with 95% empirical percentile bootstrap confidence intervals ($B=1,000$). Models not listed were not run.*
+<!-- END:generated:report_benchmark -->
 
 ### 6.2 Multi-Seed Stability and Domain Generalization Gap
 *Pending real training runs across seeds.*
@@ -121,8 +123,8 @@ The following table details benchmark results extracted directly from `reports/e
 ### 7.1 Explainability Methods
 We implement three feature attribution algorithms:
 1. **Leave-One-Out Occlusion**: Computes marginal delta $w_i = S(T) - S(T \setminus \{t_i\})$.
-2. **Layer Integrated Gradients (IG)**: Approximates the path integral of gradients along a linear path from all-zero baseline embedding to input (Sundararajan et al., 2017).
-3. **SHAP Partition Explainer**: Computes Shapley values over a hierarchical token partition tree (Lundberg & Lee, 2017).
+2. **Layer Integrated Gradients (IG)**: Approximates the path integral of gradients on the word embeddings along a straight line from a baseline, in which every token except the special tokens is replaced by the padding token, to the input (Sundararajan et al., 2017). Tokenizer pieces are mapped onto words by character offsets.
+3. **SHAP**: Computes Shapley values with one player per word, using shap's Permutation explainer over a binary word mask, so the values sum exactly to the score of the text minus the score of the empty text (Lundberg & Lee, 2017).
 
 Where deep models cannot be loaded, explainers record an explicit approximation flag (`is_approximation: true`, `approximation_of: "occlusion"`).
 
@@ -133,11 +135,13 @@ where $T^{(k)}$ is the text after deleting the top-$k$ tokens ranked by $|w_i|$,
 
 The following table details real faithfulness metrics extracted from `reports/explainability/faithfulness_results.json`:
 
+<!-- BEGIN:generated:report_faithfulness -->
 | Model | Method | Deletion AOPC | Random Baseline | Gain (Δ_AOPC) | Insertion AOPC | Faithful (%) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| VADER | Occlusion | 0.3172 | 0.0557 | **+0.2615** | 0.3164 | 70.0% |
+| VADER | Occlusion | 0.3174 | 0.0448 | **+0.2725** | 0.3164 | 73.3% |
 
-*Table 3: Explanation Faithfulness on Financial PhraseBank Test Split ($K=5$). Evaluations for neural architectures are planned.*
+*Table 3: Explanation Faithfulness on the first $N=60$ sentences of the Financial PhraseBank test split, $K=5$. Models not listed were not run.*
+<!-- END:generated:report_faithfulness -->
 
 ### 7.3 Plausibility against Human Rationales
 *Pending real human rationale annotations.*
@@ -151,17 +155,19 @@ The following table details real faithfulness metrics extracted from `reports/ex
 
 The following table categorizes misclassifications across linguistic failure modes from `reports/eval/benchmark_results.json`:
 
+<!-- BEGIN:generated:report_errors -->
 | Evaluation Set | Total Errors | Negation | Domain Terms | Sarcasm | Mixed | Neutral/Neg | Other |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| VADER (FPB) | 155 | 5 | 29 | 0 | 1 | 4 | 116 |
+| VADER (FPB) | 140 | 3 | 23 | 2 | 4 | 1 | 107 |
 
 *Table 5: Classification Error Distribution on Financial PhraseBank ($N=342$).*
 
 ### 8.1 Factual Findings across Failure Modes
-1. **Domain Terminology**: On Financial PhraseBank, domain terms accounted for 29 of VADER's 155 misclassifications (18.7%), such as treating financial idiom as general sentiment.
-2. **Negation and Inversion**: Syntactic negations accounted for 5 errors.
-3. **Neutral Reporting of Negative Events**: Factual financial disclosures accounted for 4 errors.
-4. **Residual Category (Other)**: The majority of errors (116/155) fell into the general category, involving nuanced syntactic balance.
+1. **Domain Terminology**: On Financial PhraseBank, domain terms accounted for 23 of VADER's 140 misclassifications (16.4%).
+2. **Negation and Inversion**: Syntactic negations accounted for 3 errors.
+3. **Neutral Reporting of Negative Events**: Factual financial disclosures accounted for 1 error.
+4. **Residual Category (Other)**: 107 of the 140 errors matched no category rule.
+<!-- END:generated:report_errors -->
 
 ### 8.2 Discussion of Error Patterns
 > **[YOUR INTERPRETATION]**: *Insert your qualitative interpretation regarding why the residual 'Other' category dominates error distributions on financial statements.*

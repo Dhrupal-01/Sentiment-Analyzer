@@ -19,6 +19,18 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
+    # This revision id is 39 characters, but Alembic creates alembic_version.version_num as
+    # VARCHAR(32). SQLite ignores the length; Postgres rejects the id when Alembic records it
+    # after this function, and rolls back the whole upgrade. Widen the column there first.
+    # The downgrade leaves it wide: narrowing it could not hold this id either.
+    if op.get_bind().dialect.name == "postgresql":
+        op.alter_column(
+            "alembic_version",
+            "version_num",
+            type_=sa.String(255),
+            existing_type=sa.String(32),
+            existing_nullable=False,
+        )
     with op.batch_alter_table("ingestion_runs") as batch_op:
         batch_op.add_column(
             sa.Column("already_seen", sa.Integer(), nullable=False, server_default="0")

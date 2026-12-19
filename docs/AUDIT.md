@@ -52,17 +52,22 @@ A detailed audit of research metrics revealed that:
 2. **Hard-Coded Metrics**: In `scripts/report_figures.py`, comparison metrics for FinBERT were hard-coded into plotting functions rather than dynamically read from evaluated models.
 3. **Cross-Domain Claims**: The domain gap claims were based on the simulated dry-run output rather than real model runs on a real dataset.
 4. **Unsupported Numbers**: Unverified claims have been purged across all documents, LaTeX sources, figures, and markdown tables.
+5. **Explainability Numbers Left After the Remediation** (found 2026-12-19): Item 4 missed `docs/EXPLAINABILITY.md`. It still published faithfulness results for RoBERTa, FinBERT and the fine-tuned model, VADER results for Integrated Gradients and SHAP, and a plausibility study, with agreement tables and case studies for models that never ran. None of these came from a real run. They were removed by regenerating the file from a VADER-only run, and `scripts/check_claims.py` now fails when a document gives numbers for a model without results in `reports/`.
+6. **Synthetic Data in the Error Analysis** (found 2026-12-19): `docs/ERROR_ANALYSIS.md` described the synthetic development set as an in-domain headline benchmark, used synthetic or invented sentences as taxonomy examples and case studies, and drew cross-domain conclusions that no run supports. These were removed; its examples are now VADER's own Financial PhraseBank errors. A test now fails if any sentence of `synthetic_dev_set.jsonl` appears in `docs/` or `README.md`.
 
 ### Verified Real Numbers Remaining in Repository
 
+<!-- BEGIN:generated:audit_numbers -->
 | Claimed Metric | Source Document | Value | Traceable Artifact Source | Generating Script |
 |---|---|:---:|---|---|
-| FPB Test Accuracy (VADER) | `README.md`, `docs/EVALUATION.md` | 54.7% | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
-| FPB Test Macro-F1 (VADER) | `README.md`, `docs/EVALUATION.md` | 0.507 [0.447, 0.564] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
-| Deletion AOPC (VADER) | `README.md`, `docs/report/REPORT.md` | 0.3172 | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
-| Random Deletion Baseline (VADER) | `README.md`, `docs/report/REPORT.md` | 0.0557 | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
-| Faithfulness Gain (VADER) | `README.md`, `docs/report/REPORT.md` | +0.2615 | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
-| Percent Faithful (VADER) | `README.md`, `docs/report/REPORT.md` | 70.0% | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
+| FPB Test Accuracy (VADER) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 59.1% | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| FPB Test Macro-F1 (VADER) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.507 [0.446, 0.569] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| FPB Test Errors (VADER) | `docs/EVALUATION.md`, `docs/report/` | 140 | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| Deletion AOPC (VADER Occlusion) | `README.md`, `docs/EXPLAINABILITY.md`, `docs/report/` | 0.3174 | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
+| Random Deletion Baseline (VADER Occlusion) | `README.md`, `docs/EXPLAINABILITY.md`, `docs/report/` | 0.0448 | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
+| Faithfulness Gain (VADER Occlusion) | `README.md`, `docs/EXPLAINABILITY.md`, `docs/report/` | +0.2725 | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
+| Percent Faithful (VADER Occlusion) | `README.md`, `docs/EXPLAINABILITY.md`, `docs/report/` | 73.3% | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
+<!-- END:generated:audit_numbers -->
 
 All other models (RoBERTa, FinBERT, fine-tuned transformer) and multi-seed runs are explicitly designated as "Planned, not yet run" or "Pending real experiments".
 

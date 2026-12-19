@@ -47,6 +47,32 @@ def preload_registered_models(
     return loaded
 
 
+# Written to configs/topics.yaml if it is missing. Queries are terms separated by " OR "
+# (see sources/query.py); a multi-word term is matched as a phrase.
+DEFAULT_TOPICS: list[dict[str, Any]] = [
+    {
+        "name": "markets",
+        "query": "stock market OR equities OR trading OR S&P 500",
+        "is_active": True,
+    },
+    {
+        "name": "economy",
+        "query": "inflation OR gdp OR interest rates OR recession OR federal reserve",
+        "is_active": True,
+    },
+    {
+        "name": "technology",
+        "query": "artificial intelligence OR chips OR software OR semiconductor OR tech",
+        "is_active": True,
+    },
+    {
+        "name": "crypto",
+        "query": "bitcoin OR cryptocurrency OR ethereum OR blockchain OR digital assets",
+        "is_active": True,
+    },
+]
+
+
 def seed_topics_from_config(
     session: Session, config_path: Path = Path("configs/topics.yaml")
 ) -> None:
@@ -55,24 +81,7 @@ def seed_topics_from_config(
 
     from news_sentiment.storage.repository import TopicRepository
 
-    default_topics = [
-        {"name": "markets", "query": "stock market equities trading S&P 500", "is_active": True},
-        {
-            "name": "economy",
-            "query": "inflation gdp interest rates recession federal reserve",
-            "is_active": True,
-        },
-        {
-            "name": "technology",
-            "query": "artificial intelligence chips software semiconductor tech",
-            "is_active": True,
-        },
-        {
-            "name": "crypto",
-            "query": "bitcoin cryptocurrency ethereum blockchain digital assets",
-            "is_active": True,
-        },
-    ]
+    default_topics = DEFAULT_TOPICS
 
     if not config_path.exists():
         config_path.parent.mkdir(parents=True, exist_ok=True)

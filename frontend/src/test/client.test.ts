@@ -36,6 +36,33 @@ describe('NewsSentimentApiClient', () => {
     );
   });
 
+  it('sends the API key with createTopic', async () => {
+    const created = {
+      id: 3,
+      name: 'banking',
+      query: 'bank OR lender',
+      is_active: true,
+      created_at: '2026-10-01T00:00:00Z',
+    };
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => created,
+    } as Response);
+
+    await client.createTopic(
+      { name: 'banking', query: 'bank OR lender', is_active: true },
+      'k-123'
+    );
+
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      'http://localhost:8000/api/v1/topics',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ 'X-API-Key': 'k-123' }),
+      })
+    );
+  });
+
   it('parses standardized API error envelope on 404 or 400 response', async () => {
     const errorPayload = {
       error: {

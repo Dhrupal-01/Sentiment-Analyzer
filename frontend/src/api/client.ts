@@ -126,12 +126,14 @@ export class NewsSentimentApiClient {
   }
 
   /**
-   * Create or update a news tracking topic.
+   * Create or update a news tracking topic. Requires the server's API key (CRON_API_KEY),
+   * sent as X-API-Key with this request only.
    */
-  async createTopic(payload: TopicCreateRequest): Promise<TopicResponse> {
+  async createTopic(payload: TopicCreateRequest, apiKey: string): Promise<TopicResponse> {
     return this.request<TopicResponse>('/api/v1/topics', {
       method: 'POST',
       body: JSON.stringify(payload),
+      headers: { 'X-API-Key': apiKey },
     });
   }
 

@@ -1,6 +1,7 @@
 """GDELT DOC 2.0 API source implementation."""
 
 import json
+import re
 from datetime import UTC, datetime
 from typing import Any
 
@@ -10,6 +11,9 @@ from news_sentiment.config.settings import Settings, get_settings
 from news_sentiment.sources.base import ArticleData, BaseNewsSource
 from news_sentiment.sources.client import ProviderRateLimiter, execute_request_with_retry
 from news_sentiment.sources.exceptions import SourceParseError
+from news_sentiment.sources.query import to_boolean_query
+
+_SOURCELANG = re.compile(r"\bsourcelang:\S+", re.IGNORECASE)
 
 
 class GdeltSource(BaseNewsSource):
@@ -51,15 +55,18 @@ class GdeltSource(BaseNewsSource):
         topic_config: dict[str, Any] | None = None,
     ) -> list[ArticleData]:
         """Fetch headlines matching topic/query from GDELT DOC 2.0."""
-        search_query = query.strip() if query and query.strip() else topic.strip()
+        raw_query = query.strip() if query and query.strip() else topic.strip()
         max_records = max(1, min(limit, 250))
 
-        # Check if topic config sets a language, or query already sets sourcelang
-        lang = None
-        if topic_config and isinstance(topic_config, dict):
-            lang = topic_config.get("language") or topic_config.get("sourcelang")
-
-        if "sourcelang:" not in search_query.lower():
+        # A sourcelang: filter written into the query wins over the topic config
+        langs = _SOURCELANG.findall(raw_query)
+        search_query = to_boolean_query(_SOURCELANG.sub(" ", raw_query))
+        if langs:
+            search_query = f"{search_query} {' '.join(langs)}".strip()
+        else:
+            lang = None
+            if topic_config and isinstance(topic_config, dict):
+                lang = topic_config.get("language") or topic_config.get("sourcelang")
             target_lang = lang if lang else "english"
             search_query = f"{search_query} sourcelang:{target_lang}".strip()
 

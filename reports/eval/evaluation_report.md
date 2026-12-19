@@ -6,22 +6,20 @@
 
 | Dataset | Model | Accuracy | Macro-F1 (95% CI) | Status / Contamination |
 | :--- | :--- | :---: | :---: | :--- |
-| Financial PhraseBank (Test) | `vader` | 59.1% | 0.507 [0.446, 0.569] | ✅ Uncontaminated (zero-shot out-of-domain) |
+| Financial PhraseBank (test, N=342) | `vader` | 59.1% | 0.507 [0.446, 0.569] | ✅ Uncontaminated (zero-shot out-of-domain) |
 
----
+**Not run** (no results in this report):
 
-## 2. Planned Evaluations (Not Yet Run)
-
-- **RoBERTa (`cardiffnlp/twitter-roberta-base-sentiment-latest`)**: Not yet run on Financial PhraseBank test split.
-- **FinBERT (`ProsusAI/finbert`)**: Not yet run on Financial PhraseBank test split (flagged for in-sample contamination).
-- **Fine-Tuned DistilRoBERTa**: Not yet run. Real multi-seed training on Financial PhraseBank train split pending execution.
-- **In-Domain Benchmark**: Planned, not yet run. Genuine human-annotated multi-beat headline benchmark pending annotation.
+- `finbert`: not requested in this run
+- `fine_tuned`: not requested in this run
+- `in_domain_benchmark`: not requested in this run (no --in-domain-path given)
+- `roberta`: not requested in this run
 
 ---
 
 ## 3. Detailed Per-Class Performance
 
-### Dataset: Financial PhraseBank (AllAgree Test Split)
+### Dataset: Financial PhraseBank (test, N=342)
 
 #### Model: `vader` (version: 3.3.2)
 
@@ -41,11 +39,11 @@
 
 ---
 
-## 4. Error Analysis Taxonomy Breakdown
+## 3. Error Analysis Taxonomy Breakdown
 
 Misclassifications categorized across 5 linguistic failure modes:
 
-### Financial PhraseBank Error Distribution
+### Financial PhraseBank (test, N=342) Error Distribution
 
 | Model | Total Errors | Negation | Domain Terms | Sarcasm | Mixed Sentiment | Neutral Reporting of Negative Events | Other |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |

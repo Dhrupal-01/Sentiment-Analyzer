@@ -12,12 +12,13 @@ from typing import Any
 
 from sqlalchemy import select
 
+from news_sentiment.evaluation.benchmarks import NOT_REQUESTED_REASON, redact_local_paths
 from news_sentiment.explain import (
     compute_faithfulness_curves,
     explain_detailed,
 )
 from news_sentiment.models.base import SentimentModel
-from news_sentiment.models.registry import get_model
+from news_sentiment.models.registry import get_model, list_models
 from news_sentiment.storage.database import get_db_session, init_db
 from news_sentiment.storage.models import Article
 
@@ -47,22 +48,27 @@ def get_file_sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def ensure_models_available() -> tuple[dict[str, SentimentModel], dict[str, str]]:
-    """Ensure models can be instantiated without surrogate fallbacks.
+def ensure_models_available(
+    requested: list[str],
+) -> tuple[dict[str, SentimentModel], dict[str, str]]:
+    """Load the requested models, without surrogate fallbacks.
 
-    If a model cannot be loaded, it is skipped and recorded as 'not run'.
+    A requested model that cannot be loaded is skipped with its error; every registered
+    model that was not requested is recorded as not requested. Both go under 'not_run'.
     """
     models: dict[str, SentimentModel] = {}
-    skipped: dict[str, str] = {}
+    skipped: dict[str, str] = {
+        name: NOT_REQUESTED_REASON for name in list_models() if name not in requested
+    }
 
-    for name in ["vader", "roberta", "finbert", "fine_tuned"]:
+    for name in requested:
         try:
             m = get_model(name)
             m.predict_one("test")
             models[name] = m
             print(f"Loaded real model: '{m.name}' (v{m.version})")
         except Exception as exc:
-            skipped[name] = f"Could not load: {exc}"
+            skipped[name] = redact_local_paths(f"Could not load: {exc}")
             print(f"Skipping model '{name}': {exc} (not run)")
 
     return models, skipped
@@ -164,9 +170,9 @@ def run_faithfulness_benchmarks(
             if method == "occlusion":
                 approx_details = "Exact leave-one-out sequence perturbation"
             elif method == "integrated_gradients":
-                approx_details = "50-step Riemann sum path integral approximation"
+                approx_details = "Captum Layer Integrated Gradients, 50 steps, word embeddings"
             else:
-                approx_details = "Partition/sampling coalition Shapley approximation"
+                approx_details = "Permutation Shapley values, one player per word"
 
             del_aopcs: list[float] = []
             rand_del_aopcs: list[float] = []
@@ -263,29 +269,23 @@ def run_database_caching_exercise(models: dict[str, SentimentModel]) -> int:
         return cached_count
 
 
-def run_case_studies(models: dict[str, SentimentModel]) -> list[dict[str, Any]]:
-    """Generate real headline case study explanations for documentation."""
-    cases = [
-        {
-            "title": "Financial Earnings Growth",
-            "text": "Operating profit rose to EUR 13.1 mn from EUR 8.7 mn in corresponding period",
-        },
-        {
-            "title": "Negation and Semantic Inversion",
-            "text": "Quarterly revenue was not good despite strong holiday retail promotions",
-        },
-        {
-            "title": "Broad Market Rally",
-            "text": "Wall Street opens sharply higher on cooler inflation print",
-        },
-        {
-            "title": "Contrastive Headline",
-            "text": "Profits surged but regulatory fines forced substantial layoffs",
-        },
-    ]
+# Published under "Case Study" as a real sentence, so it is copied verbatim from the Financial
+# PhraseBank test split (id 3). Never add a headline that is not in a real dataset.
+CASE_STUDIES: list[dict[str, str]] = [
+    {
+        "title": "Financial Earnings Growth (Financial PhraseBank test id 3)",
+        "text": (
+            "Operating profit rose to EUR 13.1 mn from EUR 8.7 mn in the corresponding period "
+            "in 2007 representing 7.7 % of net sales ."
+        ),
+    },
+]
 
+
+def run_case_studies(models: dict[str, SentimentModel]) -> list[dict[str, Any]]:
+    """Explain each case-study sentence with every model that ran."""
     studies: list[dict[str, Any]] = []
-    for c in cases:
+    for c in CASE_STUDIES:
         text = c["text"]
         study_rows: list[dict[str, Any]] = []
         for m_name, model in models.items():
@@ -370,15 +370,18 @@ def build_explainability_docs_markdown(
         "  baseline embedding $x'$ to input $x$:",
         "  $$\\text{IG}_i(x) = (x_i - x'_i) \\times \\int_{0}^{1} "
         "\\frac{\\partial F(x' + \\alpha (x - x'))}{\\partial x_i} d\\alpha$$",
-        "- Implemented via Captum's `LayerIntegratedGradients` targeting the model embeddings,",
-        "  with an explicit approximation flag when running offline fallback.",
+        "- Implemented via Captum's `LayerIntegratedGradients` on the word embeddings",
+        "  (`get_input_embeddings()`), with a `<pad>` baseline that keeps special tokens",
+        "  unchanged. Tokenizer pieces are mapped onto words by character offsets.",
+        "- Without Captum, a fast tokenizer or a Hugging Face model, the explainer falls back",
+        "  to leave-one-out occlusion and labels the result `is_approximation: true`.",
         "",
-        "### 3.3 SHAP Partition Explainer (`shap`)",
-        "- **Formula**: Computes Shapley values over a hierarchical token partition tree obeying",
-        "  efficiency and local accuracy:",
+        "### 3.3 SHAP (`shap`)",
+        "- **Formula**: Shapley values with one player per word, so that",
         "  $$\\sum_{i=1}^{N} \\phi_i = S(T) - S(\\emptyset)$$",
-        "- Implemented using SHAP's `PartitionExplainer` over text inputs, with an explicit",
-        "  approximation flag when running offline fallback.",
+        "- Implemented with `shap.explainers.Permutation` over a binary word mask (all-zero",
+        "  background, fixed seed); the sum above holds exactly. Without shap, the explainer",
+        "  falls back to leave-one-out occlusion and labels the result `is_approximation: true`.",
         "",
         "---",
         "",
@@ -431,7 +434,10 @@ def build_explainability_docs_markdown(
             "",
             "---",
             "",
-            "## 6. Real Headline Case Studies with Token Attributions",
+            "## 6. Case Study with Token Attributions",
+            "",
+            "Explained by every model in this run. The sentence is copied verbatim from the",
+            "Financial PhraseBank test split.",
             "",
         ]
     )
@@ -506,9 +512,8 @@ def main() -> int:
 
     # 1. Initialize models
     print("Initializing sentiment models for explainability...")
-    available_models, skipped_models = ensure_models_available()
     req_models = [m.strip().lower() for m in args.models.split(",") if m.strip()]
-    eval_models = {k: v for k, v in available_models.items() if k in req_models}
+    eval_models, skipped_models = ensure_models_available(req_models)
     if not eval_models:
         print("Error: No requested models available for evaluation.", file=sys.stderr)
         return 1
@@ -546,16 +551,17 @@ def main() -> int:
     not_run_all.update(faith_results.get("not_run", {}))
     faith_results["not_run"] = not_run_all
 
+    # 4. Case study. Saved with the results, so its numbers in the docs come from reports/.
+    case_studies = run_case_studies(eval_models)
+    faith_results["case_studies"] = case_studies
+
     faith_path = output_dir / "faithfulness_results.json"
     faith_path.write_text(json.dumps(faith_results, indent=2), encoding="utf-8")
     print(f"Saved faithfulness results to: {faith_path}")
 
-    # 4. Database Caching Exercise
+    # 5. Database Caching Exercise
     cached_n = run_database_caching_exercise(eval_models)
     print(f"Exercised database explanation caching ({cached_n} entries saved/verified).")
-
-    # 5. Real Headline Case Studies
-    case_studies = run_case_studies(eval_models)
 
     # 6. Generate Documentation
     doc_markdown = build_explainability_docs_markdown(

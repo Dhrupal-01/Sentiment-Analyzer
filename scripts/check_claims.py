@@ -3,8 +3,10 @@
 
 Ensures:
 1. Every file under reports/ has provenance.run_mode == "real".
-2. No fabricated/simulated metrics or forbidden strings appear in README.md, docs/, or reports/.
-3. All <!-- BEGIN:generated:NAME --> sections match the authoritative generator output.
+2. Every model the documents give numbers for has results in reports/, and the numbers in its
+   table rows are values from those results.
+3. All <!-- BEGIN:generated:NAME --> sections (% BEGIN:generated:NAME in LaTeX) match the
+   authoritative generator output.
 """
 
 from __future__ import annotations
@@ -21,10 +23,6 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 REPORTS_DIR = ROOT_DIR / "reports"
 README_FILE = ROOT_DIR / "README.md"
 DOCS_DIR = ROOT_DIR / "docs"
-
-FORBIDDEN_PATTERN = re.compile(
-    r"(?:0\.144|16\.8%|0\.898|91\.2|0\.738|0\.875|0\.814|dry_run_simulation)"
-)
 
 
 def load_json(path: Path) -> dict[str, Any]:
@@ -96,34 +94,279 @@ def check_reports_provenance() -> list[str]:
     return errors
 
 
-def check_forbidden_patterns() -> list[str]:
-    """Scan README.md, docs/, and reports/ for unsupported fabricated numbers."""
-    errors: list[str] = []
-    targets: list[Path] = [README_FILE]
+MODEL_ALIASES = {
+    "vader": re.compile(r"\bvader\b", re.IGNORECASE),
+    # Not DistilRoBERTa, the fine-tuned model: no word boundary before its "RoBERTa".
+    "roberta": re.compile(r"\broberta\b", re.IGNORECASE),
+    "finbert": re.compile(r"\bfinbert\b", re.IGNORECASE),
+    "fine_tuned": re.compile(r"\bfine[-_ ]tuned\b|\bdistilroberta\b", re.IGNORECASE),
+}
+METHOD_ALIASES = {
+    "occlusion": re.compile(r"\bocclusion\b", re.IGNORECASE),
+    "integrated_gradients": re.compile(r"integrated[_ ]gradients", re.IGNORECASE),
+    "shap": re.compile(r"\bshap\b", re.IGNORECASE),
+}
+# A result-like number: a decimal or a percentage, which may end a sentence ("of 0.612.").
+# Not part of an identifier, version, arXiv id, DOI or code span (arXiv:1908.10063, 10.18653/v1,
+# 4.57.6, `13.1`), not a size (125M, 1.6 GB), and not the level of an interval (95% CI).
+RESULT_NUMBER = re.compile(
+    r"(?<![\w:/.`])(?:"
+    r"\d+(?:\.\d+)?(?=\s?\\?%)(?!\s?\\?%\s*(?:CI\b|confidence|empirical))"
+    r"|[+-]?\d+\.\d+(?![\w/%`]|\.\w)(?!\s?[KMGT]i?B\b)"
+    r")"
+)
+_INTEGER_CELL = re.compile(r"[*`\s]*([+-]?\d+)[*`\s]*")
+_HEADING_NUMBER = re.compile(r"^\s*#+\s*[\d.]+\s")
 
-    if DOCS_DIR.exists():
-        targets.extend(DOCS_DIR.glob("**/*.md"))
-        targets.extend(DOCS_DIR.glob("**/*.tex"))
 
-    if REPORTS_DIR.exists():
-        targets.extend(REPORTS_DIR.glob("**/*.json"))
-        targets.extend(REPORTS_DIR.glob("**/*.md"))
-        targets.extend(REPORTS_DIR.glob("**/*.csv"))
+def _row_cells(line: str) -> list[str]:
+    """The cells of a Markdown or LaTeX table row."""
+    stripped = line.strip()
+    if stripped.startswith("|"):
+        return stripped.strip("|").split("|")
+    return stripped.rstrip("\\").split("&")
 
-    for target in targets:
-        if not target.is_file():
-            continue
-        try:
-            content = target.read_text(encoding="utf-8")
-        except UnicodeDecodeError:
-            continue
 
-        for i, line in enumerate(content.splitlines(), start=1):
-            match = FORBIDDEN_PATTERN.search(line)
+def _numbers_on_line(line: str, row: bool) -> list[str]:
+    """The result numbers on a line; a percentage keeps its % sign.
+
+    In a table row, a cell holding only an integer (an error count) is a result too, except
+    in the first cell, which labels the row.
+    """
+    line = _HEADING_NUMBER.sub("", line)
+    found = [
+        m.group() + ("%" if line[m.end() :].lstrip().startswith(("%", "\\%")) else "")
+        for m in RESULT_NUMBER.finditer(line)
+    ]
+    if row:
+        for cell in _row_cells(line)[1:]:
+            match = _INTEGER_CELL.fullmatch(cell)
             if match:
-                rel = target.relative_to(ROOT_DIR)
-                errors.append(f"Forbidden pattern '{match.group()}' at {rel}:{i}: {line.strip()}")
+                found.append(match.group(1))
+    return found
 
+
+def _document_files() -> list[Path]:
+    """The documents that may cite results: README, CHANGELOG and docs/ (with docs/report/)."""
+    files = [README_FILE, ROOT_DIR / "CHANGELOG.md"]
+    if DOCS_DIR.exists():
+        files.extend(sorted(DOCS_DIR.rglob("*.md")))
+        files.extend(sorted(DOCS_DIR.rglob("*.tex")))
+    return [f for f in files if f.is_file()]
+
+
+def _is_table_row(line: str) -> bool:
+    stripped = line.strip()
+    return stripped.startswith("|") or ("&" in stripped and stripped.endswith("\\\\"))
+
+
+def _numbers_in(value: Any) -> list[float]:
+    """Every number in a JSON value, at any depth (booleans excluded)."""
+    if isinstance(value, bool):
+        return []
+    if isinstance(value, int | float):
+        return [float(value)]
+    if isinstance(value, dict):
+        return [n for v in value.values() for n in _numbers_in(v)]
+    if isinstance(value, list):
+        return [n for v in value for n in _numbers_in(v)]
+    return []
+
+
+def _result_numbers(item: dict[str, Any]) -> list[float]:
+    """A benchmark entry's results: its metrics and error counts.
+
+    Not the score of each misclassified sentence, which could match an invented figure by chance.
+    """
+    errors = item.get("error_analysis") or {}
+    counts = [
+        errors.get("total_samples"),
+        errors.get("total_errors"),
+        errors.get("category_counts"),
+    ]
+    return _numbers_in(item.get("metrics", {})) + _numbers_in(counts)
+
+
+def _reported_results() -> tuple[dict[str, list[float]], set[tuple[str, str]], set[str]]:
+    """What reports/ hold: numbers per model, (model, method) pairs, and not_run names."""
+    numbers: dict[str, list[float]] = {}
+    bench, faith = _benchmark(), _faithfulness()
+    for key, items in bench.items():
+        if key in ("provenance", "not_run") or not isinstance(items, list):
+            continue
+        for item in items:
+            if item.get("metrics", {}).get("sample_size", 0) > 0:
+                numbers.setdefault(item["model_name"], []).extend(_result_numbers(item))
+    methods: set[tuple[str, str]] = set()
+    for model, by_method in faith.get("models", {}).items():
+        for method, values in by_method.items():
+            numbers.setdefault(model, []).extend(_numbers_in(values))
+            methods.add((model, method))
+    for study in faith.get("case_studies", []):
+        for row in study.get("rows", []):
+            case_numbers = [row.get("score"), [w for _, w in row.get("top_attrs", [])]]
+            numbers.setdefault(row["model"], []).extend(_numbers_in(case_numbers))
+    summary_file = REPORTS_DIR / "training" / "run_summary.json"
+    if summary_file.exists():
+        summary = load_json(summary_file)
+        if summary.get("provenance", {}).get("run_mode") == "real":
+            numbers.setdefault("fine_tuned", []).extend(_numbers_in(summary))
+    not_run = set(bench.get("not_run") or {}) | set(faith.get("not_run") or {})
+    return numbers, methods, not_run
+
+
+def _matches_a_value(token: str, values: list[float]) -> bool:
+    """Whether a document number is one of the values, as printed at the document's precision."""
+    is_pct = token.endswith("%")
+    digits = token.rstrip("%").rstrip("\\").strip().lstrip("+-")
+    places = len(digits.split(".")[1]) if "." in digits else 0
+    for v in values:
+        candidates = (abs(v), abs(v) * 100) if is_pct else (abs(v),)
+        if places == 0 and not is_pct and not v.is_integer():
+            continue
+        if any(f"{c:.{places}f}" == digits for c in candidates):
+            return True
+    return False
+
+
+# A sentence that states a result for a model names one of these metrics.
+METRIC_WORDS = re.compile(r"accura|\bf1\b|\baopc\b|faithful", re.IGNORECASE)
+# A line that starts a new block of prose rather than continuing the sentence above it.
+_BLOCK_START = re.compile(r"^\s*(?:\||>|\\|[-*+]\s|\d+\.\s)")
+# A heading or LaTeX comment stands alone: it neither continues nor is continued.
+_STANDALONE = re.compile(r"^\s*(?:#|%)")
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+
+
+def _prose_sentences(lines: list[str]) -> list[tuple[int, str]]:
+    """The sentences of every prose paragraph outside tables, with the line each starts on.
+
+    Wrapped lines are joined first, so a sentence split across lines is still one sentence.
+    A list item, quote, LaTeX command or table row starts a new paragraph; a heading or a
+    LaTeX comment is a paragraph of its own.
+    """
+    paragraphs: list[list[tuple[int, str]]] = []
+    for i, line in enumerate(lines, start=1):
+        if not line.strip() or _is_table_row(line):
+            paragraphs.append([])
+        elif _STANDALONE.match(line):
+            paragraphs.extend([[(i, line.strip())], []])
+        elif _BLOCK_START.match(line) or not paragraphs or not paragraphs[-1]:
+            paragraphs.append([(i, line.strip())])
+        else:
+            paragraphs[-1].append((i, line.strip()))
+
+    sentences: list[tuple[int, str]] = []
+    for paragraph in paragraphs:
+        text, starts = "", []
+        for line_no, part in paragraph:
+            starts.append((len(text) + (1 if text else 0), line_no))
+            text = f"{text} {part}" if text else part
+        offset = 0
+        for sentence in _SENTENCE_END.split(text):
+            begin = text.index(sentence, offset)
+            line_no = max(n for pos, n in starts if pos <= begin) if starts else 0
+            if sentence:
+                sentences.append((line_no, sentence))
+            offset = begin + len(sentence)
+    return sentences
+
+
+def _check_prose_results(rel: Path, lines: list[str], numbers: dict[str, list[float]]) -> list[str]:
+    """A sentence naming a model with results and a metric may only use that model's numbers."""
+    errors: list[str] = []
+    for line_no, sentence in _prose_sentences(lines):
+        if not METRIC_WORDS.search(sentence):
+            continue
+        reported = [
+            name
+            for name, alias in MODEL_ALIASES.items()
+            if alias.search(sentence) and name in numbers
+        ]
+        if not reported:
+            continue
+        values = [v for m in reported for v in numbers[m]]
+        for token in _numbers_on_line(sentence, row=False):
+            if not _matches_a_value(token, values):
+                errors.append(
+                    f"{rel}:{line_no}: a number not in reports/ for {', '.join(reported)} '{token}'"
+                )
+    return errors
+
+
+def check_model_numbers() -> list[str]:
+    """Compare the results the documents cite with reports/.
+
+    - A line with result numbers may name a model only if reports/ hold results for it, so a
+      model under not_run has no numbers anywhere.
+    - A table row for a model with results may only hold numbers from that model's entries, and
+      may name an attribution method only if the model has faithfulness results for it.
+    - A prose sentence that names a model with results and a metric (accuracy, F1, AOPC,
+      faithful) may only use numbers from that model's entries.
+    """
+    numbers, methods, not_run = _reported_results()
+    errors: list[str] = []
+    for path in _document_files():
+        rel = path.relative_to(ROOT_DIR)
+        lines = path.read_text(encoding="utf-8").splitlines()
+        errors.extend(_check_prose_results(rel, lines, numbers))
+        for i, line in enumerate(lines, start=1):
+            row = _is_table_row(line)
+            found = _numbers_on_line(line, row)
+            if not found:
+                continue
+            models = [name for name, alias in MODEL_ALIASES.items() if alias.search(line)]
+            for model in models:
+                if model not in numbers:
+                    where = " (listed under not_run)" if model in not_run else ""
+                    errors.append(
+                        f"{rel}:{i}: numbers for '{model}', which has no results in reports/{where}"
+                    )
+            reported = [m for m in models if m in numbers]
+            if not row or not reported:
+                continue
+            for method, alias in METHOD_ALIASES.items():
+                missing = [m for m in reported if (m, method) not in methods]
+                if alias.search(line) and missing:
+                    errors.append(
+                        f"{rel}:{i}: no faithfulness results in reports/ for "
+                        f"{', '.join(missing)} with '{method}'"
+                    )
+            values = [v for m in reported for v in numbers[m]]
+            for token in found:
+                if not _matches_a_value(token, values):
+                    errors.append(
+                        f"{rel}:{i}: a number not in reports/ for {', '.join(reported)} '{token}'"
+                    )
+    return errors
+
+
+# One or two backslashes: JSON files store a Windows path as C:\\Users
+LOCAL_PATH_PATTERN = re.compile(r"/Users/|/home/|C:\\{1,2}Users", re.IGNORECASE)
+
+
+def check_no_local_paths() -> list[str]:
+    """Fail if any text file in reports/ or docs/ contains a home-directory path.
+
+    Such paths publish a local username (e.g. a model-loading error that names
+    /Users/<name>/...). Scripts redact them before writing; this catches any that slip by.
+    """
+    errors: list[str] = []
+    for base in (REPORTS_DIR, DOCS_DIR):
+        if not base.exists():
+            continue
+        for path in sorted(base.rglob("*")):
+            if not path.is_file():
+                continue
+            try:
+                content = path.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                continue
+            for i, line in enumerate(content.splitlines(), start=1):
+                match = LOCAL_PATH_PATTERN.search(line)
+                if match:
+                    rel = path.relative_to(ROOT_DIR)
+                    errors.append(f"Local home-directory path '{match.group()}' at {rel}:{i}")
     return errors
 
 
@@ -186,21 +429,16 @@ def generate_readme_results() -> str:
 
     lines.append("")
 
-    # 3. Planned, Not Yet Run
-    lines.append("### Planned, Not Yet Run")
-    lines.append(
-        "- **Twitter-RoBERTa**: Evaluation pending environment with "
-        "PyTorch/transformers dependencies and model weights."
-    )
-    lines.append(
-        "- **FinBERT**: Evaluation pending environment with "
-        "PyTorch/transformers dependencies and model weights."
-    )
-    lines.append(
-        "- **Fine-Tuned DistilRoBERTa**: Real multi-seed training runs "
-        "pending GPU/compute execution."
-    )
-    lines.append("- **In-domain headlines**: Not run. No human-annotated in-domain set exists yet.")
+    # 3. Not run, as the reports record it
+    lines.append("### Not Run")
+    for label, data, rel in (
+        ("Evaluation", bench_data, "reports/eval/benchmark_results.json"),
+        ("Faithfulness", faith_data, "reports/explainability/faithfulness_results.json"),
+    ):
+        not_run = data.get("not_run") or {}
+        if not_run:
+            lines.extend(["", f"{label} (`{rel}`):"])
+            lines.extend(f"- `{name}`: {reason}" for name, reason in sorted(not_run.items()))
 
     return "\n".join(lines)
 
@@ -319,14 +557,296 @@ def generate_training_results() -> str:
     return "\n".join(lines)
 
 
+MODEL_NAMES = {
+    "vader": "VADER",
+    "roberta": "Twitter-RoBERTa",
+    "finbert": "FinBERT",
+    "fine_tuned": "Fine-tuned DistilRoBERTa",
+}
+METHOD_NAMES = {
+    "occlusion": "Occlusion",
+    "integrated_gradients": "Integrated Gradients",
+    "shap": "SHAP",
+}
+ERRORS_PENDING = "*Pending real evaluation runs.*"
+
+
+def _model_name(key: str) -> str:
+    return MODEL_NAMES.get(key, key)
+
+
+def _benchmark() -> dict[str, Any]:
+    path = REPORTS_DIR / "eval" / "benchmark_results.json"
+    return load_json(path) if path.exists() else {}
+
+
+def _faithfulness() -> dict[str, Any]:
+    path = REPORTS_DIR / "explainability" / "faithfulness_results.json"
+    return load_json(path) if path.exists() else {}
+
+
+def _fpb_results() -> list[dict[str, Any]]:
+    """Financial PhraseBank results of models that were evaluated on at least one sentence."""
+    items = _benchmark().get("financial_phrasebank", [])
+    return [i for i in items if i.get("metrics", {}).get("sample_size", 0) > 0]
+
+
+def _faithfulness_rows() -> list[tuple[str, str, dict[str, Any]]]:
+    rows = []
+    for model_key, methods in _faithfulness().get("models", {}).items():
+        for method_key, values in methods.items():
+            rows.append((model_key, method_key, values))
+    return rows
+
+
+def _faithfulness_scope() -> str:
+    """What the faithfulness run covered: N sentences, K deletion steps (same in LaTeX)."""
+    meta = _faithfulness().get("metadata", {})
+    n, k = meta.get("num_samples"), meta.get("max_steps")
+    return f"first $N={n}$ sentences of the Financial PhraseBank test split, $K={k}$"
+
+
+def _error_findings(item: dict[str, Any], latex: bool = False) -> list[str]:
+    """The four factual error findings for one model, as list items without numbering."""
+    ea = item["error_analysis"]
+    total = ea["total_errors"]
+    counts = ea["category_counts"]
+    name = _model_name(item["model_name"])
+    pct = 100 * counts.get("domain_terms", 0) / total if total else 0.0
+    pct_str = f"{pct:.1f}\\%" if latex else f"{pct:.1f}%"
+
+    def bold(text: str) -> str:
+        return f"\\textbf{{{text}}}" if latex else f"**{text}**"
+
+    def errors(n: int) -> str:
+        return f"{n} error" if n == 1 else f"{n} errors"
+
+    return [
+        f"{bold('Domain Terminology')}: On Financial PhraseBank, domain terms accounted for "
+        f"{counts.get('domain_terms', 0)} of {name}'s {total} misclassifications ({pct_str}).",
+        f"{bold('Negation and Inversion')}: Syntactic negations accounted for "
+        f"{errors(counts.get('negation', 0))}.",
+        f"{bold('Neutral Reporting of Negative Events')}: Factual financial disclosures "
+        f"accounted for {errors(counts.get('neutral_reporting_of_negative_events', 0))}.",
+        f"{bold('Residual Category (Other)')}: {counts.get('other', 0)} of the {total} errors "
+        "matched no category rule.",
+    ]
+
+
+def generate_report_benchmark() -> str:
+    """REPORT.md Table 1: benchmark results on Financial PhraseBank."""
+    items = _fpb_results()
+    if not items:
+        return ERRORS_PENDING
+    lines = [
+        "| Model | Accuracy | Macro-F1 (95% CI) | Status |",
+        "| :--- | :---: | :---: | :--- |",
+    ]
+    for item in items:
+        m = item["metrics"]
+        lo, hi = m["bootstrap_ci_macro_f1"]
+        status = (
+            "Contaminated"
+            if item.get("contamination", {}).get("is_contaminated")
+            else "Uncontaminated"
+        )
+        lines.append(
+            f"| {_model_name(item['model_name'])} | {m['accuracy'] * 100:.1f}% | "
+            f"{m['macro_f1']:.3f} [{lo:.3f}, {hi:.3f}] | {status} |"
+        )
+    n = items[0]["metrics"]["sample_size"]
+    lines.extend(
+        [
+            "",
+            f"*Table 1: Benchmark Performance on Financial PhraseBank (test, $N={n}$). Macro-F1 "
+            "is reported with 95% empirical percentile bootstrap confidence intervals "
+            "($B=1,000$). Models not listed were not run.*",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def generate_report_faithfulness() -> str:
+    """REPORT.md Table 3: explanation faithfulness."""
+    rows = _faithfulness_rows()
+    if not rows:
+        return "*Pending real faithfulness runs.*"
+    lines = [
+        "| Model | Method | Deletion AOPC | Random Baseline | Gain (Δ_AOPC) | Insertion AOPC "
+        "| Faithful (%) |",
+        "| :--- | :--- | :---: | :---: | :---: | :---: | :---: |",
+    ]
+    for model_key, method_key, v in rows:
+        lines.append(
+            f"| {_model_name(model_key)} | {METHOD_NAMES.get(method_key, method_key)} | "
+            f"{v['deletion_aopc']:.4f} | {v['random_deletion_aopc']:.4f} | "
+            f"**{v['deletion_aopc_gain']:+.4f}** | {v['insertion_aopc']:.4f} | "
+            f"{v['pct_faithful']:.1f}% |"
+        )
+    lines.extend(
+        [
+            "",
+            f"*Table 3: Explanation Faithfulness on the {_faithfulness_scope()}. "
+            "Models not listed were not run.*",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def generate_report_errors() -> str:
+    """REPORT.md Table 5 and the factual findings that follow it."""
+    items = [i for i in _fpb_results() if i.get("error_analysis")]
+    if not items:
+        return ERRORS_PENDING
+    lines = [
+        "| Evaluation Set | Total Errors | Negation | Domain Terms | Sarcasm | Mixed "
+        "| Neutral/Neg | Other |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+    ]
+    for item in items:
+        ea = item["error_analysis"]
+        c = ea["category_counts"]
+        lines.append(
+            f"| {_model_name(item['model_name'])} (FPB) | {ea['total_errors']} | "
+            f"{c.get('negation', 0)} | {c.get('domain_terms', 0)} | {c.get('sarcasm', 0)} | "
+            f"{c.get('mixed_sentiment', 0)} | "
+            f"{c.get('neutral_reporting_of_negative_events', 0)} | {c.get('other', 0)} |"
+        )
+    n = items[0]["metrics"]["sample_size"]
+    lines.extend(
+        [
+            "",
+            f"*Table 5: Classification Error Distribution on Financial PhraseBank ($N={n}$).*",
+            "",
+            "### 8.1 Factual Findings across Failure Modes",
+        ]
+    )
+    for item in items:
+        if len(items) > 1:
+            lines.extend(["", f"**{_model_name(item['model_name'])}**", ""])
+        lines.extend(f"{i}. {f}" for i, f in enumerate(_error_findings(item), start=1))
+    return "\n".join(lines)
+
+
+def generate_tex_benchmark_summary() -> str:
+    """main.tex: the sentence giving each model's Financial PhraseBank result."""
+    items = _fpb_results()
+    if not items:
+        return "Financial PhraseBank evaluations remain pending real runs."
+    sentences = []
+    for item in items:
+        m = item["metrics"]
+        lo, hi = m["bootstrap_ci_macro_f1"]
+        sentences.append(
+            f"On the Financial PhraseBank test split ($N={m['sample_size']}$), "
+            f"{_model_name(item['model_name'])} achieved {m['accuracy'] * 100:.1f}\\% accuracy "
+            f"and a Macro-F1 of ${m['macro_f1']:.3f}$ [95\\% CI: ${lo:.3f}, {hi:.3f}$]."
+        )
+    return " ".join(sentences)
+
+
+def generate_tex_faithfulness_summary() -> str:
+    """main.tex: the sentence giving each faithfulness result."""
+    rows = _faithfulness_rows()
+    if not rows:
+        return "Faithfulness evaluations remain pending real runs."
+    sentences = [f"Faithfulness is measured on the {_faithfulness_scope()}."]
+    for model_key, method_key, v in rows:
+        sentences.append(
+            f"{_model_name(model_key)} {METHOD_NAMES.get(method_key, method_key)} achieved a "
+            f"Deletion AOPC of ${v['deletion_aopc']:.4f}$ compared to a random baseline of "
+            f"${v['random_deletion_aopc']:.4f}$, yielding a Faithfulness Gain of "
+            f"$\\Delta_{{\\text{{AOPC}}}} = {v['deletion_aopc_gain']:+.4f}$ with "
+            f"{v['pct_faithful']:.1f}\\% of sentences showing a greater degradation than "
+            "random deletion."
+        )
+    return " ".join(sentences)
+
+
+def generate_tex_error_findings() -> str:
+    """main.tex: the enumerated factual error findings."""
+    items = [i for i in _fpb_results() if i.get("error_analysis")]
+    if not items:
+        return "Error analysis remains pending real evaluation runs."
+    lines = ["\\begin{enumerate}"]
+    for item in items:
+        lines.extend(f"    \\item {f}" for f in _error_findings(item, latex=True))
+    lines.append("\\end{enumerate}")
+    return "\n".join(lines)
+
+
+def generate_audit_numbers() -> str:
+    """AUDIT.md: every result number the documents cite, with the file it comes from."""
+    bench_src = "`reports/eval/benchmark_results.json` | `scripts/evaluate.py`"
+    faith_src = "`reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py`"
+    docs = "`README.md`, `docs/EVALUATION.md`, `docs/report/`"
+    lines = [
+        "| Claimed Metric | Source Document | Value | Traceable Artifact Source "
+        "| Generating Script |",
+        "|---|---|:---:|---|---|",
+    ]
+    for item in _fpb_results():
+        name = _model_name(item["model_name"])
+        m = item["metrics"]
+        lo, hi = m["bootstrap_ci_macro_f1"]
+        lines.append(
+            f"| FPB Test Accuracy ({name}) | {docs} | {m['accuracy'] * 100:.1f}% | {bench_src} |"
+        )
+        lines.append(
+            f"| FPB Test Macro-F1 ({name}) | {docs} | {m['macro_f1']:.3f} [{lo:.3f}, {hi:.3f}] | "
+            f"{bench_src} |"
+        )
+        if item.get("error_analysis"):
+            lines.append(
+                f"| FPB Test Errors ({name}) | `docs/EVALUATION.md`, `docs/report/` | "
+                f"{item['error_analysis']['total_errors']} | {bench_src} |"
+            )
+    fdocs = "`README.md`, `docs/EXPLAINABILITY.md`, `docs/report/`"
+    for model_key, method_key, v in _faithfulness_rows():
+        label = f"{_model_name(model_key)} {METHOD_NAMES.get(method_key, method_key)}"
+        lines.extend(
+            [
+                f"| Deletion AOPC ({label}) | {fdocs} | {v['deletion_aopc']:.4f} | {faith_src} |",
+                f"| Random Deletion Baseline ({label}) | {fdocs} | "
+                f"{v['random_deletion_aopc']:.4f} | {faith_src} |",
+                f"| Faithfulness Gain ({label}) | {fdocs} | {v['deletion_aopc_gain']:+.4f} | "
+                f"{faith_src} |",
+                f"| Percent Faithful ({label}) | {fdocs} | {v['pct_faithful']:.1f}% | "
+                f"{faith_src} |",
+            ]
+        )
+    return "\n".join(lines)
+
+
+def _marker_pattern(marker_name: str, latex: bool) -> tuple[re.Pattern[str], str, str]:
+    """The regex for a marker section, and its begin and end lines."""
+    if latex:
+        begin, end = f"% BEGIN:generated:{marker_name}", f"% END:generated:{marker_name}"
+    else:
+        begin, end = (
+            f"<!-- BEGIN:generated:{marker_name} -->",
+            f"<!-- END:generated:{marker_name} -->",
+        )
+    return re.compile(rf"{re.escape(begin)}\n(.*?)\n{re.escape(end)}", re.DOTALL), begin, end
+
+
 def check_marker_sections(update: bool = False) -> list[str]:
     """Verify that all generated marker sections match their programmatic generator."""
     errors: list[str] = []
 
+    report = DOCS_DIR / "report" / "REPORT.md"
+    tex = DOCS_DIR / "report" / "main.tex"
     sections = [
         (README_FILE, "results", generate_readme_results),
         (DOCS_DIR / "MODEL_CARD.md", "model_card_results", generate_model_card_results),
         (DOCS_DIR / "TRAINING.md", "training_results", generate_training_results),
+        (DOCS_DIR / "AUDIT.md", "audit_numbers", generate_audit_numbers),
+        (report, "report_benchmark", generate_report_benchmark),
+        (report, "report_faithfulness", generate_report_faithfulness),
+        (report, "report_errors", generate_report_errors),
+        (tex, "tex_benchmark_summary", generate_tex_benchmark_summary),
+        (tex, "tex_faithfulness_summary", generate_tex_faithfulness_summary),
+        (tex, "tex_error_findings", generate_tex_error_findings),
     ]
 
     for target_file, marker_name, generator_fn in sections:
@@ -335,16 +855,12 @@ def check_marker_sections(update: bool = False) -> list[str]:
             continue
 
         file_text = target_file.read_text(encoding="utf-8")
-        marker_pattern = re.compile(
-            rf"<!-- BEGIN:generated:{marker_name} -->\n(.*?)\n<!-- END:generated:{marker_name} -->",
-            re.DOTALL,
-        )
+        marker_pattern, begin, end = _marker_pattern(marker_name, target_file.suffix == ".tex")
         match = marker_pattern.search(file_text)
 
         if not match:
             errors.append(
-                f"{target_file.relative_to(ROOT_DIR)} does not contain "
-                f"<!-- BEGIN:generated:{marker_name} --> marker section"
+                f"{target_file.relative_to(ROOT_DIR)} does not contain {begin} marker section"
             )
             continue
 
@@ -353,10 +869,7 @@ def check_marker_sections(update: bool = False) -> list[str]:
 
         if actual != expected.strip():
             if update:
-                replacement = (
-                    f"<!-- BEGIN:generated:{marker_name} -->\n"
-                    f"{expected}\n<!-- END:generated:{marker_name} -->"
-                )
+                replacement = f"{begin}\n{expected}\n{end}"
                 # A function replacement is inserted verbatim; a string would be parsed for
                 # escapes and crash on LaTeX such as \mu ("bad escape \m").
                 new_text = marker_pattern.sub(lambda _m, text=replacement: text, file_text)
@@ -380,19 +893,25 @@ def main() -> int:
 
     all_errors: list[str] = []
 
-    print("[1/3] Checking reports provenance...")
+    print("[1/4] Checking reports provenance...")
     prov_errors = check_reports_provenance()
     all_errors.extend(prov_errors)
     if not prov_errors:
         print("  ✓ All reports files have provenance.run_mode == 'real'")
 
-    print("[2/3] Checking for forbidden unsupported metrics...")
-    pattern_errors = check_forbidden_patterns()
-    all_errors.extend(pattern_errors)
-    if not pattern_errors:
-        print("  ✓ No forbidden unsupported metrics found across README, docs, and reports")
+    print("[2/4] Comparing the results the documents cite with reports/...")
+    number_errors = check_model_numbers()
+    all_errors.extend(number_errors)
+    if not number_errors:
+        print("  ✓ Every model with numbers in README, CHANGELOG and docs/ has them in reports/")
 
-    print("[3/3] Checking generated marker sections...")
+    print("[3/4] Checking for local home-directory paths...")
+    path_errors = check_no_local_paths()
+    all_errors.extend(path_errors)
+    if not path_errors:
+        print("  ✓ No /Users/, /home/ or C:\\Users paths in reports/ or docs/")
+
+    print("[4/4] Checking generated marker sections...")
     marker_errors = check_marker_sections(update=args.update)
     all_errors.extend(marker_errors)
     if not marker_errors:

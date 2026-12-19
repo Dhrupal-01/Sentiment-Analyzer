@@ -86,7 +86,7 @@ This document tracks all non-trivial technical and architectural decisions for t
 - **Date**: 2026-10-08
 - **Decision**: Implement three complementary news sources (GDELT DOC 2.0 as primary default, Publisher RSS feeds via `feedparser`, and NewsAPI as an optional key-gated provider). Explicitly document and adhere to each source's terms of service:
   1. **GDELT DOC 2.0 API (Default)**:
-     - *Terms of Use*: Open access public research project. No API key required. Permits research and non-commercial/commercial indexing and headline analytics. Requires responsible rate pacing (enforced via `rate_limit_gdelt`, minimum 1.0s spacing).
+     - *Terms of Use*: Open access public research project. No API key required. Permits research and non-commercial/commercial indexing and headline analytics. Requires responsible rate pacing (enforced via `rate_limit_gdelt`, default 5.0s spacing, as GDELT asks for at most one request every 5 seconds).
   2. **Publisher RSS Feeds (Feedparser)**:
      - *Terms of Use*: Standard publisher RSS terms permit reading and syndicating headline titles, summaries, and canonical URLs for monitoring and non-commercial personal/research indexing under copyright Fair Use. Scraping or republishing full article body text is strictly prohibited and not implemented.
   3. **NewsAPI.org (Optional)**:
@@ -488,3 +488,13 @@ This document tracks all non-trivial technical and architectural decisions for t
   - Rewriting `postgresql://` to `postgresql+psycopg2://` in code: Rejected because every place that builds an engine (application, Alembic, test fixtures) would need the same rewrite.
   - Downgrading vitest and jsdom to versions that run on Node 20: Rejected because Node 20 no longer receives security fixes.
   - Setting `ENVIRONMENT=testing` in the Postgres job: Rejected because it hides the `lifespan` bug instead of fixing it.
+
+## ADR-038: Migration 0007 Widens alembic_version on Postgres
+- **Date**: 2026-12-19
+- **Decision**: Migration 0007 widens `alembic_version.version_num` to `VARCHAR(255)`, on Postgres only, before its own change; its downgrade leaves the column wide. New revision ids must be 32 characters or fewer, which an offline test enforces. A test in the Postgres CI job runs every migration on an empty schema, and that job sets `REQUIRE_POSTGRES=1`, so the test fails there instead of skipping.
+- **Reasoning**:
+  - Alembic creates `version_num` as `VARCHAR(32)`. The id `0007_add_already_seen_to_ingestion_runs` has 39 characters, so on a fresh Postgres database the upgrade failed when Alembic recorded it, and the whole upgrade rolled back. SQLite ignores the length, and the Postgres tests built the schema with `create_all`, so no test ran the migrations on Postgres.
+  - Narrowing the column on downgrade could fail on a row that holds a long id, and gains nothing.
+- **Alternatives Rejected**:
+  - Renaming revision 0007: Rejected because a database already stamped with the old id would no longer find its revision.
+  - Widening the column in a separate migration before 0007: Rejected because it would change 0007's `down_revision` and the order existing databases already went through.

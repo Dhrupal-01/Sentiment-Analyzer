@@ -14,6 +14,7 @@ import {
 } from '../components/primitives';
 import { StripPlot, type StripPoint } from '../components/StripPlot';
 import { TrendChart } from '../components/TrendChart';
+import { isAdminEnabled } from '../lib/admin';
 import { HEADLINE_CAP, fetchTopicHeadlines, useAsync } from '../lib/data';
 import {
   asLabel,
@@ -170,14 +171,16 @@ export default function HeadlinesPage({
           <Notice
             title="No topics yet"
             actions={
-              <button
-                type="button"
-                className="button button--primary"
-                onClick={() => setAddingTopic(true)}
-              >
-                <Plus size={16} aria-hidden="true" />
-                Add topic
-              </button>
+              isAdminEnabled() ? (
+                <button
+                  type="button"
+                  className="button button--primary"
+                  onClick={() => setAddingTopic(true)}
+                >
+                  <Plus size={16} aria-hidden="true" />
+                  Add topic
+                </button>
+              ) : undefined
             }
           >
             A topic is a set of search words, such as “markets” or “climate policy”. Headlines are
@@ -200,14 +203,16 @@ export default function HeadlinesPage({
                 <span className="sections__count num">{t.article_count ?? 0}</span>
               </button>
             ))}
-            <button
-              type="button"
-              className="button button--quiet sections__add"
-              onClick={() => setAddingTopic(true)}
-            >
-              <Plus size={16} aria-hidden="true" />
-              Add topic
-            </button>
+            {isAdminEnabled() ? (
+              <button
+                type="button"
+                className="button button--quiet sections__add"
+                onClick={() => setAddingTopic(true)}
+              >
+                <Plus size={16} aria-hidden="true" />
+                Add topic
+              </button>
+            ) : null}
           </div>
 
           <section className="band" aria-labelledby="band-title">
