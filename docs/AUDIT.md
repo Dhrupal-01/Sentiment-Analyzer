@@ -55,14 +55,17 @@ A detailed audit of research metrics revealed that:
 
 ### Verified Real Numbers Remaining in Repository
 
+<!-- BEGIN:generated:audit_numbers -->
 | Claimed Metric | Source Document | Value | Traceable Artifact Source | Generating Script |
 |---|---|:---:|---|---|
-| FPB Test Accuracy (VADER) | `README.md`, `docs/EVALUATION.md` | 54.7% | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
-| FPB Test Macro-F1 (VADER) | `README.md`, `docs/EVALUATION.md` | 0.507 [0.447, 0.564] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
-| Deletion AOPC (VADER) | `README.md`, `docs/report/REPORT.md` | 0.3172 | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
-| Random Deletion Baseline (VADER) | `README.md`, `docs/report/REPORT.md` | 0.0557 | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
-| Faithfulness Gain (VADER) | `README.md`, `docs/report/REPORT.md` | +0.2615 | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
-| Percent Faithful (VADER) | `README.md`, `docs/report/REPORT.md` | 70.0% | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
+| FPB Test Accuracy (VADER) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 59.1% | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| FPB Test Macro-F1 (VADER) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.507 [0.446, 0.569] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| FPB Test Errors (VADER) | `docs/EVALUATION.md`, `docs/report/` | 140 | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| Deletion AOPC (VADER Occlusion) | `README.md`, `docs/EXPLAINABILITY.md`, `docs/report/` | 0.3174 | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
+| Random Deletion Baseline (VADER Occlusion) | `README.md`, `docs/EXPLAINABILITY.md`, `docs/report/` | 0.0448 | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
+| Faithfulness Gain (VADER Occlusion) | `README.md`, `docs/EXPLAINABILITY.md`, `docs/report/` | +0.2725 | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
+| Percent Faithful (VADER Occlusion) | `README.md`, `docs/EXPLAINABILITY.md`, `docs/report/` | 73.3% | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
+<!-- END:generated:audit_numbers -->
 
 All other models (RoBERTa, FinBERT, fine-tuned transformer) and multi-seed runs are explicitly designated as "Planned, not yet run" or "Pending real experiments".
 

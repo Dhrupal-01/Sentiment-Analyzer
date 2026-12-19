@@ -148,7 +148,10 @@ Evaluation on genuine in-domain news benchmarks remains pending.
 Table~\ref{tab:benchmark} presents benchmark results on Financial PhraseBank.
 
 \subsection{Financial PhraseBank Performance}
-On the Financial PhraseBank test split, the rule-based VADER baseline achieved 54.7\% accuracy and Macro-F1 of $0.507$ [95\% CI: $0.447, 0.564$]. VADER suffered from misclassifying neutral financial statements containing domain terms as positive or negative. Neural transformer benchmarks remain pending real GPU execution.
+% BEGIN:generated:tex_benchmark_summary
+On the Financial PhraseBank test split ($N=342$), VADER achieved 59.1\% accuracy and a Macro-F1 of $0.507$ [95\% CI: $0.446, 0.569$].
+% END:generated:tex_benchmark_summary
+VADER suffered from misclassifying neutral financial statements containing domain terms as positive or negative. Neural transformer benchmarks remain pending real GPU execution.
 
 \input{tables/table_multiseed.tex}
 
@@ -181,7 +184,10 @@ To evaluate whether attribution weights reflect actual model decision processes,
 \end{equation}
 where $T^{(k)}$ is the text after deleting the top-$k$ tokens ranked by $|w_i|$. We benchmark against a 10-permutation random-token deletion baseline.
 
-As shown in Table~\ref{tab:faithfulness}, VADER Occlusion achieved a Deletion AOPC of $0.3172$ compared to a random baseline of $0.0557$, yielding a Faithfulness Gain of $\Delta_{\text{AOPC}} = +0.2615$ with 70.0\% of cases exhibiting strictly greater degradation than random deletion. Figure~\ref{fig:perturbation} illustrates the progressive degradation curve.
+% BEGIN:generated:tex_faithfulness_summary
+Faithfulness is measured on the first $N=60$ sentences of the Financial PhraseBank test split, $K=5$. VADER Occlusion achieved a Deletion AOPC of $0.3174$ compared to a random baseline of $0.0448$, yielding a Faithfulness Gain of $\Delta_{\text{AOPC}} = +0.2725$ with 73.3\% of sentences showing a greater degradation than random deletion.
+% END:generated:tex_faithfulness_summary
+Figure~\ref{fig:perturbation} illustrates the progressive degradation curve.
 
 \input{figures/fig_perturbation.tex}
 
@@ -201,12 +207,14 @@ Table~\ref{tab:error_taxonomy} categorizes misclassifications across linguistic 
 \input{tables/table_error_taxonomy.tex}
 
 \subsection{Factual Findings across Failure Modes}
+% BEGIN:generated:tex_error_findings
 \begin{enumerate}
-    \item \textbf{Domain Terminology}: On Financial PhraseBank, domain terms accounted for 29 of VADER's 155 misclassifications (18.7\%), such as treating financial idiom as general sentiment.
-    \item \textbf{Negation and Inversion}: Syntactic negations accounted for 5 errors.
-    \item \textbf{Neutral Reporting of Negative Events}: Factual financial disclosures accounted for 4 errors.
-    \item \textbf{Residual Category (Other)}: The majority of errors (116/155) fell into the general category, involving nuanced syntactic balance.
+    \item \textbf{Domain Terminology}: On Financial PhraseBank, domain terms accounted for 23 of VADER's 140 misclassifications (16.4\%).
+    \item \textbf{Negation and Inversion}: Syntactic negations accounted for 3 errors.
+    \item \textbf{Neutral Reporting of Negative Events}: Factual financial disclosures accounted for 1 error.
+    \item \textbf{Residual Category (Other)}: 107 of the 140 errors matched no category rule.
 \end{enumerate}
+% END:generated:tex_error_findings
 
 \subsection{Discussion of Error Patterns}
 \noindent\fbox{%
