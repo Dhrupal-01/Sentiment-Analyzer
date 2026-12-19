@@ -1,17 +1,16 @@
 """Protected automation endpoints for scheduled collection and analysis jobs."""
 
-import hmac
 import time
 import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, status
+from fastapi import APIRouter, BackgroundTasks, Depends, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from news_sentiment.api.dependencies import get_db
-from news_sentiment.api.errors import BadRequestError, NotFoundError, UnauthorizedError
+from news_sentiment.api.dependencies import get_db, require_api_key
+from news_sentiment.api.errors import BadRequestError, NotFoundError
 from news_sentiment.api.schemas import (
     JobAcceptedResponse,
     JobCollectAndAnalyzeRequest,
@@ -19,7 +18,6 @@ from news_sentiment.api.schemas import (
     JobStatusResponse,
 )
 from news_sentiment.config.logging import get_logger
-from news_sentiment.config.settings import Settings, get_settings
 from news_sentiment.models.pipeline import InferencePipeline
 from news_sentiment.models.registry import get_model
 from news_sentiment.sources.service import IngestionService
@@ -31,42 +29,6 @@ logger = get_logger(__name__)
 router = APIRouter(prefix="/jobs", tags=["Jobs & Automation"])
 
 _JOB_STATUSES: dict[str, dict[str, Any]] = {}
-
-
-def verify_cron_auth(
-    x_api_key: Annotated[str | None, Header(alias="X-API-Key")] = None,
-    authorization: Annotated[str | None, Header(alias="Authorization")] = None,
-    settings: Annotated[Settings, Depends(get_settings)] = None,  # type: ignore[assignment]
-) -> None:
-    """Validate API key authorization for scheduled automated background tasks."""
-    provided_token: str | None = None
-    if x_api_key:
-        provided_token = x_api_key.strip()
-    elif authorization and authorization.lower().startswith("bearer "):
-        provided_token = authorization[7:].strip()
-
-    # In testing environment, allow unauthenticated access unless a key is configured and provided
-    if settings.environment == "testing":
-        if (
-            settings.cron_api_key
-            and provided_token
-            and not hmac.compare_digest(provided_token, settings.cron_api_key)
-        ):
-            raise UnauthorizedError("Invalid API key for protected scheduled job.")
-        return
-
-    # In every other environment, require CRON_API_KEY
-    if not settings.cron_api_key:
-        raise UnauthorizedError(
-            f"CRON_API_KEY must be configured in '{settings.environment}' "
-            "environment to execute jobs."
-        )
-
-    if not provided_token:
-        raise UnauthorizedError("Missing X-API-Key or Bearer token for protected scheduled job.")
-
-    if not hmac.compare_digest(provided_token, settings.cron_api_key):
-        raise UnauthorizedError("Invalid X-API-Key or Bearer token for protected scheduled job.")
 
 
 def _run_collect_and_analyze_background(
@@ -167,7 +129,7 @@ def run_collect_and_analyze_job(
     request: JobCollectAndAnalyzeRequest,
     background_tasks: BackgroundTasks,
     session: Annotated[Session, Depends(get_db)],
-    _auth: Annotated[None, Depends(verify_cron_auth)] = None,
+    _auth: Annotated[None, Depends(require_api_key)] = None,
 ) -> JobAcceptedResponse:
     """Schedule batch collection and inference pipeline as a background task."""
     run_id = uuid.uuid4().hex
@@ -205,7 +167,7 @@ def run_collect_and_analyze_job(
 )
 def get_job_status(
     run_id: str,
-    _auth: Annotated[None, Depends(verify_cron_auth)] = None,
+    _auth: Annotated[None, Depends(require_api_key)] = None,
 ) -> JobStatusResponse:
     """Return status, timestamps, and result of a background job."""
     job = _JOB_STATUSES.get(run_id)

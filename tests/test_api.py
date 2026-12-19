@@ -873,3 +873,42 @@ def test_lifespan_uses_the_settings_given_to_create_app(monkeypatch: pytest.Monk
     migrations.assert_not_called()
     seed.assert_not_called()
     load.assert_called_once_with(["vader"])
+
+
+def test_creating_a_topic_requires_the_api_key(test_engine: Engine) -> None:
+    """POST /api/v1/topics changes what is collected, so it needs the same key as /jobs."""
+    settings = Settings(
+        environment="production",
+        cron_api_key="secret-token-12345",
+        database_url="sqlite:///:memory:",
+    )
+    app = create_app(settings=settings)
+
+    def override_get_db() -> Generator[Session, None, None]:
+        with Session(test_engine) as session:
+            yield session
+            session.commit()
+
+    app.dependency_overrides[get_db] = override_get_db
+    payload = {"name": "banking", "query": "bank OR lender", "is_active": True}
+
+    with TestClient(app) as auth_client:
+        missing = auth_client.post("/api/v1/topics", json=payload)
+        assert missing.status_code == status.HTTP_401_UNAUTHORIZED
+        assert missing.json()["error"]["code"] == "UNAUTHORIZED"
+
+        wrong = auth_client.post("/api/v1/topics", json=payload, headers={"X-API-Key": "nope"})
+        assert wrong.status_code == status.HTTP_401_UNAUTHORIZED
+
+        ok = auth_client.post(
+            "/api/v1/topics", json=payload, headers={"X-API-Key": "secret-token-12345"}
+        )
+        assert ok.status_code == status.HTTP_201_CREATED
+        assert ok.json()["name"] == "banking"
+
+        bearer = auth_client.post(
+            "/api/v1/topics",
+            json={**payload, "name": "insurance"},
+            headers={"Authorization": "Bearer secret-token-12345"},
+        )
+        assert bearer.status_code == status.HTTP_201_CREATED
