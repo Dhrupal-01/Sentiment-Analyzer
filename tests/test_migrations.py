@@ -2,10 +2,14 @@
 
 import os
 import tempfile
+import uuid
+from urllib.parse import quote
 
+import pytest
 import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, inspect
 
 
@@ -163,3 +167,70 @@ def test_model_version_column_length_migration() -> None:
     finally:
         if os.path.exists(db_path):
             os.remove(db_path)
+
+
+# Postgres stores the revision in alembic_version.version_num, a VARCHAR(32). Migration 0007
+# predates that check: its id is longer, and 0007 itself widens the column on Postgres.
+_GRANDFATHERED_LONG_IDS = {"0007_add_already_seen_to_ingestion_runs"}
+
+
+def test_revision_ids_fit_postgres_alembic_version_column() -> None:
+    """Every revision id, other than 0007's, fits in alembic_version.version_num (32)."""
+    script = ScriptDirectory.from_config(Config("alembic.ini"))
+    too_long = [
+        rev.revision
+        for rev in script.walk_revisions()
+        if len(rev.revision) > 32 and rev.revision not in _GRANDFATHERED_LONG_IDS
+    ]
+    assert too_long == []
+
+
+def _postgres_url() -> str:
+    """The Postgres test database URL; skip without one, unless REQUIRE_POSTGRES is set."""
+    url = os.environ.get("TEST_DATABASE_URL") or os.environ.get("DATABASE_URL") or ""
+    if url.startswith(("postgresql", "postgres")):
+        return url
+    msg = "No PostgreSQL DATABASE_URL"
+    if os.environ.get("REQUIRE_POSTGRES"):
+        pytest.fail(f"{msg}. REQUIRE_POSTGRES is set, so this test must run, not skip.")
+    pytest.skip(msg)
+
+
+def test_full_upgrade_on_postgres() -> None:
+    """All migrations apply to an empty Postgres schema, and 0007's downgrade keeps the column wide.
+
+    The other Postgres tests build the schema with create_all, so only this test runs the
+    migrations themselves there. It works in a schema of its own, dropped afterwards.
+    """
+    base_url = _postgres_url()
+    schema = f"migration_test_{uuid.uuid4().hex[:8]}"
+    separator = "&" if "?" in base_url else "?"
+    schema_url = f"{base_url}{separator}options={quote(f'-csearch_path={schema}')}"
+
+    admin = create_engine(base_url)
+    with admin.begin() as conn:
+        conn.execute(sa.text(f"CREATE SCHEMA {schema}"))
+    try:
+        alembic_cfg = Config("alembic.ini")
+        alembic_cfg.set_main_option("sqlalchemy.url", schema_url.replace("%", "%%"))
+        head = ScriptDirectory.from_config(alembic_cfg).get_current_head()
+
+        command.upgrade(alembic_cfg, "head")
+
+        engine = create_engine(schema_url)
+        try:
+            with engine.connect() as conn:
+                version = conn.execute(sa.text("SELECT version_num FROM alembic_version")).scalar()
+            assert version == head
+            tables = set(inspect(engine).get_table_names(schema=schema))
+            assert {"articles", "topics", "ingestion_runs", "article_explanations"} <= tables
+
+            command.downgrade(alembic_cfg, "0006_widen_model_version_column")
+            columns = {c["name"]: c for c in inspect(engine).get_columns("alembic_version")}
+            assert columns["version_num"]["type"].length >= 255
+        finally:
+            engine.dispose()
+    finally:
+        with admin.begin() as conn:
+            conn.execute(sa.text(f"DROP SCHEMA {schema} CASCADE"))
+        admin.dispose()
