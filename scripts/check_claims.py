@@ -353,11 +353,13 @@ def check_marker_sections(update: bool = False) -> list[str]:
 
         if actual != expected.strip():
             if update:
-                new_text = marker_pattern.sub(
+                replacement = (
                     f"<!-- BEGIN:generated:{marker_name} -->\n"
-                    f"{expected}\n<!-- END:generated:{marker_name} -->",
-                    file_text,
+                    f"{expected}\n<!-- END:generated:{marker_name} -->"
                 )
+                # A function replacement is inserted verbatim; a string would be parsed for
+                # escapes and crash on LaTeX such as \mu ("bad escape \m").
+                new_text = marker_pattern.sub(lambda _m, text=replacement: text, file_text)
                 target_file.write_text(new_text, encoding="utf-8")
                 rel_path = target_file.relative_to(ROOT_DIR)
                 print(f"Updated {rel_path} generated {marker_name} marker section.")
