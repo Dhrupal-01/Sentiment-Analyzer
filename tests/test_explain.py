@@ -2,6 +2,7 @@
 
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from sqlalchemy import create_engine
@@ -20,6 +21,7 @@ from news_sentiment.explain import (
     get_explainer,
     tokenize_with_spans,
 )
+from news_sentiment.explain.base import Explanation
 from news_sentiment.models.base import Prediction, SentimentModel
 from news_sentiment.models.vader import VaderModel
 from news_sentiment.storage.models import Article, Base
@@ -266,6 +268,60 @@ def test_database_explanation_caching(db_session: Session) -> None:
     assert exp2.prediction_score == exp1.prediction_score
     assert len(exp2.attributions) == len(exp1.attributions)
     assert [a.token for a in exp2.attributions] == [a.token for a in exp1.attributions]
+
+
+def test_explanation_cache_keeps_the_approximation_label(db_session: Session) -> None:
+    """A cached fallback must come back labelled as an approximation, as it was computed.
+
+    VADER has no gradients, so integrated_gradients falls back to occlusion. The cache
+    used to drop that label and return the occlusion weights as if they were real IG.
+    """
+    article = Article(
+        title="Steel output falls as demand weakens",
+        normalized_title="steel output falls as demand weakens",
+        url="https://news.example.com/steel-output",
+        provider="rss",
+        topic="markets",
+        outlet="Example",
+    )
+    db_session.add(article)
+    db_session.commit()
+    model = VaderModel()
+
+    def run() -> Explanation:
+        return explain_detailed(
+            text=article.title,
+            model=model,
+            method="integrated_gradients",
+            article_id=article.id,
+            session=db_session,
+            use_cache=True,
+        )
+
+    computed = run()
+    assert computed.is_approximation is True
+    assert computed.approximation_of == "occlusion"
+
+    row = ExplanationRepository.get_explanation(
+        session=db_session,
+        article_id=article.id,
+        model_name="vader",
+        model_version=model.version,
+        method="integrated_gradients",
+    )
+    assert row is not None
+    assert row.is_approximation is True
+    assert row.approximation_of == "occlusion"
+
+    with patch.object(
+        IntegratedGradientsExplainer,
+        "explain",
+        side_effect=AssertionError("must be served from the cache"),
+    ):
+        cached = run()
+    assert cached.is_approximation is True
+    assert cached.approximation_of == "occlusion"
+    assert cached.attributions == computed.attributions
 
 
 def test_custom_mock_model_explainers() -> None:

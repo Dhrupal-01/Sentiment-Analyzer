@@ -343,3 +343,48 @@ def test_run_migrations_keeps_existing_loggers_enabled(tmp_path: Path) -> None:
     run_migrations(f"sqlite:///{tmp_path / 'migrated.db'}")
 
     assert probe.disabled is False
+
+
+def test_migration_0008_adds_approximation_columns_and_clears_old_cache(tmp_path: Path) -> None:
+    """0008 adds is_approximation / approximation_of and deletes rows cached before it.
+
+    Rows cached earlier lost their approximation label, so their true value is unknown;
+    they are deleted rather than guessed.
+    """
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import inspect, text
+
+    db_url = f"sqlite:///{tmp_path / 'cache.db'}"
+    cfg = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+    cfg.set_main_option("sqlalchemy.url", db_url)
+    command.upgrade(cfg, "0007_add_already_seen_to_ingestion_runs")
+
+    engine = create_engine(db_url)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO articles (id, title, normalized_title, url, provider, topic, "
+                "fetched_at) VALUES (1, 't', 't', 'https://x.test/1', 'rss', 'markets', "
+                "'2026-01-01 00:00:00')"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO article_explanations (article_id, model_name, model_version, "
+                "method, prediction_label, prediction_score, attributions, created_at) "
+                "VALUES (1, 'vader', '3.3.2', 'integrated_gradients', 'neutral', 0.0, '[]', "
+                "'2026-01-01 00:00:00')"
+            )
+        )
+
+    command.upgrade(cfg, "head")
+
+    columns = {c["name"] for c in inspect(engine).get_columns("article_explanations")}
+    assert {"is_approximation", "approximation_of"} <= columns
+    with engine.connect() as conn:
+        remaining = conn.execute(text("SELECT COUNT(*) FROM article_explanations")).scalar()
+        articles = conn.execute(text("SELECT COUNT(*) FROM articles")).scalar()
+    assert remaining == 0
+    assert articles == 1
+    engine.dispose()

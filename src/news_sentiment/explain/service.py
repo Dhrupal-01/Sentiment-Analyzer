@@ -81,6 +81,8 @@ def explain_detailed(
                     prediction_label=cached.prediction_label,
                     prediction_score=cached.prediction_score,
                     attributions=attrs,
+                    is_approximation=cached.is_approximation,
+                    approximation_of=cached.approximation_of,
                 )
             return None
 
@@ -111,6 +113,8 @@ def explain_detailed(
                 prediction_label=explanation.prediction_label,
                 prediction_score=explanation.prediction_score,
                 attributions=attr_dicts,
+                is_approximation=explanation.is_approximation,
+                approximation_of=explanation.approximation_of,
             )
 
         if session is not None:

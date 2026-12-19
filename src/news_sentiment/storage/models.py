@@ -13,6 +13,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -290,6 +291,11 @@ class ArticleExplanation(Base):
     prediction_label: Mapped[str] = mapped_column(String(20), nullable=False)
     prediction_score: Mapped[float] = mapped_column(Float, nullable=False)
     attributions: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False)
+    # True when the requested method could not run and a fallback produced the weights
+    is_approximation: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
+    approximation_of: Mapped[str | None] = mapped_column(String(50), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(UTC),
