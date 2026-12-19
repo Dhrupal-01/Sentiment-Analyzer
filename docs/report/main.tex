@@ -109,7 +109,7 @@ Annotation schemas and Cohen's kappa verification tooling (\texttt{newsent label
 We establish evaluation interfaces for four distinct sentiment modeling approaches:
 \begin{enumerate}
     \item \textbf{VADER (Rule-Based Baseline)}: A lexicon model evaluating valence intensity and rule-based modifications~\cite{hutto2014vader}. Predictions use standard thresholds: Positive if compound $\ge 0.05$, Negative if compound $\le -0.05$, else Neutral.
-    \item \textbf{Twitter-RoBERTa}: \texttt{cardiffnlp/twitter-roberta-base-sentiment-latest}, an 82M-parameter encoder trained on social media text~\cite{barbieri2020tweeteval} [Planned].
+    \item \textbf{Twitter-RoBERTa}: \texttt{cardiffnlp/twitter-roberta-base-sentiment-latest}, a RoBERTa-base encoder of about 125M parameters trained on social media text~\cite{barbieri2020tweeteval} [Planned].
     \item \textbf{FinBERT}: \texttt{ProsusAI/finbert}, a BERT model fine-tuned for financial sentiment~\cite{araci2019finbert} [Planned].
     \item \textbf{Fine-Tuned DistilRoBERTa}: \texttt{distilbert/distilroberta-base} fine-tuning on our Financial PhraseBank train split across three seeds with validation Macro-F1 checkpoint selection [Planned].
 \end{enumerate}
