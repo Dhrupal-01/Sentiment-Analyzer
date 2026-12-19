@@ -219,6 +219,7 @@ def test_transformer_empty_texts() -> None:
 
 
 @pytest.mark.slow
+@pytest.mark.enable_socket  # downloads from the Hugging Face Hub; addopts blocks sockets
 def test_pinned_roberta_real_inference_slow() -> None:
     """Slow integration test loading real pinned RoBERTa model from HF Hub."""
     pytest.importorskip("transformers")
@@ -237,6 +238,7 @@ def test_pinned_roberta_real_inference_slow() -> None:
 
 
 @pytest.mark.slow
+@pytest.mark.enable_socket  # downloads from the Hugging Face Hub; addopts blocks sockets
 def test_pinned_finbert_real_inference_slow() -> None:
     """Slow integration test loading real pinned FinBERT model from HF Hub."""
     pytest.importorskip("transformers")
