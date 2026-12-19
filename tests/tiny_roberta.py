@@ -20,22 +20,27 @@ ML_MODULES = ("torch", "transformers", "tokenizers", "captum", "shap")
 
 
 def require_ml_stack() -> None:
-    """Skip when the ML extras are missing locally; fail instead when running in CI.
+    """Skip when the ML extras are missing locally; fail instead when running in CI."""
+    require_modules(*ML_MODULES)
+
+
+def require_modules(*names: str) -> None:
+    """Skip when a module is missing locally; fail instead when running in CI.
 
     A skipped smoke test in CI would look green while testing nothing, so the
     `CI` environment variable (set by GitHub Actions) turns a skip into a failure.
     """
     missing = []
-    for name in ML_MODULES:
+    for name in names:
         try:
             importlib.import_module(name)
         except ImportError:
             missing.append(name)
     if not missing:
         return
-    msg = f"ML stack not installed: {', '.join(missing)}"
+    msg = f"Not installed: {', '.join(missing)}"
     if os.environ.get("CI"):
-        pytest.fail(f"{msg}. The pipeline smoke test must run in CI.")
+        pytest.fail(f"{msg}. These tests must run in CI, not skip.")
     pytest.skip(msg)
 
 

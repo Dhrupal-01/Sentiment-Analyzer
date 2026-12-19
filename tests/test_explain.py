@@ -1,5 +1,8 @@
 """Unit and integration tests for explainability, saliency methods, and evaluation metrics."""
 
+from types import SimpleNamespace
+from typing import Any
+
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
@@ -351,55 +354,115 @@ def test_explainer_empty_text_and_fallbacks() -> None:
     assert shap_explainer.explain("", dummy).attributions == []
 
 
-def test_run_shap_partition_mocked() -> None:
-    """Verify _run_shap_partition with mocked shap library and pipeline."""
+class _RecordingFixedModel(SentimentModel):
+    """Scores every text 0.8 and records what it was asked to score."""
+
+    def __init__(self) -> None:
+        self.seen: list[str] = []
+
+    @property
+    def name(self) -> str:
+        return "recording"
+
+    @property
+    def version(self) -> str:
+        return "1.0"
+
+    def predict(self, texts: list[str]) -> list[Prediction]:
+        self.seen.extend(texts)
+        return [
+            Prediction(
+                label="positive",
+                score=0.8,
+                probabilities={"positive": 0.8, "neutral": 0.2, "negative": 0.0},
+            )
+            for _ in texts
+        ]
+
+
+def _fake_shap(values: list[float], calls: dict[str, Any]) -> Any:
+    """A stand-in shap module whose Permutation explainer returns fixed values."""
+    import numpy as np  # type: ignore[import-not-found]
+
+    class FakePermutation:
+        def __init__(self, fn: Any, background: Any, seed: int | None = None) -> None:
+            calls.update(fn=fn, background=background, seed=seed)
+
+        def __call__(self, x: Any, max_evals: int, silent: bool) -> Any:
+            calls.update(x=x, max_evals=max_evals)
+            n = x.shape[1]
+            calls["full"] = calls["fn"](np.ones((1, n)))
+            calls["empty"] = calls["fn"](np.zeros((1, n)))
+            calls["leave_one_out"] = calls["fn"](1 - np.eye(n))
+            return SimpleNamespace(values=np.array([values]))
+
+    return SimpleNamespace(explainers=SimpleNamespace(Permutation=FakePermutation))
+
+
+def test_run_word_shap_mocked() -> None:
+    """The SHAP glue: word-mask game, zero background, fixed seed, exact additivity."""
     import sys
-    from unittest.mock import MagicMock, patch
+    from unittest.mock import patch
 
-    from news_sentiment.explain.shap_explainer import _run_real_shap
+    from news_sentiment.explain.shap_explainer import _run_word_shap
+    from tests.tiny_roberta import require_modules
 
-    class PipeModel(SentimentModel):
-        @property
-        def name(self) -> str:
-            return "pipemodel"
+    require_modules("numpy")
+    text = "EUR 13.1 mn"
+    spans = tokenize_with_spans(text)  # EUR, 13, ., 1, mn
+    model = _RecordingFixedModel()
+    calls: dict[str, Any] = {}
 
-        @property
-        def version(self) -> str:
-            return "1.0"
+    with patch.dict(sys.modules, {"shap": _fake_shap([0.1, 0.3, 0.0, 0.2, 0.2], calls)}):
+        values = _run_word_shap(text, spans, model, full_score=0.8)
 
-        def predict(self, texts: list[str]) -> list[Prediction]:
-            return [
-                Prediction(
-                    label="positive",
-                    score=0.8,
-                    probabilities={"positive": 0.8, "neutral": 0.2, "negative": 0.0},
-                )
-                for _ in texts
-            ]
+    assert values == pytest.approx([0.1, 0.3, 0.0, 0.2, 0.2])
+    assert calls["background"].tolist() == [[0.0] * 5]
+    assert calls["x"].tolist() == [[1.0] * 5]
+    assert calls["seed"] == 42
+    # Endpoints are fixed: the full text scores full_score, the empty coalition 0.0
+    assert calls["full"].tolist() == [0.8]
+    assert calls["empty"].tolist() == [0.0]
+    assert "" not in model.seen and text not in model.seen
+    # Coalitions are rebuilt with the original spacing
+    assert model.seen == sorted(["13.1 mn", "EUR .1 mn", "EUR 13 1 mn", "EUR 13. mn", "EUR 13.1"])
 
-    model = PipeModel()
-    assert _run_real_shap("test", model) is None
 
-    # Attach mock pipeline
-    model._pipeline = MagicMock()  # type: ignore[attr-defined]
+def test_run_word_shap_rejects_values_that_break_additivity() -> None:
+    import sys
+    from unittest.mock import patch
 
-    mock_shap = MagicMock()
-    mock_values = MagicMock()
-    mock_values.values = [[0.65, -0.15]]
-    mock_values.data = [["profit", "loss"]]
-    mock_shap.Explainer.return_value = MagicMock(return_value=mock_values)
+    from news_sentiment.explain.shap_explainer import _run_word_shap
+    from tests.tiny_roberta import require_modules
 
-    with patch.dict(sys.modules, {"shap": mock_shap}):
-        attrs = _run_real_shap("profit loss", model)
-        assert attrs is not None
-        assert len(attrs) == 2
-        assert attrs[0].token == "profit"
-        assert attrs[0].weight == 0.65
+    require_modules("numpy")
+    spans = tokenize_with_spans("profit loss")
+    fake = _fake_shap([0.65, -0.15], {})
 
-        # Also exercise ShapExplainer.explain branch when real_shap returns results
-        expl = ShapExplainer().explain("profit loss", model)
-        assert expl.attributions == attrs
-        assert expl.method == "shap"
+    with patch.dict(sys.modules, {"shap": fake}), pytest.raises(RuntimeError, match="sum"):
+        _run_word_shap("profit loss", spans, _RecordingFixedModel(), full_score=0.8)
+
+
+def test_shap_explainer_uses_word_shap_and_falls_back_without_shap() -> None:
+    import sys
+    from unittest.mock import patch
+
+    from tests.tiny_roberta import require_modules
+
+    require_modules("numpy")
+    model = _RecordingFixedModel()
+
+    with patch.dict(sys.modules, {"shap": _fake_shap([0.65, 0.15], {})}):
+        expl = ShapExplainer().explain("profit  loss", model)
+    assert [(a.token, a.weight) for a in expl.attributions] == [("profit", 0.65), ("loss", 0.15)]
+    assert expl.method == "shap"
+    assert expl.is_approximation is False
+
+    with patch.dict(sys.modules, {"shap": None}):
+        fallback = ShapExplainer().explain("profit loss", model)
+    assert [a.token for a in fallback.attributions] == ["profit", "loss"]
+    assert fallback.is_approximation is True
+    assert fallback.approximation_of == "occlusion"
 
 
 def test_run_captum_ig_mocked() -> None:
