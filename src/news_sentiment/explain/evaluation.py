@@ -6,8 +6,8 @@ from dataclasses import dataclass
 
 from news_sentiment.explain.base import TokenAttribution
 from news_sentiment.explain.tokenizer import (
-    reconstruct_tokens_by_indices,
-    remove_tokens_by_indices,
+    normalize_whitespace,
+    rebuild_text,
     tokenize_with_spans,
 )
 from news_sentiment.models.base import SentimentModel
@@ -57,10 +57,21 @@ def compute_faithfulness_curves(
 
     Returns:
         FaithfulnessResult containing curves, AOPC, and random baseline comparison.
+
+    Raises:
+        ValueError: if the attributions are not one per word of tokenize_with_spans(text),
+            in order. Matching by position is only meaningful when they line up exactly.
     """
-    clean_text = text.strip()
+    clean_text = normalize_whitespace(text)
     spans = tokenize_with_spans(clean_text)
-    if not spans or not attributions:
+    words = [s.token for s in spans]
+    attr_tokens = [a.token for a in attributions]
+    if attr_tokens != words:
+        raise ValueError(
+            f"attributions do not match the words of the text: got {len(attr_tokens)} "
+            f"attributions {attr_tokens[:8]}... for {len(words)} words {words[:8]}..."
+        )
+    if not spans:
         empty_curve = PerturbationCurve(step_scores=[], score_deltas=[], aopc=0.0)
         return FaithfulnessResult(
             deletion_curve=empty_curve,
@@ -75,9 +86,9 @@ def compute_faithfulness_curves(
     total_tokens = len(spans)
     k_steps = min(max_steps, total_tokens)
 
-    # Rank tokens by absolute attribution weight descending
-    # Match spans to attributions by position index
-    indexed_attrs = [(i, abs(attr.weight)) for i, attr in enumerate(attributions[:total_tokens])]
+    # Rank words by absolute attribution weight, descending (attribution i is word i)
+    indexed_attrs = [(i, abs(attr.weight)) for i, attr in enumerate(attributions)]
+    every_word = set(range(total_tokens))
     ranked_indices = [idx for idx, _ in sorted(indexed_attrs, key=lambda x: x[1], reverse=True)]
 
     # 1. Deletion Curve: Progressively delete top-k most important tokens
@@ -85,7 +96,7 @@ def compute_faithfulness_curves(
     del_deltas: list[float] = []
     for step in range(1, k_steps + 1):
         del_set = set(ranked_indices[:step])
-        perturbed_text = remove_tokens_by_indices(clean_text, spans, del_set)
+        perturbed_text = rebuild_text(clean_text, spans, every_word - del_set)
         score = model.predict_one(perturbed_text).score if perturbed_text else 0.0
         del_scores.append(round(score, 4))
         delta = abs(initial_score - score)
@@ -104,7 +115,7 @@ def compute_faithfulness_curves(
     baseline_score = 0.0  # neutral reference baseline
     for step in range(1, k_steps + 1):
         ins_set = set(ranked_indices[:step])
-        reconstructed_text = reconstruct_tokens_by_indices(spans, ins_set)
+        reconstructed_text = rebuild_text(clean_text, spans, ins_set)
         score = model.predict_one(reconstructed_text).score if reconstructed_text else 0.0
         ins_scores.append(round(score, 4))
         delta = abs(score - baseline_score)
@@ -131,12 +142,12 @@ def compute_faithfulness_curves(
         for step in range(1, k_steps + 1):
             perm_set = set(shuffled[:step])
             # Deletion
-            del_txt = remove_tokens_by_indices(clean_text, spans, perm_set)
+            del_txt = rebuild_text(clean_text, spans, every_word - perm_set)
             s_del = model.predict_one(del_txt).score if del_txt else 0.0
             run_del_deltas.append(abs(initial_score - s_del))
 
             # Insertion
-            ins_txt = reconstruct_tokens_by_indices(spans, perm_set)
+            ins_txt = rebuild_text(clean_text, spans, perm_set)
             s_ins = model.predict_one(ins_txt).score if ins_txt else 0.0
             run_ins_deltas.append(abs(s_ins - baseline_score))
 

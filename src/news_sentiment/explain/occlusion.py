@@ -1,7 +1,7 @@
 """Leave-one-out occlusion explainer for lexicon and transformer sentiment models."""
 
 from news_sentiment.explain.base import BaseExplainer, Explanation, TokenAttribution
-from news_sentiment.explain.tokenizer import remove_token_by_span, tokenize_with_spans
+from news_sentiment.explain.tokenizer import normalize_whitespace, rebuild_text, tokenize_with_spans
 from news_sentiment.models.base import SentimentModel
 
 
@@ -17,7 +17,7 @@ class OcclusionExplainer(BaseExplainer):
 
     def explain(self, text: str, model: SentimentModel) -> Explanation:
         """Generate leave-one-out occlusion attributions for the input text."""
-        clean_text = text.strip()
+        clean_text = normalize_whitespace(text)
         if not clean_text:
             return Explanation(
                 text=text,
@@ -45,10 +45,8 @@ class OcclusionExplainer(BaseExplainer):
             )
 
         # Batch-predict occluded texts for efficiency
-        occluded_texts: list[str] = []
-        for span in spans:
-            sub = remove_token_by_span(clean_text, span)
-            occluded_texts.append(sub)
+        every_word = set(range(len(spans)))
+        occluded_texts = [rebuild_text(clean_text, spans, every_word - {i}) for i in every_word]
 
         # Predict occluded scores in batches
         non_empty_indices = [i for i, t in enumerate(occluded_texts) if t]

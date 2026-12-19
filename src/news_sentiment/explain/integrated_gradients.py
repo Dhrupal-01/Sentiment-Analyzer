@@ -3,7 +3,7 @@
 from typing import Any
 
 from news_sentiment.explain.base import BaseExplainer, Explanation, TokenAttribution
-from news_sentiment.explain.tokenizer import remove_token_by_span, tokenize_with_spans
+from news_sentiment.explain.tokenizer import normalize_whitespace, rebuild_text, tokenize_with_spans
 from news_sentiment.models.base import SentimentModel
 
 
@@ -216,7 +216,7 @@ class IntegratedGradientsExplainer(BaseExplainer):
 
     def explain(self, text: str, model: SentimentModel) -> Explanation:
         """Generate Integrated Gradients token attributions."""
-        clean_text = text.strip()
+        clean_text = normalize_whitespace(text)
         if not clean_text:
             return Explanation(
                 text=text,
@@ -261,8 +261,9 @@ class IntegratedGradientsExplainer(BaseExplainer):
             )
 
         attributions: list[TokenAttribution] = []
-        for span in spans:
-            sub = remove_token_by_span(clean_text, span)
+        every_word = set(range(len(spans)))
+        for i, span in enumerate(spans):
+            sub = rebuild_text(clean_text, spans, every_word - {i})
             sub_score = model.predict_one(sub).score if sub else 0.0
             diff = round(full_score - sub_score, 4)
             attributions.append(TokenAttribution(token=span.token, weight=diff))
