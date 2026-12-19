@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Changed
+- The 1.0.0 dashboard described below was redesigned (2026-10-14): four pages (Headlines, Try, Compare, Results) with small hand-written SVG charts instead of Recharts.
+- SHAP is computed with `shap.explainers.Permutation` over one player per word, and Integrated Gradients maps tokenizer pieces onto words by character offsets (ADR-034, ADR-035).
+- The notebooks are `01_evaluate_pretrained.ipynb`, `02_finetune.ipynb` and `03_faithfulness.ipynb`.
+- `POST /api/v1/topics` requires the API key; topic queries are terms separated by `OR`.
+
+### Removed
+- `data/benchmarks/human_rationales.jsonl` and its plausibility results (2026-10-14): the rationales were synthetic, not human annotations.
+
+---
+
 ## [1.0.0] - 2026-10-10
 
 Initial production release of the News Sentiment Analyzer: an end-to-end multi-model sentiment classification, token attribution explainability, time-series tracking, and research evaluation system.
@@ -16,7 +29,7 @@ Initial production release of the News Sentiment Analyzer: an end-to-end multi-m
 #### Phase 1: Ingestion & Storage Architecture
 - Normalized data model with SQLAlchemy 2.0 and Alembic schema migrations (`articles`, `topics`, `predictions`, `ingestion_runs`, `duplicates`, `article_explanations`).
 - Multi-provider ingestion interfaces for GDELT DOC 2.0 API, RSS feeds (`feedparser`), and NewsAPI.
-- Resilient network fetching with exponential backoff (`tenacity`), per-provider sliding-window rate limiting, and typed exception hierarchies.
+- Resilient network fetching with exponential backoff (`tenacity`), a minimum interval between requests per provider, and typed exception hierarchies.
 - Two-stage deduplication pipeline (exact URL SHA-256 fingerprinting + normalized headline string cleaning).
 - Idempotent ingestion runs with full audit logging.
 
@@ -47,8 +60,8 @@ Initial production release of the News Sentiment Analyzer: an end-to-end multi-m
 - Leave-one-out occlusion with explicit grammatical negation handling (preventing inverted phrases like `"not good"` from misattributing positive polarity to `"good"`).
 - Dual transformer explainers: Captum Integrated Gradients on word embeddings and SHAP Partitioning over text coalitions.
 - Quantitative faithfulness evaluation (`scripts/faithfulness.py`) measuring progressive token deletion/insertion Area Over the Perturbation Curve (AOPC) against a 10-permutation random baseline.
-- Human rationale plausibility evaluation on 100 annotated news headlines measuring token-level Precision, Recall, and F1.
-- Top-$k$ token attribution Jaccard agreement matrices across models and explainers.
+- Plausibility metrics (token-level Precision, Recall and F1 against human rationales). No plausibility study has been run: the rationale file shipped with this release was synthetic and was removed (see Unreleased).
+- Top-$k$ token Jaccard similarity between two attributions (`compute_jaccard_similarity`).
 
 #### Phase 6: FastAPI Backend Production Service
 - Versioned `/api/v1` REST API architecture:
