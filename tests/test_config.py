@@ -3,12 +3,20 @@
 import os
 from unittest.mock import patch
 
+import pytest
+
 from news_sentiment.config.settings import Settings, get_settings
 
 
-def test_default_settings() -> None:
-    """Verify default settings values."""
-    settings = Settings()
+def test_default_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify default settings values, independent of the environment and any .env file.
+
+    CI's Postgres job sets DATABASE_URL, so reading the real environment made this test
+    fail there while testing nothing about the defaults.
+    """
+    for field in Settings.model_fields:
+        monkeypatch.delenv(field.upper(), raising=False)
+    settings = Settings(_env_file=None)  # type: ignore[call-arg]
     assert settings.app_name == "News Sentiment Analyzer"
     assert settings.app_version == "0.1.0"
     assert settings.environment == "development"

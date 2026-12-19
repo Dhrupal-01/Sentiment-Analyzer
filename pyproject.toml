@@ -18,7 +18,8 @@ dependencies = [
     "pydantic-settings>=2.2.0",
     "fastapi>=0.110.0",
     "uvicorn>=0.29.0",
-    "sqlalchemy>=2.0.0",
+    # <2.1: SQLAlchemy 2.1 maps postgresql:// to psycopg 3; this project installs psycopg2
+    "sqlalchemy>=2.0.0,<2.1",
     "alembic>=1.13.0",
     "tenacity>=8.2.0",
     "feedparser>=6.0.10",

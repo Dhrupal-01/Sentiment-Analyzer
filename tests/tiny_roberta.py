@@ -70,8 +70,12 @@ def tiny_train_config(base_model_dir: Path, work_dir: Path) -> dict[str, Any]:
     return config
 
 
-def build_tiny_roberta(target_dir: Path, seed: int = 0) -> Path:
-    """Write a tiny random RoBERTa masked-LM checkpoint and its tokenizer to target_dir."""
+def build_tiny_roberta(target_dir: Path, seed: int = 0, initializer_range: float = 0.02) -> Path:
+    """Write a tiny random RoBERTa masked-LM checkpoint and its tokenizer to target_dir.
+
+    initializer_range is the std of the random weights; raise it to get a model whose
+    output actually depends on its input (the default 0.02 gives a near-constant score).
+    """
     import torch
     from tokenizers import ByteLevelBPETokenizer, processors
     from transformers import RobertaConfig, RobertaForMaskedLM, RobertaTokenizerFast
@@ -118,6 +122,28 @@ def build_tiny_roberta(target_dir: Path, seed: int = 0) -> Path:
         pad_token_id=tokenizer.pad_token_id,
         bos_token_id=tokenizer.bos_token_id,
         eos_token_id=tokenizer.eos_token_id,
+        initializer_range=initializer_range,
     )
     RobertaForMaskedLM(config).save_pretrained(target_dir)
     return target_dir
+
+
+def build_tiny_classifier(target_dir: Path, seed: int = 0, initializer_range: float = 0.02) -> Path:
+    """Write a tiny random RoBERTa sequence classifier (labels as in configs/train.yaml)."""
+    import torch
+    from transformers import AutoTokenizer, RobertaForSequenceClassification
+
+    base_dir = build_tiny_roberta(
+        target_dir / "base", seed=seed, initializer_range=initializer_range
+    )
+    torch.manual_seed(seed)
+    model = RobertaForSequenceClassification.from_pretrained(
+        base_dir,
+        num_labels=3,
+        id2label={0: "negative", 1: "neutral", 2: "positive"},
+        label2id={"negative": 0, "neutral": 1, "positive": 2},
+    )
+    out_dir = target_dir / "classifier"
+    model.save_pretrained(out_dir)
+    AutoTokenizer.from_pretrained(base_dir).save_pretrained(out_dir)
+    return out_dir

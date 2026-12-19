@@ -225,7 +225,9 @@ def list_topics_service(
     counts_stmt = select(topic_subq.c.topic, func.count(topic_subq.c.article_id)).group_by(
         topic_subq.c.topic
     )
-    counts_map: dict[str, int] = dict(session.execute(counts_stmt).all())
+    counts_map: dict[str, int] = {
+        str(topic): int(count) for topic, count in session.execute(counts_stmt).all()
+    }
 
     topic_items: list[TopicResponse] = [
         TopicResponse(

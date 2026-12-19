@@ -1,5 +1,6 @@
 """Tests for storage layer, repository operations, deduplication, and audit trails."""
 
+import logging
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -314,3 +315,31 @@ def test_export_daily_script(tmp_path: Path) -> None:
         assert "vader" in content
         assert "0.6200" in content
         assert "positive" in content
+
+
+def test_plain_postgresql_url_uses_the_installed_psycopg2_driver() -> None:
+    """A plain postgresql:// URL must resolve to psycopg2, the driver the project installs.
+
+    SQLAlchemy 2.1 maps postgresql:// to psycopg 3 instead, which is not a dependency, so
+    every Postgres deployment and the Postgres CI job failed with ModuleNotFoundError.
+    No connection is opened: building the engine only loads the dialect and its driver.
+    """
+    engine = get_engine("postgresql://user:secret@localhost:5432/news_sentiment")
+    try:
+        assert engine.dialect.driver == "psycopg2"
+    finally:
+        engine.dispose()
+
+
+def test_run_migrations_keeps_existing_loggers_enabled(tmp_path: Path) -> None:
+    """Migrations at API startup must not silence loggers that already exist.
+
+    alembic/env.py configures logging with fileConfig, which by default disables every
+    existing logger, so all warnings from modules imported before startup were dropped.
+    """
+    probe = logging.getLogger("news_sentiment.tests.migration_probe")
+    assert probe.disabled is False
+
+    run_migrations(f"sqlite:///{tmp_path / 'migrated.db'}")
+
+    assert probe.disabled is False

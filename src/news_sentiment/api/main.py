@@ -19,7 +19,7 @@ from news_sentiment.config.logging import configure_logging, get_logger
 from news_sentiment.config.settings import Settings, get_settings
 from news_sentiment.models.base import SentimentModel
 from news_sentiment.models.registry import get_model, list_models
-from news_sentiment.storage.database import get_db_session, run_migrations
+from news_sentiment.storage.database import get_db_session, get_engine, run_migrations
 
 logger = get_logger(__name__)
 
@@ -97,8 +97,12 @@ def seed_topics_from_config(
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Manage application startup, database schema initialization, and model preloading."""
-    settings = get_settings()
+    """Manage application startup, database schema initialization, and model preloading.
+
+    Uses the settings given to create_app (stored on app.state), not get_settings(), so an
+    app built for testing never migrates or seeds the database the environment names.
+    """
+    settings: Settings = getattr(app.state, "settings", None) or get_settings()
     configure_logging(log_level=settings.log_level, log_format=settings.log_format)
     logger.info(
         "Starting %s (v%s) in %s mode",
@@ -119,7 +123,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # 2. Seed topics from configs/topics.yaml
     if settings.environment != "testing":
         try:
-            with get_db_session() as session:
+            with get_db_session(get_engine(settings.database_url)) as session:
                 seed_topics_from_config(session)
             logger.info("Database topics seeded from configs/topics.yaml")
         except Exception as exc:
@@ -160,6 +164,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url="/redoc",
         openapi_url="/openapi.json",
     )
+
+    application.state.settings = app_settings
 
     if settings is not None:
         application.dependency_overrides[get_settings] = lambda: settings
