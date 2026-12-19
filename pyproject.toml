@@ -38,7 +38,7 @@ dev = [
     "pytest-socket>=0.7.0",
 ]
 ml = [
-    "transformers>=4.40.0",
+    "transformers>=4.57,<6",
     "torch>=2.0.0",
     "accelerate>=0.28.0",
     "safetensors>=0.4.0",

@@ -62,6 +62,16 @@ def load_jsonl_dataset(path: Path) -> list[dict[str, Any]]:
     return records
 
 
+def compute_warmup_steps(warmup_ratio: float, n_train: int, batch_size: int, epochs: int) -> int:
+    """Convert a warmup ratio into whole optimizer steps.
+
+    transformers 5.x removed TrainingArguments(warmup_ratio=...), so the ratio is
+    resolved here: ceil(ratio * steps_per_epoch * epochs), steps_per_epoch = ceil(n / batch).
+    """
+    steps_per_epoch = math.ceil(n_train / batch_size)
+    return math.ceil(warmup_ratio * steps_per_epoch * epochs)
+
+
 def calculate_mean_std(values: list[float]) -> tuple[float, float]:
     """Calculate sample mean and standard deviation."""
     n = len(values)
@@ -378,8 +388,6 @@ def run_hf_training(
         )
 
         t_cfg = config["training"]
-        import inspect
-
         ta_kwargs: dict[str, Any] = {
             "output_dir": str(seed_output_dir),
             "learning_rate": float(t_cfg["learning_rate"]),
@@ -387,7 +395,13 @@ def run_hf_training(
             "per_device_eval_batch_size": int(t_cfg["per_device_eval_batch_size"]),
             "num_train_epochs": int(t_cfg["num_train_epochs"]),
             "weight_decay": float(t_cfg["weight_decay"]),
-            "warmup_ratio": float(t_cfg["warmup_ratio"]),
+            "warmup_steps": compute_warmup_steps(
+                warmup_ratio=float(t_cfg["warmup_ratio"]),
+                n_train=len(train_data),
+                batch_size=int(t_cfg["per_device_train_batch_size"]),
+                epochs=int(t_cfg["num_train_epochs"]),
+            ),
+            "eval_strategy": "epoch",
             "save_strategy": "epoch",
             "load_best_model_at_end": True,
             "metric_for_best_model": "macro_f1",
@@ -396,13 +410,7 @@ def run_hf_training(
             "seed": seed,
             "report_to": "none",
             "logging_steps": 10,
-            "save_safetensors": True,
         }
-        sig = inspect.signature(TrainingArguments.__init__)
-        if "eval_strategy" in sig.parameters:
-            ta_kwargs["eval_strategy"] = "epoch"
-        else:
-            ta_kwargs["evaluation_strategy"] = "epoch"
 
         training_args = TrainingArguments(**ta_kwargs)
 
@@ -443,7 +451,7 @@ def run_hf_training(
             args=training_args,
             train_dataset=train_dataset,
             eval_dataset=val_dataset,
-            tokenizer=tokenizer,
+            processing_class=tokenizer,
             compute_metrics=compute_metrics,
             callbacks=[LoggingCallback(seed)],
         )

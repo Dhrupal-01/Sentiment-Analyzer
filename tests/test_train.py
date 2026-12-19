@@ -9,6 +9,7 @@ import yaml
 from scripts.train import (
     MetricLogger,
     calculate_mean_std,
+    compute_warmup_steps,
     load_jsonl_dataset,
     run_dry_run_training,
 )
@@ -216,3 +217,43 @@ def test_fine_tuned_model_inference_mock(tmp_path: Path) -> None:
     assert p.label == "positive"
     assert round(p.score, 2) == 0.84  # 0.88 - 0.04
     assert p.probabilities["positive"] == 0.88
+
+
+def test_run_hf_training_on_tiny_local_model(tmp_path: Path) -> None:
+    """The real Trainer path must run on every supported transformers version (4.57 to 5.x)."""
+    from scripts.train import run_hf_training
+
+    from tests.tiny_roberta import (
+        build_tiny_roberta,
+        load_phrasebank_train,
+        require_ml_stack,
+        tiny_train_config,
+    )
+
+    require_ml_stack()
+    base_dir = build_tiny_roberta(tmp_path / "tiny_base")
+    config = tiny_train_config(base_dir, tmp_path)
+    records = load_phrasebank_train()
+
+    summary = run_hf_training(
+        config=config,
+        train_data=records[:64],
+        val_data=records[64:96],
+        test_data=None,
+        indomain_data=None,
+        logger=MetricLogger(tmp_path / "metrics.csv"),
+    )
+
+    best_dir = Path(config["training"]["output_dir"]) / "best"
+    assert summary["status"] == "completed"
+    assert (best_dir / "model.safetensors").is_file()
+    assert (best_dir / "tokenizer.json").is_file()
+
+
+def test_compute_warmup_steps() -> None:
+    """warmup_steps = ceil(ratio * ceil(n_train / batch) * epochs)."""
+    # 1584 PhraseBank train rows, batch 16 -> 99 steps/epoch; 4 epochs -> 396; 10% -> 39.6 -> 40
+    assert compute_warmup_steps(0.1, n_train=1584, batch_size=16, epochs=4) == 40
+    # Partial last batch counts as a step: ceil(64 / 16) = 4, ceil(65 / 16) = 5
+    assert compute_warmup_steps(0.5, n_train=65, batch_size=16, epochs=1) == 3
+    assert compute_warmup_steps(0.0, n_train=64, batch_size=16, epochs=3) == 0
