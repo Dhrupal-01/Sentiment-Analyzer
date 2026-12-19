@@ -482,3 +482,65 @@ def test_runner_excludes_synthetic_database_annotations(
     items = BenchmarkRunner(output_dir=tmp_path).load_in_domain_dataset(annotator_id="annotator_1")
 
     assert [it.text for it in items] == ["Real wire headline"]
+
+
+def test_evaluate_main_records_every_model_it_did_not_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """benchmark_results.json must say which models did not run, and why.
+
+    Models left out of --models are "not requested in this run"; a requested model that
+    fails to load keeps its error; the in-domain benchmark is not run without a path.
+    """
+    import json
+
+    import scripts.evaluate as evaluate
+
+    def fake_get_model(name: str) -> SentimentModel:
+        if name == "broken":
+            raise RuntimeError("Transformers or PyTorch is not installed.")
+        return FixedModel()
+
+    monkeypatch.setattr(evaluate, "init_db", lambda: None)
+    monkeypatch.setattr(evaluate, "ensure_financial_phrasebank", lambda: {})
+    monkeypatch.setattr(evaluate, "get_model", fake_get_model)
+    monkeypatch.setattr(evaluate, "list_models", lambda: ["broken", "fixed", "other"])
+    monkeypatch.setattr(BenchmarkRunner, "load_financial_phrasebank_test", lambda self: _items(6))
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["evaluate.py", "--models", "fixed,broken", "--output-dir", str(tmp_path)]
+        + ["--docs-path", str(tmp_path / "EVALUATION.md")],
+    )
+
+    assert evaluate.main() == 0
+
+    results = json.loads((tmp_path / "benchmark_results.json").read_text())
+    assert [o["model_name"] for o in results["financial_phrasebank"]] == ["fixed"]
+    assert results["not_run"] == {
+        "broken": "Could not load: Transformers or PyTorch is not installed.",
+        "other": "not requested in this run",
+        "in_domain_benchmark": "not requested in this run (no --in-domain-path given)",
+    }
+
+
+def test_faithfulness_loads_only_requested_models(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Unrequested models are not loaded and are recorded as not requested."""
+    import scripts.faithfulness as faithfulness
+
+    loaded: list[str] = []
+
+    def fake_get_model(name: str) -> SentimentModel:
+        loaded.append(name)
+        if name == "broken":
+            raise RuntimeError("no weights")
+        return FixedModel()
+
+    monkeypatch.setattr(faithfulness, "get_model", fake_get_model)
+    monkeypatch.setattr(faithfulness, "list_models", lambda: ["broken", "fixed", "other"])
+
+    models, skipped = faithfulness.ensure_models_available(["fixed", "broken"])
+
+    assert sorted(loaded) == ["broken", "fixed"]
+    assert list(models) == ["fixed"]
+    assert skipped == {"broken": "Could not load: no weights", "other": "not requested in this run"}

@@ -18,6 +18,9 @@ FPB_RAW_URL = (
 SYNTHETIC_DEV_SET_PATH = DATA_DIR / "synthetic_dev_set.jsonl"
 SYNTHETIC_PROVIDER = "synthetic_dev_set"
 
+# Reason recorded under "not_run" for a model that a script run was not asked to evaluate
+NOT_REQUESTED_REASON = "not requested in this run"
+
 
 def reject_synthetic_dataset(path: Path) -> None:
     """Raise ValueError if path is the synthetic dev set, which must never be evaluated."""

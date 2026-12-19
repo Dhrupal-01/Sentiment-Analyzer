@@ -12,12 +12,13 @@ from typing import Any
 
 from sqlalchemy import select
 
+from news_sentiment.evaluation.benchmarks import NOT_REQUESTED_REASON
 from news_sentiment.explain import (
     compute_faithfulness_curves,
     explain_detailed,
 )
 from news_sentiment.models.base import SentimentModel
-from news_sentiment.models.registry import get_model
+from news_sentiment.models.registry import get_model, list_models
 from news_sentiment.storage.database import get_db_session, init_db
 from news_sentiment.storage.models import Article
 
@@ -47,15 +48,20 @@ def get_file_sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def ensure_models_available() -> tuple[dict[str, SentimentModel], dict[str, str]]:
-    """Ensure models can be instantiated without surrogate fallbacks.
+def ensure_models_available(
+    requested: list[str],
+) -> tuple[dict[str, SentimentModel], dict[str, str]]:
+    """Load the requested models, without surrogate fallbacks.
 
-    If a model cannot be loaded, it is skipped and recorded as 'not run'.
+    A requested model that cannot be loaded is skipped with its error; every registered
+    model that was not requested is recorded as not requested. Both go under 'not_run'.
     """
     models: dict[str, SentimentModel] = {}
-    skipped: dict[str, str] = {}
+    skipped: dict[str, str] = {
+        name: NOT_REQUESTED_REASON for name in list_models() if name not in requested
+    }
 
-    for name in ["vader", "roberta", "finbert", "fine_tuned"]:
+    for name in requested:
         try:
             m = get_model(name)
             m.predict_one("test")
@@ -506,9 +512,8 @@ def main() -> int:
 
     # 1. Initialize models
     print("Initializing sentiment models for explainability...")
-    available_models, skipped_models = ensure_models_available()
     req_models = [m.strip().lower() for m in args.models.split(",") if m.strip()]
-    eval_models = {k: v for k, v in available_models.items() if k in req_models}
+    eval_models, skipped_models = ensure_models_available(req_models)
     if not eval_models:
         print("Error: No requested models available for evaluation.", file=sys.stderr)
         return 1

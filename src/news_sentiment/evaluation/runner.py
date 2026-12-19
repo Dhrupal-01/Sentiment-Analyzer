@@ -269,8 +269,13 @@ class BenchmarkRunner:
         json_path: Path | None = None,
         md_path: Path | None = None,
         training_summary: dict[str, Any] | None = None,
+        not_run: dict[str, str] | None = None,
     ) -> tuple[Path, Path]:
-        """Save evaluation results as machine-readable JSON and formatted Markdown."""
+        """Save evaluation results as machine-readable JSON and formatted Markdown.
+
+        not_run maps each model or benchmark that was not evaluated to the reason, and is
+        written to the JSON so a missing result is never mistaken for an omission.
+        """
         out_json = json_path or (self.output_dir / "benchmark_results.json")
         out_md = md_path or (self.output_dir / "evaluation_report.md")
 
@@ -304,6 +309,9 @@ class BenchmarkRunner:
             training_summary.get("run_mode") == "real" or training_summary.get("mode") == "real"
         ):
             serializable["training_summary"] = training_summary
+
+        if not_run:
+            serializable["not_run"] = dict(sorted(not_run.items()))
 
         out_json.write_text(json.dumps(serializable, indent=2), encoding="utf-8")
 
