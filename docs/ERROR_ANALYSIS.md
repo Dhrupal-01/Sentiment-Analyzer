@@ -35,7 +35,6 @@ The table below summarizes the quantitative breakdown of error categories produc
 | Evaluation Benchmark | Model | Total Errors | Negation | Domain Terms | Sarcasm | Mixed Sentiment | Neutral Reporting | Other / Borderline |
 |---|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | **Financial PhraseBank** | `vader` | 140 | 3 | 23 | 2 | 4 | 1 | 107 |
-| **In-Domain News Headlines** | `vader` | 126 | 3 | 11 | 0 | 0 | 3 | 109 |
 
 ---
 
@@ -93,7 +92,8 @@ When evaluating models across domains, cross-domain degradation is driven by thr
    - Financial PhraseBank sentences are complete, formal sentences from PR wire statements (mean length: 21 words).
    - News headlines use journalistic compression, omitting auxiliary verbs and articles (*"Wall Street opens sharply higher on cooler inflation print"*, mean length: 11.2 words).
 2. **Neutrality Baseline Bias**:
-   - Financial PhraseBank is 61% neutral; models fine-tuned solely on financial reports over-predict neutral labels, leading to reduced recall on active headlines.
+   - Financial PhraseBank is 61% neutral.
+   - A model fine-tuned only on it may over-predict neutral on headlines. No fine-tuned model has been run, so this is untested.
 3. **Cross-Topic Named Entities**:
    - Expanding to climate, geopolitics, and technology introduces proper nouns and political actions that financial dictionaries treat as non-economic noise.
 
