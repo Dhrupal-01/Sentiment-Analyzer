@@ -171,6 +171,37 @@ describe('HeadlinesPage', () => {
   });
 });
 
+describe('HeadlinesPage admin flag', () => {
+  const renderEmpty = async () => {
+    vi.spyOn(apiClient, 'listTopics').mockResolvedValue({ total: 0, topics: [] });
+    render(
+      <HeadlinesPage
+        params={new URLSearchParams()}
+        replaceParams={() => undefined}
+        registeredModels={['vader']}
+      />
+    );
+    expect(await screen.findByText('No topics yet')).toBeInTheDocument();
+  };
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('hides "Add topic" unless VITE_ENABLE_ADMIN is set', async () => {
+    vi.stubEnv('VITE_ENABLE_ADMIN', '');
+    await renderEmpty();
+    expect(screen.queryByRole('button', { name: /add topic/i })).not.toBeInTheDocument();
+  });
+
+  it('shows "Add topic" and asks for the API key when VITE_ENABLE_ADMIN=true', async () => {
+    vi.stubEnv('VITE_ENABLE_ADMIN', 'true');
+    await renderEmpty();
+    await userEvent.click(screen.getByRole('button', { name: /add topic/i }));
+    expect(screen.getByLabelText(/api key/i)).toHaveAttribute('type', 'password');
+  });
+});
+
 describe('ResultsPage', () => {
   const vader: ModelMetadataItem = {
     name: 'vader',

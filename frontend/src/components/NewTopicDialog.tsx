@@ -12,6 +12,7 @@ export function NewTopicDialog({
 }) {
   const [name, setName] = useState('');
   const [query, setQuery] = useState('');
+  const [apiKey, setApiKey] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const nameRef = useRef<HTMLInputElement | null>(null);
@@ -27,15 +28,18 @@ export function NewTopicDialog({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!name.trim() || !query.trim()) return;
+    if (!name.trim() || !query.trim() || !apiKey.trim()) return;
     setSaving(true);
     setError(null);
     try {
-      const topic = await apiClient.createTopic({
-        name: name.trim(),
-        query: query.trim(),
-        is_active: true,
-      });
+      const topic = await apiClient.createTopic(
+        {
+          name: name.trim(),
+          query: query.trim(),
+          is_active: true,
+        },
+        apiKey.trim()
+      );
       onCreated(topic);
     } catch (err) {
       setError(errorMessage(err));
@@ -73,9 +77,20 @@ export function NewTopicDialog({
               required
             />
           </label>
+          <label className="field">
+            API key
+            <input
+              className="input"
+              type="password"
+              autoComplete="off"
+              value={apiKey}
+              onChange={(e) => setApiKey(e.target.value)}
+              required
+            />
+          </label>
           <p className="dialog__hint">
-            Headlines are collected for this topic the next time collection runs, for example with{' '}
-            <code>newsent collect</code>.
+            The key is sent with this request only and is not saved. Headlines are collected for
+            this topic the next time collection runs, for example with <code>newsent collect</code>.
           </p>
           {error ? (
             <p className="dialog__hint" role="alert" style={{ color: 'var(--danger-ink)' }}>
