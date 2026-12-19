@@ -593,3 +593,17 @@ def test_explainability_docs_describe_the_methods_as_implemented() -> None:
     assert "one player per word" in doc
     assert "character offsets" in doc
     assert "path-integral approximation fallback" not in doc
+
+
+def test_case_study_headlines_come_from_the_benchmark_test_split() -> None:
+    """Case studies are published as real headlines, so each must be a real benchmark sentence."""
+    import json
+    from pathlib import Path
+
+    from scripts.faithfulness import CASE_STUDIES
+
+    split = Path("data/benchmarks/financial_phrasebank/test.jsonl")
+    real = {json.loads(line)["text"] for line in split.read_text().splitlines() if line.strip()}
+
+    assert CASE_STUDIES
+    assert [c["text"] for c in CASE_STUDIES if c["text"] not in real] == []

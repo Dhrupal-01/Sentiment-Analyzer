@@ -269,29 +269,23 @@ def run_database_caching_exercise(models: dict[str, SentimentModel]) -> int:
         return cached_count
 
 
-def run_case_studies(models: dict[str, SentimentModel]) -> list[dict[str, Any]]:
-    """Generate real headline case study explanations for documentation."""
-    cases = [
-        {
-            "title": "Financial Earnings Growth",
-            "text": "Operating profit rose to EUR 13.1 mn from EUR 8.7 mn in corresponding period",
-        },
-        {
-            "title": "Negation and Semantic Inversion",
-            "text": "Quarterly revenue was not good despite strong holiday retail promotions",
-        },
-        {
-            "title": "Broad Market Rally",
-            "text": "Wall Street opens sharply higher on cooler inflation print",
-        },
-        {
-            "title": "Contrastive Headline",
-            "text": "Profits surged but regulatory fines forced substantial layoffs",
-        },
-    ]
+# Published under "Case Study" as a real sentence, so it is copied verbatim from the Financial
+# PhraseBank test split (id 3). Never add a headline that is not in a real dataset.
+CASE_STUDIES: list[dict[str, str]] = [
+    {
+        "title": "Financial Earnings Growth (Financial PhraseBank test id 3)",
+        "text": (
+            "Operating profit rose to EUR 13.1 mn from EUR 8.7 mn in the corresponding period "
+            "in 2007 representing 7.7 % of net sales ."
+        ),
+    },
+]
 
+
+def run_case_studies(models: dict[str, SentimentModel]) -> list[dict[str, Any]]:
+    """Explain each case-study sentence with every model that ran."""
     studies: list[dict[str, Any]] = []
-    for c in cases:
+    for c in CASE_STUDIES:
         text = c["text"]
         study_rows: list[dict[str, Any]] = []
         for m_name, model in models.items():
@@ -440,7 +434,10 @@ def build_explainability_docs_markdown(
             "",
             "---",
             "",
-            "## 6. Real Headline Case Studies with Token Attributions",
+            "## 6. Case Study with Token Attributions",
+            "",
+            "Explained by every model in this run. The sentence is copied verbatim from the",
+            "Financial PhraseBank test split.",
             "",
         ]
     )
@@ -562,7 +559,7 @@ def main() -> int:
     cached_n = run_database_caching_exercise(eval_models)
     print(f"Exercised database explanation caching ({cached_n} entries saved/verified).")
 
-    # 5. Real Headline Case Studies
+    # 5. Case study
     case_studies = run_case_studies(eval_models)
 
     # 6. Generate Documentation
