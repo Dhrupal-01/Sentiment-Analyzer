@@ -163,7 +163,7 @@ Table~\ref{tab:multiseed} provides the multi-seed evaluation template. Multi-see
 We evaluate three feature attribution algorithms:
 \begin{enumerate}
     \item \textbf{Leave-One-Out Occlusion}: Computes marginal valence delta $w_i = S(T) - S(T \setminus \{t_i\})$.
-    \item \textbf{Layer Integrated Gradients (IG)}: Approximates the path integral of gradients along the straight line from an all-zero baseline embedding $x'$ to input $x$~\cite{sundararajan2017axiomatic}:
+    \item \textbf{Layer Integrated Gradients (IG)}: Approximates the path integral of gradients on the word embeddings along the straight line from a baseline $x'$, in which every token except the special tokens is replaced by the padding token, to input $x$~\cite{sundararajan2017axiomatic}. Tokenizer pieces are mapped onto words by character offsets:
     \begin{equation}
         \text{IG}_i(x) = (x_i - x'_i) \int_0^1 \frac{\partial F(x' + \alpha(x - x'))}{\partial x_i} d\alpha
     \end{equation}

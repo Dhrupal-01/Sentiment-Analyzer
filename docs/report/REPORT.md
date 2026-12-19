@@ -121,7 +121,7 @@ The following table details benchmark results extracted directly from `reports/e
 ### 7.1 Explainability Methods
 We implement three feature attribution algorithms:
 1. **Leave-One-Out Occlusion**: Computes marginal delta $w_i = S(T) - S(T \setminus \{t_i\})$.
-2. **Layer Integrated Gradients (IG)**: Approximates the path integral of gradients along a linear path from all-zero baseline embedding to input (Sundararajan et al., 2017).
+2. **Layer Integrated Gradients (IG)**: Approximates the path integral of gradients on the word embeddings along a straight line from a baseline, in which every token except the special tokens is replaced by the padding token, to the input (Sundararajan et al., 2017). Tokenizer pieces are mapped onto words by character offsets.
 3. **SHAP**: Computes Shapley values with one player per word, using shap's Permutation explainer over a binary word mask, so the values sum exactly to the score of the text minus the score of the empty text (Lundberg & Lee, 2017).
 
 Where deep models cannot be loaded, explainers record an explicit approximation flag (`is_approximation: true`, `approximation_of: "occlusion"`).
