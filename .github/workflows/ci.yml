@@ -60,6 +60,29 @@ jobs:
       - name: Run Pytest with Coverage Gate
         run: pytest --cov=news_sentiment --cov-report=term-missing --cov-fail-under=80 -m 'not slow'
 
+  clean-install:
+    name: Clean Install (core dependencies only)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # Only [project] dependencies, no extras: what `pip install .` gives a user.
+      - name: Install Into a Fresh Virtualenv
+        run: |
+          python -m venv "$RUNNER_TEMP/clean"
+          "$RUNNER_TEMP/clean/bin/pip" install --upgrade pip
+          "$RUNNER_TEMP/clean/bin/pip" install .
+
+      - name: Import the API From Outside the Checkout
+        working-directory: ${{ runner.temp }}
+        run: '"$RUNNER_TEMP/clean/bin/python" -I -c "import news_sentiment.api.main; print(''import ok'')"'
+
   pipeline-smoke:
     name: Pipeline Smoke Test (transformers ${{ matrix.transformers }})
     runs-on: ubuntu-latest
@@ -174,7 +197,7 @@ jobs:
   docker-build:
     name: Container Build Verification
     runs-on: ubuntu-latest
-    needs: [backend-lint, backend-test, pipeline-smoke, backend-test-postgres, frontend]
+    needs: [backend-lint, backend-test, clean-install, pipeline-smoke, backend-test-postgres, frontend]
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
