@@ -15,6 +15,7 @@ from news_sentiment.config.settings import Settings, get_settings
 from news_sentiment.sources.base import ArticleData, BaseNewsSource
 from news_sentiment.sources.client import ProviderRateLimiter, execute_request_with_retry
 from news_sentiment.sources.exceptions import SourceParseError
+from news_sentiment.sources.query import split_terms
 
 logger = get_logger(__name__)
 
@@ -53,18 +54,23 @@ class RssFeedSource(BaseNewsSource):
             return None
 
     def _matches_query(self, entry: Any, query: str | None) -> bool:
-        """Check whether entry matches search keywords in title or summary."""
+        """Check whether any term of the topic query appears in the title or summary.
+
+        Terms are separated by OR (see sources/query.py); a multi-word term must appear as
+        a phrase. Matching is case-insensitive and on whole words.
+        """
         if not query or not query.strip():
             return True
 
-        keywords = [k.strip() for k in query.split() if k.strip()]
         title = str(getattr(entry, "title", ""))
         summary = str(getattr(entry, "summary", ""))
         text = f"{title} {summary}"
 
-        return any(
-            re.search(rf"\b{re.escape(k)}\b", text, re.IGNORECASE) is not None for k in keywords
-        )
+        for term in split_terms(query):
+            phrase = r"\s+".join(re.escape(word) for word in term.split())
+            if re.search(rf"(?<!\w){phrase}(?!\w)", text, re.IGNORECASE):
+                return True
+        return False
 
     def fetch_headlines(
         self,

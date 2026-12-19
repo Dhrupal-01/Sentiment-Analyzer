@@ -107,8 +107,9 @@ source .venv/bin/activate
 make install
 
 # Run database migrations and seed baseline topics
-newsent topics add "markets" --query "stocks economy inflation"
-newsent topics add "technology" --query "AI semiconductors software"
+# Queries are terms separated by OR; a multi-word term is matched as a phrase
+newsent topics add "markets" --query "stocks OR economy OR inflation"
+newsent topics add "technology" --query "AI OR semiconductors OR software"
 
 # Run tests and start backend server
 make test

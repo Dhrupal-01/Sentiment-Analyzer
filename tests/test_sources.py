@@ -202,7 +202,7 @@ def test_rss_source_success() -> None:
     assert articles[0].published_at is not None
 
     # Fetch with keyword filter
-    drone_articles = source.fetch_headlines(topic="tech", query="flight drone")
+    drone_articles = source.fetch_headlines(topic="tech", query="flight OR drone")
     assert len(drone_articles) == 1
     assert "Autonomous Flight" in drone_articles[0].title
 
@@ -359,3 +359,70 @@ def test_gdelt_waits_five_seconds_between_requests(monkeypatch: pytest.MonkeyPat
 
     assert settings.rate_limit_gdelt == 5.0
     assert GdeltSource(settings=settings).rate_limiter.min_interval == 5.0
+
+
+class _Entry:
+    def __init__(self, title: str, summary: str = "") -> None:
+        self.title = title
+        self.summary = summary
+
+
+def test_rss_query_splits_on_or_and_matches_phrases() -> None:
+    """Topic queries are "term OR term"; "OR" separates terms and is never a keyword.
+
+    Splitting on spaces made "OR" a keyword, so any headline containing "or" matched,
+    and a phrase like "interest rates" matched any headline with "rates".
+    """
+    source = RssFeedSource(feed_urls=[])
+    query = "Nifty OR Sensex OR interest rates"
+
+    assert source._matches_query(_Entry("Sensex falls 300 points"), query)
+    assert source._matches_query(_Entry("RBI keeps interest  rates on hold"), query)
+    assert not source._matches_query(_Entry("Gold or silver: what investors buy now"), query)
+    assert not source._matches_query(_Entry("Freight rates climb again"), query)
+    # A lowercase "or" is part of a term, not a separator
+    assert source._matches_query(_Entry("Buy or sell?"), "buy or sell")
+    assert not source._matches_query(_Entry("Buy now"), "buy or sell")
+
+
+@respx.mock
+def test_gdelt_query_puts_or_terms_in_parentheses_and_quotes_phrases() -> None:
+    route = respx.get("https://api.gdeltproject.org/api/v2/doc/doc").respond(
+        status_code=200, json={"articles": []}
+    )
+    source = GdeltSource(settings=Settings(rate_limit_gdelt=0.0))
+
+    source.fetch_headlines(topic="markets", query="Nifty OR Sensex OR interest rates")
+    assert route.calls.last.request.url.params["query"] == (
+        '(Nifty OR Sensex OR "interest rates") sourcelang:english'
+    )
+
+    source.fetch_headlines(topic="markets", query="Nifty")
+    assert route.calls.last.request.url.params["query"] == "Nifty sourcelang:english"
+
+    source.fetch_headlines(topic="markets", query="Nifty OR Sensex sourcelang:hindi")
+    assert route.calls.last.request.url.params["query"] == "(Nifty OR Sensex) sourcelang:hindi"
+
+
+@respx.mock
+def test_newsapi_query_quotes_phrases_between_or_terms() -> None:
+    route = respx.get("https://newsapi.org/v2/everything").respond(
+        status_code=200, json={"status": "ok", "articles": []}
+    )
+    source = NewsApiSource(settings=Settings(newsapi_key="k", rate_limit_newsapi=0.0))
+
+    source.fetch_headlines(topic="macro", query="inflation OR interest rates")
+
+    assert route.calls.last.request.url.params["q"] == '(inflation OR "interest rates")'
+
+
+def test_default_topic_queries_use_or_between_terms() -> None:
+    import yaml
+
+    from news_sentiment.api.main import DEFAULT_TOPICS
+
+    with open("configs/topics.yaml", encoding="utf-8") as f:
+        configured = yaml.safe_load(f)["topics"]
+
+    for topic in [*configured, *DEFAULT_TOPICS]:
+        assert " OR " in topic["query"], topic

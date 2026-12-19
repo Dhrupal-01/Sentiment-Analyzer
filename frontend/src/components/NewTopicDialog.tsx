@@ -73,7 +73,7 @@ export function NewTopicDialog({
               value={query}
               maxLength={255}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="oil gas renewables"
+              placeholder="oil OR gas OR renewables"
               required
             />
           </label>
@@ -89,8 +89,9 @@ export function NewTopicDialog({
             />
           </label>
           <p className="dialog__hint">
-            The key is sent with this request only and is not saved. Headlines are collected for
-            this topic the next time collection runs, for example with <code>newsent collect</code>.
+            Separate search words or phrases with OR. The key is sent with this request only and is
+            not saved. Headlines are collected for this topic the next time collection runs, for
+            example with <code>newsent collect</code>.
           </p>
           {error ? (
             <p className="dialog__hint" role="alert" style={{ color: 'var(--danger-ink)' }}>
