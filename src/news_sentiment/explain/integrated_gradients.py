@@ -1,21 +1,33 @@
 """Integrated Gradients explainer for transformer models using Captum with fallback."""
 
+from dataclasses import dataclass
+
 from news_sentiment.explain.alignment import align_to_words
 from news_sentiment.explain.base import BaseExplainer, Explanation, TokenAttribution
 from news_sentiment.explain.tokenizer import normalize_whitespace, rebuild_text, tokenize_with_spans
 from news_sentiment.models.base import SentimentModel
 
 
-def _run_captum_ig(
+@dataclass(frozen=True)
+class IGPieceAttributions:
+    """Captum Layer IG output, one entry per tokenizer piece (special tokens included)."""
+
+    weights: list[float]
+    offsets: list[tuple[int, int]]
+    special_mask: list[int]
+    convergence_delta: float
+
+
+def _captum_piece_attributions(
     text: str,
     model: SentimentModel,
     n_steps: int = 50,
-) -> list[TokenAttribution] | None:
-    """Layer Integrated Gradients with Captum, one weight per word of tokenize_with_spans(text).
+) -> IGPieceAttributions | None:
+    """Layer Integrated Gradients with Captum, one weight per tokenizer piece.
 
-    Piece attributions are mapped onto words by character offsets: special tokens (found
-    with return_special_tokens_mask) and zero-width pieces are skipped, and the rest go
-    through align_to_words. Returns None if Captum, torch or a fast tokenizer is missing.
+    Returns None if Captum, torch, a pipeline or a fast tokenizer is missing, or if the
+    Captum run itself fails (logged); the explainer then falls back to occlusion and labels
+    the result as an approximation.
     """
     try:
         import torch
@@ -36,20 +48,10 @@ def _run_captum_ig(
             # Character offsets need a fast (Rust) tokenizer.
             return None
 
-        # Determine embedding layer (e.g. roberta.embeddings, distilbert.embeddings)
-        embedding_layer = None
-        for attr in ["roberta", "bert", "distilbert", "deberta"]:
-            if hasattr(hf_model, attr):
-                sub_mod = getattr(hf_model, attr)
-                if hasattr(sub_mod, "embeddings"):
-                    embedding_layer = sub_mod.embeddings
-                    break
-
-        if embedding_layer is None and hasattr(hf_model, "get_input_embeddings"):
-            embedding_layer = hf_model.get_input_embeddings()
-
-        if embedding_layer is None:
-            return None
+        # Attribute to the word (input) embeddings only. The full embeddings module also adds
+        # position embeddings and LayerNorm, which mix positions, so a token whose input
+        # equals its baseline could still receive attribution there.
+        embedding_layer = hf_model.get_input_embeddings()
 
         # Resolve label indices dynamically from model.config.label2id
         config = getattr(hf_model, "config", None)
@@ -110,20 +112,26 @@ def _run_captum_ig(
         )
         input_ids = encoded["input_ids"]
         attention_mask = encoded["attention_mask"]
+        special_tokens = encoded["special_tokens_mask"]
         if device is not None and getattr(device, "type", "") == "cuda":
             input_ids = input_ids.to(device)
             attention_mask = attention_mask.to(device)
+            special_tokens = special_tokens.to(device)
 
-        # Use the pad token as the baseline
+        # Baseline: <pad> for every word piece, special tokens (<s>, </s>, [CLS], [SEP])
+        # unchanged. Where input and baseline are equal the attribution is exactly zero, so
+        # nothing leaks onto special tokens and is then thrown away.
         pad_id = getattr(tokenizer, "pad_token_id", None)
         if pad_id is None:
             pad_id = getattr(tokenizer, "eos_token_id", None)
         if pad_id is None:
             pad_id = 0
-        baselines = torch.full_like(input_ids, pad_id)
+        baselines = torch.where(
+            special_tokens.bool(), input_ids, torch.full_like(input_ids, pad_id)
+        )
 
         lig = LayerIntegratedGradients(forward_func, embedding_layer)
-        attributions, _ = lig.attribute(
+        attributions, delta = lig.attribute(
             inputs=input_ids,
             baselines=baselines,
             additional_forward_args=(attention_mask,),
@@ -135,17 +143,41 @@ def _run_captum_ig(
         token_weights = attributions.sum(dim=-1).squeeze(0).detach().cpu().numpy()
         offsets = encoded["offset_mapping"].squeeze(0).tolist()
         special_mask = encoded["special_tokens_mask"].squeeze(0).tolist()
+        convergence_delta = float(delta.detach().abs().max())
     except Exception as exc:
         import logging
 
         logging.getLogger(__name__).warning("Captum IG failed for text: %s", exc)
         return None
 
-    # Outside the try: a piece that cannot be placed on a word is a bug, not a fallback.
+    return IGPieceAttributions(
+        weights=[float(w) for w in token_weights],
+        offsets=[(int(start), int(end)) for start, end in offsets],
+        special_mask=[int(m) for m in special_mask],
+        convergence_delta=convergence_delta,
+    )
+
+
+def _run_captum_ig(
+    text: str,
+    model: SentimentModel,
+    n_steps: int = 50,
+) -> list[TokenAttribution] | None:
+    """Layer Integrated Gradients with Captum, one weight per word of tokenize_with_spans(text).
+
+    Piece attributions are mapped onto words by character offsets: special tokens (found
+    with return_special_tokens_mask) and zero-width pieces are skipped, and the rest go
+    through align_to_words.
+    """
+    ig = _captum_piece_attributions(text, model, n_steps=n_steps)
+    if ig is None:
+        return None
+
+    # A piece that cannot be placed on a word is a bug, not a fallback: let it raise.
     pieces = [
-        (int(start), int(end), float(weight))
+        (start, end, weight)
         for (start, end), is_special, weight in zip(
-            offsets, special_mask, token_weights, strict=True
+            ig.offsets, ig.special_mask, ig.weights, strict=True
         )
         if not is_special and end > start
     ]

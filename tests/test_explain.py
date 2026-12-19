@@ -494,7 +494,6 @@ def _mock_captum_ig(
     token_weights: list[float],
     offsets: list[tuple[int, int]],
     special_mask: list[int],
-    embeddings_attr: str = "roberta",
     label2id: dict[str, int] | None = None,
     pad_token_id: int | None = None,
     is_fast: bool = True,
@@ -512,12 +511,11 @@ def _mock_captum_ig(
     mock_attr_tensor = MagicMock()
     detached = mock_attr_tensor.sum.return_value.squeeze.return_value.detach.return_value
     detached.cpu.return_value.numpy.return_value = token_weights
-    mock_lig.attribute.return_value = (mock_attr_tensor, None)
+    mock_lig.attribute.return_value = (mock_attr_tensor, MagicMock())  # (attributions, delta)
     mock_captum_attr = MagicMock()
     mock_captum_attr.LayerIntegratedGradients.return_value = mock_lig
 
     hf_model = MagicMock()
-    getattr(hf_model, embeddings_attr).embeddings = MagicMock()
     if label2id is not None:
         hf_model.config.label2id = label2id
 
@@ -582,8 +580,8 @@ def test_run_captum_ig_mocked() -> None:
         assert expl.is_approximation is False
 
 
-def test_captum_ig_finbert_label2id_and_pad_baseline() -> None:
-    """FinBERT label order is read from config; WordPiece pieces merge by offsets."""
+def test_captum_ig_finbert_label2id_and_baseline() -> None:
+    """FinBERT label order from config; WordPiece merges by offsets; baseline keeps specials."""
     import sys
     from unittest.mock import patch
 
@@ -594,7 +592,6 @@ def test_captum_ig_finbert_label2id_and_pad_baseline() -> None:
         token_weights=[5.0, 0.1, 0.4, 0.2, 5.0],
         offsets=[(0, 0), (0, 2), (2, 5), (5, 12), (0, 0)],
         special_mask=[1, 0, 0, 0, 1],
-        embeddings_attr="bert",
         label2id={"positive": 0, "negative": 1, "neutral": 2},
         pad_token_id=0,
     )
@@ -607,9 +604,20 @@ def test_captum_ig_finbert_label2id_and_pad_baseline() -> None:
         assert [a.token for a in attrs] == ["unbelievable"]
         assert attrs[0].weight == pytest.approx(0.7, abs=1e-4)
 
-        _, kwargs = mock_lig.attribute.call_args
-        assert "baselines" in kwargs
-        mock_torch.full_like.assert_called_with(pipe.tokenizer.return_value["input_ids"], 0)
+    encoded = pipe.tokenizer.return_value
+    input_ids = encoded["input_ids"]
+    # Attribution goes to the word embeddings, not the whole embeddings module
+    layer = modules["captum.attr"].LayerIntegratedGradients.call_args.args[1]
+    assert layer is pipe.model.get_input_embeddings.return_value
+    # Baseline: <pad> (id 0) for word pieces, special tokens kept from the input
+    mock_torch.full_like.assert_called_with(input_ids, 0)
+    mock_torch.where.assert_called_once_with(
+        encoded["special_tokens_mask"].bool.return_value,
+        input_ids,
+        mock_torch.full_like.return_value,
+    )
+    _, kwargs = mock_lig.attribute.call_args
+    assert kwargs["baselines"] is mock_torch.where.return_value
 
 
 def test_captum_ig_maps_bpe_pieces_by_offsets() -> None:
