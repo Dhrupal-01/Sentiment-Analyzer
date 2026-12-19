@@ -293,7 +293,7 @@ This document tracks all non-trivial technical and architectural decisions for t
 
 ## ADR-023: Dual Transformer Explainers: Captum Integrated Gradients and SHAP Partitioning
 - **Date**: 2026-10-10
-- **Status**: Partly superseded: SHAP by ADR-034, subword merging for Integrated Gradients by ADR-035.
+- **Status**: Partly superseded: SHAP by ADR-034, subword merging for Integrated Gradients by ADR-035. The fallback described below does not exist: without Captum or shap, both explainers fall back to leave-one-out occlusion and label the result `is_approximation=True`, `approximation_of="occlusion"`.
 - **Decision**: Implement both Integrated Gradients (via `captum.attr.LayerIntegratedGradients` on input word embeddings) and SHAP (via `shap.explainers.PartitionExplainer` over text coalitions) for transformer models. Provide deterministic fallback algorithms (path-integral Riemann approximation and hierarchical partition Shapley calculation) when GPU or heavyweight dependencies are absent.
 - **Reasoning**:
   - Axiomatic comparison: Integrated Gradients guarantees Completeness and Implementation Invariance; SHAP satisfies Efficiency, Symmetry, and Additivity. Comparing both allows empirical assessment of whether gradient-based and game-theoretic methods converge on identical salient tokens in news headlines.
@@ -390,7 +390,7 @@ This document tracks all non-trivial technical and architectural decisions for t
 - **Date**: 2026-12-19
 - **Decision**: Declare `transformers>=4.57,<6` in the `ml` extra and write `scripts/train.py` against the API both lines share: `Trainer(processing_class=...)` instead of `tokenizer=`, no `save_safetensors` argument, and `warmup_steps` computed by `compute_warmup_steps()` as `ceil(warmup_ratio * ceil(n_train / batch_size) * epochs)` instead of passing `warmup_ratio`. `configs/train.yaml` keeps `warmup_ratio` as the setting people edit. CI runs the pipeline smoke test (ADR-036) on `transformers==4.57.*` and `transformers==5.*`.
 - **Reasoning**:
-  - transformers 5.x removed `warmup_ratio` and `save_safetensors` from `TrainingArguments`, so `train.py` crashed before training started. Colab and Kaggle images move between major versions without notice.
+  - transformers 5.x removed `warmup_ratio` and `save_safetensors` from `TrainingArguments`, so `train.py` crashed before training started.
   - Converting the ratio to steps once, in a tested pure function, keeps the warmup schedule identical on both versions.
 - **Alternatives Rejected**:
   - Pinning `transformers<5`: Rejected because fresh notebook environments install 5.x and the pin would silently diverge from what users actually run.
@@ -417,7 +417,7 @@ This document tracks all non-trivial technical and architectural decisions for t
 - **Reasoning**:
   - A fixed key attached PhraseBank scores to whatever dataset the page claimed to show.
   - Plausibility needs human rationales; where none exist the honest value is "none", not zero.
-  - Faithfulness percentages without the matching baseline and dataset context were easy to misread, so the results page shows faithfulness only where it is explained.
+  - Not showing `pct_faithful` on the results page is the owner's decision; the reason was not recorded.
 - **Alternatives Rejected**:
   - Keeping the old key and relabelling in the frontend: Rejected because the API contract itself would still be wrong for other clients.
 
@@ -454,7 +454,7 @@ This document tracks all non-trivial technical and architectural decisions for t
 - **Reasoning**:
   - Merging by `Ġ`/`##` markers raised `IndexError` on RoBERTa when the first piece had no marker, and mis-joined words such as `company's`. Character offsets are tokenizer-independent.
   - Special tokens are not words. If the baseline changed them, part of the attribution landed on them and was discarded, so word weights no longer summed to `score(text) - score(baseline)`. Keeping them fixed gives them exactly zero, and completeness holds within Captum's convergence delta; both are tested.
-  - The full embeddings module adds position embeddings and LayerNorm, which mix positions; the word-embedding layer keeps one input vector per piece.
+  - RoBERTa computes position ids from the input ids and skips pad tokens, so in the `<pad>` baseline the special tokens change position (`</s>` moves forward). At the output of the full embeddings module they would then differ from the input and receive attribution; at the word-embedding layer they are identical, so their attribution is exactly zero.
   - Raising on unmappable pieces makes alignment bugs loud instead of silently dropping weight.
 - **Alternatives Rejected**:
   - Splitting a multi-word piece by character count: Rejected because character length is not evidence of contribution; an equal split is the neutral assumption and is documented.
@@ -473,3 +473,18 @@ This document tracks all non-trivial technical and architectural decisions for t
 - **Alternatives Rejected**:
   - Downloading a real checkpoint in CI: Rejected for network dependence, runtime, and the risk of results being confused with reported ones.
   - Using the synthetic dev set or test split as training data: Rejected; the synthetic set is for unit tests only and test splits stay quarantined (ADR-018).
+
+---
+
+## ADR-037: Fixes That Make the Postgres and Frontend CI Jobs Pass
+- **Date**: 2026-12-19
+- **Decision**: (1) Constrain `sqlalchemy>=2.0.0,<2.1`. (2) Run the frontend CI job and the frontend Docker image on Node 22. (3) `lifespan` uses the settings passed to `create_app()` (stored on `app.state`), and seeds topics through that settings' database URL. (4) `alembic/env.py` calls `fileConfig(..., disable_existing_loggers=False)`. (5) `test_default_settings` clears settings variables and ignores `.env`.
+- **Reasoning**:
+  - Both jobs had failed on every run, main included. SQLAlchemy 2.1 maps a plain `postgresql://` URL to psycopg 3, which is not a dependency; the project installs `psycopg2-binary`. This broke any deployment using a plain `postgresql://` URL (the form `.env.example` documents, `postgresql+psycopg2://`, was unaffected), not only CI.
+  - vitest 5 and jsdom 30 require Node 22 or newer, and Node 20 is past end of life.
+  - Fixing the driver exposed two more bugs. `lifespan` read `get_settings()`, so test apps migrated and seeded the database named by the environment (the developer's SQLite file locally, the shared database in the Postgres job). Alembic's default `fileConfig` disabled every existing logger whenever the API ran migrations at startup, silencing the API's own warnings.
+- **Alternatives Rejected**:
+  - Adding `psycopg[binary]` (psycopg 3) and dropping psycopg2: Rejected for now as a dependency change larger than the fix needs.
+  - Rewriting `postgresql://` to `postgresql+psycopg2://` in code: Rejected because every place that builds an engine (application, Alembic, test fixtures) would need the same rewrite.
+  - Downgrading vitest and jsdom to versions that run on Node 20: Rejected because Node 20 no longer receives security fixes.
+  - Setting `ENVIRONMENT=testing` in the Postgres job: Rejected because it hides the `lifespan` bug instead of fixing it.
