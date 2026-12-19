@@ -72,6 +72,7 @@ def _training_summary() -> dict[str, Any]:
     return {
         "provenance": {"run_mode": "real"},
         "mode": "real",
+        "best_seed": 42,
         "validation_metrics": dict(metrics),
         "financial_phrasebank_test_metrics": dict(metrics),
         "in_domain_news_test_metrics": dict(metrics),
@@ -231,3 +232,128 @@ def test_report_figures_have_no_prewritten_findings(tmp_path: Path) -> None:
 
     for text in (bench_latex, bench_md, seed_latex, seed_md):
         _assert_no_prewritten_findings(text)
+
+
+# --------------------------------------------------------------------------------------
+# Item 6: with no in-domain set, write null and leave the rows out everywhere
+# --------------------------------------------------------------------------------------
+
+
+def _summary_without_in_domain() -> dict[str, Any]:
+    summary = _training_summary()
+    summary["in_domain_news_test_metrics"] = None
+    summary["domain_gap"] = None
+    for row in summary["per_seed_results"]:
+        row["indomain_accuracy"] = None
+        row["indomain_macro_f1"] = None
+    return summary
+
+
+def _assert_no_in_domain_rows(text: str) -> None:
+    lowered = text.lower()
+    assert "in-domain acc" not in lowered
+    assert "in-domain macro-f1" not in lowered
+    assert "domain gap" not in lowered
+    assert "macro-f1 drop" not in lowered
+
+
+def test_run_hf_training_writes_null_without_in_domain_set(tmp_path: Path) -> None:
+    from scripts.train import MetricLogger, run_hf_training
+
+    from tests.tiny_roberta import (
+        build_tiny_roberta,
+        load_phrasebank_train,
+        require_ml_stack,
+        tiny_train_config,
+    )
+
+    require_ml_stack()
+    base_dir = build_tiny_roberta(tmp_path / "tiny_base")
+    config = tiny_train_config(base_dir, tmp_path)
+    records = load_phrasebank_train()
+
+    summary = run_hf_training(
+        config=config,
+        train_data=records[:32],
+        val_data=records[32:48],
+        test_data=records[48:64],
+        indomain_data=None,
+        logger=MetricLogger(tmp_path / "metrics.csv"),
+    )
+
+    assert summary["in_domain_news_test_metrics"] is None
+    assert summary["domain_gap"] is None
+    assert summary["financial_phrasebank_test_metrics"] is not None
+    for row in summary["per_seed_results"]:
+        assert row["indomain_macro_f1"] is None
+        assert row["indomain_accuracy"] is None
+
+
+def test_train_main_omits_in_domain_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import scripts.train as train
+
+    with Path("configs/train.yaml").open(encoding="utf-8") as f:
+        config = yaml.safe_load(f)
+    config["training"]["logging_dir"] = str(tmp_path / "logs")
+    cfg_path = tmp_path / "train.yaml"
+    cfg_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+
+    monkeypatch.setattr(train, "run_hf_training", lambda **kw: _summary_without_in_domain())
+    monkeypatch.setattr(sys, "argv", ["train.py", "--config", str(cfg_path)])
+
+    assert train.main() == 0
+    _assert_no_in_domain_rows(capsys.readouterr().out)
+
+
+def test_evaluation_docs_omit_in_domain_rows_when_null(tmp_path: Path) -> None:
+    from scripts.evaluate import build_evaluation_docs_markdown
+
+    evaluations = _evaluations(tmp_path)
+    del evaluations["in_domain"]
+    results = {k: [asdict(o) for o in v] for k, v in evaluations.items()}
+    doc = build_evaluation_docs_markdown(results, training_summary=_summary_without_in_domain())
+
+    _assert_no_in_domain_rows(doc)
+    assert "Seed `42`" in doc
+
+
+def test_runner_markdown_omits_in_domain_rows_when_null(tmp_path: Path) -> None:
+    evaluations = _evaluations(tmp_path)
+    del evaluations["in_domain"]
+    runner = BenchmarkRunner(output_dir=tmp_path)
+    md = runner.render_markdown_report(evaluations, _summary_without_in_domain())
+
+    _assert_no_in_domain_rows(md)
+    assert "Seed `42`" in md
+
+
+def test_model_card_omits_in_domain_rows_when_null(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+
+    import scripts.check_claims as check_claims
+
+    (tmp_path / "training").mkdir()
+    (tmp_path / "training" / "run_summary.json").write_text(
+        json.dumps(_summary_without_in_domain()), encoding="utf-8"
+    )
+    monkeypatch.setattr(check_claims, "REPORTS_DIR", tmp_path)
+
+    card = check_claims.generate_model_card_results()
+
+    _assert_no_in_domain_rows(card)
+    assert "FPB Test Macro-F1" in card
+
+
+def test_multiseed_table_omits_in_domain_columns_when_null() -> None:
+    from scripts.report_figures import generate_multiseed_table
+
+    latex, md = generate_multiseed_table(_summary_without_in_domain())
+
+    for text in (latex, md):
+        _assert_no_in_domain_rows(text)
+        assert "in-domain" not in text.lower()
+    assert "Seed 42" in md

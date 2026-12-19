@@ -55,6 +55,67 @@ def dataset_title(ds_name: str, sample_size: int) -> str:
     return f"{ds_name} (N={sample_size})"
 
 
+def _mean_std_strings(m: dict[str, float]) -> tuple[str, str]:
+    acc = f"{m['accuracy_mean'] * 100:.1f}% ± {m['accuracy_std'] * 100:.1f}%"
+    f1 = f"{m['macro_f1_mean']:.3f} ± {m['macro_f1_std']:.3f}"
+    return acc, f1
+
+
+def render_training_summary_markdown(summary: dict[str, Any], heading: str = "###") -> list[str]:
+    """Render multi-seed training results as Markdown.
+
+    A split whose summary metrics are null (not evaluated) gets no column, and the domain
+    gap section appears only when the summary contains one. Nothing is shown as 0.000.
+    """
+    splits = [
+        ("Val", "val", summary.get("validation_metrics")),
+        ("FPB Test", "test", summary.get("financial_phrasebank_test_metrics")),
+        ("In-domain", "indomain", summary.get("in_domain_news_test_metrics")),
+    ]
+    present = [(label, key, m) for label, key, m in splits if m]
+
+    header = "| Run / Seed | " + " | ".join(f"{lb} Acc | {lb} Macro-F1" for lb, _, _ in present)
+    lines = [
+        f"{heading} Multi-Seed Reproducibility",
+        "",
+        header + " |",
+        "| :--- |" + " :---: | :---: |" * len(present),
+    ]
+    for ps in summary.get("per_seed_results", []):
+        cells = [
+            f"{ps[f'{key}_accuracy'] * 100:.1f}% | {ps[f'{key}_macro_f1']:.3f}"
+            for _, key, _ in present
+        ]
+        lines.append(f"| Seed `{ps['seed']}` | " + " | ".join(cells) + " |")
+    means = []
+    for _, _, m in present:
+        acc, f1 = _mean_std_strings(m)
+        means.append(f"**{acc}** | **{f1}**")
+    lines.append("| **Mean ± Std (μ ± σ)** | " + " | ".join(means) + " |")
+
+    gap = summary.get("domain_gap")
+    test_m = summary.get("financial_phrasebank_test_metrics")
+    id_m = summary.get("in_domain_news_test_metrics")
+    if gap and test_m and id_m:
+        t_acc, t_f1 = _mean_std_strings(test_m)
+        i_acc, i_f1 = _mean_std_strings(id_m)
+        lines.extend(
+            [
+                "",
+                f"{heading} Domain Gap",
+                "",
+                "| Dataset | Macro-F1 (μ ± σ) | Accuracy (μ ± σ) |",
+                "| :--- | :---: | :---: |",
+                f"| Financial PhraseBank (test) | {t_f1} | {t_acc} |",
+                f"| In-domain headlines | {i_f1} | {i_acc} |",
+                f"| Gap (Δ_domain) | {gap['macro_f1_drop']:+.3f} "
+                f"({gap['relative_f1_degradation_pct']:.1f}% relative) | "
+                f"{gap['accuracy_drop'] * 100:+.1f}% |",
+            ]
+        )
+    return lines
+
+
 @dataclass(frozen=True)
 class ModelEvaluationOutput:
     """Evaluation output for a single model on a dataset."""
@@ -307,64 +368,9 @@ class BenchmarkRunner:
                         f"| {ds_title} | `{o.model_name}` | {acc_pct} | {f1_val} | {status_str} |"
                     )
 
-        if training_summary and "validation_metrics" in training_summary:
-            v_met = training_summary["validation_metrics"]
-            t_met = training_summary.get("financial_phrasebank_test_metrics", {})
-            id_met = training_summary.get("in_domain_news_test_metrics", {})
-            gap = training_summary.get("domain_gap", {})
-            per_seed = training_summary.get("per_seed_results", [])
-
-            lines.extend(
-                [
-                    "",
-                    "---",
-                    "",
-                    "## 2. Fine-Tuned Model: Multi-Seed Variance & Domain Gap",
-                    "",
-                    "### 2.1 Multi-Seed Reproducibility",
-                    "",
-                    "| Run / Seed | Val Acc | Val Macro-F1 | FPB Test Acc | FPB Test Macro-F1 | "
-                    "In-domain Acc | In-domain Macro-F1 |",
-                    "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
-                ]
-            )
-            for ps in per_seed:
-                lines.append(
-                    f"| Seed `{ps['seed']}` | {ps['val_accuracy'] * 100:.1f}% | "
-                    f"{ps['val_macro_f1']:.3f} | {ps['test_accuracy'] * 100:.1f}% | "
-                    f"{ps['test_macro_f1']:.3f} | {ps['indomain_accuracy'] * 100:.1f}% | "
-                    f"{ps['indomain_macro_f1']:.3f} |"
-                )
-
-            v_acc_s = f"{v_met['accuracy_mean'] * 100:.1f}% ± {v_met['accuracy_std'] * 100:.1f}%"
-            v_f1_s = f"{v_met['macro_f1_mean']:.3f} ± {v_met['macro_f1_std']:.3f}"
-            t_acc_s = (
-                f"{t_met.get('accuracy_mean', 0.0) * 100:.1f}% ± "
-                f"{t_met.get('accuracy_std', 0.0) * 100:.1f}%"
-            )
-            t_f1_s = f"{t_met.get('macro_f1_mean', 0.0):.3f} ± {t_met.get('macro_f1_std', 0.0):.3f}"
-            id_acc_s = (
-                f"{id_met.get('accuracy_mean', 0.0) * 100:.1f}% ± "
-                f"{id_met.get('accuracy_std', 0.0) * 100:.1f}%"
-            )
-            id_f1_s = (
-                f"{id_met.get('macro_f1_mean', 0.0):.3f} ± {id_met.get('macro_f1_std', 0.0):.3f}"
-            )
-
-            lines.extend(
-                [
-                    f"| **Mean ± Std (μ ± σ)** | **{v_acc_s}** | **{v_f1_s}** | "
-                    f"**{t_acc_s}** | **{t_f1_s}** | **{id_acc_s}** | **{id_f1_s}** |",
-                    "",
-                    "### 2.2 Empirical Domain Gap",
-                    "",
-                    f"- **FPB Test Macro-F1**: {t_f1_s} (Accuracy: {t_acc_s})",
-                    f"- **In-domain Macro-F1**: {id_f1_s} (Accuracy: {id_acc_s})",
-                    f"- **Domain Gap (Δ_domain)**: "
-                    f"**{gap.get('macro_f1_drop', 0.0):+.3f} Macro-F1** "
-                    f"({gap.get('relative_f1_degradation_pct', 0.0):.1f}% relative degradation)",
-                ]
-            )
+        if training_summary and training_summary.get("validation_metrics"):
+            lines.extend(["", "---", "", "## 2. Fine-Tuned Model: Multi-Seed Variance", ""])
+            lines.extend(render_training_summary_markdown(training_summary, heading="###"))
 
         lines.extend(
             [

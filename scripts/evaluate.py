@@ -11,7 +11,11 @@ from news_sentiment.evaluation.benchmarks import (
     ensure_financial_phrasebank,
     reject_synthetic_dataset,
 )
-from news_sentiment.evaluation.runner import BenchmarkRunner, dataset_title
+from news_sentiment.evaluation.runner import (
+    BenchmarkRunner,
+    dataset_title,
+    render_training_summary_markdown,
+)
 from news_sentiment.models.base import SentimentModel
 from news_sentiment.models.registry import get_model, list_models
 from news_sentiment.storage.database import init_db
@@ -220,79 +224,22 @@ def build_evaluation_docs_markdown(
                 ]
             )
 
-    if training_summary and "validation_metrics" in training_summary:
-        v_met = training_summary["validation_metrics"]
-        t_met = training_summary.get("financial_phrasebank_test_metrics", {})
-        id_met = training_summary.get("in_domain_news_test_metrics", {})
-        gap = training_summary.get("domain_gap", {})
-        per_seed = training_summary.get("per_seed_results", [])
-
+    if training_summary and training_summary.get("validation_metrics"):
         lines.extend(
             [
-                (
-                    "### 5.3 Fine-Tuned DistilRoBERTa: Multi-Seed Training Variance & "
-                    "Domain Gap Analysis"
-                ),
+                "### 5.3 Fine-Tuned DistilRoBERTa: Multi-Seed Training Variance",
                 "",
                 (
                     "To guard against cherry-picking a single stochastic checkpoint, "
-                    "the fine-tuning pipeline trains encoder models across 3 independent "
-                    "random seeds (`42`, `43`, `44`) using the Hugging Face Trainer with "
-                    "validation checkpoint selection. We report sample mean ± standard deviation "
-                    r"($\mu \pm \sigma$) across all runs."
-                ),
-                "",
-                "#### 5.3.1 Multi-Seed Reproducibility & Variance Table",
-                "",
-                (
-                    "| Seed / Run | Val Acc | Val Macro-F1 | FPB Test Acc | FPB Test Macro-F1 | "
-                    "In-domain Acc | In-domain Macro-F1 |"
-                ),
-                "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
-            ]
-        )
-
-        for ps in per_seed:
-            lines.append(
-                f"| Seed `{ps['seed']}` | {ps['val_accuracy'] * 100:.1f}% | "
-                f"{ps['val_macro_f1']:.3f} | {ps['test_accuracy'] * 100:.1f}% | "
-                f"{ps['test_macro_f1']:.3f} | {ps['indomain_accuracy'] * 100:.1f}% | "
-                f"{ps['indomain_macro_f1']:.3f} |"
-            )
-
-        v_acc_s = f"{v_met['accuracy_mean'] * 100:.1f}% ± {v_met['accuracy_std'] * 100:.1f}%"
-        v_f1_s = f"{v_met['macro_f1_mean']:.3f} ± {v_met['macro_f1_std']:.3f}"
-        t_acc_s = (
-            f"{t_met.get('accuracy_mean', 0.0) * 100:.1f}% ± "
-            f"{t_met.get('accuracy_std', 0.0) * 100:.1f}%"
-        )
-        t_f1_s = f"{t_met.get('macro_f1_mean', 0.0):.3f} ± {t_met.get('macro_f1_std', 0.0):.3f}"
-        id_acc_s = (
-            f"{id_met.get('accuracy_mean', 0.0) * 100:.1f}% ± "
-            f"{id_met.get('accuracy_std', 0.0) * 100:.1f}%"
-        )
-        id_f1_s = f"{id_met.get('macro_f1_mean', 0.0):.3f} ± {id_met.get('macro_f1_std', 0.0):.3f}"
-
-        lines.extend(
-            [
-                f"| **Mean ± Std (μ ± σ)** | **{v_acc_s}** | **{v_f1_s}** | "
-                f"**{t_acc_s}** | **{t_f1_s}** | **{id_acc_s}** | **{id_f1_s}** |",
-                "",
-                "#### 5.3.2 Domain Gap",
-                "",
-                "| Dataset | Macro-F1 (μ ± σ) | Accuracy (μ ± σ) |",
-                "| :--- | :---: | :---: |",
-                f"| Financial PhraseBank (test) | {t_f1_s} | {t_acc_s} |",
-                f"| In-domain headlines | {id_f1_s} | {id_acc_s} |",
-                (
-                    rf"| Gap ($\Delta_{{\text{{domain}}}}$) | "
-                    f"{gap.get('macro_f1_drop', 0.0):+.3f} "
-                    f"({gap.get('relative_f1_degradation_pct', 0.0):.1f}% relative) | "
-                    f"{gap.get('accuracy_drop', 0.0) * 100:+.1f}% |"
+                    "the fine-tuning pipeline trains across several random seeds using the "
+                    "Hugging Face Trainer with validation checkpoint selection. We report "
+                    r"sample mean ± standard deviation ($\mu \pm \sigma$) across all runs."
                 ),
                 "",
             ]
         )
+        lines.extend(render_training_summary_markdown(training_summary, heading="####"))
+        lines.append("")
     else:
         lines.extend(
             [

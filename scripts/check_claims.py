@@ -243,8 +243,8 @@ def generate_model_card_results() -> str:
         t_acc = f"{r.get('test_accuracy', 0.0) * 100:.1f}%"
         lines.append(f"| {seed} | {v_f1} | {v_acc} | {t_f1} | {t_acc} |")
 
-    v = data.get("validation_metrics", {})
-    t = data.get("financial_phrasebank_test_metrics", {})
+    v = data.get("validation_metrics") or {}
+    t = data.get("financial_phrasebank_test_metrics") or {}
     v_mean = f"{v.get('macro_f1_mean', 0.0):.3f} ± {v.get('macro_f1_std', 0.0):.3f}"
     v_acc_m = f"{v.get('accuracy_mean', 0.0) * 100:.1f}% ± {v.get('accuracy_std', 0.0) * 100:.1f}%"
     t_mean = f"{t.get('macro_f1_mean', 0.0):.3f} ± {t.get('macro_f1_std', 0.0):.3f}"
@@ -254,23 +254,20 @@ def generate_model_card_results() -> str:
         f"**{t_mean}** | **{t_acc_m}** |"
     )
 
-    gap = data.get("domain_gap", {})
-    id_m = data.get("in_domain_news_test_metrics", {})
-    id_mean = f"{id_m.get('macro_f1_mean', 0.0):.3f} ± {id_m.get('macro_f1_std', 0.0):.3f}"
-    gap_f1 = gap.get("macro_f1_drop", 0.0)
-    gap_rel = gap.get("relative_f1_degradation_pct", 0.0)
-    lines.extend(
-        [
-            "",
-            "### Domain Gap Analysis",
-            "",
-            f"- **Best Seed**: {data.get('best_seed', 'N/A')}",
-            f"- **FPB Test Macro-F1**: {t_mean}",
-            f"- **In-domain Macro-F1**: {id_mean}",
-            f"- **Macro-F1 Drop ($\\Delta_{{\\text{{domain}}}}$)**: {gap_f1:+.3f} "
-            f"({gap_rel:.1f}% relative drop)",
-        ]
-    )
+    lines.extend(["", "### Results", "", f"- **Best Seed**: {data.get('best_seed', 'N/A')}"])
+    lines.append(f"- **FPB Test Macro-F1**: {t_mean}")
+
+    # In-domain rows only when an in-domain set was actually evaluated (never 0.000).
+    id_m = data.get("in_domain_news_test_metrics")
+    gap = data.get("domain_gap")
+    if id_m:
+        id_mean = f"{id_m['macro_f1_mean']:.3f} ± {id_m['macro_f1_std']:.3f}"
+        lines.append(f"- **In-domain Macro-F1**: {id_mean}")
+    if id_m and gap:
+        lines.append(
+            f"- **Macro-F1 Drop ($\\Delta_{{\\text{{domain}}}}$)**: "
+            f"{gap['macro_f1_drop']:+.3f} ({gap['relative_f1_degradation_pct']:.1f}% relative drop)"
+        )
 
     return "\n".join(lines)
 
