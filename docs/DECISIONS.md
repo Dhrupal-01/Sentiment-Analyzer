@@ -86,7 +86,7 @@ This document tracks all non-trivial technical and architectural decisions for t
 - **Date**: 2026-10-08
 - **Decision**: Implement three complementary news sources (GDELT DOC 2.0 as primary default, Publisher RSS feeds via `feedparser`, and NewsAPI as an optional key-gated provider). Explicitly document and adhere to each source's terms of service:
   1. **GDELT DOC 2.0 API (Default)**:
-     - *Terms of Use*: Open access public research project. No API key required. Permits research and non-commercial/commercial indexing and headline analytics. Requires responsible rate pacing (enforced via `rate_limit_gdelt`, minimum 1.0s spacing).
+     - *Terms of Use*: Open access public research project. No API key required. Permits research and non-commercial/commercial indexing and headline analytics. Requires responsible rate pacing (enforced via `rate_limit_gdelt`, default 5.0s spacing, as GDELT asks for at most one request every 5 seconds).
   2. **Publisher RSS Feeds (Feedparser)**:
      - *Terms of Use*: Standard publisher RSS terms permit reading and syndicating headline titles, summaries, and canonical URLs for monitoring and non-commercial personal/research indexing under copyright Fair Use. Scraping or republishing full article body text is strictly prohibited and not implemented.
   3. **NewsAPI.org (Optional)**:

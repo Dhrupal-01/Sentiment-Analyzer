@@ -348,3 +348,14 @@ def test_rss_times_are_read_as_gmt(kolkata_local_time: None) -> None:
     gmt = time.struct_time((2026, 10, 1, 10, 0, 0, 3, 274, 0))  # 10:00 GMT
 
     assert source._parse_time_struct(gmt) == datetime(2026, 10, 1, 10, 0, tzinfo=UTC)
+
+
+def test_gdelt_waits_five_seconds_between_requests(monkeypatch: pytest.MonkeyPatch) -> None:
+    """GDELT's DOC API asks for at most one request every 5 seconds."""
+    from news_sentiment.sources.gdelt import GdeltSource
+
+    monkeypatch.delenv("RATE_LIMIT_GDELT", raising=False)
+    settings = Settings(_env_file=None)  # type: ignore[call-arg]
+
+    assert settings.rate_limit_gdelt == 5.0
+    assert GdeltSource(settings=settings).rate_limiter.min_interval == 5.0
