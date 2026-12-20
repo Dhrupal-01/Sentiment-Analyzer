@@ -146,3 +146,100 @@ def _assert_finbert_apart(md: str) -> None:
     assert "Main" in comparison
     assert "[" in comparison
     assert "not run" in next(line for line in lines if "`fine_tuned` vs `tfidf_logreg`" in line)
+
+
+# --------------------------------------------------------------------------------------
+# The documents generated from reports/ (check_claims.py and report_figures.py)
+# --------------------------------------------------------------------------------------
+
+RUN = ["finbert", "vader", "roberta", "majority", "tfidf_logreg"]
+
+
+def _reports(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Any, dict[str, Any]]:
+    """A reports/ tree from a real save_reports run, with check_claims pointed at it."""
+    import scripts.check_claims as check_claims
+
+    runner = BenchmarkRunner(output_dir=tmp_path / "reports" / "eval")
+    json_path, _ = runner.save_reports({"financial_phrasebank": _outputs(tmp_path, RUN)})
+    monkeypatch.setattr(check_claims, "ROOT_DIR", tmp_path)
+    monkeypatch.setattr(check_claims, "REPORTS_DIR", tmp_path / "reports")
+    monkeypatch.setattr(check_claims, "README_FILE", tmp_path / "README.md")
+    monkeypatch.setattr(check_claims, "DOCS_DIR", tmp_path / "docs")
+    return check_claims, json.loads(json_path.read_text())
+
+
+def _main(data: dict[str, Any], a: str, b: str) -> dict[str, Any]:
+    return next(c for c in data["comparisons"] if (c["model_a"], c["model_b"]) == (a, b))
+
+
+def _assert_finbert_after_heading(text: str, finbert: str = "FinBERT") -> None:
+    lines = text.splitlines()
+    heading = next(i for i, line in enumerate(lines) if "Contaminated:" in line)
+    rows = [i for i, line in enumerate(lines) if finbert in line and ("|" in line or "&" in line)]
+    others = [i for i, line in enumerate(lines) if "VADER" in line and ("|" in line or "&" in line)]
+    assert rows and others
+    assert others[0] < heading < rows[0]
+
+
+def test_readme_and_report_show_finbert_apart_and_the_comparisons(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    check_claims, data = _reports(tmp_path, monkeypatch)
+    main = _main(data, "roberta", "tfidf_logreg")
+    row = (
+        f"| Twitter-RoBERTa vs TF-IDF + logistic regression | Main | {main['macro_f1_a']:.3f} | "
+        f"{main['macro_f1_b']:.3f} | {main['difference']:+.3f} "
+        f"[{main['ci_low']:+.3f}, {main['ci_high']:+.3f}] |"
+    )
+
+    for text in (check_claims.generate_readme_results(), check_claims.generate_report_benchmark()):
+        _assert_finbert_after_heading(text)
+        assert row in text
+        assert "not run: fine_tuned was not evaluated in this run" in text
+        assert not any("FinBERT vs" in line or "vs FinBERT" in line for line in text.splitlines())
+
+
+def test_latex_summary_and_audit_give_the_main_comparisons(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    check_claims, data = _reports(tmp_path, monkeypatch)
+    main = _main(data, "vader", "majority")
+
+    tex = check_claims.generate_tex_benchmark_summary()
+    audit = check_claims.generate_audit_numbers()
+
+    assert f"${main['difference']:+.3f}$ [95\\% CI: ${main['ci_low']:+.3f}, " in tex
+    assert "contaminated" in tex.split("FinBERT")[1].split(".")[0].lower()
+    assert "| Macro-F1 difference (VADER vs Majority baseline) |" in audit
+    assert f"{main['difference']:+.3f} [{main['ci_low']:+.3f}, {main['ci_high']:+.3f}]" in audit
+
+
+def test_report_figures_tables_show_finbert_apart_and_the_comparisons(tmp_path: Path) -> None:
+    from scripts.report_figures import generate_benchmark_table, generate_comparison_table
+
+    runner = BenchmarkRunner(output_dir=tmp_path)
+    json_path, _ = runner.save_reports({"financial_phrasebank": _outputs(tmp_path, RUN)})
+    data = json.loads(json_path.read_text())
+    main = _main(data, "roberta", "tfidf_logreg")
+
+    for text in generate_benchmark_table(data):
+        _assert_finbert_after_heading(text)
+    latex, md = generate_comparison_table(data)
+    assert f"{main['difference']:+.3f} [{main['ci_low']:+.3f}, {main['ci_high']:+.3f}]" in latex
+    assert "Twitter-RoBERTa vs TF-IDF + logistic regression" in md
+    assert "FinBERT" not in latex.split("\\caption")[0] + md.split("*")[0]
+
+
+def test_comparison_numbers_in_documents_must_come_from_reports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    check_claims, data = _reports(tmp_path, monkeypatch)
+    main = _main(data, "roberta", "tfidf_logreg")
+    real = f"| `roberta` vs `tfidf_logreg` | Main | {main['difference']:+.3f} |"
+    made_up = f"| `roberta` vs `tfidf_logreg` | Main | {main['difference'] + 0.111:+.3f} |"
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "x.md").write_text(f"{real}\n{made_up}\n", encoding="utf-8")
+
+    errors = check_claims.check_model_numbers()
+
+    assert [e.split(":")[1] for e in errors] == ["2"]

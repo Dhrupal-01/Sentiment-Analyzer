@@ -13,6 +13,10 @@ from pathlib import Path
 from typing import Any
 
 from news_sentiment.evaluation.benchmarks import phrasebank_split_counts
+from news_sentiment.evaluation.comparisons import (
+    CONTAMINATED_HEADING,
+    render_comparisons_markdown,
+)
 from news_sentiment.models.catalog import display_name, ordered, training_label
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -33,9 +37,14 @@ def generate_benchmark_table(data: dict[str, Any]) -> tuple[str, str]:
     fpb_models = {item["model_name"]: item for item in data.get("financial_phrasebank", [])}
     indomain_models = {item["model_name"]: item for item in data.get("in_domain", [])}
 
-    rows_latex = []
-    rows_md = []
+    rows_latex: list[str] = []
+    rows_md: list[str] = []
+    contaminated_latex: list[str] = []
+    contaminated_md: list[str] = []
     for key in ordered([*fpb_models, *indomain_models]):
+        is_contaminated = bool(
+            (fpb_models.get(key) or {}).get("contamination", {}).get("is_contaminated")
+        )
         name = display_name(key)
         fpb_item = fpb_models.get(key)
         indomain_item = indomain_models.get(key)
@@ -77,10 +86,16 @@ def generate_benchmark_table(data: dict[str, Any]) -> tuple[str, str]:
             in_acc_md = "---"
             in_f1 = "---"
 
-        rows_latex.append(f"{name} & {fpb_acc} & {fpb_f1} & {in_acc} & {in_f1} & {contam} \\\\")
-        rows_md.append(
+        (contaminated_latex if is_contaminated else rows_latex).append(
+            f"{name} & {fpb_acc} & {fpb_f1} & {in_acc} & {in_f1} & {contam} \\\\"
+        )
+        (contaminated_md if is_contaminated else rows_md).append(
             f"| {name} | {fpb_acc_md} | {fpb_f1} | {in_acc_md} | {in_f1} | {contam_md} |"
         )
+    if contaminated_latex:
+        heading = CONTAMINATED_HEADING.strip("*")
+        rows_latex.extend(["\\midrule", f"\\multicolumn{{6}}{{l}}{{\\textit{{{heading}}}}} \\\\"])
+        rows_latex.extend(contaminated_latex)
 
     fpb_sizes = [item["metrics"]["sample_size"] for item in fpb_models.values()]
     fpb_caption = f"($N={max(fpb_sizes)}$)" if fpb_sizes else "(not run)"
@@ -112,12 +127,64 @@ def generate_benchmark_table(data: dict[str, Any]) -> tuple[str, str]:
         "\\end{table*}"
     )
 
-    md = (
+    md_header = (
         "| Model | FPB Accuracy | FPB Macro-F1 (95% CI) | News Accuracy | "
         "News Macro-F1 (95% CI) | Status |\n"
-        "| :--- | :---: | :---: | :---: | :---: | :--- |\n" + "\n".join(rows_md)
+        "| :--- | :---: | :---: | :---: | :---: | :--- |\n"
     )
+    md = md_header + "\n".join(rows_md)
+    if contaminated_md:
+        md += f"\n\n{CONTAMINATED_HEADING}\n\n" + md_header + "\n".join(contaminated_md)
 
+    return latex, md
+
+
+def generate_comparison_table(data: dict[str, Any]) -> tuple[str, str]:
+    """The paired-bootstrap comparisons on Financial PhraseBank (LaTeX & Markdown)."""
+    comparisons = data.get("comparisons") or []
+    rows = []
+    for c in comparisons:
+        pair = f"{display_name(c['model_a'])} vs {display_name(c['model_b'])}"
+        kind = c["kind"].capitalize()
+        if "difference" in c:
+            rows.append(
+                f"{pair} & {kind} & {c['macro_f1_a']:.3f} & {c['macro_f1_b']:.3f} & "
+                f"{c['difference']:+.3f} [{c['ci_low']:+.3f}, {c['ci_high']:+.3f}] \\\\"
+            )
+        else:
+            reason = c["not_run"].replace("_", "\\_")
+            rows.append(f"{pair} & {kind} & \\multicolumn{{3}}{{l}}{{not run: {reason}}} \\\\")
+    if not rows:
+        rows.append("\\multicolumn{5}{c}{\\textit{Pending real evaluation runs}} \\\\")
+    run = next((c for c in comparisons if "n_resamples" in c), None)
+    method = (
+        f"paired bootstrap of {run['n_resamples']:,} resamples of the same test sentences, "
+        f"seed {run['seed']}"
+        if run
+        else "paired bootstrap of the same test sentences"
+    )
+    latex = (
+        "\\begin{table}[t]\n"
+        "\\centering\n"
+        "\\footnotesize\n"
+        f"\\caption{{Macro-F1 differences ($A - B$) on the Financial PhraseBank test split, "
+        f"{method}, with 95\\% percentile intervals. The main comparisons were fixed before "
+        "any run (ADR-039); the others are exploratory. The contaminated model is left out.}\n"
+        "\\label{tab:comparisons}\n"
+        "\\begin{tabular}{llccc}\n"
+        "\\toprule\n"
+        "\\textbf{Comparison ($A$ vs $B$)} & \\textbf{Kind} & \\textbf{F1 $A$} & "
+        "\\textbf{F1 $B$} & \\textbf{$A - B$ [95\\% CI]} \\\\\n"
+        "\\midrule\n" + "\n".join(rows) + "\n"
+        "\\bottomrule\n"
+        "\\end{tabular}\n"
+        "\\end{table}"
+    )
+    md = (
+        "\n".join(render_comparisons_markdown(comparisons, name=display_name))
+        if comparisons
+        else "*Pending real evaluation runs.*"
+    )
     return latex, md
 
 
@@ -718,6 +785,10 @@ def main() -> None:
     (MARKDOWN_DIR / "table_benchmark.md").write_text(tab_bench_md, encoding="utf-8")
 
     tab_multi_tex, tab_multi_md = generate_multiseed_table(train_data)
+    tab_comp_tex, tab_comp_md = generate_comparison_table(bench_data)
+    (TABLES_DIR / "table_comparisons.tex").write_text(tab_comp_tex, encoding="utf-8")
+    (MARKDOWN_DIR / "table_comparisons.md").write_text(tab_comp_md, encoding="utf-8")
+
     (TABLES_DIR / "table_multiseed.tex").write_text(tab_multi_tex, encoding="utf-8")
     (MARKDOWN_DIR / "table_multiseed.md").write_text(tab_multi_md, encoding="utf-8")
 

@@ -19,6 +19,10 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from news_sentiment.evaluation.comparisons import (
+    CONTAMINATED_HEADING,
+    render_comparisons_markdown,
+)
 from news_sentiment.models.catalog import DISPLAY_NAMES, ordered, training_label
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -192,6 +196,10 @@ def _result_numbers(item: dict[str, Any]) -> list[float]:
     return _numbers_in(item.get("metrics", {})) + _numbers_in(counts)
 
 
+# The numbers of a comparison that documents may cite, for either of its two models.
+COMPARISON_VALUES = ("macro_f1_a", "macro_f1_b", "difference", "ci_low", "ci_high")
+
+
 def _reported_results() -> tuple[dict[str, list[float]], set[tuple[str, str]], set[str]]:
     """What reports/ hold: numbers per model, (model, method) pairs, and not_run names."""
     numbers: dict[str, list[float]] = {}
@@ -202,6 +210,11 @@ def _reported_results() -> tuple[dict[str, list[float]], set[tuple[str, str]], s
         for item in items:
             if item.get("metrics", {}).get("sample_size", 0) > 0:
                 numbers.setdefault(item["model_name"], []).extend(_result_numbers(item))
+    for comparison in bench.get("comparisons") or []:
+        if "difference" in comparison:
+            values = [comparison[k] for k in COMPARISON_VALUES]
+            for model in (comparison["model_a"], comparison["model_b"]):
+                numbers.setdefault(model, []).extend(_numbers_in(values))
     methods: set[tuple[str, str]] = set()
     for model, by_method in faith.get("models", {}).items():
         for method, values in by_method.items():
@@ -388,27 +401,29 @@ def generate_readme_results() -> str:
     # 1. Benchmark Results
     lines.append("### Benchmark Results (Financial PhraseBank Test Split)")
     lines.append("")
-    lines.append("| Model | Training | Accuracy | Macro-F1 (95% CI) |")
-    lines.append("| :--- | :--- | :---: | :---: |")
+    header = [
+        "| Model | Training | Accuracy | Macro-F1 (95% CI) |",
+        "| :--- | :--- | :---: | :---: |",
+    ]
+
+    def row(item: dict[str, Any]) -> str:
+        m = item["metrics"]
+        lo, hi = m["bootstrap_ci_macro_f1"]
+        name = item["model_name"]
+        training = "Contaminated" if _is_contaminated(item) else training_label(name)
+        return (
+            f"| **{_model_name(name)}** | {training} | {m['accuracy'] * 100:.1f}% | "
+            f"{m['macro_f1']:.3f} [{lo:.3f}, {hi:.3f}] |"
+        )
 
     fpb_items = _fpb_results() if bench_data else []
-    for item in fpb_items:
-        m_name = item.get("model_name", "")
-        metrics = item.get("metrics", {})
-        acc = f"{metrics.get('accuracy', 0.0) * 100:.1f}%"
-        f1 = f"{metrics.get('macro_f1', 0.0):.3f}"
-        ci = metrics.get("bootstrap_ci_macro_f1", [0.0, 0.0])
-        training = (
-            "Contaminated"
-            if item.get("contamination", {}).get("is_contaminated")
-            else training_label(m_name)
-        )
-        lines.append(
-            f"| **{_model_name(m_name)}** | {training} | {acc} | {f1} [{ci[0]:.3f}, {ci[1]:.3f}] |"
-        )
-
-    if not fpb_items:
-        lines.append("| *Pending real evaluation runs* | --- | --- | --- |")
+    if fpb_items:
+        lines.extend(_benchmark_tables(header, row))
+    else:
+        lines.extend([*header, "| *Pending real evaluation runs* | --- | --- | --- |"])
+    if fpb_items and "comparisons" in bench_data:
+        lines.extend(["", "### Comparisons (Financial PhraseBank Test Split)", ""])
+        lines.extend(_comparison_lines())
 
     lines.append("")
 
@@ -597,6 +612,29 @@ def _fpb_results() -> list[dict[str, Any]]:
     return [by_name[name] for name in ordered(by_name)]
 
 
+def _is_contaminated(item: dict[str, Any]) -> bool:
+    return bool(item.get("contamination", {}).get("is_contaminated"))
+
+
+def _benchmark_tables(header: list[str], row: Any) -> list[str]:
+    """The results table, then the contaminated model's rows under their own heading."""
+    items = _fpb_results()
+    clean = [row(i) for i in items if not _is_contaminated(i)]
+    contaminated = [row(i) for i in items if _is_contaminated(i)]
+    lines = [*header, *clean]
+    if contaminated:
+        lines.extend(["", CONTAMINATED_HEADING, "", *header, *contaminated])
+    return lines
+
+
+def _comparisons() -> list[dict[str, Any]]:
+    return list(_benchmark().get("comparisons") or [])
+
+
+def _comparison_lines() -> list[str]:
+    return render_comparisons_markdown(_comparisons(), name=_model_name)
+
+
 def _faithfulness_rows() -> list[tuple[str, str, dict[str, Any]]]:
     rows = []
     for model_key, methods in _faithfulness().get("models", {}).items():
@@ -644,22 +682,21 @@ def generate_report_benchmark() -> str:
     items = _fpb_results()
     if not items:
         return ERRORS_PENDING
-    lines = [
+    header = [
         "| Model | Accuracy | Macro-F1 (95% CI) | Status |",
         "| :--- | :---: | :---: | :--- |",
     ]
-    for item in items:
+
+    def row(item: dict[str, Any]) -> str:
         m = item["metrics"]
         lo, hi = m["bootstrap_ci_macro_f1"]
-        status = (
-            "Contaminated"
-            if item.get("contamination", {}).get("is_contaminated")
-            else training_label(item["model_name"])
-        )
-        lines.append(
+        status = "Contaminated" if _is_contaminated(item) else training_label(item["model_name"])
+        return (
             f"| {_model_name(item['model_name'])} | {m['accuracy'] * 100:.1f}% | "
             f"{m['macro_f1']:.3f} [{lo:.3f}, {hi:.3f}] | {status} |"
         )
+
+    lines = _benchmark_tables(header, row)
     n = items[0]["metrics"]["sample_size"]
     lines.extend(
         [
@@ -669,6 +706,8 @@ def generate_report_benchmark() -> str:
             "($B=1,000$). Models not listed were not run.*",
         ]
     )
+    if "comparisons" in _benchmark():
+        lines.extend(["", *_comparison_lines()])
     return "\n".join(lines)
 
 
@@ -743,11 +782,38 @@ def generate_tex_benchmark_summary() -> str:
     for item in items:
         m = item["metrics"]
         lo, hi = m["bootstrap_ci_macro_f1"]
-        sentences.append(
-            f"On the Financial PhraseBank test split ($N={m['sample_size']}$), "
-            f"{_model_name(item['model_name'])} achieved {m['accuracy'] * 100:.1f}\\% accuracy "
-            f"and a Macro-F1 of ${m['macro_f1']:.3f}$ [95\\% CI: ${lo:.3f}, {hi:.3f}$]."
+        result = (
+            f"{m['accuracy'] * 100:.1f}\\% accuracy and a Macro-F1 of ${m['macro_f1']:.3f}$ "
+            f"[95\\% CI: ${lo:.3f}, {hi:.3f}$]"
         )
+        name = _model_name(item["model_name"])
+        if _is_contaminated(item):
+            sentences.append(
+                f"{name} was trained on Financial PhraseBank, so its result is contaminated and "
+                f"left out of every comparison: {result}."
+            )
+        else:
+            sentences.append(
+                f"On the Financial PhraseBank test split ($N={m['sample_size']}$), {name} "
+                f"achieved {result}."
+            )
+    main = [c for c in _comparisons() if c["kind"] == "main"]
+    run = [c for c in main if "difference" in c]
+    if run:
+        sentences.append(
+            f"Differences are A minus B, from a paired bootstrap of {run[0]['n_resamples']:,} "
+            "resamples of the same test sentences."
+        )
+    for c in main:
+        pair = f"{_model_name(c['model_a'])} with {_model_name(c['model_b'])}"
+        if "difference" in c:
+            sentences.append(
+                f"In the main comparison of {pair}, the Macro-F1 difference is "
+                f"${c['difference']:+.3f}$ [95\\% CI: ${c['ci_low']:+.3f}, {c['ci_high']:+.3f}$]."
+            )
+        else:
+            reason = c["not_run"].replace("_", "\\_")
+            sentences.append(f"The main comparison of {pair} was not run: {reason}.")
     return " ".join(sentences)
 
 
@@ -806,6 +872,13 @@ def generate_audit_numbers() -> str:
             lines.append(
                 f"| FPB Test Errors ({name}) | `docs/EVALUATION.md`, `docs/report/` | "
                 f"{item['error_analysis']['total_errors']} | {bench_src} |"
+            )
+    for c in _comparisons():
+        if "difference" in c:
+            pair = f"{_model_name(c['model_a'])} vs {_model_name(c['model_b'])}"
+            lines.append(
+                f"| Macro-F1 difference ({pair}) | `README.md`, `docs/report/` | "
+                f"{c['difference']:+.3f} [{c['ci_low']:+.3f}, {c['ci_high']:+.3f}] | {bench_src} |"
             )
     fdocs = "`README.md`, `docs/EXPLAINABILITY.md`, `docs/report/`"
     for model_key, method_key, v in _faithfulness_rows():
