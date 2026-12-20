@@ -349,11 +349,17 @@ def run_hf_training(
     best_dir = output_dir / "best"
 
     base_model_id = config["model"]["base_model"]
+    base_revision = config["model"].get("base_revision")
+    if not base_revision:
+        raise RuntimeError(
+            "configs/train.yaml must pin model.base_revision: the Hugging Face commit of "
+            f"{base_model_id} to train from."
+        )
     id2label = {int(k): v for k, v in config["model"]["id2label"].items()}
     label2id = {k: int(v) for k, v in config["model"]["label2id"].items()}
     max_length = config["data"]["max_length"]
 
-    tokenizer = AutoTokenizer.from_pretrained(base_model_id)
+    tokenizer = AutoTokenizer.from_pretrained(base_model_id, revision=base_revision)
 
     def _prepare_dataset(records: list[dict[str, Any]]) -> Any:
         texts = [r["text"] for r in records]
@@ -414,6 +420,7 @@ def run_hf_training(
 
         model = AutoModelForSequenceClassification.from_pretrained(
             base_model_id,
+            revision=base_revision,
             num_labels=len(id2label),
             id2label=id2label,
             label2id=label2id,
@@ -585,6 +592,8 @@ def run_hf_training(
             "run_mode": "real",
             "model_id": base_model_id,
             "model_revision": f"sha256:{best_sha256}" if best_sha256 else "none",
+            # The Hugging Face commit of model_id that training started from.
+            "base_model_revision": base_revision,
             "dataset": "financial_phrasebank_train",
             "dataset_sha256": get_file_sha256(train_path),
             "created_at": datetime.now(UTC).isoformat(),

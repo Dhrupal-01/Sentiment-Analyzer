@@ -30,6 +30,7 @@ def test_train_config_structure() -> None:
 
     # Model specs
     assert config["model"]["base_model"] == "distilbert/distilroberta-base"
+    assert config["model"]["base_revision"] == "fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b"
     assert config["model"]["num_labels"] == 3
     assert config["model"]["id2label"] == {0: "negative", 1: "neutral", 2: "positive"}
     assert config["model"]["label2id"] == {"negative": 0, "neutral": 1, "positive": 2}
@@ -253,6 +254,73 @@ def test_run_hf_training_on_tiny_local_model(tmp_path: Path) -> None:
     weights_hash = hashlib.sha256((best_dir / "model.safetensors").read_bytes()).hexdigest()
     assert summary["best_checkpoint_sha256"] == weights_hash
     assert summary["provenance"]["model_revision"] == f"sha256:{weights_hash}"
+
+
+def test_run_hf_training_loads_the_pinned_base_revision(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The base model and tokenizer load at the pinned revision, and the summary records it."""
+    import transformers
+    from scripts.train import run_hf_training
+
+    from tests.tiny_roberta import (
+        build_tiny_roberta,
+        load_phrasebank_train,
+        require_ml_stack,
+        tiny_train_config,
+    )
+
+    require_ml_stack()
+    base_dir = build_tiny_roberta(tmp_path / "tiny_base")
+    config = tiny_train_config(base_dir, tmp_path)
+    pinned = config["model"]["base_revision"]
+    records = load_phrasebank_train()
+
+    seen: list[tuple[str, Any]] = []
+    for cls_name in ("AutoTokenizer", "AutoModelForSequenceClassification"):
+        cls = getattr(transformers, cls_name)
+        original = cls.from_pretrained
+
+        def spy(path: Any, *args: Any, _name: str = cls_name, _orig: Any = original, **kw: Any):
+            if str(path) == str(base_dir):
+                seen.append((_name, kw.get("revision")))
+            return _orig(path, *args, **kw)
+
+        monkeypatch.setattr(cls, "from_pretrained", spy)
+
+    summary = run_hf_training(
+        config=config,
+        train_data=records[:64],
+        val_data=records[64:96],
+        test_data=None,
+        indomain_data=None,
+        logger=MetricLogger(tmp_path / "metrics.csv"),
+    )
+
+    assert ("AutoTokenizer", pinned) in seen
+    assert ("AutoModelForSequenceClassification", pinned) in seen
+    assert all(revision == pinned for _, revision in seen)
+    assert summary["provenance"]["base_model_revision"] == pinned
+
+
+def test_run_hf_training_refuses_an_unpinned_base_model(tmp_path: Path) -> None:
+    from scripts.train import run_hf_training
+
+    from tests.tiny_roberta import require_ml_stack, tiny_train_config
+
+    require_ml_stack()
+    config = tiny_train_config(tmp_path / "unused", tmp_path)
+    del config["model"]["base_revision"]
+
+    with pytest.raises(RuntimeError, match="base_revision"):
+        run_hf_training(
+            config=config,
+            train_data=[],
+            val_data=[],
+            test_data=None,
+            indomain_data=None,
+            logger=MetricLogger(tmp_path / "metrics.csv"),
+        )
 
 
 @pytest.fixture(scope="module")

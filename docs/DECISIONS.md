@@ -558,3 +558,14 @@ This document tracks all non-trivial technical and architectural decisions for t
 - **Alternatives Rejected**:
   - Committing the file with the defect described: Rejected because the file would still mislead anyone who reads it without the note.
   - Rerunning the notebook before committing: Deferred; the summary, the evaluation and every number in the docs do not depend on the CSV.
+
+## ADR-044: The Base Model Is Pinned to a Hugging Face Commit
+- **Date**: 2026-12-20
+- **Decision**: `configs/train.yaml` pins `model.base_revision` to `fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b`, the latest commit of `distilbert/distilroberta-base` on the Hugging Face Hub. `scripts/train.py` refuses a config without it, passes it as `revision` to both `from_pretrained` calls for the base model and tokenizer, and writes it to `run_summary.json` as `provenance.base_model_revision`.
+- **The run at `c368ac8`**: Its `run_summary.json` does not record the base model's revision; its `model_revision` is the SHA-256 of the fine-tuned weights (ADR-042). The Hub API (`/api/models/distilbert/distilroberta-base`, read on 2026-12-20) gives `fb53ab8…` as the latest commit, last modified on 2024-02-19, before the run on 2026-12-20, so that run loaded this commit. That revision is **inferred, not logged**, and the committed `run_summary.json` is left as the run wrote it.
+- **Reasoning**:
+  - Without a pin, a later change to the base model on the Hub would silently change what `train.py` trains, and the result could not be traced back to its starting weights.
+  - The evaluated models (RoBERTa, FinBERT) are already pinned to full commit hashes; the base model was the gap.
+- **Alternatives Rejected**:
+  - Adding the inferred revision to the committed `run_summary.json`: Rejected because files in `reports/` are written by scripts only, and the run did not log it.
+  - Pinning a tag such as `main`: Rejected because a branch name moves.
