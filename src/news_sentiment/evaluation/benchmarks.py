@@ -71,6 +71,21 @@ class BenchmarkItem:
     label: str  # positive, neutral, negative
 
 
+def phrasebank_split_counts(fpb_dir: Path | None = None) -> dict[str, int]:
+    """Sentences per split ("train", "val", "test") as metadata.json records them.
+
+    Read from the data rather than typed into code or docs, so the counts cannot go stale.
+    Empty if the split has not been prepared.
+    """
+    candidates = [fpb_dir] if fpb_dir else [FPB_DIR, Path(__file__).resolve().parents[3] / FPB_DIR]
+    for directory in candidates:
+        metadata = directory / "metadata.json"
+        if metadata.is_file():
+            counts = json.loads(metadata.read_text(encoding="utf-8"))["split_counts"]
+            return {name: int(n) for name, n in counts.items()}
+    return {}
+
+
 def ensure_financial_phrasebank(
     dest_dir: Path | None = None,
     seed: int = 42,

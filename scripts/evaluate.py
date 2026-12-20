@@ -10,6 +10,7 @@ from typing import Any
 from news_sentiment.evaluation.benchmarks import (
     NOT_REQUESTED_REASON,
     ensure_financial_phrasebank,
+    phrasebank_split_counts,
     redact_local_paths,
     reject_synthetic_dataset,
 )
@@ -30,6 +31,7 @@ def build_evaluation_docs_markdown(
     existing_doc_content: str | None = None,
 ) -> str:
     """Generate docs/EVALUATION.md markdown with dynamically embedded results tables."""
+    counts = phrasebank_split_counts()
     lines: list[str] = [
         "# Model Evaluation, Benchmark Results, and Error Analysis",
         "",
@@ -83,9 +85,11 @@ def build_evaluation_docs_markdown(
             "disagreement."
         ),
         (
-            "- **Split Protocol**: Deterministic 70% Train (1,584 sentences), 15% Validation "
-            "(338 sentences), and 15% Test (342 sentences) split partitioned with fixed seed `42`. "
-            "Split indices are permanently archived in "
+            f"- **Split Protocol**: Deterministic stratified split with fixed seed `42` into "
+            f"Train ({counts.get('train', 0):,} sentences), "
+            f"Validation ({counts.get('val', 0):,} sentences) and "
+            f"Test ({counts.get('test', 0):,} sentences). Train copies of validation and test "
+            "sentences are removed from train (ADR-040). Split indices are archived in "
             "`data/benchmarks/financial_phrasebank/splits.json`."
         ),
         (

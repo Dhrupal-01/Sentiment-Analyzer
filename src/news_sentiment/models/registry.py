@@ -4,6 +4,7 @@ import os
 from collections.abc import Callable
 from pathlib import Path
 
+from news_sentiment.evaluation.benchmarks import phrasebank_split_counts
 from news_sentiment.models.base import SentimentModel
 from news_sentiment.models.transformer import MODEL_TRAINING_DOMAINS, HFTransformerModel
 from news_sentiment.models.vader import VaderModel
@@ -133,9 +134,11 @@ def get_model_domain(name: str) -> str:
     if clean_name == "finbert":
         return MODEL_TRAINING_DOMAINS["ProsusAI/finbert"]
     if clean_name in ("fine_tuned", "fine-tuned"):
+        train = phrasebank_split_counts().get("train")
+        size = f" ({train:,} sentences)" if train else ""
         return (
             "Fine-tuned DistilRoBERTa sequence classification model trained on the "
-            "Financial PhraseBank 100% agreement train split (1,584 sentences). "
-            "Checkpoint selected on validation split; evaluated for domain gap on news headlines."
+            f"Financial PhraseBank 100% agreement train split{size}. "
+            "Checkpoint selected on the validation split."
         )
     return "Custom sentiment model domain."

@@ -47,9 +47,13 @@ Crucially, recent literature emphasizes the distinction between *faithfulness* (
 
 ### 3.1 Financial PhraseBank Benchmark
 We adopt the Financial PhraseBank dataset (Malo et al., 2014) as our formal domain benchmark. To guarantee an unambiguous ground truth, we utilize the 100% agreement subset (`Sentences_AllAgree`, consisting of 2,264 sentences annotated by 16 financial experts). We partition the dataset deterministically using seed 42 into:
-- **Train Split**: 1,584 sentences (70.0%)
+<!-- BEGIN:generated:report_splits -->
+- **Train Split**: 1,582 sentences (69.9%)
 - **Validation Split**: 338 sentences (14.9%)
 - **Held-Out Test Split**: 342 sentences (15.1%)
+
+2 train sentences that also appeared in validation or test were removed from train (ADR-040), so the splits hold 2,262 of the subset's 2,264 sentences.
+<!-- END:generated:report_splits -->
 
 The split indices are permanently archived in `splits.json` to ensure reproducible evaluation. The class distribution in the test split exhibits notable imbalance: 86 Positive (25.1%), 210 Neutral (61.4%), and 46 Negative (13.5%).
 

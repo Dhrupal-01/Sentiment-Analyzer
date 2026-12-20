@@ -19,8 +19,13 @@ This repository references two dataset resources:
    - **Status**: Not sampled from wire feeds; created purely for test suite validation and integration testing. Authentic human in-domain benchmarking remains planned.
 
 2. **Financial PhraseBank Benchmark Splits** (`data/benchmarks/financial_phrasebank/`):
-   - **Total Samples**: 2,264 sentences from Malo et al. (2014) 100% agreement subset (`Sentences_AllAgree`).
-   - **Fixed Splits** (`seed=42`): Train ($N=1,584$), Validation ($N=338$), Test ($N=342$). Immutable split indices archived in `splits.json`.
+<!-- BEGIN:generated:data_card_splits -->
+   - **Total Samples**: 2,264 sentences in the 100% agreement subset (`Sentences_AllAgree`) of Malo et al. (2014).
+   - **Fixed Splits** (`seed=42`): Train ($N=1,582$), Validation ($N=338$), Test ($N=342$). Split indices are archived in `splits.json`.
+   - **Removed from train** (exact copies of evaluation sentences): id 625 (copy of validation id 626); id 1026 (copy of test id 1027).
+   - **Near-duplicates, kept** (same text after this rule: lower-case, then keep only the letters a-z (drops numbers, spaces, punctuation); listed in `splits.json`): 3 test sentences match train sentences (test ids 165, 1534, 2154); 6 validation sentences match train sentences (validation ids 163, 173, 1110, 1528, 1532, 2160); validation 163 and test 165.
+   - **Exact duplicates within one split, kept**: train ids 518 and 519; train ids 928 and 929; validation ids 1408 and 1409.
+<!-- END:generated:data_card_splits -->
 
 ---
 

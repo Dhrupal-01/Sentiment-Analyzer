@@ -505,3 +505,14 @@ def test_pinned_model_revisions() -> None:
     assert ROBERTA_REVISION == "3216a57f2a0d9c45a2e6c20157c20c49fb4bf9c7"
     assert len(FINBERT_REVISION) == 40
     assert FINBERT_REVISION == "0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031"
+
+
+def test_fine_tuned_domain_gives_the_train_count_from_metadata() -> None:
+    """The train split size is read from metadata.json, not typed into the code."""
+    import json
+    from pathlib import Path
+
+    meta = Path("data/benchmarks/financial_phrasebank/metadata.json")
+    train = json.loads(meta.read_text())["split_counts"]["train"]
+
+    assert f"({train:,} sentences)" in get_model_domain("fine_tuned")

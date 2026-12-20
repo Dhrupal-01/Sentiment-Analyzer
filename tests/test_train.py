@@ -252,8 +252,8 @@ def test_run_hf_training_on_tiny_local_model(tmp_path: Path) -> None:
 
 def test_compute_warmup_steps() -> None:
     """warmup_steps = ceil(ratio * ceil(n_train / batch) * epochs)."""
-    # 1584 PhraseBank train rows, batch 16 -> 99 steps/epoch; 4 epochs -> 396; 10% -> 39.6 -> 40
-    assert compute_warmup_steps(0.1, n_train=1584, batch_size=16, epochs=4) == 40
+    # 1582 PhraseBank train rows, batch 16 -> 99 steps/epoch; 4 epochs -> 396; 10% -> 39.6 -> 40
+    assert compute_warmup_steps(0.1, n_train=1582, batch_size=16, epochs=4) == 40
     # Partial last batch counts as a step: ceil(64 / 16) = 4, ceil(65 / 16) = 5
     assert compute_warmup_steps(0.5, n_train=65, batch_size=16, epochs=1) == 3
     assert compute_warmup_steps(0.0, n_train=64, batch_size=16, epochs=3) == 0

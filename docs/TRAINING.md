@@ -7,9 +7,11 @@ This document provides step-by-step instructions for fine-tuning encoder models 
 ## 1. Overview & Reproducibility Principles
 
 1. **Strict Split Isolation**:
-   - `data/benchmarks/financial_phrasebank/train.jsonl` (1,584 sentences): Training only.
+<!-- BEGIN:generated:training_splits -->
+   - `data/benchmarks/financial_phrasebank/train.jsonl` (1,582 sentences): Training only.
    - `data/benchmarks/financial_phrasebank/val.jsonl` (338 sentences): Checkpoint selection only.
    - `data/benchmarks/financial_phrasebank/test.jsonl` (342 sentences): Held-out benchmark test set. **Never touched during training or hyperparameter tuning**.
+<!-- END:generated:training_splits -->
    - `data/benchmarks/in_domain_test.jsonl` (300 sentences): Held-out general news headline set for measuring the **Domain Gap**.
 2. **Multi-Seed Variance**:
    - Standard seeds: `42`, `43`, `44`.

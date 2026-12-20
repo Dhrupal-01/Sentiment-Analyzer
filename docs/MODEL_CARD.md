@@ -37,10 +37,16 @@
   - 100% Annotator Agreement consensus subset (2,264 sentences).
 
 ### Split Partitioning Protocol
-- **Strict Split Isolation**: The dataset is deterministically partitioned into:
-  - **Train split**: 1,584 sentences (70%)
-  - **Validation split**: 338 sentences (15%)
-  - **Test split**: 342 sentences (15%)
+The dataset is deterministically partitioned (seed 42) into:
+
+<!-- BEGIN:generated:model_card_splits -->
+- **Train Split**: 1,582 sentences (69.9%)
+- **Validation Split**: 338 sentences (14.9%)
+- **Held-Out Test Split**: 342 sentences (15.1%)
+
+2 train sentences that also appeared in validation or test were removed from train (ADR-040), so the splits hold 2,262 of the subset's 2,264 sentences.
+<!-- END:generated:model_card_splits -->
+
 - **Zero Test Leakage**: The held-out test split is permanently quarantined during model
   training, hyperparameter tuning, and checkpoint selection. Checkpoints are chosen strictly
   by Macro-F1 on the validation split (`load_best_model_at_end=True`).

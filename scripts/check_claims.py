@@ -818,6 +818,114 @@ def generate_audit_numbers() -> str:
     return "\n".join(lines)
 
 
+def _phrasebank() -> tuple[dict[str, Any], dict[str, Any]]:
+    """The PhraseBank split's metadata.json and splits.json."""
+    directory = ROOT_DIR / "data" / "benchmarks" / "financial_phrasebank"
+    return load_json(directory / "metadata.json"), load_json(directory / "splits.json")
+
+
+def _split_rows() -> tuple[list[tuple[str, str, int, float]], int, int, int]:
+    """(split key, label, sentences, share of the sentences used) per split, and totals."""
+    metadata, splits = _phrasebank()
+    counts = metadata["split_counts"]
+    used = sum(counts.values())
+    labels = (("train", "Train"), ("val", "Validation"), ("test", "Held-Out Test"))
+    rows = [(key, label, counts[key], 100 * counts[key] / used) for key, label in labels]
+    return rows, used, metadata["total_samples"], len(splits.get("removed_from_train", []))
+
+
+def _removal_sentence() -> str:
+    _, used, total, removed = _split_rows()
+    return (
+        f"{removed} train sentences that also appeared in validation or test were removed from "
+        f"train (ADR-040), so the splits hold {used:,} of the subset's {total:,} sentences."
+    )
+
+
+def generate_split_md() -> str:
+    """REPORT.md and MODEL_CARD.md: sentences per split, read from metadata.json."""
+    rows, _, _, _ = _split_rows()
+    lines = [f"- **{label} Split**: {n:,} sentences ({pct:.1f}%)" for _, label, n, pct in rows]
+    return "\n".join([*lines, "", _removal_sentence()])
+
+
+def generate_split_tex() -> str:
+    """main.tex: sentences per split, read from metadata.json."""
+    rows, _, _, _ = _split_rows()
+    items = [
+        f"    \\item \\textbf{{{label} Split}}: {n:,} sentences ({pct:.1f}\\%)"
+        for _, label, n, pct in rows
+    ]
+    return "\n".join(["\\begin{itemize}", *items, "\\end{itemize}", _removal_sentence()])
+
+
+def generate_training_splits() -> str:
+    """TRAINING.md: the split files and what each is used for."""
+    counts = {key: n for key, _, n, _ in _split_rows()[0]}
+    base = "data/benchmarks/financial_phrasebank"
+    return "\n".join(
+        [
+            f"   - `{base}/train.jsonl` ({counts['train']:,} sentences): Training only.",
+            f"   - `{base}/val.jsonl` ({counts['val']:,} sentences): Checkpoint selection only.",
+            f"   - `{base}/test.jsonl` ({counts['test']:,} sentences): Held-out benchmark test "
+            "set. **Never touched during training or hyperparameter tuning**.",
+        ]
+    )
+
+
+def _within_split_duplicates(split: str) -> list[list[int]]:
+    """Groups of ids in one split file that share exactly the same text."""
+    path = ROOT_DIR / "data" / "benchmarks" / "financial_phrasebank" / f"{split}.jsonl"
+    by_text: dict[str, list[int]] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            row = json.loads(line)
+            by_text.setdefault(row["text"], []).append(row["id"])
+    return [ids for ids in by_text.values() if len(ids) > 1]
+
+
+def generate_data_card_splits() -> str:
+    """DATA_CARD.md: split sizes, removed train copies and the near-duplicates that remain."""
+    metadata, splits = _phrasebank()
+    counts = metadata["split_counts"]
+    names = {"train": "train", "val": "validation", "test": "test"}
+    removed = "; ".join(
+        f"id {r['id']} (copy of {names[r['duplicate_of']['split']]} id {r['duplicate_of']['id']})"
+        for r in splits.get("removed_from_train", [])
+    )
+    near = splits.get("near_duplicates", {})
+
+    def ids(key: str, split: str) -> str:
+        return ", ".join(str(entry[split]) for entry in near.get(key, []))
+
+    val_test = "; ".join(
+        f"validation {entry['val']} and test {', '.join(map(str, entry['test']))}"
+        for entry in near.get("val_test", [])
+    )
+    within = "; ".join(
+        f"{names[split]} ids {' and '.join(map(str, group))}"
+        for split in ("train", "val", "test")
+        for group in _within_split_duplicates(split)
+    )
+    return "\n".join(
+        [
+            f"   - **Total Samples**: {metadata['total_samples']:,} sentences in the 100% "
+            "agreement subset (`Sentences_AllAgree`) of Malo et al. (2014).",
+            f"   - **Fixed Splits** (`seed=42`): Train ($N={counts['train']:,}$), Validation "
+            f"($N={counts['val']:,}$), Test ($N={counts['test']:,}$). Split indices are archived "
+            "in `splits.json`.",
+            f"   - **Removed from train** (exact copies of evaluation sentences): {removed}.",
+            f"   - **Near-duplicates, kept** (same text after this rule: "
+            f"{splits.get('near_duplicate_rule', '')}; listed in `splits.json`): "
+            f"{len(near.get('test_train', []))} test sentences match train sentences "
+            f"(test ids {ids('test_train', 'test')}); "
+            f"{len(near.get('val_train', []))} validation sentences match train sentences "
+            f"(validation ids {ids('val_train', 'val')}); {val_test}.",
+            f"   - **Exact duplicates within one split, kept**: {within or 'none'}.",
+        ]
+    )
+
+
 def _marker_pattern(marker_name: str, latex: bool) -> tuple[re.Pattern[str], str, str]:
     """The regex for a marker section, and its begin and end lines."""
     if latex:
@@ -847,6 +955,11 @@ def check_marker_sections(update: bool = False) -> list[str]:
         (tex, "tex_benchmark_summary", generate_tex_benchmark_summary),
         (tex, "tex_faithfulness_summary", generate_tex_faithfulness_summary),
         (tex, "tex_error_findings", generate_tex_error_findings),
+        (DOCS_DIR / "DATA_CARD.md", "data_card_splits", generate_data_card_splits),
+        (DOCS_DIR / "MODEL_CARD.md", "model_card_splits", generate_split_md),
+        (DOCS_DIR / "TRAINING.md", "training_splits", generate_training_splits),
+        (report, "report_splits", generate_split_md),
+        (tex, "tex_splits", generate_split_tex),
     ]
 
     for target_file, marker_name, generator_fn in sections:
