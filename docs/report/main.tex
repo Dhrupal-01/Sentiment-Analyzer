@@ -151,7 +151,15 @@ Table~\ref{tab:benchmark} presents benchmark results on Financial PhraseBank.
 
 \subsection{Financial PhraseBank Performance}
 % BEGIN:generated:tex_benchmark_summary
+On the Financial PhraseBank test split ($N=342$), Majority baseline achieved 61.4\% accuracy and a Macro-F1 of $0.254$ [95\% CI: $0.239, 0.266$].
+On the Financial PhraseBank test split ($N=342$), TF-IDF + logistic regression achieved 88.6\% accuracy and a Macro-F1 of $0.826$ [95\% CI: $0.766, 0.875$].
 On the Financial PhraseBank test split ($N=342$), VADER achieved 59.1\% accuracy and a Macro-F1 of $0.507$ [95\% CI: $0.446, 0.569$].
+On the Financial PhraseBank test split ($N=342$), Twitter-RoBERTa achieved 72.2\% accuracy and a Macro-F1 of $0.587$ [95\% CI: $0.510, 0.655$].
+FinBERT was trained on Financial PhraseBank, so its result is contaminated and left out of every comparison: 97.4\% accuracy and a Macro-F1 of $0.960$ [95\% CI: $0.933, 0.983$].
+Differences are A minus B, from a paired bootstrap of 10,000 resamples of the same test sentences.
+In the main comparison of Twitter-RoBERTa with TF-IDF + logistic regression, the Macro-F1 difference is $-0.238$ [95\% CI: $-0.337, -0.141$].
+The main comparison of Fine-tuned DistilRoBERTa with TF-IDF + logistic regression was not run: fine\_tuned was not evaluated in this run.
+In the main comparison of VADER with Majority baseline, the Macro-F1 difference is $+0.253$ [95\% CI: $+0.189, +0.317$].
 % END:generated:tex_benchmark_summary
 VADER suffered from misclassifying neutral financial statements containing domain terms as positive or negative. Neural transformer benchmarks remain pending real GPU execution.
 
@@ -211,10 +219,26 @@ Table~\ref{tab:error_taxonomy} categorizes misclassifications across linguistic 
 \subsection{Factual Findings across Failure Modes}
 % BEGIN:generated:tex_error_findings
 \begin{enumerate}
+    \item \textbf{Domain Terminology}: On Financial PhraseBank, domain terms accounted for 4 of Majority baseline's 132 misclassifications (3.0\%).
+    \item \textbf{Negation and Inversion}: Syntactic negations accounted for 1 error.
+    \item \textbf{Neutral Reporting of Negative Events}: Factual financial disclosures accounted for 0 errors.
+    \item \textbf{Residual Category (Other)}: 118 of the 132 errors matched no category rule.
+    \item \textbf{Domain Terminology}: On Financial PhraseBank, domain terms accounted for 2 of TF-IDF + logistic regression's 39 misclassifications (5.1\%).
+    \item \textbf{Negation and Inversion}: Syntactic negations accounted for 1 error.
+    \item \textbf{Neutral Reporting of Negative Events}: Factual financial disclosures accounted for 0 errors.
+    \item \textbf{Residual Category (Other)}: 34 of the 39 errors matched no category rule.
     \item \textbf{Domain Terminology}: On Financial PhraseBank, domain terms accounted for 23 of VADER's 140 misclassifications (16.4\%).
     \item \textbf{Negation and Inversion}: Syntactic negations accounted for 3 errors.
     \item \textbf{Neutral Reporting of Negative Events}: Factual financial disclosures accounted for 1 error.
     \item \textbf{Residual Category (Other)}: 107 of the 140 errors matched no category rule.
+    \item \textbf{Domain Terminology}: On Financial PhraseBank, domain terms accounted for 1 of Twitter-RoBERTa's 95 misclassifications (1.1\%).
+    \item \textbf{Negation and Inversion}: Syntactic negations accounted for 0 errors.
+    \item \textbf{Neutral Reporting of Negative Events}: Factual financial disclosures accounted for 0 errors.
+    \item \textbf{Residual Category (Other)}: 88 of the 95 errors matched no category rule.
+    \item \textbf{Domain Terminology}: On Financial PhraseBank, domain terms accounted for 1 of FinBERT's 9 misclassifications (11.1\%).
+    \item \textbf{Negation and Inversion}: Syntactic negations accounted for 1 error.
+    \item \textbf{Neutral Reporting of Negative Events}: Factual financial disclosures accounted for 0 errors.
+    \item \textbf{Residual Category (Other)}: 7 of the 9 errors matched no category rule.
 \end{enumerate}
 % END:generated:tex_error_findings
 

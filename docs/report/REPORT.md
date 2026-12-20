@@ -112,9 +112,30 @@ The following table details benchmark results extracted directly from `reports/e
 <!-- BEGIN:generated:report_benchmark -->
 | Model | Accuracy | Macro-F1 (95% CI) | Status |
 | :--- | :---: | :---: | :--- |
+| Majority baseline | 61.4% | 0.254 [0.239, 0.266] | Constant baseline (always neutral) |
+| TF-IDF + logistic regression | 88.6% | 0.826 [0.766, 0.875] | Trained on PhraseBank train |
 | VADER | 59.1% | 0.507 [0.446, 0.569] | Zero-shot (general-purpose lexicon) |
+| Twitter-RoBERTa | 72.2% | 0.587 [0.510, 0.655] | Zero-shot (trained on tweets) |
+
+**Contaminated: trained on Financial PhraseBank, so shown apart and left out of every comparison.**
+
+| Model | Accuracy | Macro-F1 (95% CI) | Status |
+| :--- | :---: | :---: | :--- |
+| FinBERT | 97.4% | 0.960 [0.933, 0.983] | Contaminated |
 
 *Table 1: Benchmark Performance on Financial PhraseBank (test, $N=342$). Macro-F1 is reported with 95% empirical percentile bootstrap confidence intervals ($B=1,000$). Models not listed were not run.*
+
+| Comparison (A vs B) | Kind | Macro-F1 A | Macro-F1 B | A − B [95% CI] |
+| :--- | :--- | :---: | :---: | :---: |
+| Twitter-RoBERTa vs TF-IDF + logistic regression | Main | 0.587 | 0.826 | -0.238 [-0.337, -0.141] |
+| Fine-tuned DistilRoBERTa vs TF-IDF + logistic regression | Main | not run: fine_tuned was not evaluated in this run | — | — |
+| VADER vs Majority baseline | Main | 0.507 | 0.254 | +0.253 [+0.189, +0.317] |
+| TF-IDF + logistic regression vs Majority baseline | Exploratory | 0.826 | 0.254 | +0.572 [+0.513, +0.621] |
+| VADER vs TF-IDF + logistic regression | Exploratory | 0.507 | 0.826 | -0.319 [-0.404, -0.229] |
+| Twitter-RoBERTa vs Majority baseline | Exploratory | 0.587 | 0.254 | +0.334 [+0.260, +0.398] |
+| Twitter-RoBERTa vs VADER | Exploratory | 0.587 | 0.507 | +0.081 [-0.000, +0.157] |
+
+*Paired bootstrap: 10,000 resamples of the same test sentences for both models, seed 42, 95% percentile interval. An interval that excludes zero means A and B differ on this test set. The main comparisons were fixed in ADR-039 before any run; the others are exploratory. The contaminated model is left out of every comparison.*
 <!-- END:generated:report_benchmark -->
 
 ### 6.2 Multi-Seed Stability and Domain Generalization Gap
@@ -162,15 +183,50 @@ The following table categorizes misclassifications across linguistic failure mod
 <!-- BEGIN:generated:report_errors -->
 | Evaluation Set | Total Errors | Negation | Domain Terms | Sarcasm | Mixed | Neutral/Neg | Other |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Majority baseline (FPB) | 132 | 1 | 4 | 2 | 7 | 0 | 118 |
+| TF-IDF + logistic regression (FPB) | 39 | 1 | 2 | 1 | 1 | 0 | 34 |
 | VADER (FPB) | 140 | 3 | 23 | 2 | 4 | 1 | 107 |
+| Twitter-RoBERTa (FPB) | 95 | 0 | 1 | 1 | 5 | 0 | 88 |
+| FinBERT (FPB) | 9 | 1 | 1 | 0 | 0 | 0 | 7 |
 
 *Table 5: Classification Error Distribution on Financial PhraseBank ($N=342$).*
 
 ### 8.1 Factual Findings across Failure Modes
+
+**Majority baseline**
+
+1. **Domain Terminology**: On Financial PhraseBank, domain terms accounted for 4 of Majority baseline's 132 misclassifications (3.0%).
+2. **Negation and Inversion**: Syntactic negations accounted for 1 error.
+3. **Neutral Reporting of Negative Events**: Factual financial disclosures accounted for 0 errors.
+4. **Residual Category (Other)**: 118 of the 132 errors matched no category rule.
+
+**TF-IDF + logistic regression**
+
+1. **Domain Terminology**: On Financial PhraseBank, domain terms accounted for 2 of TF-IDF + logistic regression's 39 misclassifications (5.1%).
+2. **Negation and Inversion**: Syntactic negations accounted for 1 error.
+3. **Neutral Reporting of Negative Events**: Factual financial disclosures accounted for 0 errors.
+4. **Residual Category (Other)**: 34 of the 39 errors matched no category rule.
+
+**VADER**
+
 1. **Domain Terminology**: On Financial PhraseBank, domain terms accounted for 23 of VADER's 140 misclassifications (16.4%).
 2. **Negation and Inversion**: Syntactic negations accounted for 3 errors.
 3. **Neutral Reporting of Negative Events**: Factual financial disclosures accounted for 1 error.
 4. **Residual Category (Other)**: 107 of the 140 errors matched no category rule.
+
+**Twitter-RoBERTa**
+
+1. **Domain Terminology**: On Financial PhraseBank, domain terms accounted for 1 of Twitter-RoBERTa's 95 misclassifications (1.1%).
+2. **Negation and Inversion**: Syntactic negations accounted for 0 errors.
+3. **Neutral Reporting of Negative Events**: Factual financial disclosures accounted for 0 errors.
+4. **Residual Category (Other)**: 88 of the 95 errors matched no category rule.
+
+**FinBERT**
+
+1. **Domain Terminology**: On Financial PhraseBank, domain terms accounted for 1 of FinBERT's 9 misclassifications (11.1%).
+2. **Negation and Inversion**: Syntactic negations accounted for 1 error.
+3. **Neutral Reporting of Negative Events**: Factual financial disclosures accounted for 0 errors.
+4. **Residual Category (Other)**: 7 of the 9 errors matched no category rule.
 <!-- END:generated:report_errors -->
 
 ### 8.2 Discussion of Error Patterns
