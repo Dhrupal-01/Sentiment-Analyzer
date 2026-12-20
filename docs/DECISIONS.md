@@ -537,3 +537,13 @@ This document tracks all non-trivial technical and architectural decisions for t
 - **Alternatives Rejected**:
   - Saving a fitted model file: Rejected because the fit is fast and deterministic, and a pickled file ties the result to one scikit-learn version.
   - Serving `majority` in the API: Rejected for the reason above.
+
+## ADR-042: The Fine-Tuned Model's Version Is the SHA-256 of Its Weights
+- **Date**: 2026-12-20
+- **Decision**: The registry hashes the weights file it loads (`model.safetensors`, else `pytorch_model.bin`) and versions the fine-tuned model as exactly `fine_tuned@sha256:<hash>`, through an optional `version` override on `HFTransformerModel`. `scripts/train.py` writes the same hash to `run_summary.json` (`best_checkpoint_sha256`, and `provenance.model_revision` as `sha256:<hash>`). `evaluate.py` and `faithfulness.py` record the model's version, so their results carry it too.
+- **Reasoning**:
+  - The version used to be `<path>@local`: it named where the weights were, not what they were, so a result could not be tied to the weights that produced it, and an absolute path could leak into reports.
+  - Hashing the file that is actually loaded, rather than copying the value from `run_summary.json`, means swapped weights cannot carry the old version.
+  - The hash is not passed to `transformers.pipeline` as `revision`: that argument names a Hugging Face Hub revision.
+- **Alternatives Rejected**:
+  - Reading the version from `run_summary.json`: Rejected for the reason above.

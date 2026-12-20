@@ -69,14 +69,18 @@ def fine_tuned(tmp_path_factory: pytest.TempPathFactory) -> Iterator[SentimentMo
         mp.setenv("FINE_TUNED_MODEL_PATH", str(best_dir))
         registry._INSTANCES.pop("fine_tuned", None)
         try:
-            yield registry.get_model("fine_tuned")
+            model = registry.get_model("fine_tuned")
+            # The hash train.py saved is the version the registry gives the loaded weights.
+            assert model.version == f"fine_tuned@sha256:{summary['best_checkpoint_sha256']}"
+            yield model
         finally:
             registry._INSTANCES.pop("fine_tuned", None)
 
 
 def test_fine_tuned_loads_the_trained_checkpoint(fine_tuned: SentimentModel) -> None:
     assert fine_tuned.name == "fine_tuned"
-    assert "best" in fine_tuned.version
+    assert fine_tuned.version.startswith("fine_tuned@sha256:")
+    assert "/" not in fine_tuned.version
     pred = fine_tuned.predict_one(TRICKY_SENTENCES[0])
     assert pred.label in {"positive", "neutral", "negative"}
     assert -1.0 <= pred.score <= 1.0

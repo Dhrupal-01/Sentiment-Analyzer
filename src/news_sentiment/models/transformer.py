@@ -48,8 +48,12 @@ class HFTransformerModel(SentimentModel):
         revision: str = "main",
         label_mapping: dict[str, SentimentLabel] | None = None,
         pipeline_factory: Callable[[str, str], Any] | None = None,
+        version: str | None = None,
     ) -> None:
+        """version overrides the default "model_id@revision" label, e.g. for local weights
+        whose path says nothing about what they are. It is never passed to transformers."""
         self.model_id = model_id
+        self._version = version
         self._name = name or model_id.split("/")[-1]
         self.revision = revision
         self.label_mapping = label_mapping or DEFAULT_LABEL_MAPPINGS.get(model_id, {})
@@ -62,7 +66,7 @@ class HFTransformerModel(SentimentModel):
 
     @property
     def version(self) -> str:
-        return f"{self.model_id}@{self.revision}"
+        return self._version or f"{self.model_id}@{self.revision}"
 
     @property
     def training_domain(self) -> str:

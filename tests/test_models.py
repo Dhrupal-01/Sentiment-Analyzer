@@ -618,3 +618,107 @@ def test_tfidf_logreg_is_registered_and_served() -> None:
 
     assert "tfidf_logreg" in list_serving_models()
     assert "train" in get_model_domain("tfidf_logreg").lower()
+
+
+# --------------------------------------------------------------------------------------
+# The fine-tuned model's version is the SHA-256 of its weights, never a path
+# --------------------------------------------------------------------------------------
+
+WEIGHTS = b"not real weights, but bytes to hash"
+
+
+def _fine_tuned_from(folder: Path, monkeypatch: pytest.MonkeyPatch, data: bytes = WEIGHTS) -> Any:
+    from news_sentiment.models.registry import _load_fine_tuned_model
+
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "model.safetensors").write_bytes(data)
+    monkeypatch.setenv("FINE_TUNED_MODEL_PATH", str(folder))
+    return _load_fine_tuned_model()
+
+
+def _neutral_pipeline(model_id: str, revision: str) -> Any:
+    def run(texts: list[str]) -> list[list[dict[str, Any]]]:
+        scores = [("LABEL_0", 0.1), ("LABEL_1", 0.8), ("LABEL_2", 0.1)]
+        return [[{"label": lab, "score": s} for lab, s in scores] for _ in texts]
+
+    return run
+
+
+def test_fine_tuned_version_is_the_weights_hash_wherever_they_are(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import hashlib
+
+    first = _fine_tuned_from(tmp_path / "a" / "best", monkeypatch)
+    second = _fine_tuned_from(tmp_path / "somewhere" / "else", monkeypatch)
+    other = _fine_tuned_from(tmp_path / "c", monkeypatch, data=WEIGHTS + b"!")
+
+    expected = f"fine_tuned@sha256:{hashlib.sha256(WEIGHTS).hexdigest()}"
+    assert first.version == second.version == expected
+    assert other.version != expected
+    for model in (first, second):
+        assert "/" not in model.version and "\\" not in model.version
+        assert str(tmp_path) not in model.version
+
+
+def test_the_weights_hash_is_not_passed_to_transformers_as_a_revision(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """transformers' `revision` names a Hub revision; the hash is only our version label."""
+    model = _fine_tuned_from(tmp_path / "best", monkeypatch)
+    seen: list[str] = []
+
+    def factory(model_id: str, revision: str) -> Any:
+        seen.append(revision)
+        return _neutral_pipeline(model_id, revision)
+
+    model.pipeline_factory = factory
+    model.predict(["Profit rose"])
+
+    assert seen and "sha256" not in seen[0]
+
+
+def test_hf_transformer_version_can_be_overridden() -> None:
+    default = HFTransformerModel(model_id="org/model", revision="abc")
+    named = HFTransformerModel(model_id="/some/path", revision="abc", version="m@sha256:00")
+
+    assert default.version == "org/model@abc"
+    assert named.version == "m@sha256:00"
+
+
+def test_evaluation_and_faithfulness_record_the_weights_hash(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import sys
+
+    import scripts.faithfulness as faithfulness
+
+    from news_sentiment.evaluation.benchmarks import BenchmarkItem
+    from news_sentiment.evaluation.runner import BenchmarkRunner
+
+    model = _fine_tuned_from(tmp_path / "best", monkeypatch)
+    model.pipeline_factory = _neutral_pipeline
+    assert model.version.startswith("fine_tuned@sha256:")
+
+    runner = BenchmarkRunner(output_dir=tmp_path / "eval")
+    items = [BenchmarkItem(id=1, text="Profit rose", label="positive")]
+    output = runner.evaluate_model_on_dataset(model, "financial_phrasebank", items)
+    json_path, _ = runner.save_reports({"financial_phrasebank": [output]})
+    bench = json.loads(json_path.read_text())
+    assert bench["provenance"]["model_revision"] == model.version
+    assert bench["financial_phrasebank"][0]["model_version"] == model.version
+
+    monkeypatch.setattr(
+        faithfulness, "ensure_models_available", lambda req: ({"fine_tuned": model}, {})
+    )
+    monkeypatch.setattr(
+        faithfulness, "run_faithfulness_benchmarks", lambda **kw: {"models": {}, "not_run": {}}
+    )
+    monkeypatch.setattr(faithfulness, "run_case_studies", lambda models: [])
+    monkeypatch.setattr(faithfulness, "run_database_caching_exercise", lambda models: 0)
+    out = tmp_path / "explain"
+    argv = ["faithfulness.py", "--models", "fine_tuned", "--output-dir", str(out)]
+    monkeypatch.setattr(sys, "argv", [*argv, "--docs-path", str(tmp_path / "EXPLAIN.md")])
+    assert faithfulness.main() == 0
+    faith = json.loads((out / "faithfulness_results.json").read_text())
+    assert faith["provenance"]["model_revision"] == model.version

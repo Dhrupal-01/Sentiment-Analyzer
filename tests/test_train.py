@@ -1,5 +1,6 @@
 """Tests for fine-tuning configuration, training pipeline, multi-seed math, and registry."""
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -248,6 +249,9 @@ def test_run_hf_training_on_tiny_local_model(tmp_path: Path) -> None:
     assert summary["status"] == "completed"
     assert (best_dir / "model.safetensors").is_file()
     assert (best_dir / "tokenizer.json").is_file()
+    weights_hash = hashlib.sha256((best_dir / "model.safetensors").read_bytes()).hexdigest()
+    assert summary["best_checkpoint_sha256"] == weights_hash
+    assert summary["provenance"]["model_revision"] == f"sha256:{weights_hash}"
 
 
 def test_compute_warmup_steps() -> None:

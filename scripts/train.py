@@ -22,6 +22,7 @@ import yaml
 
 from news_sentiment.evaluation.benchmarks import reject_synthetic_dataset
 from news_sentiment.evaluation.metrics import compute_classification_metrics
+from news_sentiment.models.registry import weights_sha256
 
 
 def get_git_commit() -> str:
@@ -567,12 +568,14 @@ def run_hf_training(
     in_domain_metrics = summarize_split(seed_indomain_f1s, seed_indomain_accs)
 
     train_path = Path(config["data"]["train_path"])
+    best_weights = best_dir / "model.safetensors"
+    best_sha256 = weights_sha256(best_weights) if best_weights.is_file() else None
     summary = {
         "provenance": {
             "git_commit": get_git_commit(),
             "run_mode": "real",
             "model_id": base_model_id,
-            "model_revision": "best_checkpoint",
+            "model_revision": f"sha256:{best_sha256}" if best_sha256 else "none",
             "dataset": "financial_phrasebank_train",
             "dataset_sha256": get_file_sha256(train_path),
             "created_at": datetime.now(UTC).isoformat(),
@@ -588,6 +591,9 @@ def run_hf_training(
         "in_domain_news_test_metrics": in_domain_metrics,
         "domain_gap": compute_domain_gap(test_metrics, in_domain_metrics),
         "best_checkpoint_path": str(best_dir),
+        # The registry versions the fine-tuned model as "fine_tuned@sha256:<this>", so every
+        # result can be tied to these exact weights.
+        "best_checkpoint_sha256": best_sha256,
     }
 
     return summary
