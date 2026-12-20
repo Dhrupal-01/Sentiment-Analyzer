@@ -490,3 +490,70 @@ def test_paired_bootstrap_rejects_predictions_for_different_rows() -> None:
 
     with pytest.raises(ValueError, match="same test rows"):
         paired_bootstrap_macro_f1_difference(["neutral"] * 3, ["neutral"] * 3, ["neutral"] * 2)
+
+
+# ---------------------------------------------------------------------------
+# Scores without the test sentences that are near-duplicates of train sentences
+# ---------------------------------------------------------------------------
+
+
+def test_near_duplicate_test_ids_come_from_splits_json() -> None:
+    import json
+
+    from news_sentiment.evaluation.benchmarks import near_duplicate_test_ids, phrasebank_dir
+
+    splits = json.loads((phrasebank_dir() / "splits.json").read_text(encoding="utf-8"))
+    expected = sorted(entry["test"] for entry in splits["near_duplicates"]["test_train"])
+
+    assert expected
+    assert near_duplicate_test_ids() == expected
+
+
+def test_near_duplicate_test_ids_are_empty_without_a_split(tmp_path: Path) -> None:
+    from news_sentiment.evaluation.benchmarks import near_duplicate_test_ids
+
+    assert near_duplicate_test_ids(tmp_path) == []
+
+
+def _four_row_output() -> object:
+    runner = BenchmarkRunner(output_dir=Path(tempfile.mkdtemp()))
+    items = [
+        BenchmarkItem(id=1, text="a", label="positive"),
+        BenchmarkItem(id=2, text="b", label="negative"),
+        BenchmarkItem(id=3, text="c", label="positive"),
+        BenchmarkItem(id=4, text="d", label="negative"),
+    ]
+    return runner.evaluate_model_on_dataset(
+        MockEvalModel("mock_eval", fixed_pred="positive"), "financial_phrasebank", items
+    )
+
+
+def test_scores_without_items_drop_only_the_named_rows() -> None:
+    from news_sentiment.evaluation.runner import scores_without_items
+
+    scores = scores_without_items(_four_row_output(), [2, 99])  # type: ignore[arg-type]
+    expected = compute_classification_metrics(
+        ["positive", "positive", "negative"], ["positive", "positive", "positive"]
+    )
+
+    assert scores["excluded_item_ids"] == [2]
+    assert scores["sample_size"] == 3
+    assert scores["accuracy"] == expected.accuracy
+    assert scores["macro_f1"] == expected.macro_f1
+    assert scores["bootstrap_ci_macro_f1"] == list(expected.bootstrap_ci_macro_f1)
+
+
+def test_save_reports_writes_scores_without_test_near_duplicates(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+
+    import news_sentiment.evaluation.runner as runner_module
+
+    monkeypatch.setattr(runner_module, "near_duplicate_test_ids", lambda: [2])
+    runner = BenchmarkRunner(output_dir=tmp_path)
+    json_path, _ = runner.save_reports({"financial_phrasebank": [_four_row_output()]})  # type: ignore[list-item]
+
+    section = json.loads(json_path.read_text(encoding="utf-8"))["without_near_duplicates"]
+    assert section["excluded_item_ids"] == [2]
+    assert section["models"]["mock_eval"]["sample_size"] == 3

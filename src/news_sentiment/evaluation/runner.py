@@ -13,6 +13,7 @@ from news_sentiment.evaluation.benchmarks import (
     BenchmarkItem,
     ensure_financial_phrasebank,
     load_benchmark_split,
+    near_duplicate_test_ids,
 )
 from news_sentiment.evaluation.comparisons import (
     CONTAMINATED_HEADING,
@@ -146,6 +147,22 @@ class ModelEvaluationOutput:
     item_ids: list[int] = field(default_factory=list)
     true_labels: list[str] = field(default_factory=list)
     predicted_labels: list[str] = field(default_factory=list)
+
+
+def scores_without_items(output: ModelEvaluationOutput, excluded_ids: list[int]) -> dict[str, Any]:
+    """A model's scores recomputed on its rows minus the excluded sentence ids."""
+    drop = set(excluded_ids)
+    keep = [i for i, item_id in enumerate(output.item_ids) if item_id not in drop]
+    report = compute_classification_metrics(
+        [output.true_labels[i] for i in keep], [output.predicted_labels[i] for i in keep]
+    )
+    return {
+        "excluded_item_ids": sorted(drop & set(output.item_ids)),
+        "sample_size": report.sample_size,
+        "accuracy": report.accuracy,
+        "macro_f1": report.macro_f1,
+        "bootstrap_ci_macro_f1": list(report.bootstrap_ci_macro_f1),
+    }
 
 
 class BenchmarkRunner:
@@ -334,6 +351,17 @@ class BenchmarkRunner:
 
         comparisons = compare_models(results.get("financial_phrasebank", []))
         serializable["comparisons"] = comparisons
+
+        # The same test rows minus the sentences that are near-duplicates of train sentences
+        # (ADR-040): how much of a score could come from sentences close to ones seen in train.
+        excluded = near_duplicate_test_ids()
+        fpb_scored = [o for o in results.get("financial_phrasebank", []) if o.item_ids]
+        if excluded and fpb_scored:
+            serializable["without_near_duplicates"] = {
+                "rule": "test sentences listed in splits.json under near_duplicates.test_train",
+                "excluded_item_ids": excluded,
+                "models": {o.model_name: scores_without_items(o, excluded) for o in fpb_scored},
+            }
 
         if not_run:
             serializable["not_run"] = dict(sorted(not_run.items()))
