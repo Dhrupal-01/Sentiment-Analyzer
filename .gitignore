@@ -18,6 +18,8 @@ models/fine_tuned/
 # evaluate.py also writes one JSON per model; benchmark_results.json holds the same results.
 reports/eval/*.json
 !reports/eval/benchmark_results.json
+# The fine-tuning notebook's downloads (results and weights).
+finetune_*.zip
 venv/
 ENV/
 env/
