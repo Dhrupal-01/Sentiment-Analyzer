@@ -193,6 +193,9 @@ def _keep_only(tmp_path: Path, keep: list[str], not_run: list[str]) -> None:
     bench.pop("comparisons", None)
     bench["not_run"] = dict.fromkeys(not_run, "not requested in this run")
     bench_path.write_text(json.dumps(bench), encoding="utf-8")
+    # The training summary also gives fine_tuned results, so it goes when fine_tuned is kept out.
+    if "fine_tuned" not in keep:
+        shutil.rmtree(tmp_path / "reports" / "training", ignore_errors=True)
 
 
 def test_numbers_for_a_model_that_did_not_run_fail(
