@@ -590,22 +590,78 @@ def run_hf_training(
         "best_checkpoint_path": str(best_dir),
     }
 
-    # Optional Push to Hub
-    if config.get("hub", {}).get("push_to_hub", False):
-        token = os.environ.get("HF_TOKEN")
-        if not token:
-            raise ValueError(
-                "HF_TOKEN environment variable must be set to push to Hugging Face Hub."
-            )
-        hub_id = config["hub"].get("hub_model_id")
-        if hub_id:
-            print(f"Pushing best model checkpoint to Hugging Face Hub: {hub_id}...")
-            best_model = AutoModelForSequenceClassification.from_pretrained(best_dir)
-            best_model.push_to_hub(hub_id, token=token)
-            tokenizer.push_to_hub(hub_id, token=token)
-            summary["hub_model_id"] = hub_id
-
     return summary
+
+
+def build_model_card(summary: dict[str, Any]) -> str:
+    """The README.md uploaded with the weights. They are a derivative of Financial PhraseBank
+    (CC BY-NC-SA 3.0), so they carry its non-commercial terms."""
+    seeds = ", ".join(str(s) for s in summary.get("seeds", []))
+    return "\n".join(
+        [
+            "---",
+            "license: cc-by-nc-sa-3.0",
+            "language: en",
+            "base_model: distilbert/distilroberta-base",
+            "pipeline_tag: text-classification",
+            "tags:",
+            "- financial-sentiment",
+            "---",
+            "",
+            "# DistilRoBERTa fine-tuned on Financial PhraseBank",
+            "",
+            "Three-class sentiment (negative, neutral, positive) for English financial text.",
+            "",
+            "**Non-commercial use only.** The model was trained on the Financial PhraseBank, "
+            "which is licensed CC BY-NC-SA 3.0. These weights are a derivative of that data and "
+            "are shared under the same terms: attribution, non-commercial, share-alike.",
+            "",
+            "## Training data",
+            "",
+            "The train split of the 100% agreement subset (`Sentences_AllAgree`) of:",
+            "",
+            "Malo, P., Sinha, A., Korhonen, P., Wallenius, J., & Takala, P. (2014). *Good debt "
+            "or bad debt: Detecting semantic orientations in economic texts*. Journal of the "
+            "Association for Information Science and Technology, 65(4), 782–796.",
+            "",
+            f"Trained with seeds {seeds}; these are the weights of seed "
+            f"{summary.get('best_seed')}, the best on the validation split. Scores are in "
+            "`reports/training/run_summary.json` of the project repository.",
+            "",
+        ]
+    )
+
+
+def upload_to_hub(best_dir: Path, repo_id: str, token: str, summary: dict[str, Any]) -> None:
+    """Upload the best checkpoint and its model card to a private Hugging Face repository."""
+    from huggingface_hub import HfApi
+
+    (best_dir / "README.md").write_text(build_model_card(summary), encoding="utf-8")
+    api = HfApi(token=token)
+    api.create_repo(repo_id, private=True, exist_ok=True)
+    api.upload_folder(folder_path=str(best_dir), repo_id=repo_id)
+
+
+def maybe_upload(summary: dict[str, Any]) -> None:
+    """Upload after every result is saved. Skipped without HF_TOKEN and HF_REPO_ID; a failed
+    upload is reported and the run still succeeds, because the results are already on disk."""
+    token, repo_id = os.environ.get("HF_TOKEN"), os.environ.get("HF_REPO_ID")
+    missing = [name for name, value in (("HF_TOKEN", token), ("HF_REPO_ID", repo_id)) if not value]
+    if missing:
+        print(f"Skipping the Hugging Face upload: {' and '.join(missing)} not set.")
+        return
+    assert token and repo_id
+    best_dir = Path(summary["best_checkpoint_path"])
+    print(f"Uploading {best_dir} to the Hugging Face Hub as {repo_id} (private)...")
+    try:
+        upload_to_hub(best_dir, repo_id, token, summary)
+    except Exception as exc:  # noqa: BLE001 - any failure must leave the saved results usable
+        print(
+            f"Hugging Face upload failed: {exc}\nThe results are saved; rerun the upload later.",
+            file=sys.stderr,
+        )
+        return
+    print(f"Uploaded to https://huggingface.co/{repo_id}")
 
 
 def _fmt_metrics(m: dict[str, float]) -> tuple[str, str]:
@@ -657,7 +713,10 @@ def main() -> int:
     parser.add_argument("--lr", type=float, default=None, help="Override learning rate.")
     parser.add_argument("--batch-size", type=int, default=None, help="Override batch size.")
     parser.add_argument(
-        "--push-to-hub", action="store_true", help="Push best model to Hugging Face Hub."
+        "--push-to-hub",
+        action="store_true",
+        help="After saving every result, upload the best model to the private Hugging Face "
+        "repository named by HF_REPO_ID, using HF_TOKEN.",
     )
     parser.add_argument(
         "--eval-test", action="store_true", default=True, help="Evaluate on held-out test splits."
@@ -682,7 +741,7 @@ def main() -> int:
     if args.batch_size:
         config["training"]["per_device_train_batch_size"] = args.batch_size
     if args.push_to_hub:
-        config["hub"]["push_to_hub"] = True
+        config.setdefault("hub", {})["push_to_hub"] = True
 
     train_path = Path(config["data"]["train_path"])
     val_path = Path(config["data"]["val_path"])
@@ -730,6 +789,9 @@ def main() -> int:
     print(f"\nWrote training summary report to: {summary_path}")
 
     print_summary_table(summary)
+
+    if config.get("hub", {}).get("push_to_hub", False):
+        maybe_upload(summary)
 
     return 0
 

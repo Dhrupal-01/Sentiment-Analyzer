@@ -6,10 +6,10 @@
 - **Base Architecture**: `distilbert/distilroberta-base` (6-layer, 768-hidden, 12-heads, 82M parameters)
 - **Task**: 3-Class Sentiment Sequence Classification (`negative`, `neutral`, `positive`)
 - **Language**: English (`en`)
-- **License**: Apache 2.0 (codebase) / CC BY-NC-SA 3.0 (data derivative)
+- **License**: CC BY-NC-SA 3.0, **non-commercial use only**: the weights are a derivative of the Financial PhraseBank, which carries that license. (The code is MIT, see `LICENSE`.)
 - **Model Registry Key**: `fine_tuned`
 - **Model Repository / Checkpoint**: `models/fine_tuned/best`
-- **Optional Hugging Face Hub ID**: `Dhrupal-01/distilroberta-financial-sentiment`
+- **Optional Hugging Face Hub repository**: the one named by `HF_REPO_ID` when `scripts/train.py --push-to-hub` uploads the weights (private, with a non-commercial model card)
 
 ---
 

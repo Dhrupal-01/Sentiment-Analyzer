@@ -145,23 +145,26 @@ training:
   logging_dir: "reports/training"
 
 hub:
+  # --push-to-hub turns this on. The repository comes from HF_REPO_ID and the token from
+  # HF_TOKEN, never from this file; without both, the upload is skipped.
   push_to_hub: false
-  hub_model_id: "Dhrupal-01/distilroberta-financial-sentiment"
 ```
 
 ---
 
 ## 6. Pushing Model to Hugging Face Hub (Optional)
 
-To publish your fine-tuned model checkpoint to the Hugging Face Hub:
+To upload the best checkpoint to the Hugging Face Hub:
 
 1. Obtain a Write Access Token from [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens).
-2. Set token in environment:
+2. Set the token and the repository in the environment (nothing is hard-coded):
    ```bash
    export HF_TOKEN="your_hf_write_token"
+   export HF_REPO_ID="your-username/your-model-name"
    ```
 3. Run training with `--push-to-hub`:
    ```bash
    .venv/bin/python scripts/train.py --config configs/train.yaml --push-to-hub
    ```
-   Or set `push_to_hub: true` in `configs/train.yaml`.
+
+The upload runs only after `run_summary.json` and `metrics.csv` are saved. Without `HF_TOKEN` or `HF_REPO_ID` it is skipped; if it fails, the error is printed and the saved results stay as they are. The repository is created private, with a model card that marks the weights **non-commercial**: they are a derivative of the Financial PhraseBank, licensed CC BY-NC-SA 3.0.
