@@ -938,3 +938,28 @@ def test_health_lists_no_evaluation_only_model(client: TestClient) -> None:
 
         assert "vader" in registered
         assert "majority" not in registered
+
+
+def test_a_model_that_fails_to_load_returns_503_and_bad_input_still_400(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """transformers can raise ValueError while loading; that is an unavailable model (503).
+    The API itself does not catch ValueError, so bad input still gets its own error."""
+    import news_sentiment.models.registry as registry
+    from tests.test_models import _transformers_that_fail_to_load
+
+    _transformers_that_fail_to_load(monkeypatch, ValueError("Could not load model"))
+    monkeypatch.setattr(registry, "_INSTANCES", {})
+
+    analyze = client.post(
+        "/api/v1/analyze", json={"texts": ["Stocks rally"], "models": ["roberta"]}
+    )
+    explain = client.post(
+        "/api/v1/explain", json={"text": "Stocks rally", "model": "roberta", "method": "occlusion"}
+    )
+    unknown = client.post("/api/v1/analyze", json={"texts": ["Stocks rally"], "models": ["nope"]})
+
+    for resp in (analyze, explain):
+        assert resp.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+        assert resp.json()["error"]["code"] == "MODEL_UNAVAILABLE"
+    assert unknown.status_code == status.HTTP_400_BAD_REQUEST

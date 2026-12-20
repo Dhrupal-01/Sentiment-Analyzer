@@ -722,3 +722,54 @@ def test_evaluation_and_faithfulness_record_the_weights_hash(
     assert faithfulness.main() == 0
     faith = json.loads((out / "faithfulness_results.json").read_text())
     assert faith["provenance"]["model_revision"] == model.version
+
+
+# --------------------------------------------------------------------------------------
+# A model that fails to load raises RuntimeError, whatever transformers raised
+# --------------------------------------------------------------------------------------
+
+
+def _transformers_that_fail_to_load(monkeypatch: pytest.MonkeyPatch, error: Exception) -> None:
+    """Install stand-in torch and transformers modules whose pipeline() raises `error`."""
+    import sys
+    import types
+
+    torch = types.ModuleType("torch")
+    torch.cuda = types.SimpleNamespace(is_available=lambda: False)  # type: ignore[attr-defined]
+    transformers = types.ModuleType("transformers")
+
+    def pipeline(*args: Any, **kwargs: Any) -> Any:
+        raise error
+
+    transformers.pipeline = pipeline  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    monkeypatch.setitem(sys.modules, "transformers", transformers)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        ValueError("Could not load model x with any of the following classes"),
+        OSError("Can't load config"),
+        KeyError("roberta"),
+    ],
+)
+def test_a_model_that_fails_to_load_raises_runtime_error(
+    monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    _transformers_that_fail_to_load(monkeypatch, error)
+    model = HFTransformerModel(model_id="org/model", revision="abc")
+
+    with pytest.raises(RuntimeError, match="Could not load model 'org/model'") as info:
+        model.predict(["Profit rose"])
+    assert info.value.__cause__ is error
+
+
+def test_a_pipeline_factory_that_fails_raises_runtime_error() -> None:
+    def factory(model_id: str, revision: str) -> Any:
+        raise ValueError("bad checkpoint")
+
+    model = HFTransformerModel(model_id="org/model", pipeline_factory=factory)
+
+    with pytest.raises(RuntimeError, match="bad checkpoint"):
+        model.predict(["Profit rose"])
