@@ -569,3 +569,19 @@ This document tracks all non-trivial technical and architectural decisions for t
 - **Alternatives Rejected**:
   - Adding the inferred revision to the committed `run_summary.json`: Rejected because files in `reports/` are written by scripts only, and the run did not log it.
   - Pinning a tag such as `main`: Rejected because a branch name moves.
+
+## ADR-045: Phase 2 Test: Number-Only Comparisons Against Comparisons With a Direction Word
+- **Date**: 2026-12-21
+- **Status**: Recorded before any SEntFiN data is in the repository and before any model has run on it.
+- **Hypothesis**: On SEntFiN, headlines that compare two figures with no direction word have a higher error rate for the fine-tuned model than headlines that compare two figures with a direction word ("rose", "fell", "jumps", "slumps").
+- **Rule**: `classify` in `src/news_sentiment/evaluation/comparison_patterns.py`, first committed in `e52d413`. A headline is a comparison when it holds two figures (a number with a currency or a unit, including Rs, crore and lakh) and a comparison marker (including vs, YoY and QoQ), or "from" followed by a figure. A comparison is `direction_word` if a direction word appears, else `sign_contrast` if a loss word and a profit word both appear, else `number_only`. The rule names no sentence id. `sign_contrast` headlines are counted but are not part of the test.
+- **Test**: `scripts/comparison_patterns.py` on the fine-tuned model's SEntFiN predictions gives the `number_only` error rate minus the `direction_word` error rate, with a 95% percentile bootstrap CI (10,000 resamples, seed 42, each group resampled on its own). The report records the model version it read. The hypothesis is supported if the whole interval is above 0, contradicted if it is below 0, and otherwise not settled.
+- **Minimum**: If SEntFiN has fewer than 30 `number_only` headlines, the report gives the counts and no claim is made. The script applies this itself.
+- **Word lists**: In Phase 2 the lists may be extended by reading SEntFiN headline text only, with labels and predictions hidden. They freeze before any model runs on SEntFiN, and the commit that freezes them is recorded with the result. A change to the lists after that makes the result exploratory, and it must be reported as such.
+- **Known limits**: The rule was written after seeing the fine-tuned model's nine errors on the Financial PhraseBank test split, so on that split it describes them rather than tests them. There it finds 4 `number_only` sentences (3 errors), 62 `direction_word` sentences (1 error) and 4 `sign_contrast` sentences (no errors), from `reports/error_analysis/comparison_patterns.json`. Fewer than 30 are `number_only`, so that split supports no claim. SEntFiN counts come in Phase 2.
+- **Reasoning**:
+  - Fixing the rule, the comparison, the interval and the minimum before seeing SEntFiN results stops the test from being shaped to fit them.
+  - A rule made of word lists can run on headlines nobody has read; a list of sentence ids could not, and would match the Financial PhraseBank errors by construction.
+- **Alternatives Rejected**:
+  - Testing on the Financial PhraseBank split: Rejected because the rule was written after seeing its errors and it has too few `number_only` sentences.
+  - Adjusting the rule until its Financial PhraseBank counts matched the hand count: Not needed and not done; the rule was committed before it was run on the split, and its counts were then taken as they came.
