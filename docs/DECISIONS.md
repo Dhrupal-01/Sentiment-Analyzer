@@ -547,3 +547,14 @@ This document tracks all non-trivial technical and architectural decisions for t
   - The hash is not passed to `transformers.pipeline` as `revision`: that argument names a Hugging Face Hub revision.
 - **Alternatives Rejected**:
   - Reading the version from `run_summary.json`: Rejected for the reason above.
+
+## ADR-043: The Fine-Tune Run's `metrics.csv` Is Not Committed
+- **Date**: 2026-12-20
+- **Decision**: The GPU run of `notebooks/02_finetune.ipynb` at commit `c368ac8` is committed without `reports/training/metrics.csv`. `run_summary.json` and the rest of the notebook's output are committed unchanged. A correct `metrics.csv` comes only from a new GPU run with the fixed logger; it is never edited by hand.
+- **Reasoning**:
+  - The logging callback in `scripts/train.py` wrote a row for every `trainer.evaluate()` call. After training, each seed's test evaluation was written as a `validation` row (holding the test scores), and the post-training validation evaluation repeated the last epoch's row. A reader who takes validation rows from the file would read test scores as validation scores.
+  - `run_summary.json` is unaffected. Its validation and test scores come from the values `trainer.evaluate()` returns, not from the CSV, and no script in the repository reads `metrics.csv`.
+  - Rules forbid hand edits to `reports/`, so dropping or relabelling the bad rows is not an option.
+- **Alternatives Rejected**:
+  - Committing the file with the defect described: Rejected because the file would still mislead anyone who reads it without the note.
+  - Rerunning the notebook before committing: Deferred; the summary, the evaluation and every number in the docs do not depend on the CSV.
