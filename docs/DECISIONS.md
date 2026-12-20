@@ -513,3 +513,15 @@ This document tracks all non-trivial technical and architectural decisions for t
 - **Alternatives Rejected**:
   - Comparing every pair as a main result: Rejected because six or more uncorrected intervals invite reading chance differences as findings.
   - Including FinBERT in comparisons: Rejected because its score on PhraseBank partly measures memorised training data.
+
+## ADR-040: Train Loses Its Copies of Validation and Test Sentences; Near-Duplicates Are Reported
+- **Date**: 2026-12-20
+- **Decision**: After the seeded stratified split, `ensure_financial_phrasebank` removes from train every sentence whose exact text is also in validation or test, and records each removal in `splits.json` (`removed_from_train`). Validation and test are not changed, so the test split stays at 342 sentences. Near-duplicates (the same letters once case, numbers, spaces and punctuation are ignored) between test and train, validation and train, and validation and test are listed in `splits.json` (`near_duplicates`) but kept. The cleaning is in the split code, and the tracked files are regenerated from it with `force=True`, so rebuilding the split never brings the duplicates back.
+- **Reasoning**:
+  - One test sentence and one validation sentence also appeared, word for word, in train. A model trained on train would be scored on a sentence it had seen, and checkpoint selection on validation would be affected the same way.
+  - Removing the copy from train keeps the test set identical, so results already reported for models that are not trained on PhraseBank (VADER) do not change.
+  - Near-duplicates such as "Operating profit rose to EUR 3.2 mn from EUR 1.0 mn ..." differ from their train neighbours only in numbers. They are typical of PhraseBank's templated sentences rather than leaks, so they are reported for transparency, not removed.
+  - Train is now 1,582 sentences. Earlier ADRs that give 1,584 describe the split as it was then and are left as history.
+- **Alternatives Rejected**:
+  - Removing the sentence from test: Rejected because it would change the test set and every score already reported on it.
+  - Removing near-duplicates too: Rejected because the rule is a heuristic, and removing them would shrink the splits by judgement calls.

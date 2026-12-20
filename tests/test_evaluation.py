@@ -278,7 +278,8 @@ def test_financial_phrasebank_loader_splits() -> None:
         val_items = load_benchmark_split(splits["val"])
         test_items = load_benchmark_split(splits["test"])
 
-        assert len(train_items) + len(val_items) + len(test_items) == 2264
+        # 2,264 sentences, less the two train copies of validation and test sentences.
+        assert len(train_items) + len(val_items) + len(test_items) == 2262
 
         # Verify no overlapping IDs across splits
         train_ids = {it.id for it in train_items}
@@ -376,3 +377,45 @@ def test_redact_local_paths_removes_home_and_repo_directories() -> None:
     assert redact_local_paths(f"cache at {Path.home()}/.cache/hf") == "cache at ~/.cache/hf"
     assert redact_local_paths("at /home/alice/x and /Users/bob/y") == "at ~/x and ~/y"
     assert redact_local_paths("at C:\\Users\\carol\\z") == "at ~\\z"
+
+
+def test_phrasebank_split_drops_train_copies_of_evaluation_sentences(tmp_path: Path) -> None:
+    """A sentence in validation or test must not also be in train; only train loses it."""
+    import json
+
+    splits = ensure_financial_phrasebank(dest_dir=tmp_path, seed=42)
+    train, val, test = (load_benchmark_split(splits[k]) for k in ("train", "val", "test"))
+    repo = Path("data/benchmarks/financial_phrasebank")
+
+    assert (len(train), len(val), len(test)) == (1582, 338, 342)
+    assert splits["test"].read_bytes() == (repo / "test.jsonl").read_bytes()
+    assert splits["val"].read_bytes() == (repo / "val.jsonl").read_bytes()
+    train_texts = {it.text for it in train}
+    assert not train_texts & {it.text for it in val + test}
+
+    record = json.loads((tmp_path / "splits.json").read_text())
+    assert record["removed_from_train"] == [
+        {"id": 625, "duplicate_of": {"split": "val", "id": 626}},
+        {"id": 1026, "duplicate_of": {"split": "test", "id": 1027}},
+    ]
+    assert 625 not in record["splits"]["train"] and 1026 not in record["splits"]["train"]
+    metadata = json.loads((tmp_path / "metadata.json").read_text())
+    assert metadata["split_counts"] == {"train": 1582, "val": 338, "test": 342}
+
+
+def test_phrasebank_split_reports_near_duplicates(tmp_path: Path) -> None:
+    """Near-duplicates (same words once numbers, case and punctuation are ignored) are reported."""
+    import json
+
+    from news_sentiment.evaluation.benchmarks import near_duplicate_key
+
+    assert near_duplicate_key("EUR 109mn , up") == near_duplicate_key("EUR 91.6 mn, Up")
+    assert near_duplicate_key("profit rose") != near_duplicate_key("profit fell")
+
+    ensure_financial_phrasebank(dest_dir=tmp_path, seed=42)
+    near = json.loads((tmp_path / "splits.json").read_text())["near_duplicates"]
+
+    assert len(near["test_train"]) == 3
+    assert len(near["val_train"]) == 6
+    assert near["val_test"] == [{"val": 163, "test": [165]}]
+    assert {"test": 165, "train": [66, 160, 162, 168]} in near["test_train"]
