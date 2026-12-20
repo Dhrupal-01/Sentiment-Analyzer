@@ -182,6 +182,19 @@ def _tree_with_doc(
     return check_claims
 
 
+def _keep_only(tmp_path: Path, keep: list[str], not_run: list[str]) -> None:
+    """Make the copied benchmark results hold only `keep`, with `not_run` recorded as not run,
+    so a test does not depend on which models the real reports/ hold."""
+    bench_path = tmp_path / "reports" / "eval" / "benchmark_results.json"
+    bench = json.loads(bench_path.read_text(encoding="utf-8"))
+    for key, items in list(bench.items()):
+        if isinstance(items, list) and key != "comparisons":
+            bench[key] = [i for i in items if i.get("model_name") in keep]
+    bench.pop("comparisons", None)
+    bench["not_run"] = dict.fromkeys(not_run, "not requested in this run")
+    bench_path.write_text(json.dumps(bench), encoding="utf-8")
+
+
 def test_numbers_for_a_model_that_did_not_run_fail(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -196,6 +209,7 @@ def test_numbers_for_a_model_that_did_not_run_fail(
         ]
     )
     check_claims = _tree_with_doc(tmp_path, monkeypatch, doc)
+    _keep_only(tmp_path, ["vader"], ["roberta", "finbert", "fine_tuned"])
 
     errors = check_claims.check_model_numbers()
 
@@ -231,7 +245,8 @@ def test_a_real_result_is_never_banned(tmp_path: Path, monkeypatch: pytest.Monke
     check_claims = _tree_with_doc(tmp_path, monkeypatch, "| VADER | 87.5% | 0.875 |")
     bench_path = tmp_path / "reports" / "eval" / "benchmark_results.json"
     bench = json.loads(bench_path.read_text(encoding="utf-8"))
-    bench["financial_phrasebank"][0]["metrics"].update(accuracy=0.875, macro_f1=0.875)
+    vader = next(i for i in bench["financial_phrasebank"] if i["model_name"] == "vader")
+    vader["metrics"].update(accuracy=0.875, macro_f1=0.875)
     bench_path.write_text(json.dumps(bench), encoding="utf-8")
 
     assert check_claims.check_model_numbers() == []
@@ -346,6 +361,7 @@ def test_numbers_for_the_majority_baseline_need_reports(
         ]
     )
     check_claims = _tree_with_doc(tmp_path, monkeypatch, doc)
+    _keep_only(tmp_path, ["vader"], [])
 
     errors = check_claims.check_model_numbers()
 
@@ -357,6 +373,7 @@ def test_a_made_up_tfidf_logreg_row_fails(tmp_path: Path, monkeypatch: pytest.Mo
     """Before tfidf_logreg had an alias, this invented row passed the check."""
     doc = "\n".join(["| `tfidf_logreg` | 88.6% | 0.826 |", "TF-IDF reaches a macro-F1 of 0.826."])
     check_claims = _tree_with_doc(tmp_path, monkeypatch, doc)
+    _keep_only(tmp_path, ["vader"], [])
 
     errors = check_claims.check_model_numbers()
 
