@@ -1,13 +1,19 @@
 \begin{table*}[t]
 \centering
 \small
-\caption{Fine-Tuned DistilRoBERTa Multi-Seed Performance (Pending real experiments).}
+\caption{Fine-Tuned DistilRoBERTa Multi-Seed Performance.}
 \label{tab:multiseed}
 \begin{tabular}{lcccc}
 \toprule
-\textbf{Run / Seed} & \multicolumn{2}{c}{\textbf{Validation}} & \multicolumn{2}{c}{\textbf{FPB Test}} \\
+\textbf{Run / Seed} & \multicolumn{2}{c}{\textbf{Validation ($N=338$)}} & \multicolumn{2}{c}{\textbf{FPB Test ($N=342$)}} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5}
+& Accuracy & Macro-F1 & Accuracy & Macro-F1 \\
 \midrule
-\multicolumn{5}{c}{\textit{Pending real training runs}} \\
+Seed 42 & 98.5\% & 0.983 & 97.4\% & 0.959 \\
+Seed 43 & 98.2\% & 0.975 & 98.2\% & 0.974 \\
+Seed 44 & 98.2\% & 0.975 & 96.8\% & 0.950 \\
+\midrule
+\textbf{Mean $\pm$ Std ($\mu \pm \sigma$)} & \textbf{98.3\% $\pm$ 0.2\%} & \textbf{0.977 $\pm$ 0.005} & \textbf{97.5\% $\pm$ 0.7\%} & \textbf{0.961 $\pm$ 0.012} \\
 \bottomrule
 \end{tabular}
 \end{table*}

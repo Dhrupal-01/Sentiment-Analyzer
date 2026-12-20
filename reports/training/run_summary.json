@@ -1,0 +1,68 @@
+{
+  "provenance": {
+    "git_commit": "c368ac8e10ebfb9e33d4a92e38c586ecb1a1fef7",
+    "run_mode": "real",
+    "model_id": "distilbert/distilroberta-base",
+    "model_revision": "sha256:5da5e3b3b89a4494ff20650100e755ad9d6afca860353c2f3daf2452c1d65ff5",
+    "dataset": "financial_phrasebank_train",
+    "dataset_sha256": "92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417",
+    "created_at": "2026-12-20T11:01:25.110832+00:00"
+  },
+  "status": "completed",
+  "mode": "real",
+  "model_architecture": "distilbert/distilroberta-base",
+  "best_seed": 42,
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "per_seed_results": [
+    {
+      "seed": 42,
+      "val_macro_f1": 0.9833,
+      "val_accuracy": 0.9852,
+      "test_macro_f1": 0.9586,
+      "test_accuracy": 0.9737,
+      "indomain_macro_f1": null,
+      "indomain_accuracy": null,
+      "checkpoint_path": "models/fine_tuned/seed_42/best"
+    },
+    {
+      "seed": 43,
+      "val_macro_f1": 0.9745,
+      "val_accuracy": 0.9822,
+      "test_macro_f1": 0.9735,
+      "test_accuracy": 0.9825,
+      "indomain_macro_f1": null,
+      "indomain_accuracy": null,
+      "checkpoint_path": "models/fine_tuned/seed_43/best"
+    },
+    {
+      "seed": 44,
+      "val_macro_f1": 0.9745,
+      "val_accuracy": 0.9822,
+      "test_macro_f1": 0.9496,
+      "test_accuracy": 0.9678,
+      "indomain_macro_f1": null,
+      "indomain_accuracy": null,
+      "checkpoint_path": "models/fine_tuned/seed_44/best"
+    }
+  ],
+  "validation_metrics": {
+    "macro_f1_mean": 0.9774,
+    "macro_f1_std": 0.0051,
+    "accuracy_mean": 0.9832,
+    "accuracy_std": 0.0017
+  },
+  "financial_phrasebank_test_metrics": {
+    "macro_f1_mean": 0.9606,
+    "macro_f1_std": 0.0121,
+    "accuracy_mean": 0.9747,
+    "accuracy_std": 0.0074
+  },
+  "in_domain_news_test_metrics": null,
+  "domain_gap": null,
+  "best_checkpoint_path": "models/fine_tuned/best",
+  "best_checkpoint_sha256": "5da5e3b3b89a4494ff20650100e755ad9d6afca860353c2f3daf2452c1d65ff5"
+}

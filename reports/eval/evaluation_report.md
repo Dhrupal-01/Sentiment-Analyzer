@@ -10,6 +10,7 @@
 | Financial PhraseBank (test, N=342) | `tfidf_logreg` | 88.6% | 0.826 [0.766, 0.875] | ✅ Trained on PhraseBank train |
 | Financial PhraseBank (test, N=342) | `vader` | 59.1% | 0.507 [0.446, 0.569] | ✅ Zero-shot (general-purpose lexicon) |
 | Financial PhraseBank (test, N=342) | `roberta` | 72.2% | 0.587 [0.510, 0.655] | ✅ Zero-shot (trained on tweets) |
+| Financial PhraseBank (test, N=342) | `fine_tuned` | 97.4% | 0.959 [0.929, 0.984] | ✅ Trained on PhraseBank train |
 
 **Contaminated: trained on Financial PhraseBank, so shown apart and left out of every comparison.**
 
@@ -22,19 +23,34 @@
 | Comparison (A vs B) | Kind | Macro-F1 A | Macro-F1 B | A − B [95% CI] |
 | :--- | :--- | :---: | :---: | :---: |
 | `roberta` vs `tfidf_logreg` | Main | 0.587 | 0.826 | -0.238 [-0.337, -0.141] |
-| `fine_tuned` vs `tfidf_logreg` | Main | not run: fine_tuned was not evaluated in this run | — | — |
+| `fine_tuned` vs `tfidf_logreg` | Main | 0.959 | 0.826 | +0.133 [+0.075, +0.194] |
 | `vader` vs `majority` | Main | 0.507 | 0.254 | +0.253 [+0.189, +0.317] |
 | `tfidf_logreg` vs `majority` | Exploratory | 0.826 | 0.254 | +0.572 [+0.513, +0.621] |
 | `vader` vs `tfidf_logreg` | Exploratory | 0.507 | 0.826 | -0.319 [-0.404, -0.229] |
 | `roberta` vs `majority` | Exploratory | 0.587 | 0.254 | +0.334 [+0.260, +0.398] |
 | `roberta` vs `vader` | Exploratory | 0.587 | 0.507 | +0.081 [-0.000, +0.157] |
+| `fine_tuned` vs `majority` | Exploratory | 0.959 | 0.254 | +0.705 [+0.671, +0.734] |
+| `fine_tuned` vs `vader` | Exploratory | 0.959 | 0.507 | +0.452 [+0.387, +0.517] |
+| `fine_tuned` vs `roberta` | Exploratory | 0.959 | 0.587 | +0.371 [+0.302, +0.448] |
 
 *Paired bootstrap: 10,000 resamples of the same test sentences for both models, seed 42, 95% percentile interval. An interval that excludes zero means A and B differ on this test set. The main comparisons were fixed in ADR-039 before any run; the others are exploratory. The contaminated model is left out of every comparison.*
 
 **Not run** (no results in this report):
 
-- `fine_tuned`: not requested in this run
 - `in_domain_benchmark`: not requested in this run (no --in-domain-path given)
+
+---
+
+## 2. Fine-Tuned Model: Multi-Seed Variance
+
+### Multi-Seed Reproducibility
+
+| Run / Seed | Val Acc | Val Macro-F1 | FPB Test Acc | FPB Test Macro-F1 |
+| :--- | :---: | :---: | :---: | :---: |
+| Seed `42` | 98.5% | 0.983 | 97.4% | 0.959 |
+| Seed `43` | 98.2% | 0.975 | 98.2% | 0.974 |
+| Seed `44` | 98.2% | 0.975 | 96.8% | 0.950 |
+| **Mean ± Std (μ ± σ)** | **98.3% ± 0.2%** | **0.977 ± 0.005** | **97.5% ± 0.7%** | **0.961 ± 0.012** |
 
 ---
 
@@ -58,7 +74,7 @@
 | **Neutral** | 0 | 210 | 0 |
 | **Negative** | 0 | 46 | 0 |
 
-#### Model: `tfidf_logreg` (version: scikit-learn 1.9.1; train sha256 92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417)
+#### Model: `tfidf_logreg` (version: scikit-learn 1.6.1; train sha256 92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417)
 
 | Class | Precision | Recall | F1-Score | Support |
 | :--- | :---: | :---: | :---: | :---: |
@@ -106,6 +122,22 @@
 | **Neutral** | 2 | 208 | 0 |
 | **Negative** | 0 | 28 | 18 |
 
+#### Model: `fine_tuned` (version: fine_tuned@sha256:5da5e3b3b89a4494ff20650100e755ad9d6afca860353c2f3daf2452c1d65ff5)
+
+| Class | Precision | Recall | F1-Score | Support |
+| :--- | :---: | :---: | :---: | :---: |
+| Positive | 0.965 | 0.954 | 0.959 | 86 |
+| Neutral | 0.995 | 0.986 | 0.990 | 210 |
+| Negative | 0.898 | 0.957 | 0.926 | 46 |
+
+**Confusion Matrix** (Rows: True, Columns: Predicted):
+
+| True \ Pred | Positive | Neutral | Negative |
+| :--- | :---: | :---: | :---: |
+| **Positive** | 82 | 1 | 3 |
+| **Neutral** | 1 | 207 | 2 |
+| **Negative** | 2 | 0 | 44 |
+
 #### Model: `finbert` (version: ProsusAI/finbert@0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031)
 
 | Class | Precision | Recall | F1-Score | Support |
@@ -136,6 +168,7 @@ Misclassifications categorized across 5 linguistic failure modes:
 | `tfidf_logreg` | 39 | 1 | 2 | 1 | 1 | 0 | 34 |
 | `vader` | 140 | 3 | 23 | 2 | 4 | 1 | 107 |
 | `roberta` | 95 | 0 | 1 | 1 | 5 | 0 | 88 |
+| `fine_tuned` | 9 | 0 | 0 | 0 | 0 | 0 | 9 |
 | `finbert` | 9 | 1 | 1 | 0 | 0 | 0 | 7 |
 
 ### Sampled Error Case Examples
@@ -273,6 +306,16 @@ Misclassifications categorized across 5 linguistic failure modes:
     True: `positive` | Predicted: `neutral` (score: +0.34)
   - *"Net sales of Finnish food industry company L+�nnen Tehtaat 's continuing operations increased by 13 % in 2008 to EUR 349.1 mn from EUR 309.6 mn in 2007 ."*
     True: `positive` | Predicted: `neutral` (score: +0.41)
+
+#### Model `fine_tuned` on financial_phrasebank
+
+- **Category: Other**
+  - *"ADP News - Apr 22 , 2009 - Finnish business information systems developer Solteq Oyj HEL : STQ1V said today its net loss widened to EUR 189,000 USD 245,000 for the first quarter of 2009 from EUR 10,000 for the same peri"*
+    True: `negative` | Predicted: `positive` (score: +0.97)
+  - *"Amanda said that it had already made a USD5 .0 m investment commitment in Russia Partners II fund in July 2005 ."*
+    True: `neutral` | Predicted: `positive` (score: +0.92)
+  - *"The refining margin for the year was $ 13.39 - bbl , compared to $ 10.46 - bbl in the prior year ."*
+    True: `positive` | Predicted: `negative` (score: -0.42)
 
 #### Model `finbert` on financial_phrasebank
 

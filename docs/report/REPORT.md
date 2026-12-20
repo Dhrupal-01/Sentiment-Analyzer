@@ -120,6 +120,7 @@ The following table details benchmark results extracted directly from `reports/e
 | TF-IDF + logistic regression | 88.6% | 0.826 [0.766, 0.875] | Trained on PhraseBank train |
 | VADER | 59.1% | 0.507 [0.446, 0.569] | Zero-shot (general-purpose lexicon) |
 | Twitter-RoBERTa | 72.2% | 0.587 [0.510, 0.655] | Zero-shot (trained on tweets) |
+| Fine-tuned DistilRoBERTa | 97.4% | 0.959 [0.929, 0.984] | Trained on PhraseBank train |
 
 **Contaminated: trained on Financial PhraseBank, so shown apart and left out of every comparison.**
 
@@ -132,12 +133,15 @@ The following table details benchmark results extracted directly from `reports/e
 | Comparison (A vs B) | Kind | Macro-F1 A | Macro-F1 B | A − B [95% CI] |
 | :--- | :--- | :---: | :---: | :---: |
 | Twitter-RoBERTa vs TF-IDF + logistic regression | Main | 0.587 | 0.826 | -0.238 [-0.337, -0.141] |
-| Fine-tuned DistilRoBERTa vs TF-IDF + logistic regression | Main | not run: fine_tuned was not evaluated in this run | — | — |
+| Fine-tuned DistilRoBERTa vs TF-IDF + logistic regression | Main | 0.959 | 0.826 | +0.133 [+0.075, +0.194] |
 | VADER vs Majority baseline | Main | 0.507 | 0.254 | +0.253 [+0.189, +0.317] |
 | TF-IDF + logistic regression vs Majority baseline | Exploratory | 0.826 | 0.254 | +0.572 [+0.513, +0.621] |
 | VADER vs TF-IDF + logistic regression | Exploratory | 0.507 | 0.826 | -0.319 [-0.404, -0.229] |
 | Twitter-RoBERTa vs Majority baseline | Exploratory | 0.587 | 0.254 | +0.334 [+0.260, +0.398] |
 | Twitter-RoBERTa vs VADER | Exploratory | 0.587 | 0.507 | +0.081 [-0.000, +0.157] |
+| Fine-tuned DistilRoBERTa vs Majority baseline | Exploratory | 0.959 | 0.254 | +0.705 [+0.671, +0.734] |
+| Fine-tuned DistilRoBERTa vs VADER | Exploratory | 0.959 | 0.507 | +0.452 [+0.387, +0.517] |
+| Fine-tuned DistilRoBERTa vs Twitter-RoBERTa | Exploratory | 0.959 | 0.587 | +0.371 [+0.302, +0.448] |
 
 *Paired bootstrap: 10,000 resamples of the same test sentences for both models, seed 42, 95% percentile interval. An interval that excludes zero means A and B differ on this test set. The main comparisons were fixed in ADR-039 before any run; the others are exploratory. The contaminated model is left out of every comparison.*
 <!-- END:generated:report_benchmark -->
@@ -191,6 +195,7 @@ The following table categorizes misclassifications across linguistic failure mod
 | TF-IDF + logistic regression (FPB) | 39 | 1 | 2 | 1 | 1 | 0 | 34 |
 | VADER (FPB) | 140 | 3 | 23 | 2 | 4 | 1 | 107 |
 | Twitter-RoBERTa (FPB) | 95 | 0 | 1 | 1 | 5 | 0 | 88 |
+| Fine-tuned DistilRoBERTa (FPB) | 9 | 0 | 0 | 0 | 0 | 0 | 9 |
 | FinBERT (FPB) | 9 | 1 | 1 | 0 | 0 | 0 | 7 |
 
 *Table 5: Classification Error Distribution on Financial PhraseBank ($N=342$).*
@@ -224,6 +229,13 @@ The following table categorizes misclassifications across linguistic failure mod
 2. **Negation and Inversion**: Syntactic negations accounted for 0 errors.
 3. **Neutral Reporting of Negative Events**: Factual financial disclosures accounted for 0 errors.
 4. **Residual Category (Other)**: 88 of the 95 errors matched no category rule.
+
+**Fine-tuned DistilRoBERTa**
+
+1. **Domain Terminology**: On Financial PhraseBank, domain terms accounted for 0 of Fine-tuned DistilRoBERTa's 9 misclassifications (0.0%).
+2. **Negation and Inversion**: Syntactic negations accounted for 0 errors.
+3. **Neutral Reporting of Negative Events**: Factual financial disclosures accounted for 0 errors.
+4. **Residual Category (Other)**: 9 of the 9 errors matched no category rule.
 
 **FinBERT**
 

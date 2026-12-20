@@ -158,10 +158,11 @@ On the Financial PhraseBank test split ($N=342$), Majority baseline achieved 61.
 On the Financial PhraseBank test split ($N=342$), TF-IDF + logistic regression achieved 88.6\% accuracy and a Macro-F1 of $0.826$ [95\% CI: $0.766, 0.875$].
 On the Financial PhraseBank test split ($N=342$), VADER achieved 59.1\% accuracy and a Macro-F1 of $0.507$ [95\% CI: $0.446, 0.569$].
 On the Financial PhraseBank test split ($N=342$), Twitter-RoBERTa achieved 72.2\% accuracy and a Macro-F1 of $0.587$ [95\% CI: $0.510, 0.655$].
+On the Financial PhraseBank test split ($N=342$), Fine-tuned DistilRoBERTa achieved 97.4\% accuracy and a Macro-F1 of $0.959$ [95\% CI: $0.929, 0.984$].
 FinBERT was trained on Financial PhraseBank, so its result is contaminated and left out of every comparison: 97.4\% accuracy and a Macro-F1 of $0.960$ [95\% CI: $0.933, 0.983$].
 Differences are A minus B, from a paired bootstrap of 10,000 resamples of the same test sentences.
 In the main comparison of Twitter-RoBERTa with TF-IDF + logistic regression, the Macro-F1 difference is $-0.238$ [95\% CI: $-0.337, -0.141$].
-The main comparison of Fine-tuned DistilRoBERTa with TF-IDF + logistic regression was not run: fine\_tuned was not evaluated in this run.
+In the main comparison of Fine-tuned DistilRoBERTa with TF-IDF + logistic regression, the Macro-F1 difference is $+0.133$ [95\% CI: $+0.075, +0.194$].
 In the main comparison of VADER with Majority baseline, the Macro-F1 difference is $+0.253$ [95\% CI: $+0.189, +0.317$].
 % END:generated:tex_benchmark_summary
 Table~\ref{tab:comparisons} gives the paired-bootstrap comparisons. The fine-tuned model has not been run yet: it needs a GPU, and runs in the fine-tuning notebook.
@@ -240,6 +241,10 @@ Table~\ref{tab:error_taxonomy} categorizes misclassifications across linguistic 
     \item \textbf{Negation and Inversion}: Syntactic negations accounted for 0 errors.
     \item \textbf{Neutral Reporting of Negative Events}: Factual financial disclosures accounted for 0 errors.
     \item \textbf{Residual Category (Other)}: 88 of the 95 errors matched no category rule.
+    \item \textbf{Domain Terminology}: On Financial PhraseBank, domain terms accounted for 0 of Fine-tuned DistilRoBERTa's 9 misclassifications (0.0\%).
+    \item \textbf{Negation and Inversion}: Syntactic negations accounted for 0 errors.
+    \item \textbf{Neutral Reporting of Negative Events}: Factual financial disclosures accounted for 0 errors.
+    \item \textbf{Residual Category (Other)}: 9 of the 9 errors matched no category rule.
     \item \textbf{Domain Terminology}: On Financial PhraseBank, domain terms accounted for 1 of FinBERT's 9 misclassifications (11.1\%).
     \item \textbf{Negation and Inversion}: Syntactic negations accounted for 1 error.
     \item \textbf{Neutral Reporting of Negative Events}: Factual financial disclosures accounted for 0 errors.
