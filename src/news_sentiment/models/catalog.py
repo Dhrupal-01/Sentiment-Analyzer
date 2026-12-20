@@ -52,3 +52,13 @@ def ordered(names: Iterable[str]) -> list[str]:
     """The names in MODEL_ORDER; models not in it follow, alphabetically."""
     known = {name: i for i, name in enumerate(MODEL_ORDER)}
     return sorted(set(names), key=lambda n: (known.get(n, len(known)), n))
+
+
+# The main comparisons on the PhraseBank test split, fixed in ADR-039 before any run, as
+# (model A, model B): the paired bootstrap reports A's macro-F1 minus B's. Every other pair
+# of uncontaminated models is exploratory.
+MAIN_COMPARISONS: tuple[tuple[str, str], ...] = (
+    ("roberta", "tfidf_logreg"),
+    ("fine_tuned", "tfidf_logreg"),
+    ("vader", "majority"),
+)

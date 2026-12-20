@@ -14,6 +14,10 @@ from news_sentiment.evaluation.benchmarks import (
     redact_local_paths,
     reject_synthetic_dataset,
 )
+from news_sentiment.evaluation.comparisons import (
+    CONTAMINATED_HEADING,
+    render_comparisons_markdown,
+)
 from news_sentiment.evaluation.runner import (
     BenchmarkRunner,
     dataset_title,
@@ -24,6 +28,11 @@ from news_sentiment.models.base import SentimentModel
 from news_sentiment.models.catalog import ordered, training_label
 from news_sentiment.models.registry import get_model, list_models
 from news_sentiment.storage.database import init_db
+
+
+def _in_model_order(outputs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    by_name = {o["model_name"]: o for o in outputs}
+    return [by_name[n] for n in ordered(by_name)]
 
 
 def build_evaluation_docs_markdown(
@@ -146,15 +155,18 @@ def build_evaluation_docs_markdown(
         "",
         "### 5.1 Executive Performance Comparison",
         "",
+    ]
+    header = [
         "| Dataset | Model | Accuracy | Macro-F1 | 95% Bootstrap CI | Evaluation Status |",
         "| :--- | :--- | :---: | :---: | :---: | :--- |",
     ]
+    lines.extend(header)
 
+    contaminated: list[str] = []
     for ds_key, outputs in results_data.items():
         if ds_key not in ("financial_phrasebank", "in_domain"):
             continue
-        by_name = {o["model_name"]: o for o in outputs}
-        for o in (by_name[n] for n in ordered(by_name)):
+        for o in _in_model_order(outputs):
             m = o["metrics"]
             ds_name = dataset_title(ds_key, m["sample_size"])
             m_name = o["model_name"]
@@ -171,9 +183,15 @@ def build_evaluation_docs_markdown(
             else:
                 status_str = f"✅ {training_label(m_name)}"
 
-            lines.append(
+            (contaminated if c["is_contaminated"] else lines).append(
                 f"| {ds_name} | `{m_name}` | {acc_str} | {f1_str} | {ci_str} | {status_str} |"
             )
+    if contaminated:
+        lines.extend(["", CONTAMINATED_HEADING, "", *header, *contaminated])
+
+    if "comparisons" in results_data:
+        lines.extend(["", "#### Comparisons on the Financial PhraseBank Test Split", ""])
+        lines.extend(render_comparisons_markdown(results_data["comparisons"]))
 
     lines.extend(render_not_run_markdown(results_data.get("not_run")))
 
@@ -191,7 +209,7 @@ def build_evaluation_docs_markdown(
         sizes = [o["metrics"]["sample_size"] for o in outputs]
         ds_title = dataset_title(ds_key, max(sizes) if sizes else 0)
         lines.extend([f"#### Dataset: {ds_title}", ""])
-        for o in outputs:
+        for o in _in_model_order(outputs):
             m = o["metrics"]
             m_name = o["model_name"]
             if m["sample_size"] == 0:
@@ -310,7 +328,7 @@ def build_evaluation_docs_markdown(
     for ds_key, outputs in results_data.items():
         if ds_key not in ("financial_phrasebank", "in_domain"):
             continue
-        for o in outputs:
+        for o in _in_model_order(outputs):
             err = o["error_analysis"]
             ds_name = dataset_title(ds_key, o["metrics"]["sample_size"])
             if o["metrics"]["sample_size"] == 0:
@@ -335,7 +353,7 @@ def build_evaluation_docs_markdown(
     for ds_key, outputs in results_data.items():
         if ds_key not in ("financial_phrasebank", "in_domain"):
             continue
-        for o in outputs:
+        for o in _in_model_order(outputs):
             err = o["error_analysis"]
             ds_name = dataset_title(ds_key, o["metrics"]["sample_size"])
             m_name = o["model_name"]

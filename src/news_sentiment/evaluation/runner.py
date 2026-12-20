@@ -3,7 +3,7 @@
 import hashlib
 import json
 import subprocess
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -13,6 +13,11 @@ from news_sentiment.evaluation.benchmarks import (
     BenchmarkItem,
     ensure_financial_phrasebank,
     load_benchmark_split,
+)
+from news_sentiment.evaluation.comparisons import (
+    CONTAMINATED_HEADING,
+    compare_models,
+    render_comparisons_markdown,
 )
 from news_sentiment.evaluation.contamination import ContaminationStatus, check_contamination
 from news_sentiment.evaluation.error_analysis import ErrorAnalysisResult, analyze_model_errors
@@ -137,6 +142,10 @@ class ModelEvaluationOutput:
     contamination: ContaminationStatus
     metrics: EvaluationReport
     error_analysis: ErrorAnalysisResult
+    # Per sentence, in the same order: kept so models can be compared on the same rows.
+    item_ids: list[int] = field(default_factory=list)
+    true_labels: list[str] = field(default_factory=list)
+    predicted_labels: list[str] = field(default_factory=list)
 
 
 class BenchmarkRunner:
@@ -225,6 +234,9 @@ class BenchmarkRunner:
             contamination=contamination,
             metrics=metrics,
             error_analysis=errors,
+            item_ids=[it.id for it in items],
+            true_labels=list(y_true),
+            predicted_labels=list(y_pred),
         )
 
     def run_all_evaluations(
@@ -320,6 +332,9 @@ class BenchmarkRunner:
         ):
             serializable["training_summary"] = training_summary
 
+        comparisons = compare_models(results.get("financial_phrasebank", []))
+        serializable["comparisons"] = comparisons
+
         if not_run:
             serializable["not_run"] = dict(sorted(not_run.items()))
 
@@ -346,7 +361,7 @@ class BenchmarkRunner:
 
         # Render Markdown
         md_content = self.render_markdown_report(
-            results, training_summary=training_summary, not_run=not_run
+            results, training_summary=training_summary, not_run=not_run, comparisons=comparisons
         )
         out_md.write_text(md_content, encoding="utf-8")
 
@@ -357,8 +372,16 @@ class BenchmarkRunner:
         results: dict[str, list[ModelEvaluationOutput]],
         training_summary: dict[str, Any] | None = None,
         not_run: dict[str, str] | None = None,
+        comparisons: list[dict[str, Any]] | None = None,
     ) -> str:
-        """Render complete evaluation results into GitHub-flavored Markdown."""
+        """Render complete evaluation results into GitHub-flavored Markdown.
+
+        A contaminated model's rows follow the others under their own heading.
+        """
+        header = [
+            "| Dataset | Model | Accuracy | Macro-F1 (95% CI) | Status / Contamination |",
+            "| :--- | :--- | :---: | :---: | :--- |",
+        ]
         lines: list[str] = [
             "# Model Evaluation and Benchmark Report",
             "",
@@ -366,31 +389,34 @@ class BenchmarkRunner:
             "",
             "## 1. Executive Summary Table",
             "",
-            "| Dataset | Model | Accuracy | Macro-F1 (95% CI) | Status / Contamination |",
-            "| :--- | :--- | :---: | :---: | :--- |",
+            *header,
         ]
 
+        def row(ds_name: str, o: ModelEvaluationOutput) -> str:
+            ds_title = dataset_title(ds_name, o.metrics.sample_size)
+            if o.metrics.sample_size == 0:
+                return f"| {ds_title} | `{o.model_name}` | N/A | N/A | No annotations present |"
+            ci_low, ci_high = o.metrics.bootstrap_ci_macro_f1
+            if o.contamination.is_contaminated:
+                status_str = "⚠️ **Contaminated** (in-sample training benchmark)"
+            else:
+                status_str = f"✅ {training_label(o.model_name)}"
+            return (
+                f"| {ds_title} | `{o.model_name}` | {o.metrics.accuracy * 100:.1f}% | "
+                f"{o.metrics.macro_f1:.3f} [{ci_low:.3f}, {ci_high:.3f}] | {status_str} |"
+            )
+
+        contaminated: list[str] = []
         for ds_name, outputs in results.items():
             by_name = {o.model_name: o for o in outputs}
             for o in (by_name[n] for n in ordered(by_name)):
-                ds_title = dataset_title(ds_name, o.metrics.sample_size)
-                ci_low, ci_high = o.metrics.bootstrap_ci_macro_f1
-                ci_str = f"[{ci_low:.3f}, {ci_high:.3f}]"
-                if o.contamination.is_contaminated:
-                    status_str = "⚠️ **Contaminated** (in-sample training benchmark)"
-                else:
-                    status_str = f"✅ {training_label(o.model_name)}"
+                (contaminated if o.contamination.is_contaminated else lines).append(row(ds_name, o))
+        if contaminated:
+            lines.extend(["", CONTAMINATED_HEADING, "", *header, *contaminated])
 
-                if o.metrics.sample_size == 0:
-                    lines.append(
-                        f"| {ds_title} | `{o.model_name}` | N/A | N/A | No annotations present |"
-                    )
-                else:
-                    acc_pct = f"{o.metrics.accuracy * 100:.1f}%"
-                    f1_val = f"{o.metrics.macro_f1:.3f} {ci_str}"
-                    lines.append(
-                        f"| {ds_title} | `{o.model_name}` | {acc_pct} | {f1_val} | {status_str} |"
-                    )
+        if comparisons is not None:
+            lines.extend(["", "### Comparisons on the Financial PhraseBank Test Split", ""])
+            lines.extend(render_comparisons_markdown(comparisons))
 
         lines.extend(render_not_run_markdown(not_run))
 

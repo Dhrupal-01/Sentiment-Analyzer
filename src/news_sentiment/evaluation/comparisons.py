@@ -1,0 +1,110 @@
+"""Model comparisons on the Financial PhraseBank test split (ADR-039).
+
+Each comparison is a paired bootstrap of the macro-F1 difference on the same test
+sentences. The main comparisons were fixed before any run; every other pair of
+uncontaminated models is exploratory. A contaminated model (FinBERT) is never compared.
+"""
+
+from collections.abc import Callable, Sequence
+from dataclasses import asdict
+from typing import TYPE_CHECKING, Any
+
+from news_sentiment.evaluation.metrics import paired_bootstrap_macro_f1_difference
+from news_sentiment.models.catalog import MAIN_COMPARISONS, ordered
+
+if TYPE_CHECKING:
+    from news_sentiment.evaluation.runner import ModelEvaluationOutput
+
+# Printed above the contaminated model's row, which every results table shows apart.
+CONTAMINATED_HEADING = (
+    "**Contaminated: trained on Financial PhraseBank, so shown apart and left out of every "
+    "comparison.**"
+)
+
+
+def compare_models(
+    outputs: Sequence["ModelEvaluationOutput"], n_resamples: int = 10_000, seed: int = 42
+) -> list[dict[str, Any]]:
+    """The main comparisons, then the exploratory ones, for the evaluated models.
+
+    A main comparison whose models were not both evaluated is kept, with the reason under
+    "not_run", so a missing result is never mistaken for an omission.
+    """
+    usable = {
+        o.model_name: o
+        for o in outputs
+        if not o.contamination.is_contaminated and o.metrics.sample_size > 0
+    }
+    reference: list[int] | None = None
+    for o in usable.values():
+        if reference is None:
+            reference = o.item_ids
+        elif o.item_ids != reference:
+            raise ValueError(
+                f"Comparisons need every model scored on the same test sentences; "
+                f"'{o.model_name}' was scored on different ones."
+            )
+
+    def compare(a: str, b: str, kind: str) -> dict[str, Any]:
+        entry: dict[str, Any] = {"model_a": a, "model_b": b, "kind": kind}
+        missing = sorted({a, b} - set(usable))
+        if missing:
+            verb = "was" if len(missing) == 1 else "were"
+            entry["not_run"] = f"{', '.join(missing)} {verb} not evaluated in this run"
+            return entry
+        result = paired_bootstrap_macro_f1_difference(
+            usable[a].true_labels,
+            usable[a].predicted_labels,
+            usable[b].predicted_labels,
+            n_resamples=n_resamples,
+            seed=seed,
+        )
+        return entry | asdict(result)
+
+    comparisons = [compare(a, b, "main") for a, b in MAIN_COMPARISONS]
+    names = ordered(usable)
+    for i, a in enumerate(names):
+        for b in names[:i]:
+            if (a, b) not in MAIN_COMPARISONS:
+                comparisons.append(compare(a, b, "exploratory"))
+    return comparisons
+
+
+def render_comparisons_markdown(
+    comparisons: Sequence[dict[str, Any]],
+    name: Callable[[str], str] = lambda key: f"`{key}`",
+) -> list[str]:
+    """A Markdown table of the comparisons and the sentence that explains it."""
+    if not comparisons:
+        return ["*No comparisons: fewer than two uncontaminated models were evaluated.*"]
+    lines = [
+        "| Comparison (A vs B) | Kind | Macro-F1 A | Macro-F1 B | A − B [95% CI] |",
+        "| :--- | :--- | :---: | :---: | :---: |",
+    ]
+    for c in comparisons:
+        pair = f"{name(c['model_a'])} vs {name(c['model_b'])}"
+        kind = c["kind"].capitalize()
+        if "not_run" in c:
+            lines.append(f"| {pair} | {kind} | not run: {c['not_run']} | — | — |")
+            continue
+        lines.append(
+            f"| {pair} | {kind} | {c['macro_f1_a']:.3f} | {c['macro_f1_b']:.3f} | "
+            f"{c['difference']:+.3f} [{c['ci_low']:+.3f}, {c['ci_high']:+.3f}] |"
+        )
+    run = next((c for c in comparisons if "n_resamples" in c), None)
+    method = (
+        f"Paired bootstrap: {run['n_resamples']:,} resamples of the same test sentences "
+        f"for both models, seed {run['seed']}, {run['confidence_level']:.0%} percentile "
+        "interval."
+        if run
+        else "Paired bootstrap of the same test sentences for both models."
+    )
+    lines.extend(
+        [
+            "",
+            f"*{method} An interval that excludes zero means A and B differ on this test "
+            "set. The main comparisons were fixed in ADR-039 before any run; the others are "
+            "exploratory. The contaminated model is left out of every comparison.*",
+        ]
+    )
+    return lines
