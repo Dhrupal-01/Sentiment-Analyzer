@@ -96,5 +96,18 @@ def test_ig_word_weights_sum_to_score_minus_baseline(tiny_model: SentimentModel,
     word_weights = align_to_words(tokenize_with_spans(text), pieces)
 
     expected = tiny_model.predict_one(text).score - _baseline_score(tiny_model, text)
-    assert abs(expected) > 0.05  # the check is meaningless if the model ignores its input
     assert abs(sum(word_weights) - expected) <= ig.convergence_delta + 1e-5
+
+
+def test_the_tiny_model_depends_on_its_input(tiny_model: SentimentModel) -> None:
+    """Completeness is meaningless if the model ignores its input, so the sentences must move
+    its score away from the baseline. Checked over all of them, not per sentence: the random
+    model's vocabulary comes from the PhraseBank train file, so any one sentence can land near
+    its baseline by chance when that file changes."""
+    gaps = [
+        abs(tiny_model.predict_one(t).score - _baseline_score(tiny_model, t))
+        for t in TRICKY_SENTENCES
+    ]
+
+    assert max(gaps) > 0.05
+    assert all(gap > 0 for gap in gaps)
