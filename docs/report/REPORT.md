@@ -9,7 +9,7 @@
 
 ## Abstract
 
-Automated sentiment analysis of news headlines plays a critical role in media monitoring and economic surveillance. However, operational deployment is frequently impeded by distribution shift across reporting styles and the opacity of deep representations. In this paper, we establish an evaluation and explainability framework for news headline sentiment analysis. We benchmark rule-based lexicons (VADER) on the Financial PhraseBank benchmark test split ($N=342$), with evaluations for off-the-shelf transformers (Twitter-RoBERTa, FinBERT) and domain fine-tuned models planned. Furthermore, we implement axiomatic feature attribution using Leave-One-Out Occlusion, Layer Integrated Gradients, and SHAP, evaluating faithfulness via progressive token perturbation curves (AOPC). Comprehensive cross-domain experiments, full model fine-tuning runs, and human rationale plausibility studies remain pending real experimental runs.
+Automated sentiment analysis of news headlines plays a critical role in media monitoring and economic surveillance. However, operational deployment is frequently impeded by distribution shift across reporting styles and the opacity of deep representations. In this paper, we establish an evaluation and explainability framework for news headline sentiment analysis. On the Financial PhraseBank benchmark test split ($N=342$) we evaluate two reference baselines (majority class, TF-IDF with logistic regression), a rule-based lexicon (VADER), two off-the-shelf transformers (Twitter-RoBERTa, and FinBERT, which is contaminated and reported apart) and a DistilRoBERTa model fine-tuned with three seeds, with paired-bootstrap comparisons between them. Furthermore, we implement axiomatic feature attribution using Leave-One-Out Occlusion, Layer Integrated Gradients, and SHAP, evaluating faithfulness via progressive token perturbation curves (AOPC); faithfulness has so far been measured for VADER only. Evaluation on in-domain news headlines, faithfulness for the other models, and plausibility against human rationales remain pending.
 
 ---
 
@@ -80,7 +80,7 @@ We establish evaluation interfaces for six sentiment models:
 3. **VADER (Rule-Based Baseline)**: A lexicon model evaluating valence intensity and rule-based modifications (Hutto & Gilbert, 2014). Predictions use standard thresholds: Positive if compound $\ge 0.05$, Negative if compound $\le -0.05$, else Neutral.
 4. **Twitter-RoBERTa**: `cardiffnlp/twitter-roberta-base-sentiment-latest`, a RoBERTa-base encoder of about 125M parameters trained on social media text (Barbieri et al., 2020), at a pinned revision.
 5. **FinBERT**: `ProsusAI/finbert`, a BERT model fine-tuned for financial sentiment (Araci, 2019), at a pinned revision. It was fine-tuned on Financial PhraseBank, so its result there is contaminated: it is reported apart and left out of every comparison.
-6. **Fine-Tuned DistilRoBERTa**: `distilbert/distilroberta-base` fine-tuning on our Financial PhraseBank train split across three seeds with validation Macro-F1 checkpoint selection [Planned].
+6. **Fine-Tuned DistilRoBERTa**: `distilbert/distilroberta-base` fine-tuning on our Financial PhraseBank train split across three seeds with validation Macro-F1 checkpoint selection.
 
 Models are compared with a paired bootstrap of the Macro-F1 difference on the same test sentences. The main comparisons, fixed before any run (ADR-039), are Twitter-RoBERTa against TF-IDF + logistic regression, the fine-tuned model against TF-IDF + logistic regression, and VADER against the majority baseline; every other pair is exploratory.
 
@@ -151,7 +151,7 @@ The following table details benchmark results extracted directly from `reports/e
 <!-- END:generated:report_benchmark -->
 
 ### 6.2 Multi-Seed Stability and Domain Generalization Gap
-*Pending real training runs across seeds.*
+The fine-tuned model was trained with seeds 42, 43 and 44; the seed in Table 1 was chosen on validation Macro-F1. Table 1 also gives the mean and standard deviation over the three seeds, and `docs/report/markdown_tables/table_multiseed.md` gives each seed's validation and test results. The domain generalization gap needs an in-domain headline set, which has not been evaluated yet, so it remains pending.
 
 ---
 
@@ -184,7 +184,7 @@ The following table details real faithfulness metrics extracted from `reports/ex
 *Pending real human rationale annotations.*
 
 ### 7.4 Inter-Method Agreement
-*Pending real transformer model execution.*
+*Pending: faithfulness has so far been run for VADER only, so the attribution methods cannot yet be compared on the transformer models.*
 
 ---
 
@@ -266,7 +266,7 @@ We explicitly highlight the following methodological constraints:
 
 ## 10. Conclusion
 
-This paper presented an evaluation and explainability framework for news headline sentiment analysis. We reported Financial PhraseBank results for two reference baselines, a lexicon and two pre-trained transformers, with paired-bootstrap comparisons between them, and established an AOPC perturbation pipeline for measuring feature attribution faithfulness. The fine-tuned model, cross-domain evaluations, and human plausibility analyses remain pending real experimental runs.
+This paper presented an evaluation and explainability framework for news headline sentiment analysis. We reported Financial PhraseBank results for two reference baselines, a lexicon, two pre-trained transformers and a model fine-tuned with three seeds, with paired-bootstrap comparisons between them (Table 1 and the comparison table after it), and established an AOPC perturbation pipeline for measuring feature attribution faithfulness, run so far for VADER. Evaluation on in-domain news headlines, faithfulness for models other than VADER, and plausibility against human rationales remain pending.
 
 ---
 

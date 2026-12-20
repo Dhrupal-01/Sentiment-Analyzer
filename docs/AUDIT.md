@@ -94,7 +94,7 @@ A detailed audit of research metrics revealed that:
 | Percent Faithful (VADER Occlusion) | `README.md`, `docs/EXPLAINABILITY.md`, `docs/report/` | 73.3% | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
 <!-- END:generated:audit_numbers -->
 
-The fine-tuned transformer and its multi-seed runs, and faithfulness results for every model except VADER, are explicitly designated as "Planned, not yet run" or "Pending real experiments".
+Twitter-RoBERTa, FinBERT and the fine-tuned transformer with its three seeds have been run, and their numbers come from the generated tables above. Faithfulness results for every model except VADER, evaluation on in-domain news headlines, and plausibility against human rationales are designated as pending.
 
 ---
 

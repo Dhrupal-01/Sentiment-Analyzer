@@ -12,7 +12,7 @@
 
 ## Research & Technical Report
 
-- 📝 **Technical Report**: [docs/report/REPORT.md](docs/report/REPORT.md) (LaTeX source in [docs/report/main.tex](docs/report/main.tex); PDF compilation pending real experimental results)
+- 📝 **Technical Report**: [docs/report/REPORT.md](docs/report/REPORT.md) (LaTeX source in [docs/report/main.tex](docs/report/main.tex); the PDF is not committed; `make report` builds it)
 - 📚 **BibTeX Citations**: [docs/report/references.bib](docs/report/references.bib)
 - ⚡ **Build Command**: `python scripts/report_figures.py` *(generates tables and figures from reports/)*
 
