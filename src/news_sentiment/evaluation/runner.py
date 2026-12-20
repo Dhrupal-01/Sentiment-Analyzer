@@ -18,6 +18,7 @@ from news_sentiment.evaluation.contamination import ContaminationStatus, check_c
 from news_sentiment.evaluation.error_analysis import ErrorAnalysisResult, analyze_model_errors
 from news_sentiment.evaluation.metrics import EvaluationReport, compute_classification_metrics
 from news_sentiment.models.base import SentimentModel
+from news_sentiment.models.catalog import ordered, training_label
 from news_sentiment.storage.database import get_db_session
 from news_sentiment.storage.repository import AnnotationRepository
 
@@ -370,14 +371,15 @@ class BenchmarkRunner:
         ]
 
         for ds_name, outputs in results.items():
-            for o in outputs:
+            by_name = {o.model_name: o for o in outputs}
+            for o in (by_name[n] for n in ordered(by_name)):
                 ds_title = dataset_title(ds_name, o.metrics.sample_size)
                 ci_low, ci_high = o.metrics.bootstrap_ci_macro_f1
                 ci_str = f"[{ci_low:.3f}, {ci_high:.3f}]"
                 if o.contamination.is_contaminated:
                     status_str = "⚠️ **Contaminated** (in-sample training benchmark)"
                 else:
-                    status_str = "✅ Uncontaminated (zero-shot out-of-domain)"
+                    status_str = f"✅ {training_label(o.model_name)}"
 
                 if o.metrics.sample_size == 0:
                     lines.append(

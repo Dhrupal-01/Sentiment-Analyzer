@@ -155,9 +155,9 @@ Every metric reported in this project is reproducible via `make eval` and `scrip
 <!-- BEGIN:generated:results -->
 ### Benchmark Results (Financial PhraseBank Test Split)
 
-| Model | Accuracy | Macro-F1 (95% CI) | Status |
-| :--- | :---: | :---: | :--- |
-| **VADER (Lexicon)** | 59.1% | 0.507 [0.446, 0.569] | Evaluated (real) |
+| Model | Training | Accuracy | Macro-F1 (95% CI) |
+| :--- | :--- | :---: | :---: |
+| **VADER** | Zero-shot (general-purpose lexicon) | 59.1% | 0.507 [0.446, 0.569] |
 
 ### Explainability Faithfulness (Financial PhraseBank Test Split)
 

@@ -19,6 +19,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from news_sentiment.models.catalog import DISPLAY_NAMES, ordered, training_label
+
 ROOT_DIR = Path(__file__).resolve().parent.parent
 REPORTS_DIR = ROOT_DIR / "reports"
 README_FILE = ROOT_DIR / "README.md"
@@ -386,19 +388,23 @@ def generate_readme_results() -> str:
     # 1. Benchmark Results
     lines.append("### Benchmark Results (Financial PhraseBank Test Split)")
     lines.append("")
-    lines.append("| Model | Accuracy | Macro-F1 (95% CI) | Status |")
-    lines.append("| :--- | :---: | :---: | :--- |")
+    lines.append("| Model | Training | Accuracy | Macro-F1 (95% CI) |")
+    lines.append("| :--- | :--- | :---: | :---: |")
 
-    fpb_items = bench_data.get("financial_phrasebank", [])
+    fpb_items = _fpb_results() if bench_data else []
     for item in fpb_items:
         m_name = item.get("model_name", "")
         metrics = item.get("metrics", {})
         acc = f"{metrics.get('accuracy', 0.0) * 100:.1f}%"
         f1 = f"{metrics.get('macro_f1', 0.0):.3f}"
         ci = metrics.get("bootstrap_ci_macro_f1", [0.0, 0.0])
-        display_name = f"**{m_name.upper()} (Lexicon)**" if m_name == "vader" else f"**{m_name}**"
+        training = (
+            "Contaminated"
+            if item.get("contamination", {}).get("is_contaminated")
+            else training_label(m_name)
+        )
         lines.append(
-            f"| {display_name} | {acc} | {f1} [{ci[0]:.3f}, {ci[1]:.3f}] | Evaluated (real) |"
+            f"| **{_model_name(m_name)}** | {training} | {acc} | {f1} [{ci[0]:.3f}, {ci[1]:.3f}] |"
         )
 
     if not fpb_items:
@@ -415,8 +421,9 @@ def generate_readme_results() -> str:
     lines.append("| :--- | :--- | :---: | :---: | :---: | :---: |")
 
     faith_models = faith_data.get("models", {})
-    for m_key, m_dict in faith_models.items():
-        m_name = m_key.upper()
+    for m_key in ordered(faith_models):
+        m_dict = faith_models[m_key]
+        m_name = _model_name(m_key)
         for meth_key, res in m_dict.items():
             meth_name = "Leave-One-Out Occlusion" if meth_key == "occlusion" else meth_key.title()
             del_aopc = f"{res.get('deletion_aopc', 0.0):.4f}"
@@ -560,14 +567,7 @@ def generate_training_results() -> str:
     return "\n".join(lines)
 
 
-MODEL_NAMES = {
-    "vader": "VADER",
-    "roberta": "Twitter-RoBERTa",
-    "finbert": "FinBERT",
-    "fine_tuned": "Fine-tuned DistilRoBERTa",
-    "majority": "Majority baseline",
-    "tfidf_logreg": "TF-IDF + logistic regression",
-}
+MODEL_NAMES = DISPLAY_NAMES
 METHOD_NAMES = {
     "occlusion": "Occlusion",
     "integrated_gradients": "Integrated Gradients",
@@ -593,7 +593,8 @@ def _faithfulness() -> dict[str, Any]:
 def _fpb_results() -> list[dict[str, Any]]:
     """Financial PhraseBank results of models that were evaluated on at least one sentence."""
     items = _benchmark().get("financial_phrasebank", [])
-    return [i for i in items if i.get("metrics", {}).get("sample_size", 0) > 0]
+    by_name = {i["model_name"]: i for i in items if i.get("metrics", {}).get("sample_size", 0) > 0}
+    return [by_name[name] for name in ordered(by_name)]
 
 
 def _faithfulness_rows() -> list[tuple[str, str, dict[str, Any]]]:
@@ -653,7 +654,7 @@ def generate_report_benchmark() -> str:
         status = (
             "Contaminated"
             if item.get("contamination", {}).get("is_contaminated")
-            else "Uncontaminated"
+            else training_label(item["model_name"])
         )
         lines.append(
             f"| {_model_name(item['model_name'])} | {m['accuracy'] * 100:.1f}% | "

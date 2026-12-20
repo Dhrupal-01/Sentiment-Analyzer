@@ -21,6 +21,7 @@ from news_sentiment.evaluation.runner import (
     render_training_summary_markdown,
 )
 from news_sentiment.models.base import SentimentModel
+from news_sentiment.models.catalog import ordered, training_label
 from news_sentiment.models.registry import get_model, list_models
 from news_sentiment.storage.database import init_db
 
@@ -118,8 +119,8 @@ def build_evaluation_docs_markdown(
             "and fine-tuned directly on the Financial PhraseBank training corpus. "
             "Evaluating FinBERT on Financial PhraseBank constitutes an **in-sample evaluation** "
             "and does not measure true generalization. In our reports, FinBERT is explicitly "
-            "flagged as **Contaminated** and excluded from fair zero-shot out-of-domain "
-            "comparisons against models like VADER or RoBERTa."
+            "flagged as **Contaminated**, shown apart from the other models and left out "
+            "of every comparison."
         ),
         "",
         "---",
@@ -152,7 +153,8 @@ def build_evaluation_docs_markdown(
     for ds_key, outputs in results_data.items():
         if ds_key not in ("financial_phrasebank", "in_domain"):
             continue
-        for o in outputs:
+        by_name = {o["model_name"]: o for o in outputs}
+        for o in (by_name[n] for n in ordered(by_name)):
             m = o["metrics"]
             ds_name = dataset_title(ds_key, m["sample_size"])
             m_name = o["model_name"]
@@ -167,7 +169,7 @@ def build_evaluation_docs_markdown(
             if c["is_contaminated"]:
                 status_str = "⚠️ **Contaminated** (Trained on benchmark)"
             else:
-                status_str = "✅ Valid (Zero-shot out-of-domain)"
+                status_str = f"✅ {training_label(m_name)}"
 
             lines.append(
                 f"| {ds_name} | `{m_name}` | {acc_str} | {f1_str} | {ci_str} | {status_str} |"

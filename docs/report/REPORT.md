@@ -112,7 +112,7 @@ The following table details benchmark results extracted directly from `reports/e
 <!-- BEGIN:generated:report_benchmark -->
 | Model | Accuracy | Macro-F1 (95% CI) | Status |
 | :--- | :---: | :---: | :--- |
-| VADER | 59.1% | 0.507 [0.446, 0.569] | Uncontaminated |
+| VADER | 59.1% | 0.507 [0.446, 0.569] | Zero-shot (general-purpose lexicon) |
 
 *Table 1: Benchmark Performance on Financial PhraseBank (test, $N=342$). Macro-F1 is reported with 95% empirical percentile bootstrap confidence intervals ($B=1,000$). Models not listed were not run.*
 <!-- END:generated:report_benchmark -->
