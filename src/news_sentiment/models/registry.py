@@ -6,7 +6,7 @@ from pathlib import Path
 
 from news_sentiment.evaluation.benchmarks import phrasebank_split_counts
 from news_sentiment.models.base import SentimentModel
-from news_sentiment.models.baselines import MajorityModel
+from news_sentiment.models.baselines import MajorityModel, TfidfLogRegModel
 from news_sentiment.models.transformer import MODEL_TRAINING_DOMAINS, HFTransformerModel
 from news_sentiment.models.vader import VaderModel
 
@@ -82,6 +82,7 @@ _REGISTRY: dict[str, Callable[[], SentimentModel]] = {
     ),
     "fine_tuned": _load_fine_tuned_model,
     "majority": lambda: MajorityModel(),
+    "tfidf_logreg": lambda: TfidfLogRegModel(),
 }
 
 # Reference baselines that evaluation scripts use but the API, the website and the startup
@@ -151,6 +152,13 @@ def get_model_domain(name: str) -> str:
             "Fine-tuned DistilRoBERTa sequence classification model trained on the "
             f"Financial PhraseBank 100% agreement train split{size}. "
             "Checkpoint selected on the validation split."
+        )
+    if clean_name == "tfidf_logreg":
+        n_train = phrasebank_split_counts().get("train")
+        size = f"{n_train:,} " if n_train else ""
+        return (
+            "Reference baseline: TF-IDF words and bigrams with logistic regression, "
+            f"trained on the {size}Financial PhraseBank train sentences."
         )
     if clean_name == "majority":
         return "Reference baseline: always predicts neutral, the most common PhraseBank class."

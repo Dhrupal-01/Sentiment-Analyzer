@@ -102,6 +102,7 @@ MODEL_ALIASES = {
     "fine_tuned": re.compile(r"\bfine[-_ ]tuned\b|\bdistilroberta\b", re.IGNORECASE),
     # The name or "majority baseline", not the word (as in "majority-class collapse").
     "majority": re.compile(r"`majority`|\bmajority baseline\b", re.IGNORECASE),
+    "tfidf_logreg": re.compile(r"\btfidf[-_ ]logreg\b|\btf-?idf\b", re.IGNORECASE),
 }
 METHOD_ALIASES = {
     "occlusion": re.compile(r"\bocclusion\b", re.IGNORECASE),
@@ -565,6 +566,7 @@ MODEL_NAMES = {
     "finbert": "FinBERT",
     "fine_tuned": "Fine-tuned DistilRoBERTa",
     "majority": "Majority baseline",
+    "tfidf_logreg": "TF-IDF + logistic regression",
 }
 METHOD_NAMES = {
     "occlusion": "Occlusion",

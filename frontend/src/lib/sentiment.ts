@@ -54,6 +54,7 @@ const MODEL_DISPLAY: Record<string, string> = {
   roberta: 'RoBERTa',
   finbert: 'FinBERT',
   fine_tuned: 'Fine-tuned DistilRoBERTa',
+  tfidf_logreg: 'TF-IDF + logistic regression',
 };
 
 export function modelDisplayName(model: string): string {

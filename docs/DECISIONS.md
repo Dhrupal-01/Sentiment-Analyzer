@@ -525,3 +525,15 @@ This document tracks all non-trivial technical and architectural decisions for t
 - **Alternatives Rejected**:
   - Removing the sentence from test: Rejected because it would change the test set and every score already reported on it.
   - Removing near-duplicates too: Rejected because the rule is a heuristic, and removing them would shrink the splits by judgement calls.
+
+## ADR-041: Two Reference Baselines, `majority` and `tfidf_logreg`
+- **Date**: 2026-12-20
+- **Decision**: The registry gains two baselines behind the `SentimentModel` interface. `majority` always predicts neutral; evaluation scripts can use it, but it is listed in `EVALUATION_ONLY_MODELS`, so the API, the health probes, the website and the startup preload never offer it. `tfidf_logreg` is `TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)` followed by `LogisticRegression(max_iter=2000, class_weight="balanced")`, fitted on the PhraseBank train split only, at its first prediction. Its revision is the scikit-learn version and the SHA-256 of `train.jsonl`. scikit-learn joins the `ml` extra; without it, `tfidf_logreg` fails with the same "Install the ML extra" error as the transformer models.
+- **Reasoning**:
+  - A score on its own says little. The majority baseline is the floor any model has to clear, and the TF-IDF model shows what a cheap supervised model reaches with the same training data as the fine-tuned transformer.
+  - Fitting at the first prediction takes about a second on a CPU and needs no weights file, so there is nothing to download, pin or ship.
+  - The revision has to change whenever the model can change: a new scikit-learn release or a different train file.
+  - A model that always says neutral is no use to a reader of the live demo, so it stays out of every page.
+- **Alternatives Rejected**:
+  - Saving a fitted model file: Rejected because the fit is fast and deterministic, and a pickled file ties the result to one scikit-learn version.
+  - Serving `majority` in the API: Rejected for the reason above.

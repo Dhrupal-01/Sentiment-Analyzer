@@ -1,5 +1,6 @@
 """Tests for sentiment models, registry, transformer wrappers, and statistical metrics."""
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -537,3 +538,83 @@ def test_majority_is_registered_for_evaluation_only() -> None:
     assert "majority" in list_models()
     assert "majority" not in list_serving_models()
     assert "vader" in list_serving_models()
+
+
+def _write_train_file(path: Path) -> Path:
+    rows = (
+        [
+            {"id": i, "text": f"profit rose strongly in quarter {i}", "label": "positive"}
+            for i in range(8)
+        ]
+        + [
+            {"id": 10 + i, "text": f"sales fell sharply in quarter {i}", "label": "negative"}
+            for i in range(8)
+        ]
+        + [
+            {"id": 20 + i, "text": f"the company is based in city {i}", "label": "neutral"}
+            for i in range(8)
+        ]
+    )
+    path.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+    return path
+
+
+def test_tfidf_logreg_needs_the_ml_extra(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Without scikit-learn it fails with the same clear message as the transformer models."""
+    import builtins
+
+    from news_sentiment.models.baselines import TfidfLogRegModel
+
+    real_import = builtins.__import__
+
+    def no_sklearn(name: str, *args: Any, **kwargs: Any) -> Any:
+        if name == "sklearn" or name.startswith("sklearn."):
+            raise ImportError(f"No module named '{name}'")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", no_sklearn)
+    model = TfidfLogRegModel(train_path=_write_train_file(tmp_path / "train.jsonl"))
+
+    with pytest.raises(RuntimeError, match="Install the ML extra"):
+        model.predict(["Profit rose"])
+
+
+def test_tfidf_logreg_trains_on_the_train_file_only(tmp_path: Path) -> None:
+    """Fits on the given train file; score = P(pos) - P(neg); revision = sklearn + train hash."""
+    sklearn = pytest.importorskip("sklearn")
+    import hashlib
+
+    from news_sentiment.models.baselines import TfidfLogRegModel
+
+    train = _write_train_file(tmp_path / "train.jsonl")
+    model = TfidfLogRegModel(train_path=train)
+    preds = model.predict(["profit rose strongly", "sales fell sharply", "based in city"])
+
+    assert model.name == "tfidf_logreg"
+    assert [p.label for p in preds] == ["positive", "negative", "neutral"]
+    for p in preds:
+        assert set(p.probabilities) == {"negative", "neutral", "positive"}
+        assert p.score == pytest.approx(p.probabilities["positive"] - p.probabilities["negative"])
+    digest = hashlib.sha256(train.read_bytes()).hexdigest()
+    assert model.version == f"scikit-learn {sklearn.__version__}; train sha256 {digest}"
+
+
+def test_tfidf_logreg_uses_the_configured_estimator(tmp_path: Path) -> None:
+    pytest.importorskip("sklearn")
+    from news_sentiment.models.baselines import TfidfLogRegModel
+
+    model = TfidfLogRegModel(train_path=_write_train_file(tmp_path / "train.jsonl"))
+    model.predict(["warm up"])
+    vectorizer, classifier = model.pipeline.named_steps.values()
+
+    assert vectorizer.ngram_range == (1, 2)
+    assert vectorizer.sublinear_tf is True
+    assert classifier.max_iter == 2000
+    assert classifier.class_weight == "balanced"
+
+
+def test_tfidf_logreg_is_registered_and_served() -> None:
+    from news_sentiment.models.registry import get_model_domain, list_serving_models
+
+    assert "tfidf_logreg" in list_serving_models()
+    assert "train" in get_model_domain("tfidf_logreg").lower()

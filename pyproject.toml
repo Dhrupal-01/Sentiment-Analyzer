@@ -45,6 +45,7 @@ ml = [
     "torch>=2.0.0",
     "accelerate>=0.28.0",
     "safetensors>=0.4.0",
+    "scikit-learn>=1.4",
 ]
 explain = [
     "captum>=0.7.0",
@@ -99,6 +100,7 @@ module = [
     "torch.*",
     "captum.*",
     "shap.*",
+    "sklearn.*",
     "yaml",
 ]
 ignore_missing_imports = true

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { HeadlineItem } from '../api/types';
 import { disagreements, pairAgreement } from '../lib/agreement';
 import { buildHash, parseHash } from '../lib/router';
-import { formatScore, predictionFor } from '../lib/sentiment';
+import { formatScore, modelDisplayName, predictionFor } from '../lib/sentiment';
 import { alignAttributions, strongestTokens } from '../lib/tokens';
 
 function headline(id: number, preds: Record<string, [string, number]>): HeadlineItem {
@@ -119,5 +119,11 @@ describe('hash routes', () => {
   it('falls back to the headlines page for unknown paths', () => {
     expect(parseHash('#/nope').page).toBe('headlines');
     expect(parseHash('').page).toBe('headlines');
+  });
+});
+
+describe('modelDisplayName', () => {
+  it('names the TF-IDF baseline the API serves', () => {
+    expect(modelDisplayName('tfidf_logreg')).toBe('TF-IDF + logistic regression');
   });
 });

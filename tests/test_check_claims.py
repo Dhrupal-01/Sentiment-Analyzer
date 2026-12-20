@@ -351,3 +351,14 @@ def test_numbers_for_the_majority_baseline_need_reports(
 
     assert [e.split(":")[1] for e in errors] == ["1", "2"]
     assert all("'majority'" in e for e in errors)
+
+
+def test_a_made_up_tfidf_logreg_row_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Before tfidf_logreg had an alias, this invented row passed the check."""
+    doc = "\n".join(["| `tfidf_logreg` | 88.6% | 0.826 |", "TF-IDF reaches a macro-F1 of 0.826."])
+    check_claims = _tree_with_doc(tmp_path, monkeypatch, doc)
+
+    errors = check_claims.check_model_numbers()
+
+    assert [e.split(":")[1] for e in errors] == ["1", "2"]
+    assert all("'tfidf_logreg'" in e for e in errors)
