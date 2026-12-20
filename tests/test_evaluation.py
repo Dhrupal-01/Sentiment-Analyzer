@@ -3,6 +3,8 @@
 import tempfile
 from pathlib import Path
 
+import pytest
+
 from news_sentiment.evaluation.benchmarks import (
     BenchmarkItem,
     ensure_financial_phrasebank,
@@ -419,3 +421,72 @@ def test_phrasebank_split_reports_near_duplicates(tmp_path: Path) -> None:
     assert len(near["val_train"]) == 6
     assert near["val_test"] == [{"val": 163, "test": [165]}]
     assert {"test": 165, "train": [66, 160, 162, 168]} in near["test_train"]
+
+
+def _phrasebank_like_labels() -> list[str]:
+    return ["neutral"] * 60 + ["positive"] * 25 + ["negative"] * 15
+
+
+def test_paired_bootstrap_of_identical_models_is_exactly_zero() -> None:
+    from news_sentiment.evaluation.metrics import paired_bootstrap_macro_f1_difference
+
+    y_true = _phrasebank_like_labels()
+    y_pred = ["neutral"] * 50 + ["positive"] * 35 + ["negative"] * 15
+
+    result = paired_bootstrap_macro_f1_difference(y_true, y_pred, list(y_pred))
+
+    assert result.difference == 0.0
+    assert (result.ci_low, result.ci_high) == (0.0, 0.0)
+    assert result.n_resamples == 10_000
+    assert result.seed == 42
+    assert result.confidence_level == 0.95
+
+
+def test_paired_bootstrap_shows_an_obviously_better_model() -> None:
+    from news_sentiment.evaluation.metrics import (
+        compute_classification_metrics,
+        paired_bootstrap_macro_f1_difference,
+    )
+
+    y_true = _phrasebank_like_labels()
+    perfect = list(y_true)
+    always_neutral = ["neutral"] * len(y_true)
+
+    better = paired_bootstrap_macro_f1_difference(y_true, perfect, always_neutral)
+    worse = paired_bootstrap_macro_f1_difference(y_true, always_neutral, perfect)
+
+    f1_a = compute_classification_metrics(y_true, perfect).macro_f1
+    f1_b = compute_classification_metrics(y_true, always_neutral).macro_f1
+    assert better.macro_f1_a == f1_a
+    assert better.macro_f1_b == f1_b
+    assert better.difference == round(f1_a - f1_b, 4)
+    assert 0 < better.ci_low <= better.difference <= better.ci_high
+    assert worse.difference == -better.difference
+    assert worse.ci_high < 0
+
+
+def test_paired_bootstrap_resamples_the_same_rows_for_both_models() -> None:
+    """Paired: one model's errors on a resample move with the other's, so the interval of
+    a near-identical pair is far narrower than either model's own interval."""
+    from news_sentiment.evaluation.metrics import (
+        compute_bootstrap_macro_f1_ci,
+        paired_bootstrap_macro_f1_difference,
+    )
+
+    y_true = _phrasebank_like_labels()
+    y_a = ["neutral"] * 50 + ["positive"] * 35 + ["negative"] * 15
+    y_b = list(y_a)
+    y_b[0] = "positive"  # one sentence differs
+
+    paired = paired_bootstrap_macro_f1_difference(y_true, y_a, y_b, n_resamples=2000)
+    low, high = compute_bootstrap_macro_f1_ci(y_true, y_a, ["positive", "neutral", "negative"])
+
+    assert paired.ci_high - paired.ci_low < (high - low) / 4
+    assert paired == paired_bootstrap_macro_f1_difference(y_true, y_a, y_b, n_resamples=2000)
+
+
+def test_paired_bootstrap_rejects_predictions_for_different_rows() -> None:
+    from news_sentiment.evaluation.metrics import paired_bootstrap_macro_f1_difference
+
+    with pytest.raises(ValueError, match="same test rows"):
+        paired_bootstrap_macro_f1_difference(["neutral"] * 3, ["neutral"] * 3, ["neutral"] * 2)
