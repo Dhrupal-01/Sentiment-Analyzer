@@ -243,3 +243,16 @@ def test_comparison_numbers_in_documents_must_come_from_reports(
     errors = check_claims.check_model_numbers()
 
     assert [e.split(":")[1] for e in errors] == ["2"]
+
+
+def test_the_generated_latex_summary_passes_the_number_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A main comparison that was not run names fine_tuned; no number may share its line."""
+    check_claims, _ = _reports(tmp_path, monkeypatch)
+    (tmp_path / "docs").mkdir()
+    summary = check_claims.generate_tex_benchmark_summary()
+    (tmp_path / "docs" / "x.tex").write_text(summary + "\n", encoding="utf-8")
+
+    assert "fine\\_tuned was not evaluated" in summary
+    assert check_claims.check_model_numbers() == []

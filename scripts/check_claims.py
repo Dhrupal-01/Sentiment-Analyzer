@@ -814,7 +814,9 @@ def generate_tex_benchmark_summary() -> str:
         else:
             reason = c["not_run"].replace("_", "\\_")
             sentences.append(f"The main comparison of {pair} was not run: {reason}.")
-    return " ".join(sentences)
+    # One sentence per line: LaTeX reads a newline as a space, and the number check works
+    # per line, so a sentence about a model that was not run never shares a line with numbers.
+    return "\n".join(sentences)
 
 
 def generate_tex_faithfulness_summary() -> str:
