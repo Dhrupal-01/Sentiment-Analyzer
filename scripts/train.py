@@ -447,10 +447,19 @@ def run_hf_training(
         training_args = TrainingArguments(**ta_kwargs)
 
         class LoggingCallback(TrainerCallback):
-            """Logs per-epoch validation metrics with run_mode 'real'."""
+            """Logs per-epoch validation metrics with run_mode 'real'.
+
+            Only evaluations inside trainer.train() are logged. The calls to trainer.evaluate()
+            after training (validation again, then test) also fire on_evaluate; logging them
+            would repeat the last epoch and write the test scores as a validation row.
+            """
 
             def __init__(self, current_seed: int) -> None:
                 self.current_seed = current_seed
+                self.training = True
+
+            def on_train_end(self, args: Any, state: Any, control: Any, **kwargs: Any) -> None:
+                self.training = False
 
             def on_evaluate(
                 self,
@@ -460,7 +469,7 @@ def run_hf_training(
                 metrics: dict[str, Any] | None = None,
                 **kwargs: Any,
             ) -> None:
-                if metrics:
+                if metrics and self.training:
                     logger.log(
                         {
                             "run_id": f"seed_{self.current_seed}",
