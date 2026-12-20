@@ -349,11 +349,17 @@ def run_hf_training(
     best_dir = output_dir / "best"
 
     base_model_id = config["model"]["base_model"]
+    base_revision = config["model"].get("base_revision")
+    if not base_revision:
+        raise RuntimeError(
+            "configs/train.yaml must pin model.base_revision: the Hugging Face commit of "
+            f"{base_model_id} to train from."
+        )
     id2label = {int(k): v for k, v in config["model"]["id2label"].items()}
     label2id = {k: int(v) for k, v in config["model"]["label2id"].items()}
     max_length = config["data"]["max_length"]
 
-    tokenizer = AutoTokenizer.from_pretrained(base_model_id)
+    tokenizer = AutoTokenizer.from_pretrained(base_model_id, revision=base_revision)
 
     def _prepare_dataset(records: list[dict[str, Any]]) -> Any:
         texts = [r["text"] for r in records]
@@ -414,6 +420,7 @@ def run_hf_training(
 
         model = AutoModelForSequenceClassification.from_pretrained(
             base_model_id,
+            revision=base_revision,
             num_labels=len(id2label),
             id2label=id2label,
             label2id=label2id,
@@ -447,10 +454,19 @@ def run_hf_training(
         training_args = TrainingArguments(**ta_kwargs)
 
         class LoggingCallback(TrainerCallback):
-            """Logs per-epoch validation metrics with run_mode 'real'."""
+            """Logs per-epoch validation metrics with run_mode 'real'.
+
+            Only evaluations inside trainer.train() are logged. The calls to trainer.evaluate()
+            after training (validation again, then test) also fire on_evaluate; logging them
+            would repeat the last epoch and write the test scores as a validation row.
+            """
 
             def __init__(self, current_seed: int) -> None:
                 self.current_seed = current_seed
+                self.training = True
+
+            def on_train_end(self, args: Any, state: Any, control: Any, **kwargs: Any) -> None:
+                self.training = False
 
             def on_evaluate(
                 self,
@@ -460,7 +476,7 @@ def run_hf_training(
                 metrics: dict[str, Any] | None = None,
                 **kwargs: Any,
             ) -> None:
-                if metrics:
+                if metrics and self.training:
                     logger.log(
                         {
                             "run_id": f"seed_{self.current_seed}",
@@ -576,6 +592,8 @@ def run_hf_training(
             "run_mode": "real",
             "model_id": base_model_id,
             "model_revision": f"sha256:{best_sha256}" if best_sha256 else "none",
+            # The Hugging Face commit of model_id that training started from.
+            "base_model_revision": base_revision,
             "dataset": "financial_phrasebank_train",
             "dataset_sha256": get_file_sha256(train_path),
             "created_at": datetime.now(UTC).isoformat(),

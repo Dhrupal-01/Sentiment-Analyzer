@@ -12,7 +12,7 @@
 
 ## Research & Technical Report
 
-- 📝 **Technical Report**: [docs/report/REPORT.md](docs/report/REPORT.md) (LaTeX source in [docs/report/main.tex](docs/report/main.tex); PDF compilation pending real experimental results)
+- 📝 **Technical Report**: [docs/report/REPORT.md](docs/report/REPORT.md) (LaTeX source in [docs/report/main.tex](docs/report/main.tex); the PDF is not committed; `make report` builds it)
 - 📚 **BibTeX Citations**: [docs/report/references.bib](docs/report/references.bib)
 - ⚡ **Build Command**: `python scripts/report_figures.py` *(generates tables and figures from reports/)*
 
@@ -155,30 +155,38 @@ Every metric reported in this project is reproducible via `make eval` and `scrip
 <!-- BEGIN:generated:results -->
 ### Benchmark Results (Financial PhraseBank Test Split)
 
-| Model | Training | Accuracy | Macro-F1 (95% CI) |
-| :--- | :--- | :---: | :---: |
-| **Majority baseline** | Constant baseline (always neutral) | 61.4% | 0.254 [0.239, 0.266] |
-| **TF-IDF + logistic regression** | Trained on PhraseBank train | 88.6% | 0.826 [0.766, 0.875] |
-| **VADER** | Zero-shot (general-purpose lexicon) | 59.1% | 0.507 [0.446, 0.569] |
-| **Twitter-RoBERTa** | Zero-shot (trained on tweets) | 72.2% | 0.587 [0.510, 0.655] |
+| Model | Training | Accuracy | Macro-F1 (95% CI) | Macro-F1, 3 seeds (μ ± σ) | Macro-F1 without near-duplicates (N=339) |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **Majority baseline** | Constant baseline (always neutral) | 61.4% | 0.254 [0.239, 0.266] | — | 0.254 [0.239, 0.267] |
+| **TF-IDF + logistic regression** | Trained on PhraseBank train | 88.6% | 0.826 [0.766, 0.875] | — | 0.822 [0.767, 0.871] |
+| **VADER** | Zero-shot (general-purpose lexicon) | 59.1% | 0.507 [0.446, 0.569] | — | 0.509 [0.445, 0.568] |
+| **Twitter-RoBERTa** | Zero-shot (trained on tweets) | 72.2% | 0.587 [0.510, 0.655] | — | 0.592 [0.520, 0.655] |
+| **Fine-tuned DistilRoBERTa** | Trained on PhraseBank train | 97.4% | 0.959 [0.929, 0.984] | 0.961 ± 0.012 | 0.958 [0.925, 0.984] |
 
 **Contaminated: trained on Financial PhraseBank, so shown apart and left out of every comparison.**
 
-| Model | Training | Accuracy | Macro-F1 (95% CI) |
-| :--- | :--- | :---: | :---: |
-| **FinBERT** | Contaminated | 97.4% | 0.960 [0.933, 0.983] |
+| Model | Training | Accuracy | Macro-F1 (95% CI) | Macro-F1, 3 seeds (μ ± σ) | Macro-F1 without near-duplicates (N=339) |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **FinBERT** | Contaminated | 97.4% | 0.960 [0.933, 0.983] | — | 0.960 [0.930, 0.983] |
+
+*Fine-tuned DistilRoBERTa is seed 42 of seeds 42, 43, 44, chosen on validation Macro-F1; the test split played no part in the choice. Its seeds column is the mean ± standard deviation of the test Macro-F1 of all 3 seeds.*
+
+*The near-duplicates column leaves out the 3 test sentences that `splits.json` lists as near-duplicates of train sentences (ADR-040).*
 
 ### Comparisons (Financial PhraseBank Test Split)
 
 | Comparison (A vs B) | Kind | Macro-F1 A | Macro-F1 B | A − B [95% CI] |
 | :--- | :--- | :---: | :---: | :---: |
 | Twitter-RoBERTa vs TF-IDF + logistic regression | Main | 0.587 | 0.826 | -0.238 [-0.337, -0.141] |
-| Fine-tuned DistilRoBERTa vs TF-IDF + logistic regression | Main | not run: fine_tuned was not evaluated in this run | — | — |
+| Fine-tuned DistilRoBERTa vs TF-IDF + logistic regression | Main | 0.959 | 0.826 | +0.133 [+0.075, +0.194] |
 | VADER vs Majority baseline | Main | 0.507 | 0.254 | +0.253 [+0.189, +0.317] |
 | TF-IDF + logistic regression vs Majority baseline | Exploratory | 0.826 | 0.254 | +0.572 [+0.513, +0.621] |
 | VADER vs TF-IDF + logistic regression | Exploratory | 0.507 | 0.826 | -0.319 [-0.404, -0.229] |
 | Twitter-RoBERTa vs Majority baseline | Exploratory | 0.587 | 0.254 | +0.334 [+0.260, +0.398] |
 | Twitter-RoBERTa vs VADER | Exploratory | 0.587 | 0.507 | +0.081 [-0.000, +0.157] |
+| Fine-tuned DistilRoBERTa vs Majority baseline | Exploratory | 0.959 | 0.254 | +0.705 [+0.671, +0.734] |
+| Fine-tuned DistilRoBERTa vs VADER | Exploratory | 0.959 | 0.507 | +0.452 [+0.387, +0.517] |
+| Fine-tuned DistilRoBERTa vs Twitter-RoBERTa | Exploratory | 0.959 | 0.587 | +0.371 [+0.302, +0.448] |
 
 *Paired bootstrap: 10,000 resamples of the same test sentences for both models, seed 42, 95% percentile interval. An interval that excludes zero means A and B differ on this test set. The main comparisons were fixed in ADR-039 before any run; the others are exploratory. The contaminated model is left out of every comparison.*
 
@@ -191,7 +199,6 @@ Every metric reported in this project is reproducible via `make eval` and `scrip
 ### Not Run
 
 Evaluation (`reports/eval/benchmark_results.json`):
-- `fine_tuned`: not requested in this run
 - `in_domain_benchmark`: not requested in this run (no --in-domain-path given)
 
 Faithfulness (`reports/explainability/faithfulness_results.json`):

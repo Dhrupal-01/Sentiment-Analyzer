@@ -4,6 +4,8 @@
 
 model:
   base_model: "distilbert/distilroberta-base"
+  # The Hugging Face commit the base model and tokenizer load at (ADR-044). Required.
+  base_revision: "fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b"
   num_labels: 3
   id2label:
     0: "negative"

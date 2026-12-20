@@ -2,9 +2,9 @@
 
 ## 1. Executive Summary
 
-This document analyses the errors of the VADER lexicon baseline on the **Financial PhraseBank** test split ($N = 342$), the only evaluation run so far. Every example below is a Financial PhraseBank sentence that VADER misclassified, copied verbatim from `reports/eval/benchmark_results.json`.
+Sections 1 to 4 analyse the errors of the VADER lexicon baseline on the **Financial PhraseBank** test split ($N = 342$). Section 5 covers the fine-tuned model's errors on the same split. Every example below is a Financial PhraseBank sentence copied verbatim from `reports/eval/benchmark_results.json`.
 
-No transformer model and no in-domain headline set has been evaluated yet, so nothing here describes how other models or news headlines behave.
+No in-domain headline set has been evaluated yet, so nothing here describes how news headlines behave.
 
 Each error is assigned to one category by the rules in `src/news_sentiment/evaluation/error_analysis.py`:
 1. **Neutral Reporting of Negative/Adverse Events**
@@ -65,3 +65,35 @@ Each explanation names the words VADER found in its lexicon and their values. VA
    - **VADER Prediction**: `negative` (compound $-0.3182$)
    - **Category**: `mixed_sentiment`, because the sentence contains *however*.
    - **Why**: The whole score comes from *loss* ($-1.3$). *narrowed* and *however* are not in the lexicon, so VADER cannot see that the loss shrank, which is good news.
+
+---
+
+## 5. Fine-Tuned Model Errors (Financial PhraseBank)
+
+The fine-tuned model (best seed) misclassifies 9 of the 342 test sentences. The labels below are from `reports/eval/benchmark_results.json`; the group counts are from `reports/error_analysis/comparison_patterns.json`, written by `scripts/comparison_patterns.py`.
+
+Everything in this section is a hypothesis. The sample is tiny, and the patterns were found after seeing the errors. No attribution method was run on these sentences, so which words the model relied on is not measured.
+
+1. **372** (negative, predicted positive): *"ADP News - Apr 22 , 2009 - Finnish business information systems developer Solteq Oyj HEL : STQ1V said today its net loss widened to EUR 189,000 USD 245,000 for the first quarter of 2009 from EUR 10,000 for the same peri"*
+2. **539** (neutral, predicted positive): *"Amanda said that it had already made a USD5 .0 m investment commitment in Russia Partners II fund in July 2005 ."*
+3. **810** (positive, predicted negative): *"The refining margin for the year was $ 13.39 - bbl , compared to $ 10.46 - bbl in the prior year ."*
+4. **848** (positive, predicted neutral): *"The company is well positioned in Brazil and Uruguay ."*
+5. **879** (positive, predicted negative): *"Quarterly diluted EPS on continuing operations came in at 0.21 eur , compared with last year 's 0.12 eur ."*
+6. **1897** (negative, predicted positive): *"Finnish textiles and clothing group Marimekko Oyj posted a net profit of 7.99 mln euro $ 10.4 mln for 2006 , compared to 8.4 mln euro $ 10.9 mln for 2005 ."*
+7. **1926** (neutral, predicted negative): *"The company reported a profit of 800,000 euro ($ 1.2 mln)on the sale of its Varesvuo Partners sub-group and a loss of 400,000 euro $ 623,000 caused by the sale of its program production subsidiary Oy Filmiteollisuus Fine Ab ."*
+8. **2067** (neutral, predicted negative): *"Typically , the transmission power level can be decreased when the interference noise is above a predefined value ."*
+9. **2074** (positive, predicted negative): *"Key shareholders of Finnish IT services provider TietoEnator Oyj on Friday rejected a hostile EUR1 .08 billion $ 1.67 billion offer from buyout shop Nordic Capital , giving new life to a possible counter offer from Blackstone Group LP and Norwegian telecom Telenor ASA ."*
+
+### A. Comparing this year's figure with last year's
+
+The clearest pattern is comparing this year's figure with last year's when no word gives the direction (810, 879, 1897). All three swap positive and negative. The other six errors don't fit this.
+
+The rule in `src/news_sentiment/evaluation/comparison_patterns.py` makes "no word gives the direction" exact: a sentence with two figures and a comparison marker, no direction word, and no loss set against a profit is `number_only`. It finds 4 such test sentences, and 3 of them are 810, 879 and 1897; the fourth, 833, is classified correctly. Of the 62 comparisons with a direction word, 1 is an error (372), and the 4 that set a loss against a profit have none. The rule was written after seeing these nine errors, so on this split it describes them and does not test the pattern. ADR-045 sets the test for Phase 2.
+
+### B. 372: the direction word is there, but the noun decides
+
+372 has a direction word, "widened", so it is not a number-only comparison. Whether widening is good or bad depends on the noun: a net loss that widens is bad news, and the model predicted positive. The opposite case, 342 (*"narrowed its net loss"*), is classified correctly.
+
+### C. Single words (a second, weaker hypothesis)
+
+539, 1926, 2067 and 2074 may follow single words rather than what the sentence says: *"investment commitment"* in 539 (predicted positive), *"loss"* in 1926 (predicted negative), *"decreased"* and *"interference noise"* in 2067 (predicted negative), and *"rejected"* and *"hostile"* in 2074 (predicted negative, though shareholders rejecting the offer is labelled positive). This rests on these few sentences alone and was also found after seeing the errors. 848 fits neither hypothesis.

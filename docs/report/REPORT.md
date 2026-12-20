@@ -9,7 +9,7 @@
 
 ## Abstract
 
-Automated sentiment analysis of news headlines plays a critical role in media monitoring and economic surveillance. However, operational deployment is frequently impeded by distribution shift across reporting styles and the opacity of deep representations. In this paper, we establish an evaluation and explainability framework for news headline sentiment analysis. We benchmark rule-based lexicons (VADER) on the Financial PhraseBank benchmark test split ($N=342$), with evaluations for off-the-shelf transformers (Twitter-RoBERTa, FinBERT) and domain fine-tuned models planned. Furthermore, we implement axiomatic feature attribution using Leave-One-Out Occlusion, Layer Integrated Gradients, and SHAP, evaluating faithfulness via progressive token perturbation curves (AOPC). Comprehensive cross-domain experiments, full model fine-tuning runs, and human rationale plausibility studies remain pending real experimental runs.
+Automated sentiment analysis of news headlines plays a critical role in media monitoring and economic surveillance. However, operational deployment is frequently impeded by distribution shift across reporting styles and the opacity of deep representations. In this paper, we establish an evaluation and explainability framework for news headline sentiment analysis. On the Financial PhraseBank benchmark test split ($N=342$) we evaluate two reference baselines (majority class, TF-IDF with logistic regression), a rule-based lexicon (VADER), two off-the-shelf transformers (Twitter-RoBERTa, and FinBERT, which is contaminated and reported apart) and a DistilRoBERTa model fine-tuned with three seeds, with paired-bootstrap comparisons between them. Furthermore, we implement axiomatic feature attribution using Leave-One-Out Occlusion, Layer Integrated Gradients, and SHAP, evaluating faithfulness via progressive token perturbation curves (AOPC); faithfulness has so far been measured for VADER only. Evaluation on in-domain news headlines, faithfulness for the other models, and plausibility against human rationales remain pending.
 
 ---
 
@@ -80,7 +80,7 @@ We establish evaluation interfaces for six sentiment models:
 3. **VADER (Rule-Based Baseline)**: A lexicon model evaluating valence intensity and rule-based modifications (Hutto & Gilbert, 2014). Predictions use standard thresholds: Positive if compound $\ge 0.05$, Negative if compound $\le -0.05$, else Neutral.
 4. **Twitter-RoBERTa**: `cardiffnlp/twitter-roberta-base-sentiment-latest`, a RoBERTa-base encoder of about 125M parameters trained on social media text (Barbieri et al., 2020), at a pinned revision.
 5. **FinBERT**: `ProsusAI/finbert`, a BERT model fine-tuned for financial sentiment (Araci, 2019), at a pinned revision. It was fine-tuned on Financial PhraseBank, so its result there is contaminated: it is reported apart and left out of every comparison.
-6. **Fine-Tuned DistilRoBERTa**: `distilbert/distilroberta-base` fine-tuning on our Financial PhraseBank train split across three seeds with validation Macro-F1 checkpoint selection [Planned].
+6. **Fine-Tuned DistilRoBERTa**: `distilbert/distilroberta-base` fine-tuning on our Financial PhraseBank train split across three seeds with validation Macro-F1 checkpoint selection.
 
 Models are compared with a paired bootstrap of the Macro-F1 difference on the same test sentences. The main comparisons, fixed before any run (ADR-039), are Twitter-RoBERTa against TF-IDF + logistic regression, the fine-tuned model against TF-IDF + logistic regression, and VADER against the majority baseline; every other pair is exploratory.
 
@@ -114,36 +114,44 @@ Evaluation on genuine in-domain news benchmarks remains pending.
 The following table details benchmark results extracted directly from `reports/eval/benchmark_results.json`:
 
 <!-- BEGIN:generated:report_benchmark -->
-| Model | Accuracy | Macro-F1 (95% CI) | Status |
-| :--- | :---: | :---: | :--- |
-| Majority baseline | 61.4% | 0.254 [0.239, 0.266] | Constant baseline (always neutral) |
-| TF-IDF + logistic regression | 88.6% | 0.826 [0.766, 0.875] | Trained on PhraseBank train |
-| VADER | 59.1% | 0.507 [0.446, 0.569] | Zero-shot (general-purpose lexicon) |
-| Twitter-RoBERTa | 72.2% | 0.587 [0.510, 0.655] | Zero-shot (trained on tweets) |
+| Model | Accuracy | Macro-F1 (95% CI) | Macro-F1, 3 seeds (μ ± σ) | Macro-F1 without near-duplicates (N=339) | Status |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| Majority baseline | 61.4% | 0.254 [0.239, 0.266] | — | 0.254 [0.239, 0.267] | Constant baseline (always neutral) |
+| TF-IDF + logistic regression | 88.6% | 0.826 [0.766, 0.875] | — | 0.822 [0.767, 0.871] | Trained on PhraseBank train |
+| VADER | 59.1% | 0.507 [0.446, 0.569] | — | 0.509 [0.445, 0.568] | Zero-shot (general-purpose lexicon) |
+| Twitter-RoBERTa | 72.2% | 0.587 [0.510, 0.655] | — | 0.592 [0.520, 0.655] | Zero-shot (trained on tweets) |
+| Fine-tuned DistilRoBERTa | 97.4% | 0.959 [0.929, 0.984] | 0.961 ± 0.012 | 0.958 [0.925, 0.984] | Trained on PhraseBank train |
 
 **Contaminated: trained on Financial PhraseBank, so shown apart and left out of every comparison.**
 
-| Model | Accuracy | Macro-F1 (95% CI) | Status |
-| :--- | :---: | :---: | :--- |
-| FinBERT | 97.4% | 0.960 [0.933, 0.983] | Contaminated |
+| Model | Accuracy | Macro-F1 (95% CI) | Macro-F1, 3 seeds (μ ± σ) | Macro-F1 without near-duplicates (N=339) | Status |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| FinBERT | 97.4% | 0.960 [0.933, 0.983] | — | 0.960 [0.930, 0.983] | Contaminated |
 
 *Table 1: Benchmark Performance on Financial PhraseBank (test, $N=342$). Macro-F1 is reported with 95% empirical percentile bootstrap confidence intervals ($B=1,000$). Models not listed were not run.*
+
+*Fine-tuned DistilRoBERTa is seed 42 of seeds 42, 43, 44, chosen on validation Macro-F1; the test split played no part in the choice. Its seeds column is the mean ± standard deviation of the test Macro-F1 of all 3 seeds.*
+
+*The near-duplicates column leaves out the 3 test sentences that `splits.json` lists as near-duplicates of train sentences (ADR-040).*
 
 | Comparison (A vs B) | Kind | Macro-F1 A | Macro-F1 B | A − B [95% CI] |
 | :--- | :--- | :---: | :---: | :---: |
 | Twitter-RoBERTa vs TF-IDF + logistic regression | Main | 0.587 | 0.826 | -0.238 [-0.337, -0.141] |
-| Fine-tuned DistilRoBERTa vs TF-IDF + logistic regression | Main | not run: fine_tuned was not evaluated in this run | — | — |
+| Fine-tuned DistilRoBERTa vs TF-IDF + logistic regression | Main | 0.959 | 0.826 | +0.133 [+0.075, +0.194] |
 | VADER vs Majority baseline | Main | 0.507 | 0.254 | +0.253 [+0.189, +0.317] |
 | TF-IDF + logistic regression vs Majority baseline | Exploratory | 0.826 | 0.254 | +0.572 [+0.513, +0.621] |
 | VADER vs TF-IDF + logistic regression | Exploratory | 0.507 | 0.826 | -0.319 [-0.404, -0.229] |
 | Twitter-RoBERTa vs Majority baseline | Exploratory | 0.587 | 0.254 | +0.334 [+0.260, +0.398] |
 | Twitter-RoBERTa vs VADER | Exploratory | 0.587 | 0.507 | +0.081 [-0.000, +0.157] |
+| Fine-tuned DistilRoBERTa vs Majority baseline | Exploratory | 0.959 | 0.254 | +0.705 [+0.671, +0.734] |
+| Fine-tuned DistilRoBERTa vs VADER | Exploratory | 0.959 | 0.507 | +0.452 [+0.387, +0.517] |
+| Fine-tuned DistilRoBERTa vs Twitter-RoBERTa | Exploratory | 0.959 | 0.587 | +0.371 [+0.302, +0.448] |
 
 *Paired bootstrap: 10,000 resamples of the same test sentences for both models, seed 42, 95% percentile interval. An interval that excludes zero means A and B differ on this test set. The main comparisons were fixed in ADR-039 before any run; the others are exploratory. The contaminated model is left out of every comparison.*
 <!-- END:generated:report_benchmark -->
 
 ### 6.2 Multi-Seed Stability and Domain Generalization Gap
-*Pending real training runs across seeds.*
+The fine-tuned model was trained with seeds 42, 43 and 44; the seed in Table 1 was chosen on validation Macro-F1. Table 1 also gives the mean and standard deviation over the three seeds, and `docs/report/markdown_tables/table_multiseed.md` gives each seed's validation and test results. The domain generalization gap needs an in-domain headline set, which has not been evaluated yet, so it remains pending.
 
 ---
 
@@ -176,7 +184,7 @@ The following table details real faithfulness metrics extracted from `reports/ex
 *Pending real human rationale annotations.*
 
 ### 7.4 Inter-Method Agreement
-*Pending real transformer model execution.*
+*Pending: faithfulness has so far been run for VADER only, so the attribution methods cannot yet be compared on the transformer models.*
 
 ---
 
@@ -191,6 +199,7 @@ The following table categorizes misclassifications across linguistic failure mod
 | TF-IDF + logistic regression (FPB) | 39 | 1 | 2 | 1 | 1 | 0 | 34 |
 | VADER (FPB) | 140 | 3 | 23 | 2 | 4 | 1 | 107 |
 | Twitter-RoBERTa (FPB) | 95 | 0 | 1 | 1 | 5 | 0 | 88 |
+| Fine-tuned DistilRoBERTa (FPB) | 9 | 0 | 0 | 0 | 0 | 0 | 9 |
 | FinBERT (FPB) | 9 | 1 | 1 | 0 | 0 | 0 | 7 |
 
 *Table 5: Classification Error Distribution on Financial PhraseBank ($N=342$).*
@@ -225,6 +234,13 @@ The following table categorizes misclassifications across linguistic failure mod
 3. **Neutral Reporting of Negative Events**: Factual financial disclosures accounted for 0 errors.
 4. **Residual Category (Other)**: 88 of the 95 errors matched no category rule.
 
+**Fine-tuned DistilRoBERTa**
+
+1. **Domain Terminology**: On Financial PhraseBank, domain terms accounted for 0 of Fine-tuned DistilRoBERTa's 9 misclassifications (0.0%).
+2. **Negation and Inversion**: Syntactic negations accounted for 0 errors.
+3. **Neutral Reporting of Negative Events**: Factual financial disclosures accounted for 0 errors.
+4. **Residual Category (Other)**: 9 of the 9 errors matched no category rule.
+
 **FinBERT**
 
 1. **Domain Terminology**: On Financial PhraseBank, domain terms accounted for 1 of FinBERT's 9 misclassifications (11.1%).
@@ -250,7 +266,7 @@ We explicitly highlight the following methodological constraints:
 
 ## 10. Conclusion
 
-This paper presented an evaluation and explainability framework for news headline sentiment analysis. We reported Financial PhraseBank results for two reference baselines, a lexicon and two pre-trained transformers, with paired-bootstrap comparisons between them, and established an AOPC perturbation pipeline for measuring feature attribution faithfulness. The fine-tuned model, cross-domain evaluations, and human plausibility analyses remain pending real experimental runs.
+This paper presented an evaluation and explainability framework for news headline sentiment analysis. We reported Financial PhraseBank results for two reference baselines, a lexicon, two pre-trained transformers and a model fine-tuned with three seeds, with paired-bootstrap comparisons between them (Table 1 and the comparison table after it), and established an AOPC perturbation pipeline for measuring feature attribution faithfulness, run so far for VADER. Evaluation on in-domain news headlines, faithfulness for models other than VADER, and plausibility against human rationales remain pending.
 
 ---
 

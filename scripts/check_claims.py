@@ -229,6 +229,9 @@ def _reported_results() -> tuple[dict[str, list[float]], set[tuple[str, str]], s
         summary = load_json(summary_file)
         if summary.get("provenance", {}).get("run_mode") == "real":
             numbers.setdefault("fine_tuned", []).extend(_numbers_in(summary))
+    for model, scores in _near_duplicate_scores().items():
+        values = [scores["accuracy"], scores["macro_f1"], scores["bootstrap_ci_macro_f1"]]
+        numbers.setdefault(model, []).extend(_numbers_in(values))
     not_run = set(bench.get("not_run") or {}) | set(faith.get("not_run") or {})
     return numbers, methods, not_run
 
@@ -401,9 +404,11 @@ def generate_readme_results() -> str:
     # 1. Benchmark Results
     lines.append("### Benchmark Results (Financial PhraseBank Test Split)")
     lines.append("")
+    extra = _extra_columns()
     header = [
-        "| Model | Training | Accuracy | Macro-F1 (95% CI) |",
-        "| :--- | :--- | :---: | :---: |",
+        "| Model | Training | Accuracy | Macro-F1 (95% CI) |"
+        + "".join(f" {t} |" for t, _ in extra),
+        "| :--- | :--- | :---: | :---: |" + " :---: |" * len(extra),
     ]
 
     def row(item: dict[str, Any]) -> str:
@@ -414,11 +419,15 @@ def generate_readme_results() -> str:
         return (
             f"| **{_model_name(name)}** | {training} | {m['accuracy'] * 100:.1f}% | "
             f"{m['macro_f1']:.3f} [{lo:.3f}, {hi:.3f}] |"
+            + "".join(f" {cell(name)} |" for _, cell in extra)
         )
 
     fpb_items = _fpb_results() if bench_data else []
     if fpb_items:
         lines.extend(_benchmark_tables(header, row))
+        notes = _extra_column_notes()
+        if notes:
+            lines.extend(line for note in notes for line in ("", note))
     else:
         lines.extend([*header, "| *Pending real evaluation runs* | --- | --- | --- |"])
     if fpb_items and "comparisons" in bench_data:
@@ -517,8 +526,32 @@ def generate_model_card_results() -> str:
         f"**{t_mean}** | **{t_acc_m}** |"
     )
 
-    lines.extend(["", "### Results", "", f"- **Best Seed**: {data.get('best_seed', 'N/A')}"])
-    lines.append(f"- **FPB Test Macro-F1**: {t_mean}")
+    lines.extend(["", "### Results", ""])
+    stats = _seed_stats()
+    fine_tuned = next((i for i in _fpb_results() if i["model_name"] == "fine_tuned"), None)
+    if stats and fine_tuned:
+        m = fine_tuned["metrics"]
+        lo, hi = m["bootstrap_ci_macro_f1"]
+        lines.append(
+            f"- **Best Seed**: {stats['best_seed']}, chosen on validation Macro-F1 (the test "
+            "split played no part in the choice)"
+        )
+        lines.append(
+            f"- **FPB Test Macro-F1, best seed**: {m['macro_f1']:.3f} [{lo:.3f}, {hi:.3f}]"
+        )
+        lines.append(
+            f"- **FPB Test Macro-F1, mean ± std over {len(stats['seeds'])} seeds**: {t_mean}"
+        )
+        near = _near_duplicate_scores().get("fine_tuned")
+        if near:
+            n_lo, n_hi = near["bootstrap_ci_macro_f1"]
+            lines.append(
+                f"- **FPB Test Macro-F1 without the near-duplicates of train sentences "
+                f"(N={near['sample_size']})**: {near['macro_f1']:.3f} [{n_lo:.3f}, {n_hi:.3f}]"
+            )
+    else:
+        lines.append(f"- **Best Seed**: {data.get('best_seed', 'N/A')}")
+        lines.append(f"- **FPB Test Macro-F1**: {t_mean}")
 
     # In-domain rows only when an in-domain set was actually evaluated (never 0.000).
     id_m = data.get("in_domain_news_test_metrics")
@@ -616,6 +649,79 @@ def _is_contaminated(item: dict[str, Any]) -> bool:
     return bool(item.get("contamination", {}).get("is_contaminated"))
 
 
+def _seed_stats() -> dict[str, Any] | None:
+    """The training run's seeds and test Macro-F1 mean and std, if its best weights are the
+    fine_tuned model in benchmark_results.json (same SHA-256); otherwise None, so statistics
+    of one run are never shown next to the score of other weights."""
+    path = REPORTS_DIR / "training" / "run_summary.json"
+    summary = load_json(path) if path.exists() else {}
+    test = summary.get("financial_phrasebank_test_metrics")
+    sha = summary.get("best_checkpoint_sha256")
+    if summary.get("provenance", {}).get("run_mode") != "real" or not test or not sha:
+        return None
+    item = next((i for i in _fpb_results() if i["model_name"] == "fine_tuned"), None)
+    if not item or item.get("model_version") != f"fine_tuned@sha256:{sha}":
+        return None
+    return {
+        "best_seed": summary["best_seed"],
+        "seeds": list(summary["seeds"]),
+        "mean": test["macro_f1_mean"],
+        "std": test["macro_f1_std"],
+    }
+
+
+def _near_duplicate_scores() -> dict[str, dict[str, Any]]:
+    """Each model's scores without the test near-duplicates of train sentences, if recorded."""
+    return dict((_benchmark().get("without_near_duplicates") or {}).get("models", {}))
+
+
+def _extra_columns() -> list[tuple[str, Any]]:
+    """Benchmark-table columns for the seed statistics and the near-duplicate-free scores,
+    each only when reports/ hold its data: (title, cell function of the model key)."""
+    columns: list[tuple[str, Any]] = []
+    stats = _seed_stats()
+    if stats:
+
+        def seed_cell(key: str) -> str:
+            return f"{stats['mean']:.3f} ± {stats['std']:.3f}" if key == "fine_tuned" else "—"
+
+        columns.append((f"Macro-F1, {len(stats['seeds'])} seeds (μ ± σ)", seed_cell))
+    near = _near_duplicate_scores()
+    if near:
+
+        def near_cell(key: str) -> str:
+            scores = near.get(key)
+            if not scores:
+                return "—"
+            lo, hi = scores["bootstrap_ci_macro_f1"]
+            return f"{scores['macro_f1']:.3f} [{lo:.3f}, {hi:.3f}]"
+
+        n = next(iter(near.values()))["sample_size"]
+        columns.append((f"Macro-F1 without near-duplicates (N={n})", near_cell))
+    return columns
+
+
+def _extra_column_notes() -> list[str]:
+    """What the extra columns mean, in one italic line each."""
+    notes: list[str] = []
+    stats = _seed_stats()
+    if stats:
+        seeds = ", ".join(str(s) for s in stats["seeds"])
+        notes.append(
+            f"*{_model_name('fine_tuned')} is seed {stats['best_seed']} of seeds {seeds}, "
+            "chosen on validation Macro-F1; the test split played no part in the choice. Its "
+            f"seeds column is the mean ± standard deviation of the test Macro-F1 of all "
+            f"{len(stats['seeds'])} seeds.*"
+        )
+    excluded = (_benchmark().get("without_near_duplicates") or {}).get("excluded_item_ids", [])
+    if _near_duplicate_scores():
+        notes.append(
+            f"*The near-duplicates column leaves out the {len(excluded)} test sentences that "
+            "`splits.json` lists as near-duplicates of train sentences (ADR-040).*"
+        )
+    return notes
+
+
 def _benchmark_tables(header: list[str], row: Any) -> list[str]:
     """The results table, then the contaminated model's rows under their own heading."""
     items = _fpb_results()
@@ -682,18 +788,22 @@ def generate_report_benchmark() -> str:
     items = _fpb_results()
     if not items:
         return ERRORS_PENDING
+    extra = _extra_columns()
     header = [
-        "| Model | Accuracy | Macro-F1 (95% CI) | Status |",
-        "| :--- | :---: | :---: | :--- |",
+        "| Model | Accuracy | Macro-F1 (95% CI) |"
+        + "".join(f" {t} |" for t, _ in extra)
+        + " Status |",
+        "| :--- | :---: | :---: |" + " :---: |" * len(extra) + " :--- |",
     ]
 
     def row(item: dict[str, Any]) -> str:
         m = item["metrics"]
         lo, hi = m["bootstrap_ci_macro_f1"]
         status = "Contaminated" if _is_contaminated(item) else training_label(item["model_name"])
+        cells = "".join(f" {cell(item['model_name'])} |" for _, cell in extra)
         return (
             f"| {_model_name(item['model_name'])} | {m['accuracy'] * 100:.1f}% | "
-            f"{m['macro_f1']:.3f} [{lo:.3f}, {hi:.3f}] | {status} |"
+            f"{m['macro_f1']:.3f} [{lo:.3f}, {hi:.3f}] |{cells} {status} |"
         )
 
     lines = _benchmark_tables(header, row)
@@ -706,6 +816,9 @@ def generate_report_benchmark() -> str:
             "($B=1,000$). Models not listed were not run.*",
         ]
     )
+    notes = _extra_column_notes()
+    if notes:
+        lines.extend(line for note in notes for line in ("", note))
     if "comparisons" in _benchmark():
         lines.extend(["", *_comparison_lines()])
     return "\n".join(lines)
@@ -796,6 +909,22 @@ def generate_tex_benchmark_summary() -> str:
             sentences.append(
                 f"On the Financial PhraseBank test split ($N={m['sample_size']}$), {name} "
                 f"achieved {result}."
+            )
+        stats = _seed_stats()
+        near = _near_duplicate_scores().get(item["model_name"])
+        if item["model_name"] == "fine_tuned" and stats:
+            seeds = ", ".join(str(s) for s in stats["seeds"])
+            sentences.append(
+                f"{name} is seed {stats['best_seed']} of seeds {seeds}, chosen on validation "
+                f"Macro-F1; over the {len(stats['seeds'])} seeds, {name}'s test Macro-F1 is "
+                f"${stats['mean']:.3f} \\pm {stats['std']:.3f}$ (mean $\\pm$ standard deviation)."
+            )
+        if item["model_name"] == "fine_tuned" and near:
+            n_lo, n_hi = near["bootstrap_ci_macro_f1"]
+            sentences.append(
+                f"Without the test sentences that are near-duplicates of train sentences "
+                f"($N={near['sample_size']}$), {name}'s Macro-F1 is ${near['macro_f1']:.3f}$ "
+                f"[95\\% CI: ${n_lo:.3f}, {n_hi:.3f}$]."
             )
     main = [c for c in _comparisons() if c["kind"] == "main"]
     run = [c for c in main if "difference" in c]

@@ -34,7 +34,7 @@ def _run_word_shap(
     background, so the values sum to score(text) - score(empty) exactly.
     """
     try:
-        import numpy as np  # type: ignore[import-not-found]
+        import numpy as np  # type: ignore[import-not-found,unused-ignore]
         import shap
     except ImportError:
         return None

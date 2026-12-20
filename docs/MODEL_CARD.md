@@ -82,7 +82,21 @@ The model is trained via `scripts/train.py` using Hugging Face `Trainer` driven 
 ## Multi-Seed Evaluation & Benchmark Results
 
 <!-- BEGIN:generated:model_card_results -->
-*Real multi-seed fine-tuning runs and evaluation remain pending execution via `notebooks/02_finetune.ipynb`.*
+### Multi-Seed Variance & Validation Checkpoint Selection
+
+| Seed | Val Macro-F1 | Val Acc | FPB Test Macro-F1 | FPB Test Acc |
+| :---: | :---: | :---: | :---: | :---: |
+| 42 | 0.9833 | 98.5% | 0.9586 | 97.4% |
+| 43 | 0.9745 | 98.2% | 0.9735 | 98.2% |
+| 44 | 0.9745 | 98.2% | 0.9496 | 96.8% |
+| **Summary ($\mu \pm \sigma$)** | **0.977 ± 0.005** | **98.3% ± 0.2%** | **0.961 ± 0.012** | **97.5% ± 0.7%** |
+
+### Results
+
+- **Best Seed**: 42, chosen on validation Macro-F1 (the test split played no part in the choice)
+- **FPB Test Macro-F1, best seed**: 0.959 [0.929, 0.984]
+- **FPB Test Macro-F1, mean ± std over 3 seeds**: 0.961 ± 0.012
+- **FPB Test Macro-F1 without the near-duplicates of train sentences (N=339)**: 0.958 [0.925, 0.984]
 <!-- END:generated:model_card_results -->
 
 ---

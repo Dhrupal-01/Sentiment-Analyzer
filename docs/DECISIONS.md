@@ -547,3 +547,41 @@ This document tracks all non-trivial technical and architectural decisions for t
   - The hash is not passed to `transformers.pipeline` as `revision`: that argument names a Hugging Face Hub revision.
 - **Alternatives Rejected**:
   - Reading the version from `run_summary.json`: Rejected for the reason above.
+
+## ADR-043: The Fine-Tune Run's `metrics.csv` Is Not Committed
+- **Date**: 2026-12-20
+- **Decision**: The GPU run of `notebooks/02_finetune.ipynb` at commit `c368ac8` is committed without `reports/training/metrics.csv`. `run_summary.json` and the rest of the notebook's output are committed unchanged. A correct `metrics.csv` comes only from a new GPU run with the fixed logger; it is never edited by hand.
+- **Reasoning**:
+  - The logging callback in `scripts/train.py` wrote a row for every `trainer.evaluate()` call. After training, each seed's test evaluation was written as a `validation` row (holding the test scores), and the post-training validation evaluation repeated the last epoch's row. A reader who takes validation rows from the file would read test scores as validation scores.
+  - `run_summary.json` is unaffected. Its validation and test scores come from the values `trainer.evaluate()` returns, not from the CSV, and no script in the repository reads `metrics.csv`.
+  - Rules forbid hand edits to `reports/`, so dropping or relabelling the bad rows is not an option.
+- **Alternatives Rejected**:
+  - Committing the file with the defect described: Rejected because the file would still mislead anyone who reads it without the note.
+  - Rerunning the notebook before committing: Deferred; the summary, the evaluation and every number in the docs do not depend on the CSV.
+
+## ADR-044: The Base Model Is Pinned to a Hugging Face Commit
+- **Date**: 2026-12-20
+- **Decision**: `configs/train.yaml` pins `model.base_revision` to `fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b`, the latest commit of `distilbert/distilroberta-base` on the Hugging Face Hub. `scripts/train.py` refuses a config without it, passes it as `revision` to both `from_pretrained` calls for the base model and tokenizer, and writes it to `run_summary.json` as `provenance.base_model_revision`.
+- **The run at `c368ac8`**: Its `run_summary.json` does not record the base model's revision; its `model_revision` is the SHA-256 of the fine-tuned weights (ADR-042). The Hub API (`/api/models/distilbert/distilroberta-base`, read on 2026-12-20) gives `fb53ab8…` as the latest commit, last modified on 2024-02-19, before the run on 2026-12-20, so that run loaded this commit. That revision is **inferred, not logged**, and the committed `run_summary.json` is left as the run wrote it.
+- **Reasoning**:
+  - Without a pin, a later change to the base model on the Hub would silently change what `train.py` trains, and the result could not be traced back to its starting weights.
+  - The evaluated models (RoBERTa, FinBERT) are already pinned to full commit hashes; the base model was the gap.
+- **Alternatives Rejected**:
+  - Adding the inferred revision to the committed `run_summary.json`: Rejected because files in `reports/` are written by scripts only, and the run did not log it.
+  - Pinning a tag such as `main`: Rejected because a branch name moves.
+
+## ADR-045: Phase 2 Test: Number-Only Comparisons Against Comparisons With a Direction Word
+- **Date**: 2026-12-21
+- **Status**: Recorded before any SEntFiN data is in the repository and before any model has run on it.
+- **Hypothesis**: On SEntFiN, headlines that compare two figures with no direction word have a higher error rate for the fine-tuned model than headlines that compare two figures with a direction word ("rose", "fell", "jumps", "slumps").
+- **Rule**: `classify` in `src/news_sentiment/evaluation/comparison_patterns.py`, first committed in `e52d413`. A headline is a comparison when it holds two figures (a number with a currency or a unit, including Rs, crore and lakh) and a comparison marker (including vs, YoY and QoQ), or "from" followed by a figure. A comparison is `direction_word` if a direction word appears, else `sign_contrast` if a loss word and a profit word both appear, else `number_only`. The rule names no sentence id. `sign_contrast` headlines are counted but are not part of the test.
+- **Test**: `scripts/comparison_patterns.py` on the fine-tuned model's SEntFiN predictions gives the `number_only` error rate minus the `direction_word` error rate, with a 95% percentile bootstrap CI (10,000 resamples, seed 42, each group resampled on its own). The report records the model version it read. The hypothesis is supported if the whole interval is above 0, contradicted if it is below 0, and otherwise not settled.
+- **Minimum**: If SEntFiN has fewer than 30 `number_only` headlines, the report gives the counts and no claim is made. The script applies this itself.
+- **Word lists**: In Phase 2 the lists may be extended by reading SEntFiN headline text only, with labels and predictions hidden. They freeze before any model runs on SEntFiN, and the commit that freezes them is recorded with the result. A change to the lists after that makes the result exploratory, and it must be reported as such.
+- **Known limits**: The rule was written after seeing the fine-tuned model's nine errors on the Financial PhraseBank test split, so on that split it describes them rather than tests them. There it finds 4 `number_only` sentences (3 errors), 62 `direction_word` sentences (1 error) and 4 `sign_contrast` sentences (no errors), from `reports/error_analysis/comparison_patterns.json`. Fewer than 30 are `number_only`, so that split supports no claim. SEntFiN counts come in Phase 2.
+- **Reasoning**:
+  - Fixing the rule, the comparison, the interval and the minimum before seeing SEntFiN results stops the test from being shaped to fit them.
+  - A rule made of word lists can run on headlines nobody has read; a list of sentence ids could not, and would match the Financial PhraseBank errors by construction.
+- **Alternatives Rejected**:
+  - Testing on the Financial PhraseBank split: Rejected because the rule was written after seeing its errors and it has too few `number_only` sentences.
+  - Adjusting the rule until its Financial PhraseBank counts matched the hand count: Not needed and not done; the rule was committed before it was run on the split, and its counts were then taken as they came.

@@ -72,22 +72,29 @@ A detailed audit of research metrics revealed that:
 | FPB Test Accuracy (Twitter-RoBERTa) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 72.2% | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | FPB Test Macro-F1 (Twitter-RoBERTa) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.587 [0.510, 0.655] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | FPB Test Errors (Twitter-RoBERTa) | `docs/EVALUATION.md`, `docs/report/` | 95 | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| FPB Test Accuracy (Fine-tuned DistilRoBERTa) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 97.4% | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| FPB Test Macro-F1 (Fine-tuned DistilRoBERTa) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.959 [0.929, 0.984] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| FPB Test Errors (Fine-tuned DistilRoBERTa) | `docs/EVALUATION.md`, `docs/report/` | 9 | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | FPB Test Accuracy (FinBERT) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 97.4% | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | FPB Test Macro-F1 (FinBERT) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.960 [0.933, 0.983] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | FPB Test Errors (FinBERT) | `docs/EVALUATION.md`, `docs/report/` | 9 | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | Macro-F1 difference (Twitter-RoBERTa vs TF-IDF + logistic regression) | `README.md`, `docs/report/` | -0.238 [-0.337, -0.141] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| Macro-F1 difference (Fine-tuned DistilRoBERTa vs TF-IDF + logistic regression) | `README.md`, `docs/report/` | +0.133 [+0.075, +0.194] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | Macro-F1 difference (VADER vs Majority baseline) | `README.md`, `docs/report/` | +0.253 [+0.189, +0.317] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | Macro-F1 difference (TF-IDF + logistic regression vs Majority baseline) | `README.md`, `docs/report/` | +0.572 [+0.513, +0.621] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | Macro-F1 difference (VADER vs TF-IDF + logistic regression) | `README.md`, `docs/report/` | -0.319 [-0.404, -0.229] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | Macro-F1 difference (Twitter-RoBERTa vs Majority baseline) | `README.md`, `docs/report/` | +0.334 [+0.260, +0.398] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | Macro-F1 difference (Twitter-RoBERTa vs VADER) | `README.md`, `docs/report/` | +0.081 [-0.000, +0.157] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| Macro-F1 difference (Fine-tuned DistilRoBERTa vs Majority baseline) | `README.md`, `docs/report/` | +0.705 [+0.671, +0.734] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| Macro-F1 difference (Fine-tuned DistilRoBERTa vs VADER) | `README.md`, `docs/report/` | +0.452 [+0.387, +0.517] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| Macro-F1 difference (Fine-tuned DistilRoBERTa vs Twitter-RoBERTa) | `README.md`, `docs/report/` | +0.371 [+0.302, +0.448] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | Deletion AOPC (VADER Occlusion) | `README.md`, `docs/EXPLAINABILITY.md`, `docs/report/` | 0.3174 | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
 | Random Deletion Baseline (VADER Occlusion) | `README.md`, `docs/EXPLAINABILITY.md`, `docs/report/` | 0.0448 | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
 | Faithfulness Gain (VADER Occlusion) | `README.md`, `docs/EXPLAINABILITY.md`, `docs/report/` | +0.2725 | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
 | Percent Faithful (VADER Occlusion) | `README.md`, `docs/EXPLAINABILITY.md`, `docs/report/` | 73.3% | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
 <!-- END:generated:audit_numbers -->
 
-The fine-tuned transformer and its multi-seed runs, and faithfulness results for every model except VADER, are explicitly designated as "Planned, not yet run" or "Pending real experiments".
+Twitter-RoBERTa, FinBERT and the fine-tuned transformer with its three seeds have been run, and their numbers come from the generated tables above. Faithfulness results for every model except VADER, evaluation on in-domain news headlines, and plausibility against human rationales are designated as pending.
 
 ---
 

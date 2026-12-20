@@ -84,7 +84,14 @@ Kaggle provides 30 hours per week of free GPU compute (Nvidia P100 / T4).
 ## 4. Benchmark & Training Results
 
 <!-- BEGIN:generated:training_results -->
-*Real multi-seed training metrics pending execution via `notebooks/02_finetune.ipynb`.*
+### Multi-Seed Training Metrics (Financial PhraseBank)
+
+| Seed | Val Macro-F1 | Val Acc | Test Macro-F1 | Test Acc | Checkpoint |
+| :---: | :---: | :---: | :---: | :---: | :--- |
+| 42 | 0.9833 | 98.5% | 0.9586 | 97.4% | `models/fine_tuned/seed_42/best` |
+| 43 | 0.9745 | 98.2% | 0.9735 | 98.2% | `models/fine_tuned/seed_43/best` |
+| 44 | 0.9745 | 98.2% | 0.9496 | 96.8% | `models/fine_tuned/seed_44/best` |
+| **Summary ($\mu \pm \sigma$)** | **0.977 ± 0.005** | **98.3% ± 0.2%** | **0.961 ± 0.012** | **97.5% ± 0.7%** | `models/fine_tuned/best` |
 <!-- END:generated:training_results -->
 
 ---

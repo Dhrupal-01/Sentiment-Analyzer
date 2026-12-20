@@ -492,8 +492,14 @@ def test_fine_tuned_model_loader(monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     (fake_cwd_target / "model.safetensors").write_bytes(b"cwd-weights")
 
     monkeypatch.chdir(cwd_model_dir)
-    # The loader must check relative to package root, not cwd.
-    # Package root models/fine_tuned/best has no weights in test environment.
+    # The loader must check relative to package root, not cwd. The real package root may
+    # hold trained weights on a developer machine, so the loader is given an empty one.
+    import news_sentiment.models.registry as registry
+
+    empty_root = tmp_path / "empty_root"
+    monkeypatch.setattr(
+        registry, "__file__", str(empty_root / "src" / "news_sentiment" / "models" / "registry.py")
+    )
     with pytest.raises(RuntimeError, match=r"model\.safetensors or pytorch_model\.bin"):
         _load_fine_tuned_model()
 

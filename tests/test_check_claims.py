@@ -191,8 +191,15 @@ def _keep_only(tmp_path: Path, keep: list[str], not_run: list[str]) -> None:
         if isinstance(items, list) and key != "comparisons":
             bench[key] = [i for i in items if i.get("model_name") in keep]
     bench.pop("comparisons", None)
+    near = bench.get("without_near_duplicates", {}).get("models", {})
+    for name in list(near):
+        if name not in keep:
+            del near[name]
     bench["not_run"] = dict.fromkeys(not_run, "not requested in this run")
     bench_path.write_text(json.dumps(bench), encoding="utf-8")
+    # The training summary also gives fine_tuned results, so it goes when fine_tuned is kept out.
+    if "fine_tuned" not in keep:
+        shutil.rmtree(tmp_path / "reports" / "training", ignore_errors=True)
 
 
 def test_numbers_for_a_model_that_did_not_run_fail(
@@ -379,3 +386,104 @@ def test_a_made_up_tfidf_logreg_row_fails(tmp_path: Path, monkeypatch: pytest.Mo
 
     assert [e.split(":")[1] for e in errors] == ["1", "2"]
     assert all("'tfidf_logreg'" in e for e in errors)
+
+
+# --------------------------------------------------------------------------------------
+# The fine-tuned row: best seed chosen on validation, seed mean ± std, no near-duplicates
+# --------------------------------------------------------------------------------------
+
+
+def _reports_tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> object:
+    import scripts.check_claims as check_claims
+
+    shutil.copytree(Path.cwd() / "reports", tmp_path / "reports")
+    _use_tree(monkeypatch, check_claims, tmp_path)
+    return check_claims
+
+
+def _row(text: str, model: str) -> str:
+    return next(line for line in text.splitlines() if line.startswith(f"| **{model}**"))
+
+
+def test_results_table_gives_the_seed_mean_and_std_next_to_the_best_seed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    check_claims = _reports_tree(tmp_path, monkeypatch)
+    summary = json.loads((tmp_path / "reports/training/run_summary.json").read_text())
+    test = summary["financial_phrasebank_test_metrics"]
+
+    readme = check_claims.generate_readme_results()
+    row = _row(readme, "Fine-tuned DistilRoBERTa")
+
+    assert f"{test['macro_f1_mean']:.3f} ± {test['macro_f1_std']:.3f}" in row
+    assert f"seed {summary['best_seed']}" in readme
+    assert "chosen on validation Macro-F1" in readme
+    assert "± " not in _row(readme, "VADER")  # only the fine-tuned model has seeds
+
+
+def test_results_table_gives_scores_without_the_test_near_duplicates(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    check_claims = _reports_tree(tmp_path, monkeypatch)
+    bench = json.loads((tmp_path / "reports/eval/benchmark_results.json").read_text())
+    section = bench["without_near_duplicates"]
+
+    readme = check_claims.generate_readme_results()
+    report = check_claims.generate_report_benchmark()
+
+    n = section["models"]["fine_tuned"]["sample_size"]
+    assert f"without near-duplicates (N={n})" in readme
+    for name, scores in section["models"].items():
+        lo, hi = scores["bootstrap_ci_macro_f1"]
+        cell = f"{scores['macro_f1']:.3f} [{lo:.3f}, {hi:.3f}]"
+        display = check_claims._model_name(name)
+        assert cell in _row(readme, display)
+        assert cell in next(
+            line for line in report.splitlines() if line.startswith(f"| {display} |")
+        )
+
+
+def test_seed_statistics_need_the_evaluated_weights(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Seed statistics belong to the run whose best weights are the evaluated fine_tuned model."""
+    check_claims = _reports_tree(tmp_path, monkeypatch)
+    summary_path = tmp_path / "reports/training/run_summary.json"
+    summary = json.loads(summary_path.read_text())
+    summary["best_checkpoint_sha256"] = "0" * 64
+    summary_path.write_text(json.dumps(summary))
+
+    row = _row(check_claims.generate_readme_results(), "Fine-tuned DistilRoBERTa")
+
+    assert "±" not in row
+    assert "chosen on validation" not in check_claims.generate_readme_results()
+
+
+def test_the_tex_summary_and_model_card_give_the_seed_choice_and_near_duplicate_score(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    check_claims = _reports_tree(tmp_path, monkeypatch)
+    bench = json.loads((tmp_path / "reports/eval/benchmark_results.json").read_text())
+    scores = bench["without_near_duplicates"]["models"]["fine_tuned"]
+
+    tex = check_claims.generate_tex_benchmark_summary()
+    card = check_claims.generate_model_card_results()
+
+    for text in (tex, card):
+        assert "chosen on validation Macro-F1" in text
+        assert f"{scores['macro_f1']:.3f}" in text
+
+
+def test_documents_may_cite_the_scores_without_near_duplicates(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bench = json.loads(Path("reports/eval/benchmark_results.json").read_text())
+    scores = bench["without_near_duplicates"]["models"]["fine_tuned"]
+    lo, hi = scores["bootstrap_ci_macro_f1"]
+    doc = (
+        f"| Fine-tuned DistilRoBERTa | {scores['accuracy'] * 100:.1f}% | "
+        f"{scores['macro_f1']:.3f} [{lo:.3f}, {hi:.3f}] |"
+    )
+    check_claims = _tree_with_doc(tmp_path, monkeypatch, doc)
+
+    assert check_claims.check_model_numbers() == []

@@ -92,6 +92,18 @@ def phrasebank_split_counts(fpb_dir: Path | None = None) -> dict[str, int]:
     return {name: int(n) for name, n in counts.items()}
 
 
+def near_duplicate_test_ids(fpb_dir: Path | None = None) -> list[int]:
+    """Test sentences that are near-duplicates of a train sentence, as splits.json lists them.
+
+    Empty if the split has not been prepared.
+    """
+    splits_file = (fpb_dir or phrasebank_dir()) / "splits.json"
+    if not splits_file.is_file():
+        return []
+    splits = json.loads(splits_file.read_text(encoding="utf-8"))
+    return sorted(int(e["test"]) for e in splits.get("near_duplicates", {}).get("test_train", []))
+
+
 def ensure_financial_phrasebank(
     dest_dir: Path | None = None,
     seed: int = 42,
