@@ -74,7 +74,7 @@
 | **Neutral** | 0 | 210 | 0 |
 | **Negative** | 0 | 46 | 0 |
 
-#### Model: `tfidf_logreg` (version: scikit-learn 1.6.1; train sha256 92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417)
+#### Model: `tfidf_logreg` (version: scikit-learn 1.10.0; train sha256 92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417)
 
 | Class | Precision | Recall | F1-Score | Support |
 | :--- | :---: | :---: | :---: | :---: |
