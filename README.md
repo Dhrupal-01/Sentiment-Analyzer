@@ -155,19 +155,23 @@ Every metric reported in this project is reproducible via `make eval` and `scrip
 <!-- BEGIN:generated:results -->
 ### Benchmark Results (Financial PhraseBank Test Split)
 
-| Model | Training | Accuracy | Macro-F1 (95% CI) |
-| :--- | :--- | :---: | :---: |
-| **Majority baseline** | Constant baseline (always neutral) | 61.4% | 0.254 [0.239, 0.266] |
-| **TF-IDF + logistic regression** | Trained on PhraseBank train | 88.6% | 0.826 [0.766, 0.875] |
-| **VADER** | Zero-shot (general-purpose lexicon) | 59.1% | 0.507 [0.446, 0.569] |
-| **Twitter-RoBERTa** | Zero-shot (trained on tweets) | 72.2% | 0.587 [0.510, 0.655] |
-| **Fine-tuned DistilRoBERTa** | Trained on PhraseBank train | 97.4% | 0.959 [0.929, 0.984] |
+| Model | Training | Accuracy | Macro-F1 (95% CI) | Macro-F1, 3 seeds (μ ± σ) | Macro-F1 without near-duplicates (N=339) |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **Majority baseline** | Constant baseline (always neutral) | 61.4% | 0.254 [0.239, 0.266] | — | 0.254 [0.239, 0.267] |
+| **TF-IDF + logistic regression** | Trained on PhraseBank train | 88.6% | 0.826 [0.766, 0.875] | — | 0.822 [0.767, 0.871] |
+| **VADER** | Zero-shot (general-purpose lexicon) | 59.1% | 0.507 [0.446, 0.569] | — | 0.509 [0.445, 0.568] |
+| **Twitter-RoBERTa** | Zero-shot (trained on tweets) | 72.2% | 0.587 [0.510, 0.655] | — | 0.592 [0.520, 0.655] |
+| **Fine-tuned DistilRoBERTa** | Trained on PhraseBank train | 97.4% | 0.959 [0.929, 0.984] | 0.961 ± 0.012 | 0.958 [0.925, 0.984] |
 
 **Contaminated: trained on Financial PhraseBank, so shown apart and left out of every comparison.**
 
-| Model | Training | Accuracy | Macro-F1 (95% CI) |
-| :--- | :--- | :---: | :---: |
-| **FinBERT** | Contaminated | 97.4% | 0.960 [0.933, 0.983] |
+| Model | Training | Accuracy | Macro-F1 (95% CI) | Macro-F1, 3 seeds (μ ± σ) | Macro-F1 without near-duplicates (N=339) |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **FinBERT** | Contaminated | 97.4% | 0.960 [0.933, 0.983] | — | 0.960 [0.930, 0.983] |
+
+*Fine-tuned DistilRoBERTa is seed 42 of seeds 42, 43, 44, chosen on validation Macro-F1; the test split played no part in the choice. Its seeds column is the mean ± standard deviation of the test Macro-F1 of all 3 seeds.*
+
+*The near-duplicates column leaves out the 3 test sentences that `splits.json` lists as near-duplicates of train sentences (ADR-040).*
 
 ### Comparisons (Financial PhraseBank Test Split)
 

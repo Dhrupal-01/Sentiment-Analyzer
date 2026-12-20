@@ -159,6 +159,8 @@ On the Financial PhraseBank test split ($N=342$), TF-IDF + logistic regression a
 On the Financial PhraseBank test split ($N=342$), VADER achieved 59.1\% accuracy and a Macro-F1 of $0.507$ [95\% CI: $0.446, 0.569$].
 On the Financial PhraseBank test split ($N=342$), Twitter-RoBERTa achieved 72.2\% accuracy and a Macro-F1 of $0.587$ [95\% CI: $0.510, 0.655$].
 On the Financial PhraseBank test split ($N=342$), Fine-tuned DistilRoBERTa achieved 97.4\% accuracy and a Macro-F1 of $0.959$ [95\% CI: $0.929, 0.984$].
+Fine-tuned DistilRoBERTa is seed 42 of seeds 42, 43, 44, chosen on validation Macro-F1; over the 3 seeds, Fine-tuned DistilRoBERTa's test Macro-F1 is $0.961 \pm 0.012$ (mean $\pm$ standard deviation).
+Without the test sentences that are near-duplicates of train sentences ($N=339$), Fine-tuned DistilRoBERTa's Macro-F1 is $0.958$ [95\% CI: $0.925, 0.984$].
 FinBERT was trained on Financial PhraseBank, so its result is contaminated and left out of every comparison: 97.4\% accuracy and a Macro-F1 of $0.960$ [95\% CI: $0.933, 0.983$].
 Differences are A minus B, from a paired bootstrap of 10,000 resamples of the same test sentences.
 In the main comparison of Twitter-RoBERTa with TF-IDF + logistic regression, the Macro-F1 difference is $-0.238$ [95\% CI: $-0.337, -0.141$].

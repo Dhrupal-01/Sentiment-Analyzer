@@ -93,8 +93,10 @@ The model is trained via `scripts/train.py` using Hugging Face `Trainer` driven 
 
 ### Results
 
-- **Best Seed**: 42
-- **FPB Test Macro-F1**: 0.961 ± 0.012
+- **Best Seed**: 42, chosen on validation Macro-F1 (the test split played no part in the choice)
+- **FPB Test Macro-F1, best seed**: 0.959 [0.929, 0.984]
+- **FPB Test Macro-F1, mean ± std over 3 seeds**: 0.961 ± 0.012
+- **FPB Test Macro-F1 without the near-duplicates of train sentences (N=339)**: 0.958 [0.925, 0.984]
 <!-- END:generated:model_card_results -->
 
 ---

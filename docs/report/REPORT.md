@@ -114,21 +114,25 @@ Evaluation on genuine in-domain news benchmarks remains pending.
 The following table details benchmark results extracted directly from `reports/eval/benchmark_results.json`:
 
 <!-- BEGIN:generated:report_benchmark -->
-| Model | Accuracy | Macro-F1 (95% CI) | Status |
-| :--- | :---: | :---: | :--- |
-| Majority baseline | 61.4% | 0.254 [0.239, 0.266] | Constant baseline (always neutral) |
-| TF-IDF + logistic regression | 88.6% | 0.826 [0.766, 0.875] | Trained on PhraseBank train |
-| VADER | 59.1% | 0.507 [0.446, 0.569] | Zero-shot (general-purpose lexicon) |
-| Twitter-RoBERTa | 72.2% | 0.587 [0.510, 0.655] | Zero-shot (trained on tweets) |
-| Fine-tuned DistilRoBERTa | 97.4% | 0.959 [0.929, 0.984] | Trained on PhraseBank train |
+| Model | Accuracy | Macro-F1 (95% CI) | Macro-F1, 3 seeds (μ ± σ) | Macro-F1 without near-duplicates (N=339) | Status |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| Majority baseline | 61.4% | 0.254 [0.239, 0.266] | — | 0.254 [0.239, 0.267] | Constant baseline (always neutral) |
+| TF-IDF + logistic regression | 88.6% | 0.826 [0.766, 0.875] | — | 0.822 [0.767, 0.871] | Trained on PhraseBank train |
+| VADER | 59.1% | 0.507 [0.446, 0.569] | — | 0.509 [0.445, 0.568] | Zero-shot (general-purpose lexicon) |
+| Twitter-RoBERTa | 72.2% | 0.587 [0.510, 0.655] | — | 0.592 [0.520, 0.655] | Zero-shot (trained on tweets) |
+| Fine-tuned DistilRoBERTa | 97.4% | 0.959 [0.929, 0.984] | 0.961 ± 0.012 | 0.958 [0.925, 0.984] | Trained on PhraseBank train |
 
 **Contaminated: trained on Financial PhraseBank, so shown apart and left out of every comparison.**
 
-| Model | Accuracy | Macro-F1 (95% CI) | Status |
-| :--- | :---: | :---: | :--- |
-| FinBERT | 97.4% | 0.960 [0.933, 0.983] | Contaminated |
+| Model | Accuracy | Macro-F1 (95% CI) | Macro-F1, 3 seeds (μ ± σ) | Macro-F1 without near-duplicates (N=339) | Status |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| FinBERT | 97.4% | 0.960 [0.933, 0.983] | — | 0.960 [0.930, 0.983] | Contaminated |
 
 *Table 1: Benchmark Performance on Financial PhraseBank (test, $N=342$). Macro-F1 is reported with 95% empirical percentile bootstrap confidence intervals ($B=1,000$). Models not listed were not run.*
+
+*Fine-tuned DistilRoBERTa is seed 42 of seeds 42, 43, 44, chosen on validation Macro-F1; the test split played no part in the choice. Its seeds column is the mean ± standard deviation of the test Macro-F1 of all 3 seeds.*
+
+*The near-duplicates column leaves out the 3 test sentences that `splits.json` lists as near-duplicates of train sentences (ADR-040).*
 
 | Comparison (A vs B) | Kind | Macro-F1 A | Macro-F1 B | A − B [95% CI] |
 | :--- | :--- | :---: | :---: | :---: |
