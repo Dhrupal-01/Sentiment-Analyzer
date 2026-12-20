@@ -12,7 +12,7 @@ This document provides step-by-step instructions for fine-tuning encoder models 
    - `data/benchmarks/financial_phrasebank/val.jsonl` (338 sentences): Checkpoint selection only.
    - `data/benchmarks/financial_phrasebank/test.jsonl` (342 sentences): Held-out benchmark test set. **Never touched during training or hyperparameter tuning**.
 <!-- END:generated:training_splits -->
-   - `data/benchmarks/in_domain_test.jsonl` (300 sentences): Held-out general news headline set for measuring the **Domain Gap**.
+   - In-domain headlines: measured for the **Domain Gap** only when `in_domain_path` points to a human-annotated set. None exists yet, so it is unset.
 2. **Multi-Seed Variance**:
    - Standard seeds: `42`, `43`, `44`.
    - Results are reported as sample mean ± standard deviation ($\mu \pm \sigma$), preventing cherry-picking.
@@ -122,7 +122,7 @@ data:
   train_path: "data/benchmarks/financial_phrasebank/train.jsonl"
   val_path: "data/benchmarks/financial_phrasebank/val.jsonl"
   test_path: "data/benchmarks/financial_phrasebank/test.jsonl"
-  in_domain_path: "data/benchmarks/in_domain_test.jsonl"
+  in_domain_path: null
   max_length: 128
 
 training:
