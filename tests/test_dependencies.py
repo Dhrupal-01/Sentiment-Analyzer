@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src" / "news_sentiment"
 
 # Import name -> distribution name, where they differ beyond case and "_" vs "-".
-DISTRIBUTION_OF = {"yaml": "pyyaml"}
+DISTRIBUTION_OF = {"yaml": "pyyaml", "sklearn": "scikit-learn"}
 
 # Imported directly but installed by a declared dependency that guarantees it.
 PROVIDED_BY = {

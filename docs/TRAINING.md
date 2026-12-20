@@ -7,10 +7,12 @@ This document provides step-by-step instructions for fine-tuning encoder models 
 ## 1. Overview & Reproducibility Principles
 
 1. **Strict Split Isolation**:
-   - `data/benchmarks/financial_phrasebank/train.jsonl` (1,584 sentences): Training only.
+<!-- BEGIN:generated:training_splits -->
+   - `data/benchmarks/financial_phrasebank/train.jsonl` (1,582 sentences): Training only.
    - `data/benchmarks/financial_phrasebank/val.jsonl` (338 sentences): Checkpoint selection only.
    - `data/benchmarks/financial_phrasebank/test.jsonl` (342 sentences): Held-out benchmark test set. **Never touched during training or hyperparameter tuning**.
-   - `data/benchmarks/in_domain_test.jsonl` (300 sentences): Held-out general news headline set for measuring the **Domain Gap**.
+<!-- END:generated:training_splits -->
+   - In-domain headlines: measured for the **Domain Gap** only when `in_domain_path` points to a human-annotated set. None exists yet, so it is unset.
 2. **Multi-Seed Variance**:
    - Standard seeds: `42`, `43`, `44`.
    - Results are reported as sample mean ± standard deviation ($\mu \pm \sigma$), preventing cherry-picking.
@@ -36,32 +38,17 @@ Google Colab provides a free, zero-setup GPU environment.
 3. **Upload the Notebook**:
    - Click **File** → **Upload notebook**.
    - Upload `notebooks/02_finetune.ipynb` from this repository.
-4. **Clone Repository or Upload Datasets**:
-   - Run the setup cell in the notebook to clone the project:
-     ```bash
-     !git clone https://github.com/Dhrupal-01/Sentiment-Analyzer.git
-     %cd Sentiment-Analyzer
-     ```
-   - Alternatively, upload the `data/` folder directly to the Colab files pane.
-5. **Install Dependencies**:
-   ```bash
-   !pip install "transformers[torch]" datasets evaluate accelerate pyyaml scikit-learn
-   ```
-6. **Execute Training Across 3 Seeds**:
-   ```bash
-   !python scripts/train.py --config configs/train.yaml
-   ```
-7. **Download Best Model Checkpoint**:
-   - After training finishes, the best checkpoint is stored at `models/fine_tuned/best`.
-   - Zip and download the checkpoint to your local machine:
-     ```python
-     from google.colab import files
-     !zip -r fine_tuned_model.zip models/fine_tuned/best reports/training
-     files.download("fine_tuned_model.zip")
-     ```
-8. **Place Checkpoint in Local Repository**:
-   - Extract `fine_tuned_model.zip` into `models/fine_tuned/best/` in your local project.
-   - Run `make eval` locally to verify that the evaluation report and documentation update automatically.
+4. **Optional: Hugging Face upload settings**:
+   - In the left sidebar, open **Secrets** (the key icon) and add `HF_TOKEN` (a write token) and `HF_REPO_ID` (for example `your-username/your-model-name`), with notebook access on. Without them the notebook asks, and pressing Enter skips the upload.
+5. **Run all cells** (**Runtime** → **Run all**). In order, the notebook:
+   - clones `main` and prints the commit it runs on;
+   - installs the repository with `pip install -e ".[ml,explain]"`;
+   - trains seeds 42, 43 and 44 with `scripts/train.py`, saving `reports/training/` and `models/fine_tuned/best`, then uploads the weights only if both Hugging Face settings are given;
+   - evaluates `majority`, `tfidf_logreg`, `vader`, `roberta`, `fine_tuned` and `finbert` with `scripts/evaluate.py`, including the paired-bootstrap comparisons;
+   - regenerates the report tables (`scripts/report_figures.py`) and the generated doc sections (`scripts/check_claims.py --update`), then runs `scripts/check_claims.py`, which must pass.
+6. **Download the results**:
+   - `finetune_results.zip` holds `reports/training/`, `reports/eval/benchmark_results.json`, `reports/eval/evaluation_report.md`, `docs/` and `README.md`: copy them into a new branch of your local repository and commit them.
+   - `finetune_weights.zip` holds `models/fine_tuned/best`. It is ignored by git and never committed. The weights are non-commercial, because the Financial PhraseBank license is (see section 6).
 
 ---
 
@@ -83,11 +70,12 @@ Kaggle provides 30 hours per week of free GPU compute (Nvidia P100 / T4).
      !git clone https://github.com/Dhrupal-01/Sentiment-Analyzer.git /kaggle/working/Sentiment-Analyzer
      %cd /kaggle/working/Sentiment-Analyzer
      ```
-4. **Install Packages & Run**:
+4. **Install the Repository & Run**:
    ```bash
-   !pip install "transformers[torch]" datasets evaluate accelerate pyyaml scikit-learn
+   !pip install -q -e ".[ml,explain]"
    !python scripts/train.py --config configs/train.yaml
    ```
+   Or upload `notebooks/02_finetune.ipynb` and run all of its cells, as in Option A.
 5. **Save Kaggle Output**:
    - The artifacts in `/kaggle/working/Sentiment-Analyzer/models/fine_tuned/best` will appear in the output pane for instant download.
 
@@ -120,7 +108,7 @@ data:
   train_path: "data/benchmarks/financial_phrasebank/train.jsonl"
   val_path: "data/benchmarks/financial_phrasebank/val.jsonl"
   test_path: "data/benchmarks/financial_phrasebank/test.jsonl"
-  in_domain_path: "data/benchmarks/in_domain_test.jsonl"
+  in_domain_path: null
   max_length: 128
 
 training:
@@ -143,23 +131,26 @@ training:
   logging_dir: "reports/training"
 
 hub:
+  # --push-to-hub turns this on. The repository comes from HF_REPO_ID and the token from
+  # HF_TOKEN, never from this file; without both, the upload is skipped.
   push_to_hub: false
-  hub_model_id: "Dhrupal-01/distilroberta-financial-sentiment"
 ```
 
 ---
 
 ## 6. Pushing Model to Hugging Face Hub (Optional)
 
-To publish your fine-tuned model checkpoint to the Hugging Face Hub:
+To upload the best checkpoint to the Hugging Face Hub:
 
 1. Obtain a Write Access Token from [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens).
-2. Set token in environment:
+2. Set the token and the repository in the environment (nothing is hard-coded):
    ```bash
    export HF_TOKEN="your_hf_write_token"
+   export HF_REPO_ID="your-username/your-model-name"
    ```
 3. Run training with `--push-to-hub`:
    ```bash
    .venv/bin/python scripts/train.py --config configs/train.yaml --push-to-hub
    ```
-   Or set `push_to_hub: true` in `configs/train.yaml`.
+
+The upload runs only after `run_summary.json` and `metrics.csv` are saved. Without `HF_TOKEN` or `HF_REPO_ID` it is skipped; if it fails, the error is printed and the saved results stay as they are. The repository is created private, with a model card that marks the weights **non-commercial**: they are a derivative of the Financial PhraseBank, licensed CC BY-NC-SA 3.0.

@@ -19,6 +19,12 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from news_sentiment.evaluation.comparisons import (
+    CONTAMINATED_HEADING,
+    render_comparisons_markdown,
+)
+from news_sentiment.models.catalog import DISPLAY_NAMES, ordered, training_label
+
 ROOT_DIR = Path(__file__).resolve().parent.parent
 REPORTS_DIR = ROOT_DIR / "reports"
 README_FILE = ROOT_DIR / "README.md"
@@ -100,6 +106,9 @@ MODEL_ALIASES = {
     "roberta": re.compile(r"\broberta\b", re.IGNORECASE),
     "finbert": re.compile(r"\bfinbert\b", re.IGNORECASE),
     "fine_tuned": re.compile(r"\bfine[-_ ]tuned\b|\bdistilroberta\b", re.IGNORECASE),
+    # The name or "majority baseline", not the word (as in "majority-class collapse").
+    "majority": re.compile(r"`majority`|\bmajority baseline\b", re.IGNORECASE),
+    "tfidf_logreg": re.compile(r"\btfidf[-_ ]logreg\b|\btf-?idf\b", re.IGNORECASE),
 }
 METHOD_ALIASES = {
     "occlusion": re.compile(r"\bocclusion\b", re.IGNORECASE),
@@ -187,6 +196,10 @@ def _result_numbers(item: dict[str, Any]) -> list[float]:
     return _numbers_in(item.get("metrics", {})) + _numbers_in(counts)
 
 
+# The numbers of a comparison that documents may cite, for either of its two models.
+COMPARISON_VALUES = ("macro_f1_a", "macro_f1_b", "difference", "ci_low", "ci_high")
+
+
 def _reported_results() -> tuple[dict[str, list[float]], set[tuple[str, str]], set[str]]:
     """What reports/ hold: numbers per model, (model, method) pairs, and not_run names."""
     numbers: dict[str, list[float]] = {}
@@ -197,6 +210,11 @@ def _reported_results() -> tuple[dict[str, list[float]], set[tuple[str, str]], s
         for item in items:
             if item.get("metrics", {}).get("sample_size", 0) > 0:
                 numbers.setdefault(item["model_name"], []).extend(_result_numbers(item))
+    for comparison in bench.get("comparisons") or []:
+        if "difference" in comparison:
+            values = [comparison[k] for k in COMPARISON_VALUES]
+            for model in (comparison["model_a"], comparison["model_b"]):
+                numbers.setdefault(model, []).extend(_numbers_in(values))
     methods: set[tuple[str, str]] = set()
     for model, by_method in faith.get("models", {}).items():
         for method, values in by_method.items():
@@ -383,23 +401,29 @@ def generate_readme_results() -> str:
     # 1. Benchmark Results
     lines.append("### Benchmark Results (Financial PhraseBank Test Split)")
     lines.append("")
-    lines.append("| Model | Accuracy | Macro-F1 (95% CI) | Status |")
-    lines.append("| :--- | :---: | :---: | :--- |")
+    header = [
+        "| Model | Training | Accuracy | Macro-F1 (95% CI) |",
+        "| :--- | :--- | :---: | :---: |",
+    ]
 
-    fpb_items = bench_data.get("financial_phrasebank", [])
-    for item in fpb_items:
-        m_name = item.get("model_name", "")
-        metrics = item.get("metrics", {})
-        acc = f"{metrics.get('accuracy', 0.0) * 100:.1f}%"
-        f1 = f"{metrics.get('macro_f1', 0.0):.3f}"
-        ci = metrics.get("bootstrap_ci_macro_f1", [0.0, 0.0])
-        display_name = f"**{m_name.upper()} (Lexicon)**" if m_name == "vader" else f"**{m_name}**"
-        lines.append(
-            f"| {display_name} | {acc} | {f1} [{ci[0]:.3f}, {ci[1]:.3f}] | Evaluated (real) |"
+    def row(item: dict[str, Any]) -> str:
+        m = item["metrics"]
+        lo, hi = m["bootstrap_ci_macro_f1"]
+        name = item["model_name"]
+        training = "Contaminated" if _is_contaminated(item) else training_label(name)
+        return (
+            f"| **{_model_name(name)}** | {training} | {m['accuracy'] * 100:.1f}% | "
+            f"{m['macro_f1']:.3f} [{lo:.3f}, {hi:.3f}] |"
         )
 
-    if not fpb_items:
-        lines.append("| *Pending real evaluation runs* | --- | --- | --- |")
+    fpb_items = _fpb_results() if bench_data else []
+    if fpb_items:
+        lines.extend(_benchmark_tables(header, row))
+    else:
+        lines.extend([*header, "| *Pending real evaluation runs* | --- | --- | --- |"])
+    if fpb_items and "comparisons" in bench_data:
+        lines.extend(["", "### Comparisons (Financial PhraseBank Test Split)", ""])
+        lines.extend(_comparison_lines())
 
     lines.append("")
 
@@ -412,8 +436,9 @@ def generate_readme_results() -> str:
     lines.append("| :--- | :--- | :---: | :---: | :---: | :---: |")
 
     faith_models = faith_data.get("models", {})
-    for m_key, m_dict in faith_models.items():
-        m_name = m_key.upper()
+    for m_key in ordered(faith_models):
+        m_dict = faith_models[m_key]
+        m_name = _model_name(m_key)
         for meth_key, res in m_dict.items():
             meth_name = "Leave-One-Out Occlusion" if meth_key == "occlusion" else meth_key.title()
             del_aopc = f"{res.get('deletion_aopc', 0.0):.4f}"
@@ -557,12 +582,7 @@ def generate_training_results() -> str:
     return "\n".join(lines)
 
 
-MODEL_NAMES = {
-    "vader": "VADER",
-    "roberta": "Twitter-RoBERTa",
-    "finbert": "FinBERT",
-    "fine_tuned": "Fine-tuned DistilRoBERTa",
-}
+MODEL_NAMES = DISPLAY_NAMES
 METHOD_NAMES = {
     "occlusion": "Occlusion",
     "integrated_gradients": "Integrated Gradients",
@@ -588,7 +608,31 @@ def _faithfulness() -> dict[str, Any]:
 def _fpb_results() -> list[dict[str, Any]]:
     """Financial PhraseBank results of models that were evaluated on at least one sentence."""
     items = _benchmark().get("financial_phrasebank", [])
-    return [i for i in items if i.get("metrics", {}).get("sample_size", 0) > 0]
+    by_name = {i["model_name"]: i for i in items if i.get("metrics", {}).get("sample_size", 0) > 0}
+    return [by_name[name] for name in ordered(by_name)]
+
+
+def _is_contaminated(item: dict[str, Any]) -> bool:
+    return bool(item.get("contamination", {}).get("is_contaminated"))
+
+
+def _benchmark_tables(header: list[str], row: Any) -> list[str]:
+    """The results table, then the contaminated model's rows under their own heading."""
+    items = _fpb_results()
+    clean = [row(i) for i in items if not _is_contaminated(i)]
+    contaminated = [row(i) for i in items if _is_contaminated(i)]
+    lines = [*header, *clean]
+    if contaminated:
+        lines.extend(["", CONTAMINATED_HEADING, "", *header, *contaminated])
+    return lines
+
+
+def _comparisons() -> list[dict[str, Any]]:
+    return list(_benchmark().get("comparisons") or [])
+
+
+def _comparison_lines() -> list[str]:
+    return render_comparisons_markdown(_comparisons(), name=_model_name)
 
 
 def _faithfulness_rows() -> list[tuple[str, str, dict[str, Any]]]:
@@ -638,22 +682,21 @@ def generate_report_benchmark() -> str:
     items = _fpb_results()
     if not items:
         return ERRORS_PENDING
-    lines = [
+    header = [
         "| Model | Accuracy | Macro-F1 (95% CI) | Status |",
         "| :--- | :---: | :---: | :--- |",
     ]
-    for item in items:
+
+    def row(item: dict[str, Any]) -> str:
         m = item["metrics"]
         lo, hi = m["bootstrap_ci_macro_f1"]
-        status = (
-            "Contaminated"
-            if item.get("contamination", {}).get("is_contaminated")
-            else "Uncontaminated"
-        )
-        lines.append(
+        status = "Contaminated" if _is_contaminated(item) else training_label(item["model_name"])
+        return (
             f"| {_model_name(item['model_name'])} | {m['accuracy'] * 100:.1f}% | "
             f"{m['macro_f1']:.3f} [{lo:.3f}, {hi:.3f}] | {status} |"
         )
+
+    lines = _benchmark_tables(header, row)
     n = items[0]["metrics"]["sample_size"]
     lines.extend(
         [
@@ -663,6 +706,8 @@ def generate_report_benchmark() -> str:
             "($B=1,000$). Models not listed were not run.*",
         ]
     )
+    if "comparisons" in _benchmark():
+        lines.extend(["", *_comparison_lines()])
     return "\n".join(lines)
 
 
@@ -737,12 +782,41 @@ def generate_tex_benchmark_summary() -> str:
     for item in items:
         m = item["metrics"]
         lo, hi = m["bootstrap_ci_macro_f1"]
-        sentences.append(
-            f"On the Financial PhraseBank test split ($N={m['sample_size']}$), "
-            f"{_model_name(item['model_name'])} achieved {m['accuracy'] * 100:.1f}\\% accuracy "
-            f"and a Macro-F1 of ${m['macro_f1']:.3f}$ [95\\% CI: ${lo:.3f}, {hi:.3f}$]."
+        result = (
+            f"{m['accuracy'] * 100:.1f}\\% accuracy and a Macro-F1 of ${m['macro_f1']:.3f}$ "
+            f"[95\\% CI: ${lo:.3f}, {hi:.3f}$]"
         )
-    return " ".join(sentences)
+        name = _model_name(item["model_name"])
+        if _is_contaminated(item):
+            sentences.append(
+                f"{name} was trained on Financial PhraseBank, so its result is contaminated and "
+                f"left out of every comparison: {result}."
+            )
+        else:
+            sentences.append(
+                f"On the Financial PhraseBank test split ($N={m['sample_size']}$), {name} "
+                f"achieved {result}."
+            )
+    main = [c for c in _comparisons() if c["kind"] == "main"]
+    run = [c for c in main if "difference" in c]
+    if run:
+        sentences.append(
+            f"Differences are A minus B, from a paired bootstrap of {run[0]['n_resamples']:,} "
+            "resamples of the same test sentences."
+        )
+    for c in main:
+        pair = f"{_model_name(c['model_a'])} with {_model_name(c['model_b'])}"
+        if "difference" in c:
+            sentences.append(
+                f"In the main comparison of {pair}, the Macro-F1 difference is "
+                f"${c['difference']:+.3f}$ [95\\% CI: ${c['ci_low']:+.3f}, {c['ci_high']:+.3f}$]."
+            )
+        else:
+            reason = c["not_run"].replace("_", "\\_")
+            sentences.append(f"The main comparison of {pair} was not run: {reason}.")
+    # One sentence per line: LaTeX reads a newline as a space, and the number check works
+    # per line, so a sentence about a model that was not run never shares a line with numbers.
+    return "\n".join(sentences)
 
 
 def generate_tex_faithfulness_summary() -> str:
@@ -801,6 +875,13 @@ def generate_audit_numbers() -> str:
                 f"| FPB Test Errors ({name}) | `docs/EVALUATION.md`, `docs/report/` | "
                 f"{item['error_analysis']['total_errors']} | {bench_src} |"
             )
+    for c in _comparisons():
+        if "difference" in c:
+            pair = f"{_model_name(c['model_a'])} vs {_model_name(c['model_b'])}"
+            lines.append(
+                f"| Macro-F1 difference ({pair}) | `README.md`, `docs/report/` | "
+                f"{c['difference']:+.3f} [{c['ci_low']:+.3f}, {c['ci_high']:+.3f}] | {bench_src} |"
+            )
     fdocs = "`README.md`, `docs/EXPLAINABILITY.md`, `docs/report/`"
     for model_key, method_key, v in _faithfulness_rows():
         label = f"{_model_name(model_key)} {METHOD_NAMES.get(method_key, method_key)}"
@@ -816,6 +897,114 @@ def generate_audit_numbers() -> str:
             ]
         )
     return "\n".join(lines)
+
+
+def _phrasebank() -> tuple[dict[str, Any], dict[str, Any]]:
+    """The PhraseBank split's metadata.json and splits.json."""
+    directory = ROOT_DIR / "data" / "benchmarks" / "financial_phrasebank"
+    return load_json(directory / "metadata.json"), load_json(directory / "splits.json")
+
+
+def _split_rows() -> tuple[list[tuple[str, str, int, float]], int, int, int]:
+    """(split key, label, sentences, share of the sentences used) per split, and totals."""
+    metadata, splits = _phrasebank()
+    counts = metadata["split_counts"]
+    used = sum(counts.values())
+    labels = (("train", "Train"), ("val", "Validation"), ("test", "Held-Out Test"))
+    rows = [(key, label, counts[key], 100 * counts[key] / used) for key, label in labels]
+    return rows, used, metadata["total_samples"], len(splits.get("removed_from_train", []))
+
+
+def _removal_sentence() -> str:
+    _, used, total, removed = _split_rows()
+    return (
+        f"{removed} train sentences that also appeared in validation or test were removed from "
+        f"train (ADR-040), so the splits hold {used:,} of the subset's {total:,} sentences."
+    )
+
+
+def generate_split_md() -> str:
+    """REPORT.md and MODEL_CARD.md: sentences per split, read from metadata.json."""
+    rows, _, _, _ = _split_rows()
+    lines = [f"- **{label} Split**: {n:,} sentences ({pct:.1f}%)" for _, label, n, pct in rows]
+    return "\n".join([*lines, "", _removal_sentence()])
+
+
+def generate_split_tex() -> str:
+    """main.tex: sentences per split, read from metadata.json."""
+    rows, _, _, _ = _split_rows()
+    items = [
+        f"    \\item \\textbf{{{label} Split}}: {n:,} sentences ({pct:.1f}\\%)"
+        for _, label, n, pct in rows
+    ]
+    return "\n".join(["\\begin{itemize}", *items, "\\end{itemize}", _removal_sentence()])
+
+
+def generate_training_splits() -> str:
+    """TRAINING.md: the split files and what each is used for."""
+    counts = {key: n for key, _, n, _ in _split_rows()[0]}
+    base = "data/benchmarks/financial_phrasebank"
+    return "\n".join(
+        [
+            f"   - `{base}/train.jsonl` ({counts['train']:,} sentences): Training only.",
+            f"   - `{base}/val.jsonl` ({counts['val']:,} sentences): Checkpoint selection only.",
+            f"   - `{base}/test.jsonl` ({counts['test']:,} sentences): Held-out benchmark test "
+            "set. **Never touched during training or hyperparameter tuning**.",
+        ]
+    )
+
+
+def _within_split_duplicates(split: str) -> list[list[int]]:
+    """Groups of ids in one split file that share exactly the same text."""
+    path = ROOT_DIR / "data" / "benchmarks" / "financial_phrasebank" / f"{split}.jsonl"
+    by_text: dict[str, list[int]] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            row = json.loads(line)
+            by_text.setdefault(row["text"], []).append(row["id"])
+    return [ids for ids in by_text.values() if len(ids) > 1]
+
+
+def generate_data_card_splits() -> str:
+    """DATA_CARD.md: split sizes, removed train copies and the near-duplicates that remain."""
+    metadata, splits = _phrasebank()
+    counts = metadata["split_counts"]
+    names = {"train": "train", "val": "validation", "test": "test"}
+    removed = "; ".join(
+        f"id {r['id']} (copy of {names[r['duplicate_of']['split']]} id {r['duplicate_of']['id']})"
+        for r in splits.get("removed_from_train", [])
+    )
+    near = splits.get("near_duplicates", {})
+
+    def ids(key: str, split: str) -> str:
+        return ", ".join(str(entry[split]) for entry in near.get(key, []))
+
+    val_test = "; ".join(
+        f"validation {entry['val']} and test {', '.join(map(str, entry['test']))}"
+        for entry in near.get("val_test", [])
+    )
+    within = "; ".join(
+        f"{names[split]} ids {' and '.join(map(str, group))}"
+        for split in ("train", "val", "test")
+        for group in _within_split_duplicates(split)
+    )
+    return "\n".join(
+        [
+            f"   - **Total Samples**: {metadata['total_samples']:,} sentences in the 100% "
+            "agreement subset (`Sentences_AllAgree`) of Malo et al. (2014).",
+            f"   - **Fixed Splits** (`seed=42`): Train ($N={counts['train']:,}$), Validation "
+            f"($N={counts['val']:,}$), Test ($N={counts['test']:,}$). Split indices are archived "
+            "in `splits.json`.",
+            f"   - **Removed from train** (exact copies of evaluation sentences): {removed}.",
+            f"   - **Near-duplicates, kept** (same text after this rule: "
+            f"{splits.get('near_duplicate_rule', '')}; listed in `splits.json`): "
+            f"{len(near.get('test_train', []))} test sentences match train sentences "
+            f"(test ids {ids('test_train', 'test')}); "
+            f"{len(near.get('val_train', []))} validation sentences match train sentences "
+            f"(validation ids {ids('val_train', 'val')}); {val_test}.",
+            f"   - **Exact duplicates within one split, kept**: {within or 'none'}.",
+        ]
+    )
 
 
 def _marker_pattern(marker_name: str, latex: bool) -> tuple[re.Pattern[str], str, str]:
@@ -847,6 +1036,11 @@ def check_marker_sections(update: bool = False) -> list[str]:
         (tex, "tex_benchmark_summary", generate_tex_benchmark_summary),
         (tex, "tex_faithfulness_summary", generate_tex_faithfulness_summary),
         (tex, "tex_error_findings", generate_tex_error_findings),
+        (DOCS_DIR / "DATA_CARD.md", "data_card_splits", generate_data_card_splits),
+        (DOCS_DIR / "MODEL_CARD.md", "model_card_splits", generate_split_md),
+        (DOCS_DIR / "TRAINING.md", "training_splits", generate_training_splits),
+        (report, "report_splits", generate_split_md),
+        (tex, "tex_splits", generate_split_tex),
     ]
 
     for target_file, marker_name, generator_fn in sections:

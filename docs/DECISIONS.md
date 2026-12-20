@@ -498,3 +498,52 @@ This document tracks all non-trivial technical and architectural decisions for t
 - **Alternatives Rejected**:
   - Renaming revision 0007: Rejected because a database already stamped with the old id would no longer find its revision.
   - Widening the column in a separate migration before 0007: Rejected because it would change 0007's `down_revision` and the order existing databases already went through.
+
+## ADR-039: Main Comparisons on the Financial PhraseBank Test Split, Fixed Before Any Run
+- **Date**: 2026-12-20
+- **Decision**: Three comparisons are the main ones, written down before any of these models was run on the test split:
+  1. `roberta` vs `tfidf_logreg`: does an off-the-shelf sentiment transformer beat a supervised bag-of-words baseline trained on PhraseBank?
+  2. `fine_tuned` vs `tfidf_logreg`: does fine-tuning a transformer on the same training data beat that baseline? (Run after the GPU training.)
+  3. `vader` vs `majority`: does the lexicon beat always predicting the most common class?
+  Each is the difference in macro-F1 (first model minus second) on the same 342 test sentences, with a 95% paired bootstrap interval (10,000 resamples, seed 42). Every other pair of uncontaminated models is reported as exploratory.
+- **Contaminated model**: FinBERT was trained on Financial PhraseBank, so it appears in a separate block and in no comparison.
+- **Reasoning**:
+  - Choosing the comparisons after seeing the results would let the most favourable ones be presented as the findings. Fixing three in advance keeps the headline claims few and honest; no correction for multiple comparisons is applied to them, and the exploratory ones are labelled as such.
+  - A paired bootstrap resamples the same sentences for both models, so it measures the difference between them rather than two separate intervals that overlap.
+- **Alternatives Rejected**:
+  - Comparing every pair as a main result: Rejected because six or more uncorrected intervals invite reading chance differences as findings.
+  - Including FinBERT in comparisons: Rejected because its score on PhraseBank partly measures memorised training data.
+
+## ADR-040: Train Loses Its Copies of Validation and Test Sentences; Near-Duplicates Are Reported
+- **Date**: 2026-12-20
+- **Decision**: After the seeded stratified split, `ensure_financial_phrasebank` removes from train every sentence whose exact text is also in validation or test, and records each removal in `splits.json` (`removed_from_train`). Validation and test are not changed, so the test split stays at 342 sentences. Near-duplicates (the same letters once case, numbers, spaces and punctuation are ignored) between test and train, validation and train, and validation and test are listed in `splits.json` (`near_duplicates`) but kept. The cleaning is in the split code, and the tracked files are regenerated from it with `force=True`, so rebuilding the split never brings the duplicates back.
+- **Reasoning**:
+  - One test sentence and one validation sentence also appeared, word for word, in train. A model trained on train would be scored on a sentence it had seen, and checkpoint selection on validation would be affected the same way.
+  - Removing the copy from train keeps the test set identical, so results already reported for models that are not trained on PhraseBank (VADER) do not change.
+  - Near-duplicates such as "Operating profit rose to EUR 3.2 mn from EUR 1.0 mn ..." differ from their train neighbours only in numbers. They are typical of PhraseBank's templated sentences rather than leaks, so they are reported for transparency, not removed.
+  - Train is now 1,582 sentences. Earlier ADRs that give 1,584 describe the split as it was then and are left as history.
+- **Alternatives Rejected**:
+  - Removing the sentence from test: Rejected because it would change the test set and every score already reported on it.
+  - Removing near-duplicates too: Rejected because the rule is a heuristic, and removing them would shrink the splits by judgement calls.
+
+## ADR-041: Two Reference Baselines, `majority` and `tfidf_logreg`
+- **Date**: 2026-12-20
+- **Decision**: The registry gains two baselines behind the `SentimentModel` interface. `majority` always predicts neutral; evaluation scripts can use it, but it is listed in `EVALUATION_ONLY_MODELS`, so the API, the health probes, the website and the startup preload never offer it. `tfidf_logreg` is `TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)` followed by `LogisticRegression(max_iter=2000, class_weight="balanced")`, fitted on the PhraseBank train split only, at its first prediction. Its revision is the scikit-learn version and the SHA-256 of `train.jsonl`. scikit-learn joins the `ml` extra; without it, `tfidf_logreg` fails with the same "Install the ML extra" error as the transformer models.
+- **Reasoning**:
+  - A score on its own says little. The majority baseline is the floor any model has to clear, and the TF-IDF model shows what a cheap supervised model reaches with the same training data as the fine-tuned transformer.
+  - Fitting at the first prediction takes about a second on a CPU and needs no weights file, so there is nothing to download, pin or ship.
+  - The revision has to change whenever the model can change: a new scikit-learn release or a different train file.
+  - A model that always says neutral is no use to a reader of the live demo, so it stays out of every page.
+- **Alternatives Rejected**:
+  - Saving a fitted model file: Rejected because the fit is fast and deterministic, and a pickled file ties the result to one scikit-learn version.
+  - Serving `majority` in the API: Rejected for the reason above.
+
+## ADR-042: The Fine-Tuned Model's Version Is the SHA-256 of Its Weights
+- **Date**: 2026-12-20
+- **Decision**: The registry hashes the weights file it loads (`model.safetensors`, else `pytorch_model.bin`) and versions the fine-tuned model as exactly `fine_tuned@sha256:<hash>`, through an optional `version` override on `HFTransformerModel`. `scripts/train.py` writes the same hash to `run_summary.json` (`best_checkpoint_sha256`, and `provenance.model_revision` as `sha256:<hash>`). `evaluate.py` and `faithfulness.py` record the model's version, so their results carry it too.
+- **Reasoning**:
+  - The version used to be `<path>@local`: it named where the weights were, not what they were, so a result could not be tied to the weights that produced it, and an absolute path could leak into reports.
+  - Hashing the file that is actually loaded, rather than copying the value from `run_summary.json`, means swapped weights cannot carry the old version.
+  - The hash is not passed to `transformers.pipeline` as `revision`: that argument names a Hugging Face Hub revision.
+- **Alternatives Rejected**:
+  - Reading the version from `run_summary.json`: Rejected for the reason above.

@@ -48,6 +48,20 @@ def reject_synthetic_dataset(path: Path) -> None:
         )
 
 
+NEAR_DUPLICATE_RULE = (
+    "lower-case, then keep only the letters a-z (drops numbers, spaces, punctuation)"
+)
+
+
+def near_duplicate_key(text: str) -> str:
+    """Key under which two sentences count as near-duplicates.
+
+    Sentences such as "EUR 109mn" and "EUR 91.6 mn" differ only in numbers, spacing or
+    punctuation; they get the same key.
+    """
+    return re.sub(r"[^a-z]", "", text.lower())
+
+
 @dataclass(frozen=True)
 class BenchmarkItem:
     """A single labeled sentence in a benchmark dataset."""
@@ -57,12 +71,34 @@ class BenchmarkItem:
     label: str  # positive, neutral, negative
 
 
+def phrasebank_dir() -> Path:
+    """The prepared PhraseBank split: under the working directory, else under the repo root."""
+    for directory in (FPB_DIR, Path(__file__).resolve().parents[3] / FPB_DIR):
+        if (directory / "metadata.json").is_file():
+            return directory
+    return FPB_DIR
+
+
+def phrasebank_split_counts(fpb_dir: Path | None = None) -> dict[str, int]:
+    """Sentences per split ("train", "val", "test") as metadata.json records them.
+
+    Read from the data rather than typed into code or docs, so the counts cannot go stale.
+    Empty if the split has not been prepared.
+    """
+    metadata = (fpb_dir or phrasebank_dir()) / "metadata.json"
+    if not metadata.is_file():
+        return {}
+    counts = json.loads(metadata.read_text(encoding="utf-8"))["split_counts"]
+    return {name: int(n) for name, n in counts.items()}
+
+
 def ensure_financial_phrasebank(
     dest_dir: Path | None = None,
     seed: int = 42,
     train_ratio: float = 0.70,
     val_ratio: float = 0.15,
     test_ratio: float = 0.15,
+    force: bool = False,
 ) -> dict[str, Path]:
     """Ensure Financial PhraseBank (AllAgree subset) is downloaded and split deterministically.
 
@@ -77,6 +113,7 @@ def ensure_financial_phrasebank(
         train_ratio: Fraction for training split (default 0.70).
         val_ratio: Fraction for validation split (default 0.15).
         test_ratio: Fraction for testing split (default 0.15).
+        force: Rebuild the split files even if they exist.
 
     Returns:
         Dictionary mapping split names to their jsonl file paths.
@@ -94,7 +131,7 @@ def ensure_financial_phrasebank(
     metadata_file = target_dir / "metadata.json"
 
     # If already prepared, return immediately
-    if train_file.exists() and val_file.exists() and test_file.exists():
+    if not force and train_file.exists() and val_file.exists() and test_file.exists():
         return {
             "train": train_file,
             "val": val_file,
@@ -156,7 +193,15 @@ def ensure_financial_phrasebank(
     val_ids.sort()
     test_ids.sort()
 
-    # Save splits ID mapping
+    item_by_id = {it.id: it for it in items}
+
+    # A sentence in validation or test must not also be in train. Drop its train copy only,
+    # so the evaluation splits stay as they are.
+    removed_from_train = _train_copies_of(item_by_id, train_ids, {"val": val_ids, "test": test_ids})
+    removed_ids = {r["id"] for r in removed_from_train}
+    train_ids = [i for i in train_ids if i not in removed_ids]
+
+    # Save splits ID mapping, with what was removed and the near-duplicates that remain
     splits_data = {
         "seed": seed,
         "splits": {
@@ -164,11 +209,15 @@ def ensure_financial_phrasebank(
             "val": val_ids,
             "test": test_ids,
         },
+        "removed_from_train": removed_from_train,
+        "near_duplicate_rule": NEAR_DUPLICATE_RULE,
+        "near_duplicates": {
+            "test_train": _near_duplicates(item_by_id, ("test", test_ids), ("train", train_ids)),
+            "val_train": _near_duplicates(item_by_id, ("val", val_ids), ("train", train_ids)),
+            "val_test": _near_duplicates(item_by_id, ("val", val_ids), ("test", test_ids)),
+        },
     }
     splits_file.write_text(json.dumps(splits_data, indent=2), encoding="utf-8")
-
-    # Map items by id
-    item_by_id = {it.id: it for it in items}
 
     # Save JSONL files
     def _save_jsonl(path: Path, ids: list[int]) -> None:
@@ -217,6 +266,38 @@ def ensure_financial_phrasebank(
         "val": val_file,
         "test": test_file,
     }
+
+
+def _train_copies_of(
+    item_by_id: dict[int, BenchmarkItem], train_ids: list[int], others: dict[str, list[int]]
+) -> list[dict[str, object]]:
+    """Train sentences whose exact text is also in another split, with the id they copy."""
+    first_by_text: dict[str, tuple[str, int]] = {}
+    for split_name, ids in others.items():
+        for item_id in ids:
+            first_by_text.setdefault(item_by_id[item_id].text, (split_name, item_id))
+    removed: list[dict[str, object]] = []
+    for item_id in train_ids:
+        match = first_by_text.get(item_by_id[item_id].text)
+        if match:
+            removed.append({"id": item_id, "duplicate_of": {"split": match[0], "id": match[1]}})
+    return removed
+
+
+def _near_duplicates(
+    item_by_id: dict[int, BenchmarkItem], split: tuple[str, list[int]], ref: tuple[str, list[int]]
+) -> list[dict[str, object]]:
+    """Each sentence of one split with the ids in another split that share its near-dup key."""
+    (name, ids), (ref_name, ref_ids) = split, ref
+    by_key: dict[str, list[int]] = {}
+    for ref_id in ref_ids:
+        by_key.setdefault(near_duplicate_key(item_by_id[ref_id].text), []).append(ref_id)
+    found: list[dict[str, object]] = []
+    for item_id in ids:
+        matches = by_key.get(near_duplicate_key(item_by_id[item_id].text))
+        if matches:
+            found.append({name: item_id, ref_name: matches})
+    return found
 
 
 def load_benchmark_split(split_file: Path) -> list[BenchmarkItem]:

@@ -441,7 +441,6 @@
       620,
       622,
       623,
-      625,
       627,
       628,
       630,
@@ -714,7 +713,6 @@
       1020,
       1022,
       1024,
-      1026,
       1028,
       1029,
       1030,
@@ -2270,6 +2268,98 @@
       2254,
       2260,
       2263
+    ]
+  },
+  "removed_from_train": [
+    {
+      "id": 625,
+      "duplicate_of": {
+        "split": "val",
+        "id": 626
+      }
+    },
+    {
+      "id": 1026,
+      "duplicate_of": {
+        "split": "test",
+        "id": 1027
+      }
+    }
+  ],
+  "near_duplicate_rule": "lower-case, then keep only the letters a-z (drops numbers, spaces, punctuation)",
+  "near_duplicates": {
+    "test_train": [
+      {
+        "test": 165,
+        "train": [
+          66,
+          160,
+          162,
+          168
+        ]
+      },
+      {
+        "test": 1534,
+        "train": [
+          1533
+        ]
+      },
+      {
+        "test": 2154,
+        "train": [
+          2155
+        ]
+      }
+    ],
+    "val_train": [
+      {
+        "val": 163,
+        "train": [
+          66,
+          160,
+          162,
+          168
+        ]
+      },
+      {
+        "val": 173,
+        "train": [
+          68,
+          174
+        ]
+      },
+      {
+        "val": 1110,
+        "train": [
+          890
+        ]
+      },
+      {
+        "val": 1528,
+        "train": [
+          1527
+        ]
+      },
+      {
+        "val": 1532,
+        "train": [
+          1531
+        ]
+      },
+      {
+        "val": 2160,
+        "train": [
+          2162
+        ]
+      }
+    ],
+    "val_test": [
+      {
+        "val": 163,
+        "test": [
+          165
+        ]
+      }
     ]
   }
 }

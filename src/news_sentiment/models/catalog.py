@@ -1,0 +1,64 @@
+"""One list of the models the reports cover: their order, display names and training.
+
+Every table (scripts/evaluate.py, scripts/report_figures.py, scripts/check_claims.py) reads
+this, so a new model appears everywhere in the same place. Kept free of heavy imports so the
+scripts can use it without the ML extra.
+"""
+
+from collections.abc import Iterable
+
+# Baselines first, then zero-shot models, then models trained on PhraseBank train. FinBERT
+# comes last: it was trained on PhraseBank, so its result is shown apart and never compared.
+MODEL_ORDER: tuple[str, ...] = (
+    "majority",
+    "tfidf_logreg",
+    "vader",
+    "roberta",
+    "fine_tuned",
+    "finbert",
+)
+
+DISPLAY_NAMES: dict[str, str] = {
+    "majority": "Majority baseline",
+    "tfidf_logreg": "TF-IDF + logistic regression",
+    "vader": "VADER",
+    "roberta": "Twitter-RoBERTa",
+    "fine_tuned": "Fine-tuned DistilRoBERTa",
+    "finbert": "FinBERT",
+}
+
+# How each model relates to the PhraseBank test split, as the tables label it.
+TRAINING: dict[str, str] = {
+    "majority": "Constant baseline (always neutral)",
+    "tfidf_logreg": "Trained on PhraseBank train",
+    "vader": "Zero-shot (general-purpose lexicon)",
+    "roberta": "Zero-shot (trained on tweets)",
+    "fine_tuned": "Trained on PhraseBank train",
+    "finbert": "Trained on PhraseBank (contaminated)",
+}
+
+
+def display_name(name: str) -> str:
+    """The name tables print for a model; unknown models keep their registry name."""
+    return DISPLAY_NAMES.get(name, name)
+
+
+def training_label(name: str) -> str:
+    """How the model was trained, relative to the PhraseBank test split."""
+    return TRAINING.get(name, "Unknown training")
+
+
+def ordered(names: Iterable[str]) -> list[str]:
+    """The names in MODEL_ORDER; models not in it follow, alphabetically."""
+    known = {name: i for i, name in enumerate(MODEL_ORDER)}
+    return sorted(set(names), key=lambda n: (known.get(n, len(known)), n))
+
+
+# The main comparisons on the PhraseBank test split, fixed in ADR-039 before any run, as
+# (model A, model B): the paired bootstrap reports A's macro-F1 minus B's. Every other pair
+# of uncontaminated models is exploratory.
+MAIN_COMPARISONS: tuple[tuple[str, str], ...] = (
+    ("roberta", "tfidf_logreg"),
+    ("fine_tuned", "tfidf_logreg"),
+    ("vader", "majority"),
+)

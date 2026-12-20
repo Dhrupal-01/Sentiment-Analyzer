@@ -20,7 +20,7 @@ Models are benchmarked against:
 - **Source Citation**: Malo, P., Sinha, A., Korhonen, P., Wallenius, J., & Takala, P. (2014). *Good debt or bad debt: Detecting semantic orientations in economic texts*. Journal of the Association for Information Science and Technology, 65(4), 782–796.
 - **License**: Creative Commons Attribution-NonCommercial-ShareAlike 3.0 Unported (`CC BY-NC-SA 3.0`).
 - **Subset Choice Justification**: We exclusively evaluate on the **100% Annotator Agreement (`Sentences_AllAgree`)** subset (2,264 sentences). While lower-agreement subsets (50%, 66%, 75%) contain subjective or controversial interpretations that inject inter-annotator noise, the 100% consensus subset establishes an unambiguous gold standard where errors reflect genuine model limitations rather than human disagreement.
-- **Split Protocol**: Deterministic 70% Train (1,584 sentences), 15% Validation (338 sentences), and 15% Test (342 sentences) split partitioned with fixed seed `42`. Split indices are permanently archived in `data/benchmarks/financial_phrasebank/splits.json`.
+- **Split Protocol**: Deterministic stratified split with fixed seed `42` into Train (1,582 sentences), Validation (338 sentences) and Test (342 sentences). Train copies of validation and test sentences are removed from train (ADR-040). Split indices are archived in `data/benchmarks/financial_phrasebank/splits.json`.
 - **Class Distribution (AllAgree)**: Neutral: 1,391 (61.4%), Positive: 570 (25.2%), Negative: 303 (13.4%).
 
 ### 2.2 Synthetic Development Set
@@ -33,7 +33,7 @@ Models are benchmarked against:
 ## 3. Contamination Policy & Data Leakage Protocol
 
 > [!IMPORTANT]
-> **Contamination Notice**: FinBERT (`ProsusAI/finbert`) was pre-trained and fine-tuned directly on the Financial PhraseBank training corpus. Evaluating FinBERT on Financial PhraseBank constitutes an **in-sample evaluation** and does not measure true generalization. In our reports, FinBERT is explicitly flagged as **Contaminated** and excluded from fair zero-shot out-of-domain comparisons against models like VADER or RoBERTa.
+> **Contamination Notice**: FinBERT (`ProsusAI/finbert`) was pre-trained and fine-tuned directly on the Financial PhraseBank training corpus. Evaluating FinBERT on Financial PhraseBank constitutes an **in-sample evaluation** and does not measure true generalization. In our reports, FinBERT is explicitly flagged as **Contaminated**, shown apart from the other models and left out of every comparison.
 
 ---
 
@@ -53,18 +53,71 @@ To account for class imbalance, models are evaluated on:
 
 | Dataset | Model | Accuracy | Macro-F1 | 95% Bootstrap CI | Evaluation Status |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| Financial PhraseBank (test, N=342) | `vader` | 59.1% | 0.507 | [0.446, 0.569] | ✅ Valid (Zero-shot out-of-domain) |
+| Financial PhraseBank (test, N=342) | `majority` | 61.4% | 0.254 | [0.239, 0.266] | ✅ Constant baseline (always neutral) |
+| Financial PhraseBank (test, N=342) | `tfidf_logreg` | 88.6% | 0.826 | [0.766, 0.875] | ✅ Trained on PhraseBank train |
+| Financial PhraseBank (test, N=342) | `vader` | 59.1% | 0.507 | [0.446, 0.569] | ✅ Zero-shot (general-purpose lexicon) |
+| Financial PhraseBank (test, N=342) | `roberta` | 72.2% | 0.587 | [0.510, 0.655] | ✅ Zero-shot (trained on tweets) |
+
+**Contaminated: trained on Financial PhraseBank, so shown apart and left out of every comparison.**
+
+| Dataset | Model | Accuracy | Macro-F1 | 95% Bootstrap CI | Evaluation Status |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| Financial PhraseBank (test, N=342) | `finbert` | 97.4% | 0.960 | [0.933, 0.983] | ⚠️ **Contaminated** (Trained on benchmark) |
+
+#### Comparisons on the Financial PhraseBank Test Split
+
+| Comparison (A vs B) | Kind | Macro-F1 A | Macro-F1 B | A − B [95% CI] |
+| :--- | :--- | :---: | :---: | :---: |
+| `roberta` vs `tfidf_logreg` | Main | 0.587 | 0.826 | -0.238 [-0.337, -0.141] |
+| `fine_tuned` vs `tfidf_logreg` | Main | not run: fine_tuned was not evaluated in this run | — | — |
+| `vader` vs `majority` | Main | 0.507 | 0.254 | +0.253 [+0.189, +0.317] |
+| `tfidf_logreg` vs `majority` | Exploratory | 0.826 | 0.254 | +0.572 [+0.513, +0.621] |
+| `vader` vs `tfidf_logreg` | Exploratory | 0.507 | 0.826 | -0.319 [-0.404, -0.229] |
+| `roberta` vs `majority` | Exploratory | 0.587 | 0.254 | +0.334 [+0.260, +0.398] |
+| `roberta` vs `vader` | Exploratory | 0.587 | 0.507 | +0.081 [-0.000, +0.157] |
+
+*Paired bootstrap: 10,000 resamples of the same test sentences for both models, seed 42, 95% percentile interval. An interval that excludes zero means A and B differ on this test set. The main comparisons were fixed in ADR-039 before any run; the others are exploratory. The contaminated model is left out of every comparison.*
 
 **Not run** (no results in this report):
 
-- `finbert`: not requested in this run
 - `fine_tuned`: not requested in this run
 - `in_domain_benchmark`: not requested in this run (no --in-domain-path given)
-- `roberta`: not requested in this run
 
 ### 5.2 Detailed Per-Class Metrics and Confusion Matrices
 
 #### Dataset: Financial PhraseBank (test, N=342)
+
+##### Model: `majority`
+
+| Class | Precision | Recall | F1-Score | Support |
+| :--- | :---: | :---: | :---: | :---: |
+| Positive | 0.000 | 0.000 | 0.000 | 86 |
+| Neutral | 0.614 | 1.000 | 0.761 | 210 |
+| Negative | 0.000 | 0.000 | 0.000 | 46 |
+
+**Confusion Matrix** (Rows: True Label, Columns: Predicted Label):
+
+| True \ Predicted | Positive | Neutral | Negative |
+| :--- | :---: | :---: | :---: |
+| **Positive** | 0 | 86 | 0 |
+| **Neutral** | 0 | 210 | 0 |
+| **Negative** | 0 | 46 | 0 |
+
+##### Model: `tfidf_logreg`
+
+| Class | Precision | Recall | F1-Score | Support |
+| :--- | :---: | :---: | :---: | :---: |
+| Positive | 0.826 | 0.826 | 0.826 | 86 |
+| Neutral | 0.907 | 0.976 | 0.940 | 210 |
+| Negative | 0.900 | 0.587 | 0.711 | 46 |
+
+**Confusion Matrix** (Rows: True Label, Columns: Predicted Label):
+
+| True \ Predicted | Positive | Neutral | Negative |
+| :--- | :---: | :---: | :---: |
+| **Positive** | 71 | 13 | 2 |
+| **Neutral** | 4 | 205 | 1 |
+| **Negative** | 11 | 8 | 27 |
 
 ##### Model: `vader`
 
@@ -81,6 +134,38 @@ To account for class imbalance, models are evaluated on:
 | **Positive** | 60 | 20 | 6 |
 | **Neutral** | 67 | 130 | 13 |
 | **Negative** | 25 | 9 | 12 |
+
+##### Model: `roberta`
+
+| Class | Precision | Recall | F1-Score | Support |
+| :--- | :---: | :---: | :---: | :---: |
+| Positive | 0.913 | 0.244 | 0.385 | 86 |
+| Neutral | 0.691 | 0.991 | 0.814 | 210 |
+| Negative | 1.000 | 0.391 | 0.562 | 46 |
+
+**Confusion Matrix** (Rows: True Label, Columns: Predicted Label):
+
+| True \ Predicted | Positive | Neutral | Negative |
+| :--- | :---: | :---: | :---: |
+| **Positive** | 21 | 65 | 0 |
+| **Neutral** | 2 | 208 | 0 |
+| **Negative** | 0 | 28 | 18 |
+
+##### Model: `finbert`
+
+| Class | Precision | Recall | F1-Score | Support |
+| :--- | :---: | :---: | :---: | :---: |
+| Positive | 0.966 | 1.000 | 0.983 | 86 |
+| Neutral | 0.995 | 0.971 | 0.983 | 210 |
+| Negative | 0.896 | 0.935 | 0.915 | 46 |
+
+**Confusion Matrix** (Rows: True Label, Columns: Predicted Label):
+
+| True \ Predicted | Positive | Neutral | Negative |
+| :--- | :---: | :---: | :---: |
+| **Positive** | 86 | 0 | 0 |
+| **Neutral** | 1 | 204 | 5 |
+| **Negative** | 2 | 1 | 43 |
 
 ### 5.3 Fine-Tuned DistilRoBERTa: Multi-Seed Training Variance & Domain Gap Analysis
 
@@ -102,9 +187,77 @@ Misclassifications are systematically mapped into 5 linguistic and domain failur
 
 | Dataset | Model | Total Errors | Negation | Domain Terms | Sarcasm | Mixed Sentiment | Neutral Reporting of Negative Events | Other |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Financial PhraseBank (test, N=342) | `majority` | 132 | 1 | 4 | 2 | 7 | 0 | 118 |
+| Financial PhraseBank (test, N=342) | `tfidf_logreg` | 39 | 1 | 2 | 1 | 1 | 0 | 34 |
 | Financial PhraseBank (test, N=342) | `vader` | 140 | 3 | 23 | 2 | 4 | 1 | 107 |
+| Financial PhraseBank (test, N=342) | `roberta` | 95 | 0 | 1 | 1 | 5 | 0 | 88 |
+| Financial PhraseBank (test, N=342) | `finbert` | 9 | 1 | 1 | 0 | 0 | 0 | 7 |
 
 ### 6.2 Sample Misclassified Headlines by Category
+
+#### Model: `majority` on Financial PhraseBank (test, N=342)
+
+- **Category: Negation**
+  - *"Finnish meat company Atria can no longer promise a sufficient amount of domestic beef to its customers ."*
+    Ground Truth: `negative` | Predicted: `neutral` (Score: +0.00)
+
+- **Category: Domain Terms**
+  - *"Cost cutting measures , which have produced around EUR70m of savings over the past nine months , have dampened the airline 's loss , Finnair said ."*
+    Ground Truth: `positive` | Predicted: `neutral` (Score: +0.00)
+  - *"Kone shares dropped 4.1 percent to  x20ac 43 US$ 55.77 in Helsinki ."*
+    Ground Truth: `negative` | Predicted: `neutral` (Score: +0.00)
+  - *"17 March 2011 - Goldman Sachs estimates that there are negative prospects for the Norwegian mobile operations of Norway 's Telenor ASA OSL : TEL and Sweden 's TeliaSonera AB STO : TLSN in the short term ."*
+    Ground Truth: `negative` | Predicted: `neutral` (Score: +0.00)
+
+- **Category: Sarcasm**
+  - *"Elisa said mobile subscriptions grew 7 percent during 2007 , mainly because of customers adopting so-called third generation mobile technology ."*
+    Ground Truth: `positive` | Predicted: `neutral` (Score: +0.00)
+  - *"LONDON MarketWatch -- Nokia nok said it 's won a five-year services contract to run Hutchison Essar 's network operations in nine locations in India ."*
+    Ground Truth: `positive` | Predicted: `neutral` (Score: +0.00)
+
+- **Category: Mixed Sentiment**
+  - *"Operating profit for the nine-month period increased from EUR13 .6 m , while net sales increased from EUR394 .7 m , as compared to the corresponding period in 2005 ."*
+    Ground Truth: `positive` | Predicted: `neutral` (Score: +0.00)
+  - *"Operating profit for the three-month period increased from EUR1 .2 m , while revenue increased from EUR20 .2 m , as compared to the corresponding period in 2005 ."*
+    Ground Truth: `positive` | Predicted: `neutral` (Score: +0.00)
+  - *"However , Biohit estimates its total net sales will continue to grow in 2009 , and that favourable trends in net sales will lead to a profit in 2009 ."*
+    Ground Truth: `positive` | Predicted: `neutral` (Score: +0.00)
+
+- **Category: Other**
+  - *"Operating profit rose to EUR 13.1 mn from EUR 8.7 mn in the corresponding period in 2007 representing 7.7 % of net sales ."*
+    Ground Truth: `positive` | Predicted: `neutral` (Score: +0.00)
+  - *"Net income from life insurance rose to EUR 16.5 mn from EUR 14.0 mn , and net income from non-life insurance to EUR 22.6 mn from EUR 15.2 mn in 2009 ."*
+    Ground Truth: `positive` | Predicted: `neutral` (Score: +0.00)
+  - *"The company said that paper demand increased in all of its main markets , including of publication papers , and that it increased average paper prices by 4 percent compared with last year ."*
+    Ground Truth: `positive` | Predicted: `neutral` (Score: +0.00)
+
+#### Model: `tfidf_logreg` on Financial PhraseBank (test, N=342)
+
+- **Category: Negation**
+  - *"Finnish meat company Atria can no longer promise a sufficient amount of domestic beef to its customers ."*
+    Ground Truth: `negative` | Predicted: `neutral` (Score: +0.09)
+
+- **Category: Domain Terms**
+  - *"17 March 2011 - Goldman Sachs estimates that there are negative prospects for the Norwegian mobile operations of Norway 's Telenor ASA OSL : TEL and Sweden 's TeliaSonera AB STO : TLSN in the short term ."*
+    Ground Truth: `negative` | Predicted: `neutral` (Score: +0.13)
+  - *"HELSINKI Thomson Financial - Shares in Cargotec fell sharply in early afternoon trade after the cargo handling group posted a surprise drop in April-June profits , which overshadowed the large number of new orders received during the three months ."*
+    Ground Truth: `negative` | Predicted: `neutral` (Score: -0.05)
+
+- **Category: Sarcasm**
+  - *"Elisa said mobile subscriptions grew 7 percent during 2007 , mainly because of customers adopting so-called third generation mobile technology ."*
+    Ground Truth: `positive` | Predicted: `neutral` (Score: +0.21)
+
+- **Category: Mixed Sentiment**
+  - *"However , Biohit estimates its total net sales will continue to grow in 2009 , and that favourable trends in net sales will lead to a profit in 2009 ."*
+    Ground Truth: `positive` | Predicted: `negative` (Score: -0.01)
+
+- **Category: Other**
+  - *"Finland-based Elcoteq SE , a privately held provider of electronics manufacturing services to communications companies , said Thursday it signed a long-term manufacturing supply deal with communications equipment company Andrew Corp. ."*
+    Ground Truth: `positive` | Predicted: `neutral` (Score: +0.17)
+  - *"The value of the firm 's forestry holdings increased by SEK 3.6 bn ."*
+    Ground Truth: `positive` | Predicted: `neutral` (Score: +0.29)
+  - *"The plan is estimated to generate some EUR 5 million ( USD 6.5 m ) in cost savings on an annual basis ."*
+    Ground Truth: `positive` | Predicted: `neutral` (Score: +0.25)
 
 #### Model: `vader` on Financial PhraseBank (test, N=342)
 
@@ -149,6 +302,50 @@ Misclassifications are systematically mapped into 5 linguistic and domain failur
     Ground Truth: `positive` | Predicted: `neutral` (Score: +0.00)
   - *"Revenue grew by 2 percent to  x20ac 580 million $ 743 million , from  x20ac 569 million ."*
     Ground Truth: `positive` | Predicted: `neutral` (Score: +0.00)
+
+#### Model: `roberta` on Financial PhraseBank (test, N=342)
+
+- **Category: Domain Terms**
+  - *"Cost cutting measures , which have produced around EUR70m of savings over the past nine months , have dampened the airline 's loss , Finnair said ."*
+    Ground Truth: `positive` | Predicted: `neutral` (Score: +0.04)
+
+- **Category: Sarcasm**
+  - *"LONDON MarketWatch -- Nokia nok said it 's won a five-year services contract to run Hutchison Essar 's network operations in nine locations in India ."*
+    Ground Truth: `positive` | Predicted: `neutral` (Score: +0.18)
+
+- **Category: Mixed Sentiment**
+  - *"Operating profit for the nine-month period increased from EUR13 .6 m , while net sales increased from EUR394 .7 m , as compared to the corresponding period in 2005 ."*
+    Ground Truth: `positive` | Predicted: `neutral` (Score: +0.43)
+  - *"Operating profit for the three-month period increased from EUR1 .2 m , while revenue increased from EUR20 .2 m , as compared to the corresponding period in 2005 ."*
+    Ground Truth: `positive` | Predicted: `neutral` (Score: +0.42)
+  - *"Metsaliitto , however , narrowed its net loss for the second quarter of 2007 to 5.0 mln euro $ 6.9 mln from 61 mln euro $ 83.7 mln a year ago ."*
+    Ground Truth: `positive` | Predicted: `neutral` (Score: -0.09)
+
+- **Category: Other**
+  - *"Operating profit rose to EUR 13.1 mn from EUR 8.7 mn in the corresponding period in 2007 representing 7.7 % of net sales ."*
+    Ground Truth: `positive` | Predicted: `neutral` (Score: +0.37)
+  - *"Net income from life insurance rose to EUR 16.5 mn from EUR 14.0 mn , and net income from non-life insurance to EUR 22.6 mn from EUR 15.2 mn in 2009 ."*
+    Ground Truth: `positive` | Predicted: `neutral` (Score: +0.34)
+  - *"Net sales of Finnish food industry company L+�nnen Tehtaat 's continuing operations increased by 13 % in 2008 to EUR 349.1 mn from EUR 309.6 mn in 2007 ."*
+    Ground Truth: `positive` | Predicted: `neutral` (Score: +0.41)
+
+#### Model: `finbert` on Financial PhraseBank (test, N=342)
+
+- **Category: Negation**
+  - *"Finnish meat company Atria can no longer promise a sufficient amount of domestic beef to its customers ."*
+    Ground Truth: `negative` | Predicted: `neutral` (Score: -0.18)
+
+- **Category: Domain Terms**
+  - *"Negotiations with representatives of the personnel regarding the restructuring process have now been ended ."*
+    Ground Truth: `neutral` | Predicted: `negative` (Score: -0.76)
+
+- **Category: Other**
+  - *"ADP News - Apr 22 , 2009 - Finnish business information systems developer Solteq Oyj HEL : STQ1V said today its net loss widened to EUR 189,000 USD 245,000 for the first quarter of 2009 from EUR 10,000 for the same peri"*
+    Ground Truth: `negative` | Predicted: `positive` (Score: +0.89)
+  - *"The company reported a profit of 800,000 euro ($ 1.2 mln)on the sale of its Varesvuo Partners sub-group and a loss of 400,000 euro $ 623,000 caused by the sale of its program production subsidiary Oy Filmiteollisuus Fine Ab ."*
+    Ground Truth: `neutral` | Predicted: `negative` (Score: -0.95)
+  - *"Finnish publishing and printing group Ilkka-Yhtym+� will introduced a staff smoking ban as of the beginning of 2007 at the company 's three newspapers ."*
+    Ground Truth: `neutral` | Predicted: `negative` (Score: -0.54)
 
 ---
 

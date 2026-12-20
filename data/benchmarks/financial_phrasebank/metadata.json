@@ -8,7 +8,7 @@
   "seed": 42,
   "total_samples": 2264,
   "split_counts": {
-    "train": 1584,
+    "train": 1582,
     "val": 338,
     "test": 342
   },
@@ -17,5 +17,5 @@
     "positive": 570,
     "negative": 303
   },
-  "justification": "Selected the 100% agreement subset (AllAgree) to establish an unambiguous, zero-noise gold standard. Sentences with lower agreement (50%, 66%, 75%) contain subjective or ambiguous financial framing that introduces inter-annotator noise. Unanimous consensus guarantees that evaluation errors reflect true model classification failure."
+  "justification": "Selected the 100% agreement subset (AllAgree) to establish an unambiguous, zero-noise gold standard. Sentences with lower agreement (50%, 66%, 75%) contain subjective or ambiguous framing that introduces inter-annotator noise. Unanimous consensus guarantees that evaluation errors reflect true model classification failure."
 }

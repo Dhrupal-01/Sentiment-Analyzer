@@ -43,5 +43,6 @@ training:
   logging_dir: "reports/training"
 
 hub:
+  # --push-to-hub turns this on. The repository comes from HF_REPO_ID and the token from
+  # HF_TOKEN, never from this file; without both, the upload is skipped.
   push_to_hub: false
-  hub_model_id: "Dhrupal-01/distilroberta-financial-sentiment"

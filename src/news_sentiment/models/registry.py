@@ -1,10 +1,13 @@
 """Model registry providing discovery and instantiation of sentiment models."""
 
+import hashlib
 import os
 from collections.abc import Callable
 from pathlib import Path
 
+from news_sentiment.evaluation.benchmarks import phrasebank_split_counts
 from news_sentiment.models.base import SentimentModel
+from news_sentiment.models.baselines import MajorityModel, TfidfLogRegModel
 from news_sentiment.models.transformer import MODEL_TRAINING_DOMAINS, HFTransformerModel
 from news_sentiment.models.vader import VaderModel
 
@@ -16,6 +19,15 @@ FINE_TUNED_LABEL_MAPPING = {
     "neutral": "neutral",
     "positive": "positive",
 }
+
+
+def weights_sha256(path: Path) -> str:
+    """SHA-256 of a weights file: what ties a result to the exact weights that produced it."""
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def _load_fine_tuned_model() -> SentimentModel:
@@ -38,26 +50,28 @@ def _load_fine_tuned_model() -> SentimentModel:
                     target_path = cwd_path
 
     if target_path.is_file() and target_path.name in ("model.safetensors", "pytorch_model.bin"):
-        has_weights = True
+        weights: Path | None = target_path
         model_id = str(target_path.parent)
     else:
-        has_weights = (target_path / "model.safetensors").is_file() or (
-            target_path / "pytorch_model.bin"
-        ).is_file()
+        candidates = [target_path / "model.safetensors", target_path / "pytorch_model.bin"]
+        weights = next((c for c in candidates if c.is_file()), None)
         model_id = str(target_path)
 
-    if not has_weights:
+    if weights is None:
         raise RuntimeError(
             f"Fine-tuned model checkpoint not found or missing weights in '{target_path}'. "
             "Expected model.safetensors or pytorch_model.bin. "
             "Train the model using 'python scripts/train.py' or set FINE_TUNED_MODEL_PATH."
         )
 
+    # The version is the weights' hash, never their path: the same weights give the same
+    # version wherever they are stored. `revision` stays "local"; it means a Hub revision.
     return HFTransformerModel(
         model_id=model_id,
         name="fine_tuned",
         revision="local",
         label_mapping=FINE_TUNED_LABEL_MAPPING,  # type: ignore[arg-type]
+        version=f"fine_tuned@sha256:{weights_sha256(weights)}",
     )
 
 
@@ -79,7 +93,13 @@ _REGISTRY: dict[str, Callable[[], SentimentModel]] = {
         revision=FINBERT_REVISION,
     ),
     "fine_tuned": _load_fine_tuned_model,
+    "majority": lambda: MajorityModel(),
+    "tfidf_logreg": lambda: TfidfLogRegModel(),
 }
+
+# Reference baselines that evaluation scripts use but the API, the website and the startup
+# preload never offer: always predicting "neutral" is no use to a reader.
+EVALUATION_ONLY_MODELS = frozenset({"majority"})
 
 # Cache instantiated model singletons
 _INSTANCES: dict[str, SentimentModel] = {}
@@ -93,8 +113,13 @@ def register_model(name: str, factory: Callable[[], SentimentModel]) -> None:
 
 
 def list_models() -> list[str]:
-    """List all registered sentiment model names."""
+    """List all registered sentiment model names, evaluation-only baselines included."""
     return sorted(_REGISTRY.keys())
+
+
+def list_serving_models() -> list[str]:
+    """List the models the API and the website may offer (no evaluation-only baselines)."""
+    return [name for name in list_models() if name not in EVALUATION_ONLY_MODELS]
 
 
 def get_model(name: str) -> SentimentModel:
@@ -133,9 +158,20 @@ def get_model_domain(name: str) -> str:
     if clean_name == "finbert":
         return MODEL_TRAINING_DOMAINS["ProsusAI/finbert"]
     if clean_name in ("fine_tuned", "fine-tuned"):
+        train = phrasebank_split_counts().get("train")
+        size = f" ({train:,} sentences)" if train else ""
         return (
             "Fine-tuned DistilRoBERTa sequence classification model trained on the "
-            "Financial PhraseBank 100% agreement train split (1,584 sentences). "
-            "Checkpoint selected on validation split; evaluated for domain gap on news headlines."
+            f"Financial PhraseBank 100% agreement train split{size}. "
+            "Checkpoint selected on the validation split."
         )
+    if clean_name == "tfidf_logreg":
+        n_train = phrasebank_split_counts().get("train")
+        size = f"{n_train:,} " if n_train else ""
+        return (
+            "Reference baseline: TF-IDF words and bigrams with logistic regression, "
+            f"trained on the {size}Financial PhraseBank train sentences."
+        )
+    if clean_name == "majority":
+        return "Reference baseline: always predicts neutral, the most common PhraseBank class."
     return "Custom sentiment model domain."

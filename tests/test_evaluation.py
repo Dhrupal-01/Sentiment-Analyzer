@@ -3,6 +3,8 @@
 import tempfile
 from pathlib import Path
 
+import pytest
+
 from news_sentiment.evaluation.benchmarks import (
     BenchmarkItem,
     ensure_financial_phrasebank,
@@ -278,7 +280,8 @@ def test_financial_phrasebank_loader_splits() -> None:
         val_items = load_benchmark_split(splits["val"])
         test_items = load_benchmark_split(splits["test"])
 
-        assert len(train_items) + len(val_items) + len(test_items) == 2264
+        # 2,264 sentences, less the two train copies of validation and test sentences.
+        assert len(train_items) + len(val_items) + len(test_items) == 2262
 
         # Verify no overlapping IDs across splits
         train_ids = {it.id for it in train_items}
@@ -376,3 +379,114 @@ def test_redact_local_paths_removes_home_and_repo_directories() -> None:
     assert redact_local_paths(f"cache at {Path.home()}/.cache/hf") == "cache at ~/.cache/hf"
     assert redact_local_paths("at /home/alice/x and /Users/bob/y") == "at ~/x and ~/y"
     assert redact_local_paths("at C:\\Users\\carol\\z") == "at ~\\z"
+
+
+def test_phrasebank_split_drops_train_copies_of_evaluation_sentences(tmp_path: Path) -> None:
+    """A sentence in validation or test must not also be in train; only train loses it."""
+    import json
+
+    splits = ensure_financial_phrasebank(dest_dir=tmp_path, seed=42)
+    train, val, test = (load_benchmark_split(splits[k]) for k in ("train", "val", "test"))
+    repo = Path("data/benchmarks/financial_phrasebank")
+
+    assert (len(train), len(val), len(test)) == (1582, 338, 342)
+    assert splits["test"].read_bytes() == (repo / "test.jsonl").read_bytes()
+    assert splits["val"].read_bytes() == (repo / "val.jsonl").read_bytes()
+    train_texts = {it.text for it in train}
+    assert not train_texts & {it.text for it in val + test}
+
+    record = json.loads((tmp_path / "splits.json").read_text())
+    assert record["removed_from_train"] == [
+        {"id": 625, "duplicate_of": {"split": "val", "id": 626}},
+        {"id": 1026, "duplicate_of": {"split": "test", "id": 1027}},
+    ]
+    assert 625 not in record["splits"]["train"] and 1026 not in record["splits"]["train"]
+    metadata = json.loads((tmp_path / "metadata.json").read_text())
+    assert metadata["split_counts"] == {"train": 1582, "val": 338, "test": 342}
+
+
+def test_phrasebank_split_reports_near_duplicates(tmp_path: Path) -> None:
+    """Near-duplicates (same words once numbers, case and punctuation are ignored) are reported."""
+    import json
+
+    from news_sentiment.evaluation.benchmarks import near_duplicate_key
+
+    assert near_duplicate_key("EUR 109mn , up") == near_duplicate_key("EUR 91.6 mn, Up")
+    assert near_duplicate_key("profit rose") != near_duplicate_key("profit fell")
+
+    ensure_financial_phrasebank(dest_dir=tmp_path, seed=42)
+    near = json.loads((tmp_path / "splits.json").read_text())["near_duplicates"]
+
+    assert len(near["test_train"]) == 3
+    assert len(near["val_train"]) == 6
+    assert near["val_test"] == [{"val": 163, "test": [165]}]
+    assert {"test": 165, "train": [66, 160, 162, 168]} in near["test_train"]
+
+
+def _phrasebank_like_labels() -> list[str]:
+    return ["neutral"] * 60 + ["positive"] * 25 + ["negative"] * 15
+
+
+def test_paired_bootstrap_of_identical_models_is_exactly_zero() -> None:
+    from news_sentiment.evaluation.metrics import paired_bootstrap_macro_f1_difference
+
+    y_true = _phrasebank_like_labels()
+    y_pred = ["neutral"] * 50 + ["positive"] * 35 + ["negative"] * 15
+
+    result = paired_bootstrap_macro_f1_difference(y_true, y_pred, list(y_pred))
+
+    assert result.difference == 0.0
+    assert (result.ci_low, result.ci_high) == (0.0, 0.0)
+    assert result.n_resamples == 10_000
+    assert result.seed == 42
+    assert result.confidence_level == 0.95
+
+
+def test_paired_bootstrap_shows_an_obviously_better_model() -> None:
+    from news_sentiment.evaluation.metrics import (
+        compute_classification_metrics,
+        paired_bootstrap_macro_f1_difference,
+    )
+
+    y_true = _phrasebank_like_labels()
+    perfect = list(y_true)
+    always_neutral = ["neutral"] * len(y_true)
+
+    better = paired_bootstrap_macro_f1_difference(y_true, perfect, always_neutral)
+    worse = paired_bootstrap_macro_f1_difference(y_true, always_neutral, perfect)
+
+    f1_a = compute_classification_metrics(y_true, perfect).macro_f1
+    f1_b = compute_classification_metrics(y_true, always_neutral).macro_f1
+    assert better.macro_f1_a == f1_a
+    assert better.macro_f1_b == f1_b
+    assert better.difference == round(f1_a - f1_b, 4)
+    assert 0 < better.ci_low <= better.difference <= better.ci_high
+    assert worse.difference == -better.difference
+    assert worse.ci_high < 0
+
+
+def test_paired_bootstrap_resamples_the_same_rows_for_both_models() -> None:
+    """Paired: one model's errors on a resample move with the other's, so the interval of
+    a near-identical pair is far narrower than either model's own interval."""
+    from news_sentiment.evaluation.metrics import (
+        compute_bootstrap_macro_f1_ci,
+        paired_bootstrap_macro_f1_difference,
+    )
+
+    y_true = _phrasebank_like_labels()
+    y_a = ["neutral"] * 50 + ["positive"] * 35 + ["negative"] * 15
+    y_b = list(y_a)
+    y_b[0] = "positive"  # one sentence differs
+
+    paired = paired_bootstrap_macro_f1_difference(y_true, y_a, y_b, n_resamples=2000)
+    low, high = compute_bootstrap_macro_f1_ci(y_true, y_a, ["positive", "neutral", "negative"])
+
+    assert paired.ci_high - paired.ci_low < (high - low) / 4
+    assert paired == paired_bootstrap_macro_f1_difference(y_true, y_a, y_b, n_resamples=2000)
+
+
+def test_paired_bootstrap_rejects_predictions_for_different_rows() -> None:
+    from news_sentiment.evaluation.metrics import paired_bootstrap_macro_f1_difference
+
+    with pytest.raises(ValueError, match="same test rows"):
+        paired_bootstrap_macro_f1_difference(["neutral"] * 3, ["neutral"] * 3, ["neutral"] * 2)

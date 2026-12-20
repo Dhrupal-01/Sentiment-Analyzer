@@ -10,8 +10,13 @@ from typing import Any
 from news_sentiment.evaluation.benchmarks import (
     NOT_REQUESTED_REASON,
     ensure_financial_phrasebank,
+    phrasebank_split_counts,
     redact_local_paths,
     reject_synthetic_dataset,
+)
+from news_sentiment.evaluation.comparisons import (
+    CONTAMINATED_HEADING,
+    render_comparisons_markdown,
 )
 from news_sentiment.evaluation.runner import (
     BenchmarkRunner,
@@ -20,8 +25,14 @@ from news_sentiment.evaluation.runner import (
     render_training_summary_markdown,
 )
 from news_sentiment.models.base import SentimentModel
+from news_sentiment.models.catalog import ordered, training_label
 from news_sentiment.models.registry import get_model, list_models
 from news_sentiment.storage.database import init_db
+
+
+def _in_model_order(outputs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    by_name = {o["model_name"]: o for o in outputs}
+    return [by_name[n] for n in ordered(by_name)]
 
 
 def build_evaluation_docs_markdown(
@@ -30,6 +41,7 @@ def build_evaluation_docs_markdown(
     existing_doc_content: str | None = None,
 ) -> str:
     """Generate docs/EVALUATION.md markdown with dynamically embedded results tables."""
+    counts = phrasebank_split_counts()
     lines: list[str] = [
         "# Model Evaluation, Benchmark Results, and Error Analysis",
         "",
@@ -83,9 +95,11 @@ def build_evaluation_docs_markdown(
             "disagreement."
         ),
         (
-            "- **Split Protocol**: Deterministic 70% Train (1,584 sentences), 15% Validation "
-            "(338 sentences), and 15% Test (342 sentences) split partitioned with fixed seed `42`. "
-            "Split indices are permanently archived in "
+            f"- **Split Protocol**: Deterministic stratified split with fixed seed `42` into "
+            f"Train ({counts.get('train', 0):,} sentences), "
+            f"Validation ({counts.get('val', 0):,} sentences) and "
+            f"Test ({counts.get('test', 0):,} sentences). Train copies of validation and test "
+            "sentences are removed from train (ADR-040). Split indices are archived in "
             "`data/benchmarks/financial_phrasebank/splits.json`."
         ),
         (
@@ -114,8 +128,8 @@ def build_evaluation_docs_markdown(
             "and fine-tuned directly on the Financial PhraseBank training corpus. "
             "Evaluating FinBERT on Financial PhraseBank constitutes an **in-sample evaluation** "
             "and does not measure true generalization. In our reports, FinBERT is explicitly "
-            "flagged as **Contaminated** and excluded from fair zero-shot out-of-domain "
-            "comparisons against models like VADER or RoBERTa."
+            "flagged as **Contaminated**, shown apart from the other models and left out "
+            "of every comparison."
         ),
         "",
         "---",
@@ -141,14 +155,18 @@ def build_evaluation_docs_markdown(
         "",
         "### 5.1 Executive Performance Comparison",
         "",
+    ]
+    header = [
         "| Dataset | Model | Accuracy | Macro-F1 | 95% Bootstrap CI | Evaluation Status |",
         "| :--- | :--- | :---: | :---: | :---: | :--- |",
     ]
+    lines.extend(header)
 
+    contaminated: list[str] = []
     for ds_key, outputs in results_data.items():
         if ds_key not in ("financial_phrasebank", "in_domain"):
             continue
-        for o in outputs:
+        for o in _in_model_order(outputs):
             m = o["metrics"]
             ds_name = dataset_title(ds_key, m["sample_size"])
             m_name = o["model_name"]
@@ -163,11 +181,17 @@ def build_evaluation_docs_markdown(
             if c["is_contaminated"]:
                 status_str = "⚠️ **Contaminated** (Trained on benchmark)"
             else:
-                status_str = "✅ Valid (Zero-shot out-of-domain)"
+                status_str = f"✅ {training_label(m_name)}"
 
-            lines.append(
+            (contaminated if c["is_contaminated"] else lines).append(
                 f"| {ds_name} | `{m_name}` | {acc_str} | {f1_str} | {ci_str} | {status_str} |"
             )
+    if contaminated:
+        lines.extend(["", CONTAMINATED_HEADING, "", *header, *contaminated])
+
+    if "comparisons" in results_data:
+        lines.extend(["", "#### Comparisons on the Financial PhraseBank Test Split", ""])
+        lines.extend(render_comparisons_markdown(results_data["comparisons"]))
 
     lines.extend(render_not_run_markdown(results_data.get("not_run")))
 
@@ -185,7 +209,7 @@ def build_evaluation_docs_markdown(
         sizes = [o["metrics"]["sample_size"] for o in outputs]
         ds_title = dataset_title(ds_key, max(sizes) if sizes else 0)
         lines.extend([f"#### Dataset: {ds_title}", ""])
-        for o in outputs:
+        for o in _in_model_order(outputs):
             m = o["metrics"]
             m_name = o["model_name"]
             if m["sample_size"] == 0:
@@ -304,7 +328,7 @@ def build_evaluation_docs_markdown(
     for ds_key, outputs in results_data.items():
         if ds_key not in ("financial_phrasebank", "in_domain"):
             continue
-        for o in outputs:
+        for o in _in_model_order(outputs):
             err = o["error_analysis"]
             ds_name = dataset_title(ds_key, o["metrics"]["sample_size"])
             if o["metrics"]["sample_size"] == 0:
@@ -329,7 +353,7 @@ def build_evaluation_docs_markdown(
     for ds_key, outputs in results_data.items():
         if ds_key not in ("financial_phrasebank", "in_domain"):
             continue
-        for o in outputs:
+        for o in _in_model_order(outputs):
             err = o["error_analysis"]
             ds_name = dataset_title(ds_key, o["metrics"]["sample_size"])
             m_name = o["model_name"]

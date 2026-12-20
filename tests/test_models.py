@@ -1,5 +1,6 @@
 """Tests for sentiment models, registry, transformer wrappers, and statistical metrics."""
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -505,3 +506,270 @@ def test_pinned_model_revisions() -> None:
     assert ROBERTA_REVISION == "3216a57f2a0d9c45a2e6c20157c20c49fb4bf9c7"
     assert len(FINBERT_REVISION) == 40
     assert FINBERT_REVISION == "0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031"
+
+
+def test_fine_tuned_domain_gives_the_train_count_from_metadata() -> None:
+    """The train split size is read from metadata.json, not typed into the code."""
+    import json
+    from pathlib import Path
+
+    meta = Path("data/benchmarks/financial_phrasebank/metadata.json")
+    train = json.loads(meta.read_text())["split_counts"]["train"]
+
+    assert f"({train:,} sentences)" in get_model_domain("fine_tuned")
+
+
+def test_majority_baseline_always_predicts_neutral() -> None:
+    from news_sentiment.models.registry import get_model
+
+    model = get_model("majority")
+    preds = model.predict(["Profit soared", "Shares collapsed", "The meeting is on Monday"])
+
+    assert model.name == "majority"
+    assert [p.label for p in preds] == ["neutral"] * 3
+    assert all(p.score == 0.0 for p in preds)
+    assert preds[0].probabilities == {"negative": 0.0, "neutral": 1.0, "positive": 0.0}
+
+
+def test_majority_is_registered_for_evaluation_only() -> None:
+    """Scripts can evaluate it; the API, the website and the startup preload never show it."""
+    from news_sentiment.models.registry import list_models, list_serving_models
+
+    assert "majority" in list_models()
+    assert "majority" not in list_serving_models()
+    assert "vader" in list_serving_models()
+
+
+def _write_train_file(path: Path) -> Path:
+    rows = (
+        [
+            {"id": i, "text": f"profit rose strongly in quarter {i}", "label": "positive"}
+            for i in range(8)
+        ]
+        + [
+            {"id": 10 + i, "text": f"sales fell sharply in quarter {i}", "label": "negative"}
+            for i in range(8)
+        ]
+        + [
+            {"id": 20 + i, "text": f"the company is based in city {i}", "label": "neutral"}
+            for i in range(8)
+        ]
+    )
+    path.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+    return path
+
+
+def test_tfidf_logreg_needs_the_ml_extra(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Without scikit-learn it fails with the same clear message as the transformer models."""
+    import builtins
+
+    from news_sentiment.models.baselines import TfidfLogRegModel
+
+    real_import = builtins.__import__
+
+    def no_sklearn(name: str, *args: Any, **kwargs: Any) -> Any:
+        if name == "sklearn" or name.startswith("sklearn."):
+            raise ImportError(f"No module named '{name}'")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", no_sklearn)
+    model = TfidfLogRegModel(train_path=_write_train_file(tmp_path / "train.jsonl"))
+
+    with pytest.raises(RuntimeError, match="Install the ML extra"):
+        model.predict(["Profit rose"])
+
+
+def test_tfidf_logreg_trains_on_the_train_file_only(tmp_path: Path) -> None:
+    """Fits on the given train file; score = P(pos) - P(neg); revision = sklearn + train hash."""
+    sklearn = pytest.importorskip("sklearn")
+    import hashlib
+
+    from news_sentiment.models.baselines import TfidfLogRegModel
+
+    train = _write_train_file(tmp_path / "train.jsonl")
+    model = TfidfLogRegModel(train_path=train)
+    preds = model.predict(["profit rose strongly", "sales fell sharply", "based in city"])
+
+    assert model.name == "tfidf_logreg"
+    assert [p.label for p in preds] == ["positive", "negative", "neutral"]
+    for p in preds:
+        assert set(p.probabilities) == {"negative", "neutral", "positive"}
+        assert p.score == pytest.approx(p.probabilities["positive"] - p.probabilities["negative"])
+    digest = hashlib.sha256(train.read_bytes()).hexdigest()
+    assert model.version == f"scikit-learn {sklearn.__version__}; train sha256 {digest}"
+
+
+def test_tfidf_logreg_uses_the_configured_estimator(tmp_path: Path) -> None:
+    pytest.importorskip("sklearn")
+    from news_sentiment.models.baselines import TfidfLogRegModel
+
+    model = TfidfLogRegModel(train_path=_write_train_file(tmp_path / "train.jsonl"))
+    model.predict(["warm up"])
+    vectorizer, classifier = model.pipeline.named_steps.values()
+
+    assert vectorizer.ngram_range == (1, 2)
+    assert vectorizer.sublinear_tf is True
+    assert classifier.max_iter == 2000
+    assert classifier.class_weight == "balanced"
+
+
+def test_tfidf_logreg_is_registered_and_served() -> None:
+    from news_sentiment.models.registry import get_model_domain, list_serving_models
+
+    assert "tfidf_logreg" in list_serving_models()
+    assert "train" in get_model_domain("tfidf_logreg").lower()
+
+
+# --------------------------------------------------------------------------------------
+# The fine-tuned model's version is the SHA-256 of its weights, never a path
+# --------------------------------------------------------------------------------------
+
+WEIGHTS = b"not real weights, but bytes to hash"
+
+
+def _fine_tuned_from(folder: Path, monkeypatch: pytest.MonkeyPatch, data: bytes = WEIGHTS) -> Any:
+    from news_sentiment.models.registry import _load_fine_tuned_model
+
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "model.safetensors").write_bytes(data)
+    monkeypatch.setenv("FINE_TUNED_MODEL_PATH", str(folder))
+    return _load_fine_tuned_model()
+
+
+def _neutral_pipeline(model_id: str, revision: str) -> Any:
+    def run(texts: list[str]) -> list[list[dict[str, Any]]]:
+        scores = [("LABEL_0", 0.1), ("LABEL_1", 0.8), ("LABEL_2", 0.1)]
+        return [[{"label": lab, "score": s} for lab, s in scores] for _ in texts]
+
+    return run
+
+
+def test_fine_tuned_version_is_the_weights_hash_wherever_they_are(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import hashlib
+
+    first = _fine_tuned_from(tmp_path / "a" / "best", monkeypatch)
+    second = _fine_tuned_from(tmp_path / "somewhere" / "else", monkeypatch)
+    other = _fine_tuned_from(tmp_path / "c", monkeypatch, data=WEIGHTS + b"!")
+
+    expected = f"fine_tuned@sha256:{hashlib.sha256(WEIGHTS).hexdigest()}"
+    assert first.version == second.version == expected
+    assert other.version != expected
+    for model in (first, second):
+        assert "/" not in model.version and "\\" not in model.version
+        assert str(tmp_path) not in model.version
+
+
+def test_the_weights_hash_is_not_passed_to_transformers_as_a_revision(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """transformers' `revision` names a Hub revision; the hash is only our version label."""
+    model = _fine_tuned_from(tmp_path / "best", monkeypatch)
+    seen: list[str] = []
+
+    def factory(model_id: str, revision: str) -> Any:
+        seen.append(revision)
+        return _neutral_pipeline(model_id, revision)
+
+    model.pipeline_factory = factory
+    model.predict(["Profit rose"])
+
+    assert seen and "sha256" not in seen[0]
+
+
+def test_hf_transformer_version_can_be_overridden() -> None:
+    default = HFTransformerModel(model_id="org/model", revision="abc")
+    named = HFTransformerModel(model_id="/some/path", revision="abc", version="m@sha256:00")
+
+    assert default.version == "org/model@abc"
+    assert named.version == "m@sha256:00"
+
+
+def test_evaluation_and_faithfulness_record_the_weights_hash(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import sys
+
+    import scripts.faithfulness as faithfulness
+
+    from news_sentiment.evaluation.benchmarks import BenchmarkItem
+    from news_sentiment.evaluation.runner import BenchmarkRunner
+
+    model = _fine_tuned_from(tmp_path / "best", monkeypatch)
+    model.pipeline_factory = _neutral_pipeline
+    assert model.version.startswith("fine_tuned@sha256:")
+
+    runner = BenchmarkRunner(output_dir=tmp_path / "eval")
+    items = [BenchmarkItem(id=1, text="Profit rose", label="positive")]
+    output = runner.evaluate_model_on_dataset(model, "financial_phrasebank", items)
+    json_path, _ = runner.save_reports({"financial_phrasebank": [output]})
+    bench = json.loads(json_path.read_text())
+    assert bench["provenance"]["model_revision"] == model.version
+    assert bench["financial_phrasebank"][0]["model_version"] == model.version
+
+    monkeypatch.setattr(
+        faithfulness, "ensure_models_available", lambda req: ({"fine_tuned": model}, {})
+    )
+    monkeypatch.setattr(
+        faithfulness, "run_faithfulness_benchmarks", lambda **kw: {"models": {}, "not_run": {}}
+    )
+    monkeypatch.setattr(faithfulness, "run_case_studies", lambda models: [])
+    monkeypatch.setattr(faithfulness, "run_database_caching_exercise", lambda models: 0)
+    out = tmp_path / "explain"
+    argv = ["faithfulness.py", "--models", "fine_tuned", "--output-dir", str(out)]
+    monkeypatch.setattr(sys, "argv", [*argv, "--docs-path", str(tmp_path / "EXPLAIN.md")])
+    assert faithfulness.main() == 0
+    faith = json.loads((out / "faithfulness_results.json").read_text())
+    assert faith["provenance"]["model_revision"] == model.version
+
+
+# --------------------------------------------------------------------------------------
+# A model that fails to load raises RuntimeError, whatever transformers raised
+# --------------------------------------------------------------------------------------
+
+
+def _transformers_that_fail_to_load(monkeypatch: pytest.MonkeyPatch, error: Exception) -> None:
+    """Install stand-in torch and transformers modules whose pipeline() raises `error`."""
+    import sys
+    import types
+
+    torch = types.ModuleType("torch")
+    torch.cuda = types.SimpleNamespace(is_available=lambda: False)  # type: ignore[attr-defined]
+    transformers = types.ModuleType("transformers")
+
+    def pipeline(*args: Any, **kwargs: Any) -> Any:
+        raise error
+
+    transformers.pipeline = pipeline  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    monkeypatch.setitem(sys.modules, "transformers", transformers)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        ValueError("Could not load model x with any of the following classes"),
+        OSError("Can't load config"),
+        KeyError("roberta"),
+    ],
+)
+def test_a_model_that_fails_to_load_raises_runtime_error(
+    monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    _transformers_that_fail_to_load(monkeypatch, error)
+    model = HFTransformerModel(model_id="org/model", revision="abc")
+
+    with pytest.raises(RuntimeError, match="Could not load model 'org/model'") as info:
+        model.predict(["Profit rose"])
+    assert info.value.__cause__ is error
+
+
+def test_a_pipeline_factory_that_fails_raises_runtime_error() -> None:
+    def factory(model_id: str, revision: str) -> Any:
+        raise ValueError("bad checkpoint")
+
+    model = HFTransformerModel(model_id="org/model", pipeline_factory=factory)
+
+    with pytest.raises(RuntimeError, match="bad checkpoint"):
+        model.predict(["Profit rose"])

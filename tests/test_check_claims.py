@@ -11,15 +11,18 @@ GENERATED_DOCS = (
     "docs/MODEL_CARD.md",
     "docs/TRAINING.md",
     "docs/AUDIT.md",
+    "docs/DATA_CARD.md",
     "docs/report/REPORT.md",
     "docs/report/main.tex",
 )
+PHRASEBANK = "data/benchmarks/financial_phrasebank"
 
 
 def _copy_generated_docs(repo: Path, dest: Path) -> None:
     for name in GENERATED_DOCS:
         (dest / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(repo / name, dest / name)
+    shutil.copytree(repo / PHRASEBANK, dest / PHRASEBANK, ignore=shutil.ignore_patterns("raw"))
 
 
 def _use_tree(monkeypatch: pytest.MonkeyPatch, check_claims: object, root: Path) -> None:
@@ -179,6 +182,19 @@ def _tree_with_doc(
     return check_claims
 
 
+def _keep_only(tmp_path: Path, keep: list[str], not_run: list[str]) -> None:
+    """Make the copied benchmark results hold only `keep`, with `not_run` recorded as not run,
+    so a test does not depend on which models the real reports/ hold."""
+    bench_path = tmp_path / "reports" / "eval" / "benchmark_results.json"
+    bench = json.loads(bench_path.read_text(encoding="utf-8"))
+    for key, items in list(bench.items()):
+        if isinstance(items, list) and key != "comparisons":
+            bench[key] = [i for i in items if i.get("model_name") in keep]
+    bench.pop("comparisons", None)
+    bench["not_run"] = dict.fromkeys(not_run, "not requested in this run")
+    bench_path.write_text(json.dumps(bench), encoding="utf-8")
+
+
 def test_numbers_for_a_model_that_did_not_run_fail(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -193,6 +209,7 @@ def test_numbers_for_a_model_that_did_not_run_fail(
         ]
     )
     check_claims = _tree_with_doc(tmp_path, monkeypatch, doc)
+    _keep_only(tmp_path, ["vader"], ["roberta", "finbert", "fine_tuned"])
 
     errors = check_claims.check_model_numbers()
 
@@ -228,7 +245,8 @@ def test_a_real_result_is_never_banned(tmp_path: Path, monkeypatch: pytest.Monke
     check_claims = _tree_with_doc(tmp_path, monkeypatch, "| VADER | 87.5% | 0.875 |")
     bench_path = tmp_path / "reports" / "eval" / "benchmark_results.json"
     bench = json.loads(bench_path.read_text(encoding="utf-8"))
-    bench["financial_phrasebank"][0]["metrics"].update(accuracy=0.875, macro_f1=0.875)
+    vader = next(i for i in bench["financial_phrasebank"] if i["model_name"] == "vader")
+    vader["metrics"].update(accuracy=0.875, macro_f1=0.875)
     bench_path.write_text(json.dumps(bench), encoding="utf-8")
 
     assert check_claims.check_model_numbers() == []
@@ -285,3 +303,79 @@ def test_per_sentence_scores_are_not_results(
     assert check_claims.check_model_numbers() == [
         "docs/x.md:1: a number not in reports/ for vader '0.296'"
     ]
+
+
+def test_split_counts_in_the_docs_are_generated_from_metadata(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A changed split count in metadata.json makes every split description stale."""
+    import scripts.check_claims as check_claims
+
+    repo = Path.cwd()
+    shutil.copytree(repo / "reports", tmp_path / "reports")
+    _copy_generated_docs(repo, tmp_path)
+    _use_tree(monkeypatch, check_claims, tmp_path)
+    assert check_claims.check_marker_sections(update=False) == []
+
+    meta_path = tmp_path / PHRASEBANK / "metadata.json"
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    meta["split_counts"]["train"] = 1500
+    meta_path.write_text(json.dumps(meta), encoding="utf-8")
+
+    stale = "\n".join(check_claims.check_marker_sections(update=False))
+    for name in (
+        "docs/DATA_CARD.md",
+        "docs/MODEL_CARD.md",
+        "docs/TRAINING.md",
+        "docs/report/REPORT.md",
+        "docs/report/main.tex",
+    ):
+        assert name in stale
+
+    check_claims.check_marker_sections(update=True)
+
+    assert check_claims.check_marker_sections(update=False) == []
+    for name in ("docs/DATA_CARD.md", "docs/TRAINING.md", "docs/report/main.tex"):
+        assert "1,500" in (tmp_path / name).read_text(encoding="utf-8")
+
+
+def test_data_card_lists_removed_and_near_duplicate_sentences() -> None:
+    import scripts.check_claims as check_claims
+
+    card = check_claims.generate_data_card_splits()
+
+    assert "id 1026 (copy of test id 1027)" in card
+    assert "id 625 (copy of validation id 626)" in card
+    assert "validation 163 and test 165" in card
+
+
+def test_numbers_for_the_majority_baseline_need_reports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A made-up majority row fails until reports/ hold its results; the word alone does not."""
+    doc = "\n".join(
+        [
+            "| `majority` | 61.4% | 0.254 |",
+            "| Majority baseline | 61.4% | 0.254 |",
+            "Accuracy hides majority-class collapse (61.4% neutral).",
+        ]
+    )
+    check_claims = _tree_with_doc(tmp_path, monkeypatch, doc)
+    _keep_only(tmp_path, ["vader"], [])
+
+    errors = check_claims.check_model_numbers()
+
+    assert [e.split(":")[1] for e in errors] == ["1", "2"]
+    assert all("'majority'" in e for e in errors)
+
+
+def test_a_made_up_tfidf_logreg_row_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Before tfidf_logreg had an alias, this invented row passed the check."""
+    doc = "\n".join(["| `tfidf_logreg` | 88.6% | 0.826 |", "TF-IDF reaches a macro-F1 of 0.826."])
+    check_claims = _tree_with_doc(tmp_path, monkeypatch, doc)
+    _keep_only(tmp_path, ["vader"], [])
+
+    errors = check_claims.check_model_numbers()
+
+    assert [e.split(":")[1] for e in errors] == ["1", "2"]
+    assert all("'tfidf_logreg'" in e for e in errors)

@@ -11,6 +11,15 @@ dist/
 
 # Virtual environments
 .venv/
+.venv311/
+# Model weights are never committed: they come from CC BY-NC-SA data and are large.
+models/fine_tuned/
+*.safetensors
+# evaluate.py also writes one JSON per model; benchmark_results.json holds the same results.
+reports/eval/*.json
+!reports/eval/benchmark_results.json
+# The fine-tuning notebook's downloads (results and weights).
+finetune_*.zip
 venv/
 ENV/
 env/

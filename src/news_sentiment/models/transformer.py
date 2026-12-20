@@ -48,8 +48,12 @@ class HFTransformerModel(SentimentModel):
         revision: str = "main",
         label_mapping: dict[str, SentimentLabel] | None = None,
         pipeline_factory: Callable[[str, str], Any] | None = None,
+        version: str | None = None,
     ) -> None:
+        """version overrides the default "model_id@revision" label, e.g. for local weights
+        whose path says nothing about what they are. It is never passed to transformers."""
         self.model_id = model_id
+        self._version = version
         self._name = name or model_id.split("/")[-1]
         self.revision = revision
         self.label_mapping = label_mapping or DEFAULT_LABEL_MAPPINGS.get(model_id, {})
@@ -62,7 +66,7 @@ class HFTransformerModel(SentimentModel):
 
     @property
     def version(self) -> str:
-        return f"{self.model_id}@{self.revision}"
+        return self._version or f"{self.model_id}@{self.revision}"
 
     @property
     def training_domain(self) -> str:
@@ -74,28 +78,35 @@ class HFTransformerModel(SentimentModel):
         if self._pipeline is not None:
             return self._pipeline
 
-        if self.pipeline_factory is not None:
-            self._pipeline = self.pipeline_factory(self.model_id, self.revision)
-            return self._pipeline
+        if self.pipeline_factory is None:
+            try:
+                import torch  # noqa: F401
+                from transformers import pipeline
+            except ImportError as exc:
+                raise RuntimeError(
+                    "Transformers or PyTorch is not installed. "
+                    "Install the ML extra with: pip install 'news-sentiment[ml]'"
+                ) from exc
 
+        # Loading can fail in many ways (transformers raises ValueError, OSError, KeyError and
+        # others). Every one means the model is unavailable, so callers get one RuntimeError
+        # (the API answers 503) and never need to catch ValueError, which would hide bad input.
         try:
-            import torch  # noqa: F401
-            from transformers import pipeline
-        except ImportError as exc:
+            if self.pipeline_factory is not None:
+                self._pipeline = self.pipeline_factory(self.model_id, self.revision)
+            else:
+                self._pipeline = pipeline(
+                    "text-classification",
+                    model=self.model_id,
+                    revision=self.revision,
+                    top_k=None,
+                    truncation=True,
+                    device=0 if torch.cuda.is_available() else -1,
+                )
+        except Exception as exc:
             raise RuntimeError(
-                "Transformers or PyTorch is not installed. "
-                "Install the ML extra with: pip install 'news-sentiment[ml]'"
+                f"Could not load model '{self.model_id}' at revision '{self.revision}': {exc}"
             ) from exc
-
-        device = 0 if torch.cuda.is_available() else -1
-        self._pipeline = pipeline(
-            "text-classification",
-            model=self.model_id,
-            revision=self.revision,
-            top_k=None,
-            truncation=True,
-            device=device,
-        )
         return self._pipeline
 
     def predict(self, texts: list[str]) -> list[Prediction]:

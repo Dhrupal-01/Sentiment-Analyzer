@@ -12,6 +12,13 @@ import json
 from pathlib import Path
 from typing import Any
 
+from news_sentiment.evaluation.benchmarks import phrasebank_split_counts
+from news_sentiment.evaluation.comparisons import (
+    CONTAMINATED_HEADING,
+    render_comparisons_markdown,
+)
+from news_sentiment.models.catalog import display_name, ordered, training_label
+
 ROOT_DIR = Path(__file__).resolve().parent.parent
 REPORTS_DIR = ROOT_DIR / "reports"
 REPORT_DOCS_DIR = ROOT_DIR / "docs" / "report"
@@ -30,16 +37,15 @@ def generate_benchmark_table(data: dict[str, Any]) -> tuple[str, str]:
     fpb_models = {item["model_name"]: item for item in data.get("financial_phrasebank", [])}
     indomain_models = {item["model_name"]: item for item in data.get("in_domain", [])}
 
-    rows_latex = []
-    rows_md = []
-    model_order = [
-        ("vader", "VADER (Baseline)"),
-        ("fine_tuned", "Fine-Tuned DistilRoBERTa"),
-        ("finbert", "FinBERT"),
-        ("roberta", "Twitter-RoBERTa"),
-    ]
-
-    for key, display_name in model_order:
+    rows_latex: list[str] = []
+    rows_md: list[str] = []
+    contaminated_latex: list[str] = []
+    contaminated_md: list[str] = []
+    for key in ordered([*fpb_models, *indomain_models]):
+        is_contaminated = bool(
+            (fpb_models.get(key) or {}).get("contamination", {}).get("is_contaminated")
+        )
+        name = display_name(key)
         fpb_item = fpb_models.get(key)
         indomain_item = indomain_models.get(key)
 
@@ -55,12 +61,12 @@ def generate_benchmark_table(data: dict[str, Any]) -> tuple[str, str]:
             contam = (
                 "\\textbf{Contaminated}*"
                 if fpb_item.get("contamination", {}).get("is_contaminated")
-                else "Uncontaminated"
+                else training_label(key)
             )
             contam_md = (
                 "**Contaminated***"
                 if fpb_item.get("contamination", {}).get("is_contaminated")
-                else "Uncontaminated"
+                else training_label(key)
             )
         else:
             fpb_acc = "---"
@@ -80,13 +86,19 @@ def generate_benchmark_table(data: dict[str, Any]) -> tuple[str, str]:
             in_acc_md = "---"
             in_f1 = "---"
 
-        rows_latex.append(
-            f"{display_name} & {fpb_acc} & {fpb_f1} & {in_acc} & {in_f1} & {contam} \\\\"
+        (contaminated_latex if is_contaminated else rows_latex).append(
+            f"{name} & {fpb_acc} & {fpb_f1} & {in_acc} & {in_f1} & {contam} \\\\"
         )
-        rows_md.append(
-            f"| {display_name} | {fpb_acc_md} | {fpb_f1} | {in_acc_md} | {in_f1} | {contam_md} |"
+        (contaminated_md if is_contaminated else rows_md).append(
+            f"| {name} | {fpb_acc_md} | {fpb_f1} | {in_acc_md} | {in_f1} | {contam_md} |"
         )
+    if contaminated_latex:
+        heading = CONTAMINATED_HEADING.strip("*")
+        rows_latex.extend(["\\midrule", f"\\multicolumn{{6}}{{l}}{{\\textit{{{heading}}}}} \\\\"])
+        rows_latex.extend(contaminated_latex)
 
+    fpb_sizes = [item["metrics"]["sample_size"] for item in fpb_models.values()]
+    fpb_caption = f"($N={max(fpb_sizes)}$)" if fpb_sizes else "(not run)"
     in_sizes = [item["metrics"]["sample_size"] for item in data.get("in_domain", [])]
     in_domain_caption = (
         f"in-domain headlines ($N={max(in_sizes)}$)"
@@ -97,7 +109,7 @@ def generate_benchmark_table(data: dict[str, Any]) -> tuple[str, str]:
         "\\begin{table*}[t]\n"
         "\\centering\n"
         "\\small\n"
-        "\\caption{Benchmark Performance across Financial PhraseBank ($N=342$) and "
+        f"\\caption{{Benchmark Performance across Financial PhraseBank {fpb_caption} and "
         f"{in_domain_caption}. "
         "Macro-F1 is reported with 95\\% empirical percentile bootstrap confidence intervals "
         "($B=1,000$). *FinBERT was pre-trained/fine-tuned directly on Financial PhraseBank "
@@ -115,12 +127,64 @@ def generate_benchmark_table(data: dict[str, Any]) -> tuple[str, str]:
         "\\end{table*}"
     )
 
-    md = (
+    md_header = (
         "| Model | FPB Accuracy | FPB Macro-F1 (95% CI) | News Accuracy | "
         "News Macro-F1 (95% CI) | Status |\n"
-        "| :--- | :---: | :---: | :---: | :---: | :--- |\n" + "\n".join(rows_md)
+        "| :--- | :---: | :---: | :---: | :---: | :--- |\n"
     )
+    md = md_header + "\n".join(rows_md)
+    if contaminated_md:
+        md += f"\n\n{CONTAMINATED_HEADING}\n\n" + md_header + "\n".join(contaminated_md)
 
+    return latex, md
+
+
+def generate_comparison_table(data: dict[str, Any]) -> tuple[str, str]:
+    """The paired-bootstrap comparisons on Financial PhraseBank (LaTeX & Markdown)."""
+    comparisons = data.get("comparisons") or []
+    rows = []
+    for c in comparisons:
+        pair = f"{display_name(c['model_a'])} vs {display_name(c['model_b'])}"
+        kind = c["kind"].capitalize()
+        if "difference" in c:
+            rows.append(
+                f"{pair} & {kind} & {c['macro_f1_a']:.3f} & {c['macro_f1_b']:.3f} & "
+                f"{c['difference']:+.3f} [{c['ci_low']:+.3f}, {c['ci_high']:+.3f}] \\\\"
+            )
+        else:
+            reason = c["not_run"].replace("_", "\\_")
+            rows.append(f"{pair} & {kind} & \\multicolumn{{3}}{{l}}{{not run: {reason}}} \\\\")
+    if not rows:
+        rows.append("\\multicolumn{5}{c}{\\textit{Pending real evaluation runs}} \\\\")
+    run = next((c for c in comparisons if "n_resamples" in c), None)
+    method = (
+        f"paired bootstrap of {run['n_resamples']:,} resamples of the same test sentences, "
+        f"seed {run['seed']}"
+        if run
+        else "paired bootstrap of the same test sentences"
+    )
+    latex = (
+        "\\begin{table}[t]\n"
+        "\\centering\n"
+        "\\footnotesize\n"
+        f"\\caption{{Macro-F1 differences ($A - B$) on the Financial PhraseBank test split, "
+        f"{method}, with 95\\% percentile intervals. The main comparisons were fixed before "
+        "any run (ADR-039); the others are exploratory. The contaminated model is left out.}\n"
+        "\\label{tab:comparisons}\n"
+        "\\begin{tabular}{llccc}\n"
+        "\\toprule\n"
+        "\\textbf{Comparison ($A$ vs $B$)} & \\textbf{Kind} & \\textbf{F1 $A$} & "
+        "\\textbf{F1 $B$} & \\textbf{$A - B$ [95\\% CI]} \\\\\n"
+        "\\midrule\n" + "\n".join(rows) + "\n"
+        "\\bottomrule\n"
+        "\\end{tabular}\n"
+        "\\end{table}"
+    )
+    md = (
+        "\n".join(render_comparisons_markdown(comparisons, name=display_name))
+        if comparisons
+        else "*Pending real evaluation runs.*"
+    )
     return latex, md
 
 
@@ -131,9 +195,19 @@ def generate_multiseed_table(data: dict[str, Any]) -> tuple[str, str]:
     caption mentions a domain gap only when the summary contains one.
     """
     seeds = data.get("per_seed_results", [])
+    counts = phrasebank_split_counts()
+
+    def sized(label: str, split: str) -> str:
+        return f"{label} ($N={counts[split]}$)" if split in counts else label
+
     splits = [
-        ("Validation ($N=338$)", "Val", "val", data.get("validation_metrics")),
-        ("FPB Test ($N=342$)", "FPB Test", "test", data.get("financial_phrasebank_test_metrics")),
+        (sized("Validation", "val"), "Val", "val", data.get("validation_metrics")),
+        (
+            sized("FPB Test", "test"),
+            "FPB Test",
+            "test",
+            data.get("financial_phrasebank_test_metrics"),
+        ),
         ("In-domain headlines", "In-domain", "indomain", data.get("in_domain_news_test_metrics")),
     ]
 
@@ -244,12 +318,7 @@ def generate_faithfulness_table(data: dict[str, Any]) -> tuple[str, str]:
     rows_latex = []
     rows_md = []
 
-    model_display = [
-        ("vader", "VADER"),
-        ("roberta", "RoBERTa"),
-        ("finbert", "FinBERT"),
-        ("fine_tuned", "Fine-Tuned"),
-    ]
+    model_display = [(key, display_name(key)) for key in ordered(models)]
     method_display = [
         ("occlusion", "Occlusion"),
         ("integrated_gradients", "IG"),
@@ -316,12 +385,7 @@ def generate_plausibility_table(data: dict[str, Any]) -> tuple[str, str]:
     rows_latex = []
     rows_md = []
 
-    model_display = [
-        ("vader", "VADER"),
-        ("roberta", "RoBERTa"),
-        ("finbert", "FinBERT"),
-        ("fine_tuned", "Fine-Tuned"),
-    ]
+    model_display = [(key, display_name(key)) for key in ordered(models)]
 
     for m_key, m_name in model_display:
         m_dict = models.get(m_key, {})
@@ -496,7 +560,7 @@ def generate_tikz_figures(
         del_curve = occ.get("avg_deletion_curve", [])
         rand_del = occ.get("random_deletion_aopc", 0.0)
         del_coords = " ".join([f"({i + 1}, {val:.4f})" for i, val in enumerate(del_curve)])
-        m_label = "Fine-Tuned DistilRoBERTa" if m_target == "fine_tuned" else "VADER"
+        m_label = display_name(m_target)
 
         fig1 = (
             "\\begin{figure}[t]\n"
@@ -557,20 +621,21 @@ def generate_tikz_figures(
     indomain_models = {item["model_name"]: item for item in bench_data.get("in_domain", [])}
 
     # Only plot if we have real in_domain results to compare against
-    common_models = [
-        m for m in ["vader", "fine_tuned", "finbert"] if m in fpb_models and m in indomain_models
-    ]
+    common_models = ordered(set(fpb_models) & set(indomain_models))
     if common_models:
         coords_fpb = " ".join(
-            [f"({m.upper()}, {fpb_models[m]['metrics']['macro_f1']:.3f})" for m in common_models]
-        )
-        coords_in = " ".join(
             [
-                f"({m.upper()}, {indomain_models[m]['metrics']['macro_f1']:.3f})"
+                f"({display_name(m)}, {fpb_models[m]['metrics']['macro_f1']:.3f})"
                 for m in common_models
             ]
         )
-        x_coords = ", ".join([m.upper() for m in common_models])
+        coords_in = " ".join(
+            [
+                f"({display_name(m)}, {indomain_models[m]['metrics']['macro_f1']:.3f})"
+                for m in common_models
+            ]
+        )
+        x_coords = ", ".join([display_name(m) for m in common_models])
 
         fig2 = (
             "\\begin{figure}[t]\n"
@@ -623,10 +688,11 @@ def generate_tikz_figures(
     plaus_models = plaus_data.get("models", {})
     if plaus_models:
         plots = []
-        for m_key, m_color, m_mark, m_name in [
-            ("fine_tuned", "teal", "triangle*", "Fine-Tuned RoBERTa"),
-            ("vader", "orange", "circle*", "VADER"),
-        ]:
+        styles = [("teal", "triangle*"), ("orange", "circle*"), ("violet", "square*")]
+        styles += [("gray", "diamond*"), ("blue", "pentagon*"), ("red", "star")]
+        for i, m_key in enumerate(ordered(plaus_models)):
+            m_color, m_mark = styles[i % len(styles)]
+            m_name = display_name(m_key)
             if m_key in plaus_models:
                 res = plaus_models[m_key].get("occlusion", {})
                 t1 = res.get("top_1", {}).get("f1", 0.0)
@@ -719,6 +785,10 @@ def main() -> None:
     (MARKDOWN_DIR / "table_benchmark.md").write_text(tab_bench_md, encoding="utf-8")
 
     tab_multi_tex, tab_multi_md = generate_multiseed_table(train_data)
+    tab_comp_tex, tab_comp_md = generate_comparison_table(bench_data)
+    (TABLES_DIR / "table_comparisons.tex").write_text(tab_comp_tex, encoding="utf-8")
+    (MARKDOWN_DIR / "table_comparisons.md").write_text(tab_comp_md, encoding="utf-8")
+
     (TABLES_DIR / "table_multiseed.tex").write_text(tab_multi_tex, encoding="utf-8")
     (MARKDOWN_DIR / "table_multiseed.md").write_text(tab_multi_md, encoding="utf-8")
 

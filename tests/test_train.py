@@ -1,5 +1,6 @@
 """Tests for fine-tuning configuration, training pipeline, multi-seed math, and registry."""
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -248,12 +249,131 @@ def test_run_hf_training_on_tiny_local_model(tmp_path: Path) -> None:
     assert summary["status"] == "completed"
     assert (best_dir / "model.safetensors").is_file()
     assert (best_dir / "tokenizer.json").is_file()
+    weights_hash = hashlib.sha256((best_dir / "model.safetensors").read_bytes()).hexdigest()
+    assert summary["best_checkpoint_sha256"] == weights_hash
+    assert summary["provenance"]["model_revision"] == f"sha256:{weights_hash}"
 
 
 def test_compute_warmup_steps() -> None:
     """warmup_steps = ceil(ratio * ceil(n_train / batch) * epochs)."""
-    # 1584 PhraseBank train rows, batch 16 -> 99 steps/epoch; 4 epochs -> 396; 10% -> 39.6 -> 40
-    assert compute_warmup_steps(0.1, n_train=1584, batch_size=16, epochs=4) == 40
+    # 1582 PhraseBank train rows, batch 16 -> 99 steps/epoch; 4 epochs -> 396; 10% -> 39.6 -> 40
+    assert compute_warmup_steps(0.1, n_train=1582, batch_size=16, epochs=4) == 40
     # Partial last batch counts as a step: ceil(64 / 16) = 4, ceil(65 / 16) = 5
     assert compute_warmup_steps(0.5, n_train=65, batch_size=16, epochs=1) == 3
     assert compute_warmup_steps(0.0, n_train=64, batch_size=16, epochs=3) == 0
+
+
+# --------------------------------------------------------------------------------------
+# Upload to the Hugging Face Hub: after every result is saved, never instead of it
+# --------------------------------------------------------------------------------------
+
+
+def _run_main_with_upload(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, upload: Any, env: dict[str, str]
+) -> tuple[int, Path]:
+    import sys
+
+    import scripts.train as train
+
+    with Path("configs/train.yaml").open(encoding="utf-8") as f:
+        config = yaml.safe_load(f)
+    config["training"]["logging_dir"] = str(tmp_path / "logs")
+    cfg_path = tmp_path / "train.yaml"
+    cfg_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    best_dir = tmp_path / "best"
+    best_dir.mkdir()
+    summary = {
+        "best_seed": 42,
+        "seeds": [42, 43, 44],
+        "validation_metrics": None,
+        "financial_phrasebank_test_metrics": None,
+        "in_domain_news_test_metrics": None,
+        "domain_gap": None,
+        "best_checkpoint_path": str(best_dir),
+    }
+
+    monkeypatch.setattr(train, "run_hf_training", lambda **kw: dict(summary))
+    monkeypatch.setattr(train, "upload_to_hub", upload)
+    for name in ("HF_TOKEN", "HF_REPO_ID"):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(sys, "argv", ["train.py", "--config", str(cfg_path), "--push-to-hub"])
+    return train.main(), tmp_path / "logs" / "run_summary.json"
+
+
+def test_a_failed_upload_keeps_the_saved_results(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    seen: dict[str, Any] = {}
+
+    def failing_upload(best_dir: Path, repo_id: str, token: str, summary: dict[str, Any]) -> None:
+        seen["summary_saved_first"] = (tmp_path / "logs" / "run_summary.json").exists()
+        raise RuntimeError("401 Unauthorized: bad token")
+
+    env = {"HF_TOKEN": "hf_x", "HF_REPO_ID": "someone/model"}
+    code, summary_path = _run_main_with_upload(tmp_path, monkeypatch, failing_upload, env)
+
+    assert code == 0
+    assert seen["summary_saved_first"] is True
+    assert summary_path.exists()
+    assert "401 Unauthorized: bad token" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("missing", ["HF_TOKEN", "HF_REPO_ID"])
+def test_the_upload_is_skipped_without_a_token_or_a_repo_id(
+    missing: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    calls: list[str] = []
+    env = {"HF_TOKEN": "hf_x", "HF_REPO_ID": "someone/model"}
+    del env[missing]
+
+    code, summary_path = _run_main_with_upload(
+        tmp_path, monkeypatch, lambda *a, **kw: calls.append("upload"), env
+    )
+
+    assert code == 0
+    assert calls == []
+    assert summary_path.exists()
+    assert missing in capsys.readouterr().out
+
+
+def test_the_upload_gets_the_repo_id_from_the_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[tuple[Path, str, str]] = []
+    env = {"HF_TOKEN": "hf_x", "HF_REPO_ID": "someone/model"}
+
+    def upload(best_dir: Path, repo_id: str, token: str, summary: dict[str, Any]) -> None:
+        calls.append((best_dir, repo_id, token))
+
+    code, _ = _run_main_with_upload(tmp_path, monkeypatch, upload, env)
+
+    assert code == 0
+    assert calls == [(tmp_path / "best", "someone/model", "hf_x")]
+    with Path("configs/train.yaml").open(encoding="utf-8") as f:
+        assert "hub_model_id" not in (yaml.safe_load(f).get("hub") or {})
+
+
+def test_the_hub_model_card_says_non_commercial() -> None:
+    from scripts.train import build_model_card
+
+    card = build_model_card({"best_seed": 43, "seeds": [42, 43, 44]})
+    front_matter = card.split("---")[1]
+
+    assert "license: cc-by-nc-sa-3.0" in front_matter
+    assert "non-commercial" in card.lower()
+    assert "Financial PhraseBank" in card
+    assert "Malo" in card
+
+
+def test_the_model_card_doc_says_the_weights_are_non_commercial() -> None:
+    card = Path("docs/MODEL_CARD.md").read_text(encoding="utf-8")
+    license_line = next(line for line in card.splitlines() if line.startswith("- **License**"))
+
+    assert "non-commercial" in license_line.lower()
+    assert "Apache" not in license_line
+    assert "Dhrupal-01/" not in card

@@ -178,3 +178,94 @@ def compute_bootstrap_macro_f1_ci(
     low_val = round(macro_f1_samples[low_idx], 4)
     high_val = round(macro_f1_samples[high_idx], 4)
     return (low_val, high_val)
+
+
+@dataclass(frozen=True)
+class PairedBootstrapResult:
+    """Macro-F1 of model A minus model B on the same test rows, with a bootstrap interval."""
+
+    macro_f1_a: float
+    macro_f1_b: float
+    difference: float  # macro_f1_a - macro_f1_b on the full test set
+    ci_low: float
+    ci_high: float
+    n_resamples: int
+    seed: int
+    confidence_level: float
+
+
+def _macro_f1_from_counts(tp: list[int], fp: list[int], fn: list[int]) -> float:
+    f1s = []
+    for t, p, n in zip(tp, fp, fn, strict=True):
+        denom = 2 * t + p + n
+        f1s.append(2 * t / denom if denom else 0.0)
+    return sum(f1s) / len(f1s) if f1s else 0.0
+
+
+def paired_bootstrap_macro_f1_difference(
+    y_true: Sequence[str],
+    y_pred_a: Sequence[str],
+    y_pred_b: Sequence[str],
+    classes: Sequence[str] | None = None,
+    n_resamples: int = 10_000,
+    seed: int = 42,
+    confidence_level: float = 0.95,
+) -> PairedBootstrapResult:
+    """Paired percentile bootstrap of the macro-F1 difference between two models.
+
+    Each resample draws test rows with replacement and scores both models on those same
+    rows, so the interval reflects how the two models differ rather than how hard the
+    sample happened to be. The difference is A minus B: an interval above zero means A is
+    better on this test set.
+    """
+    if not len(y_true) == len(y_pred_a) == len(y_pred_b):
+        raise ValueError(
+            "Both models must be scored on the same test rows: got "
+            f"{len(y_true)} labels, {len(y_pred_a)} and {len(y_pred_b)} predictions."
+        )
+    labels = list(classes or DEFAULT_CLASSES)
+    index = {c: i for i, c in enumerate(labels)}
+    k = len(labels)
+    # One row per sentence: (true class, A's class, B's class); -1 for a label outside classes.
+    rows = [
+        (index.get(t, -1), index.get(a, -1), index.get(b, -1))
+        for t, a, b in zip(y_true, y_pred_a, y_pred_b, strict=True)
+    ]
+
+    def difference(sample: Sequence[tuple[int, int, int]]) -> tuple[float, float]:
+        counts = [[0] * k for _ in range(6)]  # tp, fp, fn for A, then for B
+        for t, a, b in sample:
+            for offset, p in ((0, a), (3, b)):
+                if t == p:
+                    if t >= 0:
+                        counts[offset][t] += 1
+                    continue
+                if p >= 0:
+                    counts[offset + 1][p] += 1
+                if t >= 0:
+                    counts[offset + 2][t] += 1
+        return _macro_f1_from_counts(*counts[:3]), _macro_f1_from_counts(*counts[3:])
+
+    f1_a, f1_b = difference(rows)
+    n = len(rows)
+    if n == 0 or n_resamples <= 0:
+        low = high = 0.0
+    else:
+        rng = random.Random(seed)
+        diffs = sorted(
+            a - b for a, b in (difference(rng.choices(rows, k=n)) for _ in range(n_resamples))
+        )
+        alpha = (1.0 - confidence_level) / 2.0
+        low = diffs[int(alpha * n_resamples)]
+        high = diffs[max(0, min(int((1.0 - alpha) * n_resamples) - 1, n_resamples - 1))]
+
+    return PairedBootstrapResult(
+        macro_f1_a=round(f1_a, 4),
+        macro_f1_b=round(f1_b, 4),
+        difference=round(f1_a - f1_b, 4),
+        ci_low=round(low, 4),
+        ci_high=round(high, 4),
+        n_resamples=n_resamples,
+        seed=seed,
+        confidence_level=confidence_level,
+    )

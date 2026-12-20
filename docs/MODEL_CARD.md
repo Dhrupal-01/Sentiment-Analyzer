@@ -6,10 +6,10 @@
 - **Base Architecture**: `distilbert/distilroberta-base` (6-layer, 768-hidden, 12-heads, 82M parameters)
 - **Task**: 3-Class Sentiment Sequence Classification (`negative`, `neutral`, `positive`)
 - **Language**: English (`en`)
-- **License**: Apache 2.0 (codebase) / CC BY-NC-SA 3.0 (data derivative)
+- **License**: CC BY-NC-SA 3.0, **non-commercial use only**: the weights are a derivative of the Financial PhraseBank, which carries that license. (The code is MIT, see `LICENSE`.)
 - **Model Registry Key**: `fine_tuned`
 - **Model Repository / Checkpoint**: `models/fine_tuned/best`
-- **Optional Hugging Face Hub ID**: `Dhrupal-01/distilroberta-financial-sentiment`
+- **Optional Hugging Face Hub repository**: the one named by `HF_REPO_ID` when `scripts/train.py --push-to-hub` uploads the weights (private, with a non-commercial model card)
 
 ---
 
@@ -37,10 +37,16 @@
   - 100% Annotator Agreement consensus subset (2,264 sentences).
 
 ### Split Partitioning Protocol
-- **Strict Split Isolation**: The dataset is deterministically partitioned into:
-  - **Train split**: 1,584 sentences (70%)
-  - **Validation split**: 338 sentences (15%)
-  - **Test split**: 342 sentences (15%)
+The dataset is deterministically partitioned (seed 42) into:
+
+<!-- BEGIN:generated:model_card_splits -->
+- **Train Split**: 1,582 sentences (69.9%)
+- **Validation Split**: 338 sentences (14.9%)
+- **Held-Out Test Split**: 342 sentences (15.1%)
+
+2 train sentences that also appeared in validation or test were removed from train (ADR-040), so the splits hold 2,262 of the subset's 2,264 sentences.
+<!-- END:generated:model_card_splits -->
+
 - **Zero Test Leakage**: The held-out test split is permanently quarantined during model
   training, hyperparameter tuning, and checkpoint selection. Checkpoints are chosen strictly
   by Macro-F1 on the validation split (`load_best_model_at_end=True`).

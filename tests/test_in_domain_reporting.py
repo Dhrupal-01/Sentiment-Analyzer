@@ -673,3 +673,19 @@ def test_case_study_numbers_are_saved_in_the_faithfulness_report(
             assert row["model"] == "vader"
             attrs = ", ".join(f"`{t}`: {w:+.3f}" for t, w in row["top_attrs"])
             assert f"| {row['score']:+.3f} | {attrs} |" in doc
+
+
+def test_evaluation_docs_give_the_split_counts_from_metadata() -> None:
+    """The split protocol in EVALUATION.md is read from metadata.json, not typed in."""
+    import json
+    from pathlib import Path
+
+    from scripts.evaluate import build_evaluation_docs_markdown
+
+    meta = Path("data/benchmarks/financial_phrasebank/metadata.json")
+    counts = json.loads(meta.read_text())["split_counts"]
+    doc = build_evaluation_docs_markdown({})
+
+    assert f"Train ({counts['train']:,} sentences)" in doc
+    assert f"Validation ({counts['val']:,} sentences)" in doc
+    assert f"Test ({counts['test']:,} sentences)" in doc
