@@ -912,3 +912,29 @@ def test_creating_a_topic_requires_the_api_key(test_engine: Engine) -> None:
             headers={"Authorization": "Bearer secret-token-12345"},
         )
         assert bearer.status_code == status.HTTP_201_CREATED
+
+
+def test_majority_baseline_is_never_served(client: TestClient) -> None:
+    """The majority baseline is for evaluation scripts only, not the API or the website."""
+    from news_sentiment.api.main import preload_registered_models
+
+    names = [m["name"] for m in client.get("/api/v1/models").json()["models"]]
+    analyze = client.post(
+        "/api/v1/analyze", json={"texts": ["Stocks rally"], "models": ["majority"]}
+    )
+    explain = client.post(
+        "/api/v1/explain", json={"text": "Stocks rally", "model": "majority", "method": "occlusion"}
+    )
+
+    assert "majority" not in names
+    assert analyze.status_code == status.HTTP_400_BAD_REQUEST
+    assert explain.status_code == status.HTTP_400_BAD_REQUEST
+    assert "majority" not in preload_registered_models(["vader", "majority"])
+
+
+def test_health_lists_no_evaluation_only_model(client: TestClient) -> None:
+    for path in ("/health", "/api/v1/health"):
+        registered = client.get(path).json()["models_registered"]
+
+        assert "vader" in registered
+        assert "majority" not in registered

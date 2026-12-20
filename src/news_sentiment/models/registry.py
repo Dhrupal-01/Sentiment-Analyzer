@@ -6,6 +6,7 @@ from pathlib import Path
 
 from news_sentiment.evaluation.benchmarks import phrasebank_split_counts
 from news_sentiment.models.base import SentimentModel
+from news_sentiment.models.baselines import MajorityModel
 from news_sentiment.models.transformer import MODEL_TRAINING_DOMAINS, HFTransformerModel
 from news_sentiment.models.vader import VaderModel
 
@@ -80,7 +81,12 @@ _REGISTRY: dict[str, Callable[[], SentimentModel]] = {
         revision=FINBERT_REVISION,
     ),
     "fine_tuned": _load_fine_tuned_model,
+    "majority": lambda: MajorityModel(),
 }
+
+# Reference baselines that evaluation scripts use but the API, the website and the startup
+# preload never offer: always predicting "neutral" is no use to a reader.
+EVALUATION_ONLY_MODELS = frozenset({"majority"})
 
 # Cache instantiated model singletons
 _INSTANCES: dict[str, SentimentModel] = {}
@@ -94,8 +100,13 @@ def register_model(name: str, factory: Callable[[], SentimentModel]) -> None:
 
 
 def list_models() -> list[str]:
-    """List all registered sentiment model names."""
+    """List all registered sentiment model names, evaluation-only baselines included."""
     return sorted(_REGISTRY.keys())
+
+
+def list_serving_models() -> list[str]:
+    """List the models the API and the website may offer (no evaluation-only baselines)."""
+    return [name for name in list_models() if name not in EVALUATION_ONLY_MODELS]
 
 
 def get_model(name: str) -> SentimentModel:
@@ -141,4 +152,6 @@ def get_model_domain(name: str) -> str:
             f"Financial PhraseBank 100% agreement train split{size}. "
             "Checkpoint selected on the validation split."
         )
+    if clean_name == "majority":
+        return "Reference baseline: always predicts neutral, the most common PhraseBank class."
     return "Custom sentiment model domain."

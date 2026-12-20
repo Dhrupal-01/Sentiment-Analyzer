@@ -516,3 +516,24 @@ def test_fine_tuned_domain_gives_the_train_count_from_metadata() -> None:
     train = json.loads(meta.read_text())["split_counts"]["train"]
 
     assert f"({train:,} sentences)" in get_model_domain("fine_tuned")
+
+
+def test_majority_baseline_always_predicts_neutral() -> None:
+    from news_sentiment.models.registry import get_model
+
+    model = get_model("majority")
+    preds = model.predict(["Profit soared", "Shares collapsed", "The meeting is on Monday"])
+
+    assert model.name == "majority"
+    assert [p.label for p in preds] == ["neutral"] * 3
+    assert all(p.score == 0.0 for p in preds)
+    assert preds[0].probabilities == {"negative": 0.0, "neutral": 1.0, "positive": 0.0}
+
+
+def test_majority_is_registered_for_evaluation_only() -> None:
+    """Scripts can evaluate it; the API, the website and the startup preload never show it."""
+    from news_sentiment.models.registry import list_models, list_serving_models
+
+    assert "majority" in list_models()
+    assert "majority" not in list_serving_models()
+    assert "vader" in list_serving_models()

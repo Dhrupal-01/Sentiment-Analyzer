@@ -100,6 +100,8 @@ MODEL_ALIASES = {
     "roberta": re.compile(r"\broberta\b", re.IGNORECASE),
     "finbert": re.compile(r"\bfinbert\b", re.IGNORECASE),
     "fine_tuned": re.compile(r"\bfine[-_ ]tuned\b|\bdistilroberta\b", re.IGNORECASE),
+    # The name or "majority baseline", not the word (as in "majority-class collapse").
+    "majority": re.compile(r"`majority`|\bmajority baseline\b", re.IGNORECASE),
 }
 METHOD_ALIASES = {
     "occlusion": re.compile(r"\bocclusion\b", re.IGNORECASE),
@@ -562,6 +564,7 @@ MODEL_NAMES = {
     "roberta": "Twitter-RoBERTa",
     "finbert": "FinBERT",
     "fine_tuned": "Fine-tuned DistilRoBERTa",
+    "majority": "Majority baseline",
 }
 METHOD_NAMES = {
     "occlusion": "Occlusion",

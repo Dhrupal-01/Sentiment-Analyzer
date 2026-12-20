@@ -36,7 +36,7 @@ from news_sentiment.api.schemas import (
 from news_sentiment.evaluation.contamination import check_contamination
 from news_sentiment.explain import explain_detailed
 from news_sentiment.models.base import SentimentModel
-from news_sentiment.models.registry import get_model, get_model_domain, list_models
+from news_sentiment.models.registry import get_model, get_model_domain, list_serving_models
 from news_sentiment.storage.models import Article, ArticleTopic, Prediction, Topic
 from news_sentiment.storage.repository import TopicRepository
 
@@ -58,7 +58,7 @@ def analyze_texts(
     Returns:
         AnalyzeResponse containing per-text predictions across models.
     """
-    available = list_models()
+    available = list_serving_models()
     selected_names = [m.lower().strip() for m in model_names] if model_names else ["vader"]
 
     # Validate that all requested models exist
@@ -147,11 +147,13 @@ def explain_text(
         )
 
     try:
+        if clean_model not in list_serving_models():
+            raise KeyError(clean_model)
         model = get_model(clean_model)
     except KeyError as exc:
         raise BadRequestError(
-            f"Unknown model '{model_name}'. Available: {list_models()}",
-            details={"requested_model": model_name, "available_models": list_models()},
+            f"Unknown model '{model_name}'. Available: {list_serving_models()}",
+            details={"requested_model": model_name, "available_models": list_serving_models()},
         ) from exc
     except (RuntimeError, ImportError, OSError) as exc:
         raise ModelUnavailableError(
@@ -526,7 +528,7 @@ def get_topic_trend_service(
 
 def get_models_registry_service() -> ModelsRegistryResponse:
     """Retrieve all models from the registry with metadata and benchmark metrics."""
-    available_names = list_models()
+    available_names = list_serving_models()
     items: list[ModelMetadataItem] = []
 
     # Attempt to load empirical benchmark results

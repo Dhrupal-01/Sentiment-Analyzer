@@ -332,3 +332,22 @@ def test_data_card_lists_removed_and_near_duplicate_sentences() -> None:
     assert "id 1026 (copy of test id 1027)" in card
     assert "id 625 (copy of validation id 626)" in card
     assert "validation 163 and test 165" in card
+
+
+def test_numbers_for_the_majority_baseline_need_reports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A made-up majority row fails until reports/ hold its results; the word alone does not."""
+    doc = "\n".join(
+        [
+            "| `majority` | 61.4% | 0.254 |",
+            "| Majority baseline | 61.4% | 0.254 |",
+            "Accuracy hides majority-class collapse (61.4% neutral).",
+        ]
+    )
+    check_claims = _tree_with_doc(tmp_path, monkeypatch, doc)
+
+    errors = check_claims.check_model_numbers()
+
+    assert [e.split(":")[1] for e in errors] == ["1", "2"]
+    assert all("'majority'" in e for e in errors)

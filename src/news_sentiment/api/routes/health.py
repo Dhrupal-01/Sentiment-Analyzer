@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from news_sentiment.api.dependencies import get_db
 from news_sentiment.api.schemas import HealthResponse
 from news_sentiment.config.settings import Settings, get_settings
-from news_sentiment.models.registry import list_models
+from news_sentiment.models.registry import list_serving_models
 
 router = APIRouter(prefix="", tags=["System"])
 
@@ -37,7 +37,7 @@ def get_health(
         if hasattr(request.app.state, "models") and isinstance(request.app.state.models, dict)
         else []
     )
-    models_registered = list_models()
+    models_registered = list_serving_models()
     overall = "healthy" if db_status == "connected" else "degraded"
 
     return HealthResponse(

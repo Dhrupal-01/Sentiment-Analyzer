@@ -18,7 +18,7 @@ from news_sentiment.api.schemas import HealthResponse
 from news_sentiment.config.logging import configure_logging, get_logger
 from news_sentiment.config.settings import Settings, get_settings
 from news_sentiment.models.base import SentimentModel
-from news_sentiment.models.registry import get_model, list_models
+from news_sentiment.models.registry import get_model, list_serving_models
 from news_sentiment.storage.database import get_db_session, get_engine, run_migrations
 
 logger = get_logger(__name__)
@@ -29,8 +29,11 @@ def preload_registered_models(
 ) -> dict[str, SentimentModel]:
     """Preload sentiment models into memory once at application startup for CPU inference."""
     loaded: dict[str, SentimentModel] = {}
-    target_names = model_names if model_names is not None else list_models()
+    target_names = model_names if model_names is not None else list_serving_models()
     for name in target_names:
+        if name not in list_serving_models():
+            logger.warning("Model '%s' is for evaluation only and is not preloaded.", name)
+            continue
         try:
             model = get_model(name)
             # Warm up model prediction pipeline
@@ -219,7 +222,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if hasattr(request.app.state, "models") and isinstance(request.app.state.models, dict)
             else []
         )
-        models_registered = list_models()
+        models_registered = list_serving_models()
         overall = "healthy" if db_status == "connected" else "degraded"
 
         return HealthResponse(
