@@ -108,13 +108,16 @@ Annotation schemas and Cohen's kappa verification tooling (\texttt{newsent label
 
 \section{Models and Continuous Alignment}
 
-We establish evaluation interfaces for four distinct sentiment modeling approaches:
+We establish evaluation interfaces for six sentiment models:
 \begin{enumerate}
+    \item \textbf{Majority baseline}: Always predicts neutral, the most common Financial PhraseBank class. It is the floor any model has to clear, and is used in evaluation only.
+    \item \textbf{TF-IDF + logistic regression}: Word and bigram TF-IDF features with a class-balanced logistic regression, trained on our Financial PhraseBank train split only.
     \item \textbf{VADER (Rule-Based Baseline)}: A lexicon model evaluating valence intensity and rule-based modifications~\cite{hutto2014vader}. Predictions use standard thresholds: Positive if compound $\ge 0.05$, Negative if compound $\le -0.05$, else Neutral.
-    \item \textbf{Twitter-RoBERTa}: \texttt{cardiffnlp/twitter-roberta-base-sentiment-latest}, a RoBERTa-base encoder of about 125M parameters trained on social media text~\cite{barbieri2020tweeteval} [Planned].
-    \item \textbf{FinBERT}: \texttt{ProsusAI/finbert}, a BERT model fine-tuned for financial sentiment~\cite{araci2019finbert} [Planned].
+    \item \textbf{Twitter-RoBERTa}: \texttt{cardiffnlp/twitter-roberta-base-sentiment-latest}, a RoBERTa-base encoder of about 125M parameters trained on social media text~\cite{barbieri2020tweeteval}, at a pinned revision.
+    \item \textbf{FinBERT}: \texttt{ProsusAI/finbert}, a BERT model fine-tuned for financial sentiment~\cite{araci2019finbert}, at a pinned revision. It was fine-tuned on Financial PhraseBank, so its result there is contaminated: it is reported apart and left out of every comparison.
     \item \textbf{Fine-Tuned DistilRoBERTa}: \texttt{distilbert/distilroberta-base} fine-tuning on our Financial PhraseBank train split across three seeds with validation Macro-F1 checkpoint selection [Planned].
 \end{enumerate}
+Models are compared with a paired bootstrap of the Macro-F1 difference on the same test sentences. The main comparisons, fixed before any run (ADR-039), are Twitter-RoBERTa against TF-IDF + logistic regression, the fine-tuned model against TF-IDF + logistic regression, and VADER against the majority baseline; every other pair is exploratory.
 
 \subsection{Continuous Score Alignment}
 To enable direct comparison between rule-based compound scores and transformer outputs, we map transformer softmax probabilities to a signed directional continuous score $S(T) \in [-1.0, 1.0]$:
@@ -161,7 +164,9 @@ In the main comparison of Twitter-RoBERTa with TF-IDF + logistic regression, the
 The main comparison of Fine-tuned DistilRoBERTa with TF-IDF + logistic regression was not run: fine\_tuned was not evaluated in this run.
 In the main comparison of VADER with Majority baseline, the Macro-F1 difference is $+0.253$ [95\% CI: $+0.189, +0.317$].
 % END:generated:tex_benchmark_summary
-VADER suffered from misclassifying neutral financial statements containing domain terms as positive or negative. Neural transformer benchmarks remain pending real GPU execution.
+Table~\ref{tab:comparisons} gives the paired-bootstrap comparisons. The fine-tuned model has not been run yet: it needs a GPU, and runs in the fine-tuning notebook.
+
+\input{tables/table_comparisons.tex}
 
 \input{tables/table_multiseed.tex}
 
@@ -261,7 +266,7 @@ We explicitly highlight the following methodological constraints:
 
 \section{Conclusion}
 
-This paper presented an evaluation and explainability framework for news headline sentiment analysis. We demonstrated baseline performance for rule-based lexicons on Financial PhraseBank and established an AOPC perturbation pipeline for measuring feature attribution faithfulness. Full neural transferability experiments, cross-domain evaluations, and human plausibility analyses remain pending real experimental runs.
+This paper presented an evaluation and explainability framework for news headline sentiment analysis. We reported Financial PhraseBank results for two reference baselines, a lexicon and two pre-trained transformers, with paired-bootstrap comparisons between them, and established an AOPC perturbation pipeline for measuring feature attribution faithfulness. The fine-tuned model, cross-domain evaluations, and human plausibility analyses remain pending real experimental runs.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}

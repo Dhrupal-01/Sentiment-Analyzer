@@ -74,11 +74,15 @@ Annotation schemas and Cohen's kappa verification tooling (`newsent label`, `new
 
 ## 4. Models and Continuous Alignment
 
-We establish evaluation interfaces for four distinct sentiment modeling approaches:
-1. **VADER (Rule-Based Baseline)**: A lexicon model evaluating valence intensity and rule-based modifications (Hutto & Gilbert, 2014). Predictions use standard thresholds: Positive if compound $\ge 0.05$, Negative if compound $\le -0.05$, else Neutral.
-2. **Twitter-RoBERTa**: `cardiffnlp/twitter-roberta-base-sentiment-latest`, a RoBERTa-base encoder of about 125M parameters trained on social media text (Barbieri et al., 2020) [Planned].
-3. **FinBERT**: `ProsusAI/finbert`, a BERT model fine-tuned for financial sentiment (Araci, 2019) [Planned].
-4. **Fine-Tuned DistilRoBERTa**: `distilbert/distilroberta-base` fine-tuning on our Financial PhraseBank train split across three seeds with validation Macro-F1 checkpoint selection [Planned].
+We establish evaluation interfaces for six sentiment models:
+1. **Majority baseline**: Always predicts neutral, the most common Financial PhraseBank class. It is the floor any model has to clear, and is used in evaluation only.
+2. **TF-IDF + logistic regression**: Word and bigram TF-IDF features with a class-balanced logistic regression, trained on our Financial PhraseBank train split only.
+3. **VADER (Rule-Based Baseline)**: A lexicon model evaluating valence intensity and rule-based modifications (Hutto & Gilbert, 2014). Predictions use standard thresholds: Positive if compound $\ge 0.05$, Negative if compound $\le -0.05$, else Neutral.
+4. **Twitter-RoBERTa**: `cardiffnlp/twitter-roberta-base-sentiment-latest`, a RoBERTa-base encoder of about 125M parameters trained on social media text (Barbieri et al., 2020), at a pinned revision.
+5. **FinBERT**: `ProsusAI/finbert`, a BERT model fine-tuned for financial sentiment (Araci, 2019), at a pinned revision. It was fine-tuned on Financial PhraseBank, so its result there is contaminated: it is reported apart and left out of every comparison.
+6. **Fine-Tuned DistilRoBERTa**: `distilbert/distilroberta-base` fine-tuning on our Financial PhraseBank train split across three seeds with validation Macro-F1 checkpoint selection [Planned].
+
+Models are compared with a paired bootstrap of the Macro-F1 difference on the same test sentences. The main comparisons, fixed before any run (ADR-039), are Twitter-RoBERTa against TF-IDF + logistic regression, the fine-tuned model against TF-IDF + logistic regression, and VADER against the majority baseline; every other pair is exploratory.
 
 ### 4.1 Continuous Score Alignment
 To enable direct comparison between rule-based compound scores and transformer outputs, we map transformer softmax probabilities to a signed directional continuous score $S(T) \in [-1.0, 1.0]$:
@@ -246,7 +250,7 @@ We explicitly highlight the following methodological constraints:
 
 ## 10. Conclusion
 
-This paper presented an evaluation and explainability framework for news headline sentiment analysis. We demonstrated baseline performance for rule-based lexicons on Financial PhraseBank and established an AOPC perturbation pipeline for measuring feature attribution faithfulness. Full neural transferability experiments, cross-domain evaluations, and human plausibility analyses remain pending real experimental runs.
+This paper presented an evaluation and explainability framework for news headline sentiment analysis. We reported Financial PhraseBank results for two reference baselines, a lexicon and two pre-trained transformers, with paired-bootstrap comparisons between them, and established an AOPC perturbation pipeline for measuring feature attribution faithfulness. The fine-tuned model, cross-domain evaluations, and human plausibility analyses remain pending real experimental runs.
 
 ---
 
