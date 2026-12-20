@@ -498,3 +498,18 @@ This document tracks all non-trivial technical and architectural decisions for t
 - **Alternatives Rejected**:
   - Renaming revision 0007: Rejected because a database already stamped with the old id would no longer find its revision.
   - Widening the column in a separate migration before 0007: Rejected because it would change 0007's `down_revision` and the order existing databases already went through.
+
+## ADR-039: Main Comparisons on the Financial PhraseBank Test Split, Fixed Before Any Run
+- **Date**: 2026-12-20
+- **Decision**: Three comparisons are the main ones, written down before any of these models was run on the test split:
+  1. `roberta` vs `tfidf_logreg`: does an off-the-shelf sentiment transformer beat a supervised bag-of-words baseline trained on PhraseBank?
+  2. `fine_tuned` vs `tfidf_logreg`: does fine-tuning a transformer on the same training data beat that baseline? (Run after the GPU training.)
+  3. `vader` vs `majority`: does the lexicon beat always predicting the most common class?
+  Each is the difference in macro-F1 (first model minus second) on the same 342 test sentences, with a 95% paired bootstrap interval (10,000 resamples, seed 42). Every other pair of uncontaminated models is reported as exploratory.
+- **Contaminated model**: FinBERT was trained on Financial PhraseBank, so it appears in a separate block and in no comparison.
+- **Reasoning**:
+  - Choosing the comparisons after seeing the results would let the most favourable ones be presented as the findings. Fixing three in advance keeps the headline claims few and honest; no correction for multiple comparisons is applied to them, and the exploratory ones are labelled as such.
+  - A paired bootstrap resamples the same sentences for both models, so it measures the difference between them rather than two separate intervals that overlap.
+- **Alternatives Rejected**:
+  - Comparing every pair as a main result: Rejected because six or more uncorrected intervals invite reading chance differences as findings.
+  - Including FinBERT in comparisons: Rejected because its score on PhraseBank partly measures memorised training data.
