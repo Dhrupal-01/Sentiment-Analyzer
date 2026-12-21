@@ -1136,6 +1136,53 @@ def generate_data_card_splits() -> str:
     )
 
 
+def generate_data_card_sentfin() -> str:
+    """DATA_CARD.md: the SEntFiN sets, what was left out or moved, and conflicting labels."""
+    directory = ROOT_DIR / "data" / "benchmarks" / "sentfin"
+    metadata = load_json(directory / "metadata.json")
+    splits = load_json(directory / "splits.json")
+    sets, counts = metadata["sets"], metadata["split_counts"]
+    unparsed, moved = metadata["unparsed_ids"], splits["moved_to_test"]
+    names = {"train": "train", "val": "validation", "test": "test"}
+
+    def labels(name: str) -> str:
+        by_label = sets[name]["labels"]
+        listed = ", ".join(f"{by_label[k]:,} {k}" for k in ("positive", "neutral", "negative"))
+        return f"{sets[name]['count']:,} headlines: {listed}"
+
+    conflicts = "; ".join(
+        " and ".join(f"{i} ({label})" for i, label in zip(c["ids"], c["labels"], strict=True))
+        + f", both in {names[c['split']]}"
+        for c in splits["conflicting_labels"]
+    )
+    return "\n".join(
+        [
+            f"   - **Rows**: {metadata['rows']:,} rows in `SEntFiN.csv`; {len(unparsed)} left out "
+            f"because their labels do not parse (ids {', '.join(map(str, unparsed))}).",
+            f"   - **`single`** (one company): {labels('single')}.",
+            f"   - **Split of `single`** (`seed={metadata['seed']}`, within each label): Train "
+            f"($N={counts['train']:,}$), Validation ($N={counts['val']:,}$), Test "
+            f"($N={counts['test']:,}$).",
+            f"   - **`agree`** (several companies, all with the same label; test only): "
+            f"{labels('agree')}.",
+            f"   - **`mixed`** (several companies whose labels differ; test only): "
+            f"{sets['mixed']['count']:,} headlines, with no headline label. "
+            f"{sets['mixed']['with_positive_and_negative']:,} have both a positive and a negative "
+            "company.",
+            f"   - **Near-duplicates** (same text after this rule: "
+            f"{splits['near_duplicate_rule']}): {len(splits['near_duplicate_groups'])} groups in "
+            "`single`, each kept on one side of the split; listed in `splits.json`.",
+            f"   - **Moved to test**: {len(moved)} `single` headlines match one in `agree` or "
+            f"`mixed` under the same rule (ids {', '.join(map(str, moved))}).",
+            f"   - **Repeated titles**: {metadata['repeated_titles']} rows repeat the exact title "
+            f"of an earlier row. {len(splits['conflicting_labels'])} titles appear in `single` "
+            f"with two different labels, and both copies are kept: ids {conflicts}.",
+            f"   - **Overlap with the Financial PhraseBank**: none under the same rule, checked "
+            f"against the {metadata['phrasebank_sentences_checked']:,} sentences in its splits.",
+        ]
+    )
+
+
 def _marker_pattern(marker_name: str, latex: bool) -> tuple[re.Pattern[str], str, str]:
     """The regex for a marker section, and its begin and end lines."""
     if latex:
@@ -1166,6 +1213,7 @@ def check_marker_sections(update: bool = False) -> list[str]:
         (tex, "tex_faithfulness_summary", generate_tex_faithfulness_summary),
         (tex, "tex_error_findings", generate_tex_error_findings),
         (DOCS_DIR / "DATA_CARD.md", "data_card_splits", generate_data_card_splits),
+        (DOCS_DIR / "DATA_CARD.md", "data_card_sentfin", generate_data_card_sentfin),
         (DOCS_DIR / "MODEL_CARD.md", "model_card_splits", generate_split_md),
         (DOCS_DIR / "TRAINING.md", "training_splits", generate_training_splits),
         (report, "report_splits", generate_split_md),

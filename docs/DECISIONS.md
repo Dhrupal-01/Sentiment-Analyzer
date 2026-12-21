@@ -585,3 +585,27 @@ This document tracks all non-trivial technical and architectural decisions for t
 - **Alternatives Rejected**:
   - Testing on the Financial PhraseBank split: Rejected because the rule was written after seeing its errors and it has too few `number_only` sentences.
   - Adjusting the rule until its Financial PhraseBank counts matched the hand count: Not needed and not done; the rule was committed before it was run on the split, and its counts were then taken as they came.
+- **Amendment (2026-12-21)**: Made after counting the SEntFiN groups from headline text and before any model has run on SEntFiN.
+  - **Word lists**: Frozen unchanged at `e52d413`. This replaces the permission above to extend them in Phase 2. They are frozen so that the rule is not tuned to reach 30: adding a comparison marker, a currency or a unit can move headlines into `number_only`.
+  - **Headlines**: The test uses all "single" headlines (train, validation and test), because the fine-tuned model it tests was trained on the Financial PhraseBank and saw none of them. A model trained on SEntFiN is not the model of this test.
+  - **Known count**: `reports/error_analysis/sentfin_comparison_counts.json`, written by `scripts/comparison_patterns.py --counts-only` from headline text alone, finds 2 `number_only` headlines among the 7,906 "single" headlines (5 are `direction_word` and none is `sign_contrast`).
+  - **What the 2 are**: Neither is a number-only comparison. Id 1363 is a fare offer ("fly from Kolkata to Bangkok for Rs 3,300"). Id 8620 gives the direction with "ups" ("ups sales forecast from 13% to 25%"), which is not in the frozen list. So SEntFiN has no clear example of the pattern this test is about. The rule and the counts file stay as they are.
+  - **Consequence**: If `number_only` is below 30, the test reports counts and makes no claim. With 2, it will make no claim.
+
+## ADR-046: SEntFiN Sets, and a Split That Keeps Near-Duplicates Together
+- **Date**: 2026-12-21
+- **Decision**: `news_sentiment.evaluation.sentfin` builds three sets from SEntFiN 1.0. The counts and the ids named below are in `data/benchmarks/sentfin/metadata.json` and `splits.json`, and `docs/DATA_CARD.md` is generated from them.
+  - **Sets**: "single" holds headlines that name one company, "agree" those that name several with the same label, and "mixed" those whose labels differ. "single" is split 70/15/15 within each label with seed 42. "agree" and "mixed" are for testing only.
+  - **Near-duplicates**: Headlines that match under the PhraseBank near-duplicate rule (ADR-040) move as one group, so they never fall on two sides of the split.
+  - **Overlap between sets**: A "single" headline that matches one in "agree" or "mixed" goes to test.
+  - **Conflicting labels**: Titles that appear twice in "single" with different labels are kept, both copies on the same side, and listed in the data card.
+  - **No label for "mixed"**: The records hold each company's label and no headline label.
+  - **PhraseBank**: The build stops if any headline matches a Financial PhraseBank sentence under the same rule.
+- **Reasoning**:
+  - Some headlines repeat with only the figures changed. Grouping exact copies alone would let such pairs fall in train and test.
+  - "agree" and "mixed" test a model trained on "single", so it must not have trained on their headlines.
+  - Choosing between two published labels, or giving a "mixed" headline one label, would mean labelling the data ourselves.
+- **Alternatives Rejected**:
+  - Removing train copies and only reporting near-duplicates, as for the PhraseBank (ADR-040): Rejected because that kept a split that already had results. This one has none, so the leak can be avoided from the start.
+  - Dropping the titles with conflicting labels: Rejected because it would hide a limit of the labels.
+  - Repairing the rows that do not parse: They fail because a company name holds an unescaped apostrophe (such as Moody's or Dr Reddy's), which ends the quoted name early; the text itself is readable. Rejected because it would need a parsing rule of our own for a few rows, all of which name several companies, so "single" loses none. They are left out and their ids recorded.

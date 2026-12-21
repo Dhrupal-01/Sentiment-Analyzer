@@ -221,3 +221,83 @@ def test_script_refuses_labels_that_differ_from_the_dataset(tmp_path: Path) -> N
                 str(tmp_path / "o.json"),
             ]
         )
+
+
+def _write_sentfin(tmp_path: Path) -> Path:
+    """The five SEntFiN files, holding ids and text only: no label to read."""
+    texts = {
+        "train": [(1, NUMBER_ONLY_TEXT), (2, DIRECTION_TEXT)],
+        "val": [(3, OTHER_TEXT)],
+        "test": [(4, NUMBER_ONLY_TEXT)],
+        "agree": [(5, SIGN_TEXT)],
+        "mixed": [(6, OTHER_TEXT), (7, NUMBER_ONLY_TEXT)],
+    }
+    for name, rows in texts.items():
+        lines = [json.dumps({"id": i, "text": t}) + "\n" for i, t in rows]
+        (tmp_path / f"{name}.jsonl").write_text("".join(lines), encoding="utf-8")
+    return tmp_path
+
+
+def test_counts_only_groups_every_sentfin_set_from_text_alone(tmp_path: Path) -> None:
+    """The files hold no labels and there are no predictions, so it can only use the text."""
+    data = _write_sentfin(tmp_path)
+    output = tmp_path / "out" / "counts.json"
+
+    main(["--counts-only", "--sentfin-dir", str(data), "--output", str(output)])
+
+    report = json.loads(output.read_text(encoding="utf-8"))
+    sets = report["sets"]
+    assert list(sets) == ["train", "val", "test", "agree", "mixed"]
+    assert sets["train"]["sample_size"] == 2
+    assert sets["train"]["groups"][cp.NUMBER_ONLY] == {"count": 1, "item_ids": [1]}
+    assert sets["train"]["groups"][cp.DIRECTION_WORD] == {"count": 1, "item_ids": [2]}
+    assert sets["val"]["groups"][cp.NOT_A_COMPARISON] == {"count": 1, "item_ids": [3]}
+    assert sets["agree"]["groups"][cp.SIGN_CONTRAST] == {"count": 1, "item_ids": [5]}
+    assert sets["mixed"]["groups"][cp.NUMBER_ONLY] == {"count": 1, "item_ids": [7]}
+    assert all(list(s["groups"]) == list(cp.GROUPS) for s in sets.values())
+
+
+def test_counts_only_adds_up_the_single_headlines_the_test_will_use(tmp_path: Path) -> None:
+    """ADR-045 uses all of "single": train, val and test, but not agree or mixed."""
+    output = tmp_path / "counts.json"
+
+    main(["--counts-only", "--sentfin-dir", str(_write_sentfin(tmp_path)), "--output", str(output)])
+
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["single_total"] == {
+        "sample_size": 4,
+        "counts": {
+            cp.NUMBER_ONLY: 2,
+            cp.DIRECTION_WORD: 1,
+            cp.SIGN_CONTRAST: 0,
+            cp.NOT_A_COMPARISON: 1,
+        },
+        "min_number_only": 30,
+        "minimum_met": False,
+    }
+
+
+def test_counts_only_records_the_rule_and_that_no_model_was_used(tmp_path: Path) -> None:
+    output = tmp_path / "counts.json"
+
+    main(["--counts-only", "--sentfin-dir", str(_write_sentfin(tmp_path)), "--output", str(output)])
+
+    text = output.read_text(encoding="utf-8")
+    report = json.loads(text)
+    prov = report["provenance"]
+    assert prov["run_mode"] == "real"
+    assert prov["model_id"] is None and prov["model_revision"] is None
+    assert set(prov["dataset_sha256"]) == {"train", "val", "test", "agree", "mixed"}
+    for field in ("git_commit", "dataset", "created_at"):
+        assert prov[field]
+    assert report["rule"] == cp.rule()
+    assert str(tmp_path) not in text
+
+
+def test_the_word_lists_are_the_ones_frozen_at_e52d413() -> None:
+    """ADR-045 froze the rule. This report was written at that commit and holds its lists."""
+    report = json.loads(Path("reports/error_analysis/comparison_patterns.json").read_text("utf-8"))
+
+    assert report["provenance"]["git_commit"].startswith("e52d413")
+    assert cp.rule() == report["rule"]
+    assert cp.MIN_NUMBER_ONLY == report["test"]["min_number_only"] == 30
