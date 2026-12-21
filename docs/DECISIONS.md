@@ -589,6 +589,7 @@ This document tracks all non-trivial technical and architectural decisions for t
   - **Word lists**: Frozen unchanged at `e52d413`. This replaces the permission above to extend them in Phase 2. They are frozen so that the rule is not tuned to reach 30: adding a comparison marker, a currency or a unit can move headlines into `number_only`.
   - **Headlines**: The test uses all "single" headlines (train, validation and test), because the fine-tuned model it tests was trained on the Financial PhraseBank and saw none of them. A model trained on SEntFiN is not the model of this test.
   - **Known count**: `reports/error_analysis/sentfin_comparison_counts.json`, written by `scripts/comparison_patterns.py --counts-only` from headline text alone, finds 2 `number_only` headlines among the 7,906 "single" headlines (5 are `direction_word` and none is `sign_contrast`).
+  - **What the 2 are**: Neither is a number-only comparison. Id 1363 is a fare offer ("fly from Kolkata to Bangkok for Rs 3,300"). Id 8620 gives the direction with "ups" ("ups sales forecast from 13% to 25%"), which is not in the frozen list. So SEntFiN has no clear example of the pattern this test is about. The rule and the counts file stay as they are.
   - **Consequence**: If `number_only` is below 30, the test reports counts and makes no claim. With 2, it will make no claim.
 
 ## ADR-046: SEntFiN Sets, and a Split That Keeps Near-Duplicates Together
@@ -607,4 +608,4 @@ This document tracks all non-trivial technical and architectural decisions for t
 - **Alternatives Rejected**:
   - Removing train copies and only reporting near-duplicates, as for the PhraseBank (ADR-040): Rejected because that kept a split that already had results. This one has none, so the leak can be avoided from the start.
   - Dropping the titles with conflicting labels: Rejected because it would hide a limit of the labels.
-  - Repairing the rows that do not parse: Rejected because the labels would then be our reading of broken text; they are left out and their ids recorded.
+  - Repairing the rows that do not parse: They fail because a company name holds an unescaped apostrophe (such as Moody's or Dr Reddy's), which ends the quoted name early; the text itself is readable. Rejected because it would need a parsing rule of our own for a few rows, all of which name several companies, so "single" loses none. They are left out and their ids recorded.
