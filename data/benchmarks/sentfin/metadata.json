@@ -1,0 +1,70 @@
+{
+  "dataset_name": "SEntFiN 1.0",
+  "source_citation": "Sinha, A., Kedas, S., Kumar, R., & Malo, P. (2022). SEntFiN 1.0: Entity-aware sentiment analysis for financial news. Journal of the Association for Information Science and Technology, 73(9), 1314-1335.",
+  "source_url": "https://github.com/pyRis/SEntFiN",
+  "license": "MIT (see LICENSE)",
+  "sha256": "570af7ba58f724f3fcc414dd5ba80da5b1a3b342134d76c6ebdf53a32c54a92f",
+  "rows": 10753,
+  "unparsed_ids": [
+    3615,
+    3783,
+    4909,
+    5014,
+    5321,
+    7226,
+    8167,
+    8202,
+    9624,
+    9824,
+    10269,
+    10355,
+    10621
+  ],
+  "repeated_titles": 67,
+  "sets": {
+    "single": {
+      "count": 7906,
+      "labels": {
+        "negative": 2376,
+        "neutral": 2693,
+        "positive": 2837
+      }
+    },
+    "agree": {
+      "count": 1608,
+      "labels": {
+        "negative": 333,
+        "neutral": 752,
+        "positive": 523
+      }
+    },
+    "mixed": {
+      "count": 1226,
+      "with_positive_and_negative": 156
+    }
+  },
+  "seed": 42,
+  "split_counts": {
+    "train": 5532,
+    "val": 1184,
+    "test": 1190
+  },
+  "split_labels": {
+    "train": {
+      "negative": 1664,
+      "neutral": 1883,
+      "positive": 1985
+    },
+    "val": {
+      "negative": 355,
+      "neutral": 404,
+      "positive": 425
+    },
+    "test": {
+      "negative": 357,
+      "neutral": 406,
+      "positive": 427
+    }
+  },
+  "phrasebank_sentences_checked": 2262
+}

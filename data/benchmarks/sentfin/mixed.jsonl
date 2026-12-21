@@ -1,0 +1,1226 @@
+{"id": 9, "text": "Gold shines on seasonal demand; Silver dull", "entities": {"Gold": "positive", "Silver": "negative"}}
+{"id": 13, "text": "Would stick to banking: Girish Pai, Centrum Broking", "entities": {"banking": "positive", "Centrum Broking": "neutral"}}
+{"id": 14, "text": "MSCI adds Aurobindo Pharma to India index", "entities": {"Aurobindo Pharma": "positive", "MSCI": "neutral", "India index": "neutral"}}
+{"id": 17, "text": "Why Chinese stocks leave US investors vulnerable", "entities": {"US": "negative", "Chinese stocks": "neutral"}}
+{"id": 18, "text": "US stocks finish mixed amid more tech selling", "entities": {"tech": "negative", "US stocks": "neutral"}}
+{"id": 19, "text": "Opec reduces estimate on oil demand growth", "entities": {"oil": "negative", "Opec": "neutral"}}
+{"id": 613, "text": "Larger companies reverse trend, beat SMEs in Q3 results", "entities": {"Larger companies": "positive", "SMEs": "negative"}}
+{"id": 690, "text": "Rice bran oil set to smoke out olive oil", "entities": {"Rice bran oil": "positive", "olive oil": "negative"}}
+{"id": 803, "text": "BNP Paribas buys Mahindra Holidays shares for Rs 20.3 crore", "entities": {"Mahindra Holidays": "positive", "BNP Paribas": "neutral"}}
+{"id": 851, "text": "Fortis get shareholders' nod for selling 6.5% stake to GIC", "entities": {"Fortis": "positive", "GIC": "neutral"}}
+{"id": 873, "text": "Hopeful on construction sector: Sanjay Dutt, Quantum Securities Pvt. Ltd.", "entities": {"construction sector": "positive", "Quantum Securities Pvt. Ltd.": "neutral"}}
+{"id": 922, "text": "NIF may turn co-plaintiff in Modern India suit against NSEL", "entities": {"NSEL": "negative", "NIF": "neutral", "Modern India": "neutral"}}
+{"id": 923, "text": "NIF may turn co-plaintiff in Modern India suit against NSEL", "entities": {"NSEL": "negative", "NIF": "neutral", "Modern India": "neutral"}}
+{"id": 1014, "text": "Wall Street Week Ahead: S&P 500 nearing the 2K summit", "entities": {"S&P 500": "positive", "Wall Street": "neutral"}}
+{"id": 1015, "text": "War clouds over Crimea: Sensex ends below 21K, gold glitters", "entities": {"gold": "positive", "Sensex": "negative"}}
+{"id": 1234, "text": "Dollar hits 6-year high vs yen on Fed study, sterling woes continue", "entities": {"Dollar": "positive", "sterling": "negative", "yen": "neutral"}}
+{"id": 1323, "text": "Fortis Healthcare to buyback 3.1% stake in SRL Ltd for Rs 105 crore", "entities": {"SRL Ltd": "positive", "Fortis Healthcare": "neutral"}}
+{"id": 1442, "text": "4,600 Sahara investors claim refund from Sebi", "entities": {"Sahara": "negative", "Sebi": "neutral"}}
+{"id": 1476, "text": "Vakrangee bags order from Union Bank; stock up", "entities": {"Vakrangee": "positive", "Union Bank": "neutral"}}
+{"id": 1490, "text": "TCS overtakes RIL as India's most valued firm", "entities": {"TCS": "positive", "RIL": "neutral"}}
+{"id": 1496, "text": "Brokers' Call: HSBC upgrades Tata Power", "entities": {"Tata Power": "positive", "HSBC": "neutral"}}
+{"id": 1501, "text": "Sun Pharmas stocks surge after merger with Taro", "entities": {"Sun Pharma": "positive", "Taro": "neutral"}}
+{"id": 1504, "text": "Subex rises on order win from Idea Cellular", "entities": {"Subex": "positive", "Idea Cellular": "neutral"}}
+{"id": 1508, "text": "Sterling climbs against Euro on diverging policy outlooks", "entities": {"Sterling": "positive", "Euro": "neutral"}}
+{"id": 1525, "text": "Brokerspicks: Nomura reiterates Buy on Sintex Industries", "entities": {"Sintex Industries": "positive", "Nomura": "neutral"}}
+{"id": 1532, "text": "CLSA maintains 'Buy' on Shree Cement", "entities": {"Shree Cement": "positive", "CLSA": "neutral"}}
+{"id": 1545, "text": "Fitch affirms investment grade to SBI", "entities": {"SBI": "positive", "Fitch": "neutral"}}
+{"id": 1554, "text": "Rupee strengthens by 17 paise against dollar", "entities": {"Rupee": "positive", "dollar": "neutral"}}
+{"id": 1561, "text": "RINL gets Sebi nod for IPO", "entities": {"RINL": "positive", "Sebi": "neutral"}}
+{"id": 1602, "text": "State-run oil retailers gain on weak crude prices", "entities": {"oil retailers": "positive", "crude": "negative"}}
+{"id": 1603, "text": "OPEC Secretary-General sees \"improvement\" in oil market", "entities": {"oil market": "positive", "OPEC": "neutral"}}
+{"id": 1611, "text": "Nikkei rises as yen plumbs 6-year lows", "entities": {"Nikkei": "positive", "yen": "negative"}}
+{"id": 1631, "text": "MindTree rallies on SAP contract", "entities": {"MindTree": "positive", "SAP": "neutral"}}
+{"id": 1652, "text": "HSBC upgrades Mahindra and Mahindra, cites valuations", "entities": {"Mahindra and Mahindra": "positive", "HSBC": "neutral"}}
+{"id": 1653, "text": "Sharekhan upgrades Mahindra & Mahindra to buy", "entities": {"Mahindra & Mahindra": "positive", "Sharekhan": "neutral"}}
+{"id": 1654, "text": "Macquarie puts 'outperform' on Mahindra & Mahindra", "entities": {"Mahindra & Mahindra": "positive", "Macquarie": "neutral"}}
+{"id": 1657, "text": "Large-caps better than mid-caps IT cos: Prateek Agarwal", "entities": {"Large-caps": "positive", "mid-caps IT cos": "negative"}}
+{"id": 1672, "text": "Just Dial gains after Macquarie starts with 'outperform'", "entities": {"Just Dial": "positive", "Macquarie": "neutral"}}
+{"id": 1687, "text": "Trade long on infrastructure stocks: Devang Visaria, Devangvisaria.com", "entities": {"infrastructure stocks": "positive", "Devangvisaria.com": "neutral"}}
+{"id": 1722, "text": "GSFC may breach all-time high levels: Ventura", "entities": {"GSFC": "positive", "Ventura": "neutral"}}
+{"id": 1723, "text": "GSFC signaled breakout above Rs 318:IIFL", "entities": {"GSFC": "positive", "IIFL": "neutral"}}
+{"id": 1761, "text": "Export-oriented cos to outdo domestic cyclicals: Hemindra Hazari", "entities": {"Export-oriented cos": "positive", "domestic cyclicals": "negative"}}
+{"id": 1782, "text": "Lacklustre factory data hits world stocks, dollar up", "entities": {"dollar": "positive", "world stocks": "negative"}}
+{"id": 1793, "text": "Germany's DAX outperforms European shares after strong data", "entities": {"DAX": "positive", "European shares": "negative"}}
+{"id": 1802, "text": "Bets on crude surge ahead of OPEC meet", "entities": {"crude": "positive", "OPEC": "neutral"}}
+{"id": 1810, "text": "Colgate-Palmolive gains; UBS upgrades to 'buy'", "entities": {"Colgate-Palmolive": "positive", "UBS": "neutral"}}
+{"id": 1811, "text": "Coffee Day gains; Citi starts at 'buy'", "entities": {"Coffee Day": "positive", "Citi": "neutral"}}
+{"id": 1813, "text": "Overweight rating on Coal India: Morgan Stanley", "entities": {"Coal India": "positive", "Morgan Stanley": "neutral"}}
+{"id": 1830, "text": "Britannia Industries is a buy: Amit Harchekar, IIFL", "entities": {"Britannia Industries": "positive", "IIFL": "neutral"}}
+{"id": 1838, "text": "BHEL is a buy: Hemang Jani,  Sharekhan", "entities": {"BHEL": "positive", "Sharekhan": "neutral"}}
+{"id": 1839, "text": "LIC buys 5.94% stake in BHEL", "entities": {"BHEL": "positive", "LIC": "neutral"}}
+{"id": 1848, "text": "Broker's Call: Goldman puts Bajaj Finance on buy", "entities": {"Bajaj Finance": "positive", "Goldman": "neutral"}}
+{"id": 1854, "text": "Asian shares prove resilient to euro jitters", "entities": {"Asian shares": "positive", "euro": "negative"}}
+{"id": 1858, "text": "Archies ties up with UNICEF; stock gains", "entities": {"Archies": "positive", "UNICEF": "neutral"}}
+{"id": 1870, "text": "Aban Offshore jumps 5.7% after Macquarie upgrade", "entities": {"Aban Offshore": "positive", "Macquarie": "neutral"}}
+{"id": 1871, "text": "Old Fox seen taking interest in AB Nuvo", "entities": {"AB Nuvo": "positive", "Old Fox": "neutral"}}
+{"id": 1910, "text": "Afrin Dia buys 13.4 lakh shares of IndusInd Bank", "entities": {"IndusInd Bank": "positive", "Afrin Dia": "neutral"}}
+{"id": 1916, "text": "Ashoka Buildcon preferred bidder for NHAI project; stock up", "entities": {"Ashoka Buildcon": "positive", "NHAI": "neutral"}}
+{"id": 1926, "text": "Banks outpace flat UK FTSE after RBS bumper results", "entities": {"Banks": "positive", "UK FTSE": "neutral"}}
+{"id": 1940, "text": "BSE to include Arvind Ltd in S&P BSE 200", "entities": {"Arvind Ltd": "positive", "BSE": "neutral"}}
+{"id": 1952, "text": "Corporation Bank rises as LIC looks to infuse funds", "entities": {"Corporation Bank": "positive", "LIC": "neutral"}}
+{"id": 1967, "text": "EIL is a buy: Ashit Suri, JV Capital Services", "entities": {"EIL": "positive", "JV Capital Services": "neutral"}}
+{"id": 1980, "text": "Fertilizer interesting sector from Q3: Mayank Shah, Anagram Capital", "entities": {"Fertilizer": "positive", "Anagram Capital": "neutral"}}
+{"id": 1987, "text": "FPIs stay bullish on India despite China, US worries", "entities": {"India": "positive", "China": "negative", "US": "negative"}}
+{"id": 1989, "text": "General Atlantic Partners picks up strategic stake in CitiusTech", "entities": {"CitiusTech": "positive", "General Atlantic Partners": "neutral"}}
+{"id": 1992, "text": "Global, local bidders bet on FTIL's purchase in MCX", "entities": {"FTIL": "positive", "MCX": "neutral"}}
+{"id": 1998, "text": "Gulshan Polyols surges 20% after Reliance fund buys 6.7%", "entities": {"Gulshan Polyols": "positive", "Reliance": "neutral"}}
+{"id": 2020, "text": "Investors can remain in quality stock like L&T: Edelweiss", "entities": {"L&T": "positive", "Edelweiss": "neutral"}}
+{"id": 2023, "text": "Janus Overseas Fund buys 12.3 lakh Strides Arcolab shares", "entities": {"Strides Arcolab": "positive", "Janus Overseas Fund": "neutral"}}
+{"id": 2039, "text": "Lightbridge Communications Corporation to boost Tech Mahindra's global presence", "entities": {"Tech Mahindra": "positive", "Lightbridge Communications Corporation": "neutral"}}
+{"id": 2049, "text": "Mid-caps could outperm large-caps in 6-12 months: Hemang Jani", "entities": {"Mid-caps": "positive", "large-caps": "neutral"}}
+{"id": 2053, "text": "MphasiS Q3 profit rises 7%; HP still a drag", "entities": {"MphasiS": "positive", "HP": "negative"}}
+{"id": 2054, "text": "MSCI adds Alibaba, other US-listed China shares to indexes", "entities": {"Alibaba": "positive", "MSCI": "neutral"}}
+{"id": 2055, "text": "National Buildings surges over 7% after Nomura upgrades stocks", "entities": {"National Buildings": "positive", "Nomura": "neutral"}}
+{"id": 2068, "text": "Orchid Chemicals gain 5% on milestone payment from Merck", "entities": {"Orchid Chemicals": "positive", "Merck": "neutral"}}
+{"id": 2069, "text": "Oriental Bank of Commerce gains on Goldman Sachs upgrade", "entities": {"Oriental Bank of Commerce": "positive", "Goldman Sachs": "neutral"}}
+{"id": 2088, "text": "RCom gains over 3% on deal with Reliance Jio", "entities": {"RCom": "positive", "Reliance Jio": "neutral"}}
+{"id": 2093, "text": "Relief rally in gold is round the corner: Sharekhan", "entities": {"gold": "positive", "Sharekhan": "neutral"}}
+{"id": 2095, "text": "Religare Invesco AMC raises networth to meet Sebi norm", "entities": {"Religare Invesco AMC": "positive", "Sebi": "neutral"}}
+{"id": 2115, "text": "Shriram AMC gets Sebi nod for offshore fund management", "entities": {"Shriram AMC": "positive", "Sebi": "neutral"}}
+{"id": 2119, "text": "Specialty chemicals give tyre maker SRF a power spin", "entities": {"SRF": "positive", "Specialty chemicals": "neutral"}}
+{"id": 2120, "text": "Specialty chemicals give tyre maker SRF a power spin", "entities": {"SRF": "positive", "Specialty chemicals": "neutral"}}
+{"id": 2124, "text": "Strides Arcolab approves merger with Shasun Pharma; stock gains", "entities": {"Strides Arcolab": "positive", "Shasun Pharma": "neutral"}}
+{"id": 2132, "text": "Tax free bonds outperform equities, strong performance to continue", "entities": {"Tax free bonds": "positive", "equities": "neutral"}}
+{"id": 2136, "text": "Tea prices are likely to rally: Vijay Bhambwani, BSPLindia.com", "entities": {"Tea": "positive", "BSPLindia.com": "neutral"}}
+{"id": 2137, "text": "Telcos likely to post higher margins in Q4: Barclays", "entities": {"Telcos": "positive", "Barclays": "neutral"}}
+{"id": 2138, "text": "Titan Company hits 52-week high on Morgan Stanley upgrade", "entities": {"Titan Company": "positive", "Morgan Stanley": "neutral"}}
+{"id": 2139, "text": "Traders can build fresh long in United Phosphorous: Religare", "entities": {"United Phosphorous": "positive", "Religare": "neutral"}}
+{"id": 2141, "text": "TTML looks good in telecom space: Amit Harchekar, IIFL", "entities": {"TTML": "positive", "IIFL": "neutral"}}
+{"id": 2144, "text": "Uco Bank still has the momentum: Deepak Mohoni, trendwatchindia.com", "entities": {"Uco Bank": "positive", "trendwatchindia.com": "neutral"}}
+{"id": 2150, "text": "Vakrangee surges 15% on strategic alliance with Ricoh India", "entities": {"Vakrangee": "positive", "Ricoh India": "neutral"}}
+{"id": 2151, "text": "Valuation of TCS well deserved, likely to sustain: UBS", "entities": {"TCS": "positive", "UBS": "neutral"}}
+{"id": 2163, "text": "10-yr bonds hit over 4-month high; RBI chief comments aid", "entities": {"10-yr bond": "positive", "RBI": "neutral"}}
+{"id": 2180, "text": "APL Apollo Tubes hits record high; HDFC MF buys shares", "entities": {"APL Apollo Tubes": "positive", "HDFC": "neutral"}}
+{"id": 2190, "text": "BofA-ML sees nearly 20% upside in Maruti Suzuki; reiterate 'buy'", "entities": {"Maruti Suzuki": "positive", "BofA-ML": "neutral"}}
+{"id": 2202, "text": "Calvin Klein deal to help Arvind rise the market ladder", "entities": {"Arvind": "positive", "Calvin Klein": "neutral"}}
+{"id": 2228, "text": "Credit Suisse raises target prices of cement majors, ACC upgraded", "entities": {"ACC": "positive", "cement majors": "positive", "Credit Suisse": "neutral"}}
+{"id": 2241, "text": "Eicher Motors gains 2.4%; CLSA initates coverage with 'buy' rating", "entities": {"Eicher Motors": "positive", "CLSA": "neutral"}}
+{"id": 2261, "text": "Gati Ltd surges as Macquarie buys stake from open market", "entities": {"Gati Ltd": "positive", "Macquarie": "neutral"}}
+{"id": 2269, "text": "Goldman Sachs raises 2015 oil price forecasts; cuts 2016 outlook", "entities": {"oil": "positive", "Goldman Sachs": "neutral"}}
+{"id": 2271, "text": "Greece hopes keep euro near 3-week high vs stalling dollar", "entities": {"euro": "positive", "dollar": "negative"}}
+{"id": 2279, "text": "Higher FPI limit to help Maruti drive into MSCI India", "entities": {"Maruti": "positive", "MSCI India": "neutral"}}
+{"id": 2289, "text": "Icra hits record high as Moodys ups stake to 50%", "entities": {"Icra": "positive", "Moodys": "neutral"}}
+{"id": 2297, "text": "ING Vysya Investment sees Sensex gains from H2 of 2012", "entities": {"Sensex": "positive", "ING Vysya Investment": "neutral"}}
+{"id": 2301, "text": "IRB better bet than ARSS in infra pack: Technical Trends", "entities": {"IRB": "positive", "ARSS": "negative"}}
+{"id": 2302, "text": "It is 'wait n watch' for Tata Steel: IDBI Capital", "entities": {"Tata Steel": "positive", "IDBI Capital": "neutral"}}
+{"id": 2325, "text": "LIC likely to pick 5 per cent stake in BHEL", "entities": {"BHEL": "positive", "LIC": "neutral"}}
+{"id": 2328, "text": "Lodestone deal much needed inorganic booster for Infosys: Prabhudas Lilladher", "entities": {"Infosys": "positive", "Lodestone": "neutral"}}
+{"id": 2332, "text": "Manappuram Finance to buy stake in Asirvad Microfinance; stock gains", "entities": {"Manappuram Finance": "positive", "Asirvad Microfinance": "neutral"}}
+{"id": 2335, "text": "Markets high on hope; top picks for 2014 from Sharekhan", "entities": {"Markets": "positive", "Sharekhan": "neutral"}}
+{"id": 2345, "text": "Mirc Electronics hits upper circuit on Videocon stake buy buzz", "entities": {"Mirc Electronics": "positive", "Videocon": "neutral"}}
+{"id": 2350, "text": "Morgan Stanley upgrades Axis Bank to Overweight; ups target price", "entities": {"Axis Bank": "positive", "Morgan Stanley": "neutral"}}
+{"id": 2353, "text": "Multibagger idea: JM Financial sees 40% upside in Tech Mahindra", "entities": {"Tech Mahindra": "positive", "JM Financial": "neutral"}}
+{"id": 2361, "text": "Nirma settles over 7% on BSE after scaling 32-month high", "entities": {"Nirma": "positive", "BSE": "neutral"}}
+{"id": 2372, "text": "Optimistic on South-based sugar companies: G Chokkalingam, Centrum Wealth Management", "entities": {"South-based sugar companies": "positive", "Centrum Wealth Management": "neutral"}}
+{"id": 2373, "text": "Optimistic on the auto space: Sanjay Sinha, L&T Mutual Fund", "entities": {"auto space": "positive", "L&T Mutual Fund": "neutral"}}
+{"id": 2379, "text": "Patel Logistics at 20% upper circuit on tie-up with Amazon", "entities": {"Patel Logistics": "positive", "Amazon": "neutral"}}
+{"id": 2400, "text": "Punj Lloyd is a buy: Rohit Shinde, Nimbus Wealth Management", "entities": {"Punj Lloyd": "positive", "Nimbus Wealth Management": "neutral"}}
+{"id": 2410, "text": "Recommend Adani and Tata Power: Mehraboon Irani, Nirmal Bang Securities", "entities": {"Adani": "positive", "Tata Power": "positive", "Nirmal Bang Securities": "neutral"}}
+{"id": 2417, "text": "Rupee hits day high of 60.45 against the US dollar", "entities": {"Rupee": "positive", "dollar": "neutral"}}
+{"id": 2418, "text": "Rupee near 10-month high on WPI; RBI seen stepping in", "entities": {"Rupee": "positive", "RBI": "neutral"}}
+{"id": 2419, "text": "Rupee opens with a bang, hits 58.79 versus US dollar", "entities": {"Rupee": "positive", "dollar": "neutral"}}
+{"id": 2424, "text": "Sebi orders to defreeze bank, demat accounts of MTZ Polyfilms", "entities": {"MTZ Polyfilms": "positive", "Sebi": "neutral"}}
+{"id": 2445, "text": "Strides Arcolab shares gain 9% on merger with Shasun Pharma", "entities": {"Strides Arcolab": "positive", "Shasun Pharma": "neutral"}}
+{"id": 2450, "text": "Tech Mahindra gains on buyout buzz of Hutch's India BPO", "entities": {"Tech Mahindra": "positive", "Hutch": "neutral"}}
+{"id": 2456, "text": "Tree Line Asia Master Fund buys 4.6 lakh PVR shares", "entities": {"PVR": "positive", "Tree Line Asia Master Fund": "neutral"}}
+{"id": 2469, "text": "UTV Software gains as CCEA clears buyout by Walt Disney", "entities": {"UTV Software": "positive", "Walt Disney": "neutral"}}
+{"id": 2471, "text": "Vishal Retail climbs 5 pc on MoU approval with TPG", "entities": {"Vishal Retail": "positive", "TPG": "neutral"}}
+{"id": 2472, "text": "Vishal Retail up 2 per cent on deal with TPG", "entities": {"Vishal Retail": "positive", "TPG": "neutral"}}
+{"id": 2473, "text": "V-Mart attractive bet in retail space: Vinay Khattar, Edelweiss Financial", "entities": {"V-Mart": "positive", "Edelweiss Financial": "neutral"}}
+{"id": 2479, "text": "Wipro gets BSE, NSE approval to merge subsidiaries with itself", "entities": {"Wipro": "positive", "BSE, NSE": "neutral"}}
+{"id": 2493, "text": "Alstom India shares surge 12% as parent firm weighs GE offer", "entities": {"Alstom India": "positive", "GE": "neutral"}}
+{"id": 2513, "text": "Bhushan Steel could be a bigger reward giver: Deepak Mohoni, trendwatchindia.com", "entities": {"Bhushan Steel": "positive", "trendwatchindia.com": "neutral"}}
+{"id": 2515, "text": "Birla Corp looks attractive as Lafarge deal expected to boost presence", "entities": {"Birla Corp": "positive", "Lafarge": "neutral"}}
+{"id": 2518, "text": "BOC India poised for Rs 50-60 upmove: Bharat Gala, Ventura Securities", "entities": {"BOC India": "positive", "Ventura Securities": "neutral"}}
+{"id": 2519, "text": "BofA Merrill Lynch retains buy on Cairn India post CEO exit", "entities": {"Cairn India": "positive", "BofA Merrill Lynch": "neutral"}}
+{"id": 2522, "text": "Brand value in Deccan Chronicle still intact: mbareesh Baliga, Way2Wealth Brokers", "entities": {"Deccan Chronicle": "positive", "Way2Wealth Brokers": "neutral"}}
+{"id": 2523, "text": "BS Transcomm debuts, soars over 22% in early trade on NSE", "entities": {"BS Transcomm": "positive", "NSE": "neutral"}}
+{"id": 2535, "text": "CIL IPO to give a 14-15% profit CAGR: Gopal Ritolia, IIFL", "entities": {"CIL": "positive", "IIFL": "neutral"}}
+{"id": 2541, "text": "Competition Commission of India rules out allegations against Janta Land Promoters", "entities": {"Janta Land Promoters": "positive", "Competition Commission of India": "neutral"}}
+{"id": 2542, "text": "Consumer cos will see more consistent growth: David Pezarkar, Daiwa AMC", "entities": {"Consumer cos": "positive", "Daiwa AMC": "neutral"}}
+{"id": 2543, "text": "Continue to hold ITC: Prashastha Seth, Sr. Fund Manager, IIFL Wealth", "entities": {"ITC": "positive", "IIFL Wealth": "neutral"}}
+{"id": 2548, "text": "Danone deal expected to act as a trigger for 'troubled' Wockhardt", "entities": {"Wockhardt": "positive", "Danone": "neutral"}}
+{"id": 2549, "text": "Defence stocks rallied on positive Budget sentiments: Parag Thakkar, HDFC Securities", "entities": {"Defence stocks": "positive", "HDFC Securities": "neutral"}}
+{"id": 2561, "text": "Expect pharma splendid performance to continue: Dhiraj Sachdev, HSBC AM India", "entities": {"pharma": "positive", "HSBC AM India": "neutral"}}
+{"id": 2583, "text": "Grasim is looking good in current market: Emkay Global Financial Services", "entities": {"Grasim": "positive", "Emkay Global Financial Services": "neutral"}}
+{"id": 2597, "text": "IDFC rallies 5% on RBI's infra lending norms; CLSA maintains 'buy'", "entities": {"IDFC": "positive", "RBI": "neutral", "CLSA": "neutral"}}
+{"id": 2616, "text": "Looking at target of 545-550 on Mahindra Holidays: Ambareesh Baliga, Karvy", "entities": {"Mahindra Holidays": "positive", "Karvy": "neutral"}}
+{"id": 2626, "text": "Midcaps important part of our portfolio: Kunj Bansal, Centrum Wealth Management", "entities": {"Midcaps": "positive", "Centrum Wealth Management": "neutral"}}
+{"id": 2628, "text": "MIT buys Shriram City Union Finance shares worth Rs 59 crore", "entities": {"Shriram City Union Finance": "positive", "MIT": "neutral"}}
+{"id": 2636, "text": "Mundra Port looking very attractive: Deven Choksey, MD, KR Choksey Securities", "entities": {"Mundra Port": "positive", "KR Choksey Securities": "neutral"}}
+{"id": 2651, "text": "Oil, copper and gold retreat as dollar strengthens over yuan devaluation", "entities": {"dollar": "positive", "Oil": "negative", "copper": "negative", "gold": "negative", "yuan": "negative"}}
+{"id": 2665, "text": "Piramal Enterprises rallies over 7% on Rs 8,900 crore Vodafone deal", "entities": {"Piramal Enterprises": "positive", "Vodafone": "neutral"}}
+{"id": 2689, "text": "Schroders Investment in talks to buy 30% stake in Axis MF", "entities": {"Axis MF": "positive", "Schroders Investment": "neutral"}}
+{"id": 2690, "text": "Sebi approves upto Rs 1,600 cr rights issue of Future Retail", "entities": {"Future Retail": "positive", "Sebi": "neutral"}}
+{"id": 2691, "text": "See 10-15% upside potential in ONGC, says Harendra Kumar, Elara Capital", "entities": {"ONGC": "positive", "Elara Capital": "neutral"}}
+{"id": 2693, "text": "Sensex closes at all-time record high of 22,764; Nifty at 6,817", "entities": {"Sensex": "positive", "Nifty": "neutral"}}
+{"id": 2712, "text": "Sundaram Finance is a strong buy: Paras Adenwala, Capital Portfolio Advisors", "entities": {"Sundaram Finance": "positive", "Capital Portfolio Advisors": "neutral"}}
+{"id": 2718, "text": "Technology sector is a safe bet: Manish Sonthalia, Motilal Oswal Securities", "entities": {"Technology sector": "positive", "Motilal Oswal Securities": "neutral"}}
+{"id": 2720, "text": "There are trading opportunities for REC and PFC: Hemang Jani, Sharekhan", "entities": {"REC": "positive", "PFC": "positive", "Sharekhan": "neutral"}}
+{"id": 2726, "text": "UBS maintains 'buy on Cipla with target price of Rs 390", "entities": {"Cipla": "positive", "UBS": "neutral"}}
+{"id": 2727, "text": "UBS rating on Indiabulls Real Estate rises from `Neutral to `Buy", "entities": {"Indiabulls Real Estate": "positive", "UBS": "neutral"}}
+{"id": 2735, "text": "Vedanta's weight in key indices to rise post Cairn India buyout", "entities": {"Vedanta": "positive", "Cairn India": "neutral"}}
+{"id": 2744, "text": "Year 2014 holds considerable promise for Maruti: Anish Damania, IDFC Securities", "entities": {"Maruti": "positive", "IDFC Securities": "neutral"}}
+{"id": 2763, "text": "An upside up to 190-195 possible on RComm: Vinith Jain, Siddh Capital", "entities": {"RComm": "positive", "Siddh Capital": "neutral"}}
+{"id": 2768, "text": "Ashok Leyland is good buy even at current levels: Ambareesh Baliga, Edelweiss", "entities": {"Ashok Leyland": "positive", "Edelweiss": "neutral"}}
+{"id": 2775, "text": "Bermaco Energy System buys Core Projects shares at Rs 340 per share", "entities": {"Core Projects": "positive", "Bermaco Energy System": "neutral"}}
+{"id": 2778, "text": "BNP Paribas buys 15 lakh Karnataka Bank shares for Rs 17 cr", "entities": {"Karnataka Bank": "positive", "BNP Paribas": "neutral"}}
+{"id": 2786, "text": "Construction players to get impetus from Budget 2015: Vinay Khattar, Edelweiss Financial", "entities": {"Construction players": "positive", "Edelweiss Financial": "neutral"}}
+{"id": 2799, "text": "Dollar's retreat lifts Asia FX; yuan up on central bank stabilisation moves", "entities": {"yuan": "positive", "Dollar": "negative"}}
+{"id": 2822, "text": "IIFL Inc buys Shriram City Union Fin shares worth Rs 100 cr", "entities": {"Shriram City Union Fin": "positive", "IIFL": "neutral"}}
+{"id": 2833, "text": "ITC looks interesting at current levels: Prashasta Seth, IIFL Wealth, India Infoline", "entities": {"ITC": "positive", "IIFL Wealth": "neutral", "India Infoline": "neutral"}}
+{"id": 2838, "text": "Jet Airways closes Rs 2,069-cr deal with Etihad; stock rallies over 3%", "entities": {"Jet Airways": "positive", "Etihad": "neutral"}}
+{"id": 2841, "text": "JP Infra a safer stock in infrastructure space: Pankaj Pandey, ICICI Direct", "entities": {"JP Infra": "positive", "ICICI Direct": "neutral"}}
+{"id": 2843, "text": "JPMorgan upgrades Titan to Overweight, sees over 14% upside in 12 months", "entities": {"Titan": "positive", "JPMorgan": "neutral"}}
+{"id": 2863, "text": "Nagarjuna Construction can give return of 20-25%: Gajendra Nagpal, Unicon Financial Solutions", "entities": {"Nagarjuna Construction": "positive", "Unicon Financial Solutions": "neutral"}}
+{"id": 2867, "text": "Nifty's upward move about to resume: Sandeep Wagle, APTART Technical Advisory Services", "entities": {"Nifty": "positive", "APTART Technical Advisory Services": "neutral"}}
+{"id": 2868, "text": "Nikkei ends day with marginal gains as BOJ keeps monetary policy unchanged", "entities": {"Nikkei": "positive", "BOJ": "neutral"}}
+{"id": 2872, "text": "Opto Circuits gains over 12% on stake sale reports to Goldman Sachs", "entities": {"Opto Circuits": "positive", "Goldman Sachs": "neutral"}}
+{"id": 2874, "text": "PE firm Apax buys TPGs 20.3% stake in Shriram City Union Finance", "entities": {"Shriram City Union Finance": "positive", "TPG": "neutral", "Apax": "neutral"}}
+{"id": 2883, "text": "Quasi private sector banks provide good opportunities: Mehraboon Irani Nirmal Bang Securities", "entities": {"private sector banks": "positive", "Mehraboon Irani Nirmal Bang Securities": "neutral"}}
+{"id": 2888, "text": "Raymond a good pick in the textile space: Anil Rego, Right Horizons", "entities": {"Raymond": "positive", "Right Horizons": "neutral"}}
+{"id": 2894, "text": "Rupee rises to over 6-month high vs US dollar on FII inflows", "entities": {"Rupee": "positive", "US dollar": "neutral"}}
+{"id": 2895, "text": "Russia adds to gold holdings for 5th month in a row: IMF", "entities": {"gold": "positive", "IMF": "neutral"}}
+{"id": 2898, "text": "Satyam may see big rerating after merger with Tech Mahindra: Ambit Capital", "entities": {"Satyam": "positive", "Tech Mahindra": "neutral", "Ambit Capital": "neutral"}}
+{"id": 2904, "text": "Shipping Corporation has seen a lot of upside: Gautam Shah, JM Financial", "entities": {"Shipping Corporation": "positive", "JM Financial": "neutral"}}
+{"id": 2912, "text": "Sistema deal will help RCom launch 4G services later on: Nitin Soni", "entities": {"RCom": "positive", "Sistema": "neutral"}}
+{"id": 2916, "text": "Standard Chartered jumps 5 per cent on Sebi move on IDR conversion", "entities": {"Standard Chartered": "positive", "Sebi": "neutral"}}
+{"id": 2918, "text": "Sterling index at six-week high as chances of BoE rate hike grow", "entities": {"Sterling index": "positive", "BoE": "neutral"}}
+{"id": 2921, "text": "Sun Pharma-Ranbaxy deal clears a big hurdle, secures NSE & BSE nod", "entities": {"Sun Pharma": "positive", "Ranbaxy": "positive", "NSE": "neutral", "BSE": "neutral"}}
+{"id": 2931, "text": "Trent rallies over 6% as Tesco completes establishment of a 50:50 JV", "entities": {"Trent": "positive", "Tesco": "neutral"}}
+{"id": 2934, "text": "UB Group to hike stake in MCFL; to buy shares from Zuari", "entities": {"MCFL": "positive", "UB Group": "neutral"}}
+{"id": 2937, "text": "USL stock up 3% as Diageo buys shares; ups stake to 29%", "entities": {"USL": "positive", "Diageo": "neutral"}}
+{"id": 2940, "text": "Waiting for levels of around 310 to buy Bharti: Ambareesh Baliga, Karvy", "entities": {"Bharti": "positive", "Karvy": "neutral"}}
+{"id": 2942, "text": "Would buy Hindustan Motors above 30: Sandeep Wagle, APTART Technical Advisory Services", "entities": {"Hindustan Motors": "positive", "APTART Technical Advisory Services": "neutral"}}
+{"id": 2954, "text": "Automotive segment looks to be a winner: Raamdeo Agrawal, Motilal Oswal Financial Services", "entities": {"Automotive segment": "positive", "Motilal Oswal Financial Services": "neutral"}}
+{"id": 2955, "text": "Balrampur Chini strongest in the sugar space: Sandeep Wagle, APTART Technical Advisory Services", "entities": {"Balrampur Chini": "positive", "APTART Technical Advisory Services": "neutral"}}
+{"id": 2968, "text": "Deutsche Bank sees Sensex 20% up in 2014; top  7 midcap ideas", "entities": {"Sensex": "positive", "Deutsche Bank": "neutral"}}
+{"id": 2969, "text": "Diageo launches $1.9 billion second open offer to hike USL stake to 55%", "entities": {"USL": "positive", "Diageo": "neutral"}}
+{"id": 2974, "text": "Equity outclasses gold, realty; 10 stocks where MFs raised stake in June quarter", "entities": {"Equity": "positive", "gold": "neutral", "realty": "neutral"}}
+{"id": 2978, "text": "Further 5 per cent fall on Dalal Street good to enter: Axis MF", "entities": {"Dalal Street": "positive", "Axis MF": "neutral"}}
+{"id": 2980, "text": "Gateway Distriparks is a good bet with a one-year view: Avinnash Gorakssakar, Mintdirect.com", "entities": {"Gateway Distriparks": "positive", "Mintdirect.com": "neutral"}}
+{"id": 2983, "text": "Havells a good buy even at current levels: Taher Badshah, Motilal Oswal AM", "entities": {"Havells": "positive", "Motilal Oswal AM": "neutral"}}
+{"id": 2985, "text": "HFCs offer great value even at prevailing levels; prefer Repco Home: Vinay Khattar", "entities": {"Repco Home": "positive", "HFC": "neutral"}}
+{"id": 2990, "text": "Ideal time to get into FMCG companies: Gurunath Mudlapur, Atherstone Capital Markets Ltd", "entities": {"FMCG": "positive", "Atherstone Capital Markets Ltd": "neutral"}}
+{"id": 2995, "text": "IRF daily turnover swells nearly three times to Rs 2,562 crore on NSE", "entities": {"IRF": "positive", "NSE": "neutral"}}
+{"id": 2996, "text": "It makes good sense for Sesa Sterlite to pick HZL stake, say analysts", "entities": {"HZL": "positive", "Sesa Sterlite": "neutral"}}
+{"id": 2999, "text": "Jet, SpiceJet shares Soars on Etihad Deal as brokers turned bullish on aviation", "entities": {"Jet": "positive", "SpiceJet": "positive", "Etihad": "neutral"}}
+{"id": 3000, "text": "JLR poised to be world's 4th biggest luxury car maker, says Citi report", "entities": {"JLR": "positive", "Citi": "neutral"}}
+{"id": 3002, "text": "Just Dial gains over 2% on Credit Suisse upgrade, Tiger Global stake sale", "entities": {"Just Dial": "positive", "Credit Suisse": "neutral", "Tiger Global": "neutral"}}
+{"id": 3005, "text": "Larger part of story for Mahindra & Mahindra remains intact: KR Choksey Securities", "entities": {"Mahindra & Mahindra": "positive", "KR Choksey Securities": "neutral"}}
+{"id": 3009, "text": "Long term outlook on Cairn India positive: Sandeep Wagle, APTART Technical Advisory Services", "entities": {"Cairn India": "positive", "APTART Technical Advisory Services": "neutral"}}
+{"id": 3011, "text": "Mangalore Refinery And Petrochemicals rallies 6% on reports of merger plans with OMPL", "entities": {"Mangalore Refinery And Petrochemicals": "positive", "OMPL": "neutral"}}
+{"id": 3015, "text": "Morgan Stanley, Barclays buy Claris bulk shares in open market on USFDA clearance", "entities": {"Claris": "positive", "Morgan Stanley": "neutral", "Barclays": "neutral"}}
+{"id": 3018, "text": "Multibagger idea: Bank of America- Merrill Lynch sees 65% upside in Jaiprakash Associates", "entities": {"Jaiprakash Associates": "positive", "Bank of America- Merrill Lynch": "neutral"}}
+{"id": 3021, "text": "NBFCs rally as RBI likely to give bank licences in next 10-15 days", "entities": {"NBFC": "positive", "RBI": "neutral"}}
+{"id": 3025, "text": "Neyveli Lignite shares gain as Sebi gives Tamil Nadu consent to buy stake", "entities": {"Neyveli Lignite": "positive", "Sebi": "neutral"}}
+{"id": 3028, "text": "On banking front, valuations are attractive from fundamental perspective: Phani Sekhar, Angel Broking", "entities": {"banking": "positive", "Angel Broking": "neutral"}}
+{"id": 3033, "text": "Pininfarina buy, Chennai floods do not affect Tech M: Gaurav Mehta, Ambit Capital", "entities": {"Pininfarina": "positive", "Tech M": "neutral", "Ambit Capital": "neutral"}}
+{"id": 3034, "text": "Pipavav could be game changer with Mahindras coming in: Vinay Khattar, Edelweiss Financial", "entities": {"Pipavav": "positive", "Edelweiss Financial": "neutral"}}
+{"id": 3036, "text": "Polaris is a favourite of investors and traders: Avinash Gorakshekar, Edelweiss Financial Advisors", "entities": {"Polaris": "positive", "Edelweiss Financial Advisors": "neutral"}}
+{"id": 3042, "text": "Raised Infosys' weightage in portfolios post Q2 numbers: Sachin Shah, Emkay Investment Managers", "entities": {"Infosys": "positive", "Emkay Investment Managers": "neutral"}}
+{"id": 3048, "text": "Risk-averse investors should prefer Sun Pharma over SPARC: Daljeet Singh Kohli, IndiaNivesh Ltd", "entities": {"Sun Pharma": "positive", "IndiaNivesh Ltd": "neutral", "SPARC": "neutral"}}
+{"id": 3060, "text": "Swiss Finance Corp buys 70 lakh Apollo Tyres shares for Rs 50 cr", "entities": {"Apollo Tyres": "positive", "Swiss Finance Corp": "neutral"}}
+{"id": 3061, "text": "Tata Motors stock to soar again over JLR volumes and renewed FII interest", "entities": {"Tata Motors": "positive", "JLR": "neutral"}}
+{"id": 3068, "text": "Yen gains on safety play, euro edges away from 9-year lows vs dollar", "entities": {"Yen": "positive", "euro": "positive", "dollar": "neutral"}}
+{"id": 3076, "text": "CLSA cuts target price for RIL to Rs 1,150, but retains a 'buy' call", "entities": {"RIL": "positive", "CLSA": "neutral"}}
+{"id": 3078, "text": "Cyclicals will continue to be in focus in the medium-term: Kunj Bansal, Centrum Wealth", "entities": {"Cyclicals": "positive", "Centrum Wealth": "neutral"}}
+{"id": 3080, "text": "Diageo makes $1.9 bn second open offer, USL surges 15%: Should investors tender shares", "entities": {"USL": "positive", "Diageo": "neutral"}}
+{"id": 3081, "text": "Educomp Solutions rallies 10% on talks to sell its business schools to AB Group", "entities": {"Educomp Solutions": "positive", "AB Group": "neutral"}}
+{"id": 3083, "text": "Festive season likely to trigger turnaround for auto stocks: Dhiraj Sachdev, HSBC AM India", "entities": {"auto stocks": "positive", "HSBC AM India": "neutral"}}
+{"id": 3087, "text": "FTIL sells stake in NBHC for Rs 300 crore, say sources; stock surges 14%", "entities": {"FTIL": "positive", "NBHC": "neutral"}}
+{"id": 3089, "text": "Goldman, Barclays see value in banks; top ten long term bets for your portfolio", "entities": {"banks": "positive", "Goldman": "neutral", "Barclays": "neutral"}}
+{"id": 3091, "text": "Heritage Food, RSWM top two stocks ideas for next 3 months: G Chokkalingam, Equinomics", "entities": {"Heritage Food": "positive", "RSWM": "positive", "Equinomics": "neutral"}}
+{"id": 3094, "text": "IndusInd Bank presents an interesting entry opportunity for new investors: Phani Sekhar, Angel Broking", "entities": {"IndusInd Bank": "positive", "Angel Broking": "neutral"}}
+{"id": 3099, "text": "Long term investors should stay invested in Tata Steel: Seshadri Bharathan, KSEMA Fincon Ltd.", "entities": {"Tata Steel": "positive", "KSEMA Fincon Ltd.": "neutral"}}
+{"id": 3108, "text": "PVR rallies over 4%, hits fresh 52-week high on plans to buy SPI Cinemas", "entities": {"PVR": "positive", "SPI Cinemas": "neutral"}}
+{"id": 3112, "text": "Scope for further improvement in valuation multiple for midcap IT stocks: G Chokkalingam, Equinomics", "entities": {"midcap IT stocks": "positive", "Equinomics": "neutral"}}
+{"id": 3114, "text": "Seeing a large delta swing favouring Escorts in FY 2012: Avinash Gorakshekar, Anagram Capital", "entities": {"Escorts": "positive", "Anagram Capital": "neutral"}}
+{"id": 3115, "text": "Share of LNG in India's gas mix may rise to 38 per cent: Goldman", "entities": {"LNG": "positive", "Goldman": "neutral"}}
+{"id": 3118, "text": "Technical check: Yes Bank on track to hit levels of 1000, says Reliance Securities", "entities": {"Yes Bank": "positive", "Reliance Securities": "neutral"}}
+{"id": 3119, "text": "UB stocks gain up to 57 per cent so far this fiscal; outshine Sensex", "entities": {"UB stocks": "positive", "Sensex": "neutral"}}
+{"id": 3127, "text": "Barclays sees possibility of guidance adjustment for IT cos in Q3; Infosys, TCS top bets", "entities": {"Infosys": "positive", "TCS": "positive", "Barclays": "neutral"}}
+{"id": 3131, "text": "Citi maintains Sensex December-end target of 32,200, expects 24% upside for index by June '16", "entities": {"Sensex": "positive", "Citi": "neutral"}}
+{"id": 3132, "text": "Consumer names will find lots of investor support going ahead: Taher Badshah, Motilal Oswal AM", "entities": {"Consumer": "positive", "Motilal Oswal AM": "neutral"}}
+{"id": 3145, "text": "Mid tier IT stocks attractive from a 2-3 year period: Arindam Ghosh, Blackridge Capital Advisors", "entities": {"Mid tier IT stocks": "positive", "Blackridge Capital Advisors": "neutral"}}
+{"id": 3154, "text": "Pressure on rupee continues on dollar strength; here's why RBI will not let it depreciate", "entities": {"dollar": "positive", "rupee": "negative"}}
+{"id": 3156, "text": "Relaxo more attractive than Bata: Amit Khurana, Co-Head Equites & Head of Research, Dolat Capital", "entities": {"Relaxo": "positive", "Bata": "neutral", "Dolat Capital": "neutral"}}
+{"id": 3157, "text": "Renewable energy theme looks attractive; opportunities may pan out after SEB restructuring: Pankaj Pandey, ICICIdirect.com", "entities": {"Renewable energy": "positive", "ICICIdirect.com": "neutral"}}
+{"id": 3172, "text": "Forward Markets Commission approves Kotak Mahindra Bank deal to buy 15 per cent stake in MCX", "entities": {"MCX": "positive", "Kotak Mahindra Bank": "positive", "Forward Markets Commission": "neutral"}}
+{"id": 3179, "text": "Jet-Etihad deal: Downside risk to aviation sector is ruled out, says Mayuresh Joshi of Angel Broking", "entities": {"aviation sector": "positive", "Jet": "positive", "Etihad": "positive", "Angel Broking": "neutral"}}
+{"id": 3180, "text": "Midcap stock certainly will be the flavour of the season: Dipan Mehta, Member, BSE and NSE", "entities": {"Midcap stock": "positive", "BSE": "neutral", "NSE": "neutral"}}
+{"id": 3188, "text": "Sun Pharma hits fresh 52-week high, gains over 8% intraday on plans to buy GSK unit", "entities": {"Sun Pharma": "positive", "GSK": "neutral"}}
+{"id": 3195, "text": "Kitex Garments another Page Inds in making, can be a multibagger in 5 years: Vikas Sethi, Finmart", "entities": {"Kitex Garments": "positive", "Page Inds": "neutral", "Finmart": "neutral"}}
+{"id": 3199, "text": "TD Power to bag strong profits in the next 3 years: Girish Pai, Nirmal Bang Institutional Equities", "entities": {"TD Power": "positive", "Nirmal Bang Institutional Equities": "neutral"}}
+{"id": 3207, "text": "IRB Infra could one of the outperforming stocks in infra space: Gaurang Shah, Geojit BNP Paribas Financial Services", "entities": {"IRB Infra": "positive", "Geojit BNP Paribas Financial Services": "neutral"}}
+{"id": 3216, "text": "Tobacco companies bolster a bruised FTSE", "entities": {"Tobacco companies": "positive", "FTSE": "neutral"}}
+{"id": 3218, "text": "Sebi revokes restrictions against Foseco India, directors", "entities": {"Foseco India": "positive", "Sebi": "neutral"}}
+{"id": 3222, "text": "Road developers surge after NHAI defers payments", "entities": {"Road developers": "positive", "NHAI": "neutral"}}
+{"id": 3223, "text": "Spurt in LNG prices, under-utilisation, to hurt Petronet", "entities": {"LNG": "positive", "Petronet": "negative"}}
+{"id": 3225, "text": "British pound slips against buoyant Fed-boosted dollar", "entities": {"dollar": "positive", "British pound": "negative"}}
+{"id": 3227, "text": "Weaker miners push Britain's FTSE lower; BP gains", "entities": {"BP": "positive", "miners": "negative", "FTSE": "negative"}}
+{"id": 3244, "text": "Barclays 'Underweight' on Voltas", "entities": {"Voltas": "negative", "Barclays": "neutral"}}
+{"id": 3249, "text": "United Spirits shares fall; Credit Suisse downgrades", "entities": {"United Spirits": "negative", "Credit Suisse": "neutral"}}
+{"id": 3258, "text": "Titan shares fall as RBI limits foreign investment", "entities": {"Titan shares": "negative", "RBI": "neutral"}}
+{"id": 3279, "text": "Sony to de-list shares from London Stock Exchange", "entities": {"Sony": "negative", "London Stock Exchange": "neutral"}}
+{"id": 3288, "text": "Securities Appellate Tribunal upholds Sebi order against Sicom", "entities": {"Sicom": "negative", "Securities Appellate Tribunal": "neutral", "Sebi": "neutral"}}
+{"id": 3299, "text": "Securities Appellate Tribunal disposes of Sahara appeal", "entities": {"Sahara": "negative", "Securities Appellate Tribunal": "neutral"}}
+{"id": 3302, "text": "Rupee trades lower against US dollar", "entities": {"Rupee": "negative", "US dollar": "neutral"}}
+{"id": 3303, "text": "Rupee falls 32 paise against dollar", "entities": {"Rupee": "negative", "dollar": "neutral"}}
+{"id": 3315, "text": "Nomura says to cut back on Reliance Power", "entities": {"Reliance Power": "negative", "Nomura": "neutral"}}
+{"id": 3333, "text": "Macquaries reiterates Underperform on ONGC", "entities": {"ONGC": "negative", "Macquaries": "neutral"}}
+{"id": 3368, "text": "Motherson Sumi shares fall; BofA downgrades to 'neutral'", "entities": {"Motherson Sumi": "negative", "BofA": "neutral"}}
+{"id": 3371, "text": "Miners tumble as Citigroup sees bigger commodity losses", "entities": {"Miners": "negative", "commodity": "negative", "Citigroup": "neutral"}}
+{"id": 3378, "text": "PwC report reveals MCX Staffs questionable endorsement pacts", "entities": {"MCX": "negative", "PwC": "neutral"}}
+{"id": 3379, "text": "Can Nifty hit 7100? Bear mood grips markets", "entities": {"markets": "negative", "Nifty": "neutral"}}
+{"id": 3402, "text": "Margins profitability is suffering for JSPL: IDBI Capital", "entities": {"JSPL": "negative", "IDBI Capital": "neutral"}}
+{"id": 3414, "text": "Infosys downgraded by UBS: Old concern, late realisation", "entities": {"Infosys": "negative", "UBS": "neutral"}}
+{"id": 3420, "text": "Deutsche Bank downgrades Indian equities to neutral", "entities": {"Indian equities": "negative", "Deutsche Bank": "neutral"}}
+{"id": 3421, "text": "Crisil sees Indian companies' EBITDA margins bottoming out", "entities": {"Indian companies": "negative", "Crisil": "neutral"}}
+{"id": 3452, "text": "GMR Group under CBI lens", "entities": {"GMR Group": "negative", "CBI": "neutral"}}
+{"id": 3460, "text": "Britain FTSE edges lower, caution before ECB meeting", "entities": {"FTSE": "negative", "ECB": "neutral"}}
+{"id": 3462, "text": "Forex soft, with Fed outweighing migrant crisis worries", "entities": {"Forex": "negative", "Fed": "neutral"}}
+{"id": 3465, "text": "Fixed-income funds under Sebi scrutiny after huge outflows", "entities": {"Fixed-income funds": "negative", "Sebi": "neutral"}}
+{"id": 3468, "text": "Orange weighs on European shares after Jazztel deal", "entities": {"European shares": "negative", "Orange": "negative", "Jazztel": "neutral"}}
+{"id": 3490, "text": "Dr Reddy extends falls; Morgan Stanley, BofA downgrade", "entities": {"Dr Reddy": "negative", "Morgan Stanley": "neutral"}}
+{"id": 3515, "text": "Commexe Q1 turnover dips 65%: FMC", "entities": {"Commexe": "negative", "FMC": "neutral"}}
+{"id": 3543, "text": "Canara Bank shares fall; HSBC cuts to 'underperform'", "entities": {"Canara Bank": "negative", "HSBC": "neutral"}}
+{"id": 3547, "text": "Cadila slumps after Citi downgrade", "entities": {"Cadila": "negative", "Citi": "neutral"}}
+{"id": 3550, "text": "Morgan Stanley slashes Brent price forecasts", "entities": {"Brent": "negative", "Morgan Stanley": "neutral"}}
+{"id": 3564, "text": "BHEL falls; HSBC downgrades to 'reduce'", "entities": {"BHEL": "negative", "HSBC": "neutral"}}
+{"id": 3583, "text": "Fraud, financial distress fuel Asian corporate blow-ups: CLSA", "entities": {"Asian corporate": "negative", "CLSA": "neutral"}}
+{"id": 3600, "text": "NCDEX hikes transaction charges on agri-commodities", "entities": {"agri-commodities": "negative", "NCDEX": "neutral"}}
+{"id": 3639, "text": "Appreciating rupee responsible for CNX IT downfall: Pankaj Pandey", "entities": {"rupee": "positive", "CNX IT": "negative"}}
+{"id": 3652, "text": "Avantha Holdings Ltd to sell 7% in Crompton Greaves", "entities": {"Crompton Greaves": "negative", "Avantha neutralings": "neutral"}}
+{"id": 3654, "text": "Avoid Tech Mahindra: Sandeep Wagle, APTART Technical Advisory Services", "entities": {"Tech Mahindra": "negative", "APTART Technical Advisory Services": "neutral"}}
+{"id": 3663, "text": "BofA-ML sees over 20% downside in Amara Raja Batteries", "entities": {"Amara Raja Batteries": "negative", "BofA-ML": "neutral"}}
+{"id": 3711, "text": "Egypt may extend gains; more earnings misses in Gulf", "entities": {"Egypt": "positive", "Gulf": "negative"}}
+{"id": 3736, "text": "Gold below $1,300 on stronger dollar, interest rate fears", "entities": {"dollar": "positive", "Gold": "negative"}}
+{"id": 3746, "text": "High pressure on pharma margins; buy JB Chemicals: Sharekhan", "entities": {"JB Chemicals": "positive", "pharma": "negative"}}
+{"id": 3756, "text": "Infosys slips after Citi downgrades stock ahead of results", "entities": {"Infosys": "negative", "Citi": "neutral"}}
+{"id": 3758, "text": "International Energy Agency sees low oil prices until 2020", "entities": {"oil": "negative", "International Energy Agency": "neutral"}}
+{"id": 3787, "text": "Near-term pressures for Telecom negative: IV Subramanium, Quantum Advisors", "entities": {"Telecom": "negative", "Quantum Advisors": "neutral"}}
+{"id": 3814, "text": "Pressure likely on commodity prices: Saurabh Mukherjea, Ambit Capital", "entities": {"commodity": "negative", "Ambit Capital": "neutral"}}
+{"id": 3817, "text": "Pulse prices dip by 4% -5% but tur defiant", "entities": {"tur": "positive", "Pulse": "negative"}}
+{"id": 3831, "text": "Rupee hits over 9-mth low, RBI seen capping fall", "entities": {"Rupee": "negative", "RBI": "neutral"}}
+{"id": 3832, "text": "Rupee slips against US dollar as Iraq violence intensifies", "entities": {"Rupee": "negative", "US dollar": "neutral"}}
+{"id": 3840, "text": "SBI's downside is of concern: CK Narayan, Sharyans Resources", "entities": {"SBI": "negative", "Sharyans Resources": "neutral"}}
+{"id": 3841, "text": "Sebi bars Haldhar Realty from raising money from investors", "entities": {"Haldhar Realty": "negative", "Sebi": "neutral"}}
+{"id": 3842, "text": "Sebi bars Rising Agrotech from fund raising via securities", "entities": {"Rising Agrotech": "negative", "Sebi": "neutral"}}
+{"id": 3843, "text": "Sebi imposes Rs 4.5 lakh fine on Rajlaxmi Industries", "entities": {"Rajlaxmi Industries": "negative", "Sebi": "neutral"}}
+{"id": 3844, "text": "Sebi imposes Rs 5 lakh fine on Serene Industries", "entities": {"Serene Industries": "negative", "Sebi": "neutral"}}
+{"id": 3845, "text": "Sebi imposes Rs 5 lakh fine on Sunrise Proteins", "entities": {"Sunrise Proteins": "negative", "Sebi": "neutral"}}
+{"id": 3850, "text": "Shareholder LIC cautions L&T to keep off its territory", "entities": {"L&T": "negative", "LIC": "neutral"}}
+{"id": 3851, "text": "Shortsell ICICI Bank: CK Narayan, Growth Avenues Asset Advisors", "entities": {"ICICI Bank": "negative", "Growth Avenues Asset Advisors": "neutral"}}
+{"id": 3856, "text": "Skeptical on sustainability of rally in Indian markets: BofA-ML", "entities": {"Indian markets": "negative", "BofA-ML": "neutral"}}
+{"id": 3871, "text": "Tecpro Systems ties up with Pneuplan Oy; stock down", "entities": {"Tecpro Systems": "negative", "Pneuplan Oy": "neutral"}}
+{"id": 3911, "text": "Better to avoid Aban Offshore despite appreciation: Microsec Capital Ltd", "entities": {"Aban Offshore": "negative", "Microsec Capital Ltd": "neutral"}}
+{"id": 3936, "text": "Credit Suisse downgrades Coal India, says 'it no longer cheaper'", "entities": {"Coal India": "negative", "Credit Suisse": "neutral"}}
+{"id": 3945, "text": "DLF shares tumble 28% to 7-year low on Sebi ban", "entities": {"DLF": "negative", "Sebi": "neutral"}}
+{"id": 3952, "text": "Earning preview: Infosys operating profit may lag estimates, says StarMine", "entities": {"Infosys": "negative", "StarMine": "neutral"}}
+{"id": 3955, "text": "Edserv IPO case: SAT upholds Sebi fine on Keynote Corporate", "entities": {"Keynote Corporate": "negative", "SAT": "neutral"}}
+{"id": 3959, "text": "Emerging market stocks fall on Iraqi violence; Gulf markets stabilise", "entities": {"Emerging market stocks": "negative", "Gulf": "neutral"}}
+{"id": 3973, "text": "GMR Group plans to sell stake in Karur Vysya Bank", "entities": {"Karur Vysya Bank": "negative", "GMR Group": "neutral"}}
+{"id": 3974, "text": "Go short on MCX: CK Narayan, Growth Avenues Asset Advisors", "entities": {"MCX": "negative", "Growth Avenues Asset Advisors": "neutral"}}
+{"id": 3979, "text": "Greek referendum: Top traders on MCX Net short gold futures", "entities": {"gold futures": "negative", "MCX Net": "neutral"}}
+{"id": 3999, "text": "IFCI tanks as Sebi approves government's stake hike to 55.57%", "entities": {"IFCI": "negative", "Sebi": "neutral"}}
+{"id": 4000, "text": "IIP data below market expectations: Vikas Khemani, Edelweiss Securities Ltd", "entities": {"IIP": "negative", "Edelweiss Securities Ltd": "neutral"}}
+{"id": 4003, "text": "Indiabulls sacrificed corporate governance, says Veritas; company sues research firm", "entities": {"Indiabulls": "negative", "Veritas": "neutral"}}
+{"id": 4008, "text": "Infrastructure stocks dying for reforms: Dhiraj Sachdev, HSBC AM India", "entities": {"Infrastructure stocks": "negative", "HSBC AM India": "neutral"}}
+{"id": 4011, "text": "Ipca Labs tumbles 10.6 per cent on Credit Suisse downgrade", "entities": {"Ipca Labs": "negative", "Credit Suisse downgrade": "neutral"}}
+{"id": 4013, "text": "IT stocks fall as much as 5% on strong rupee", "entities": {"rupee": "positive", "IT stocks": "negative"}}
+{"id": 4021, "text": "Kalindee Rail likely to break prior lows: Sandeep Wagle, APTART", "entities": {"Kalindee Rail": "negative", "APTART": "neutral"}}
+{"id": 4022, "text": "Kalindee Rail slumps 10% after board okays merger with Texmaco", "entities": {"Kalindee Rail": "negative", "Texmaco": "neutral"}}
+{"id": 4028, "text": "Media industry has disappointed: Dipan Mehta, Member BSE and NSE", "entities": {"Media industry": "negative", "BSE": "neutral", "NSE": "neutral"}}
+{"id": 4029, "text": "Merrill Lynch sells over 50 lakh shares of Ansal Properties", "entities": {"Ansal Properties": "negative", "Merrill Lynch": "neutral"}}
+{"id": 4032, "text": "Midcaps rebound from August 2013 lows as large caps struggle", "entities": {"Midcaps": "positive", "large caps": "negative"}}
+{"id": 4062, "text": "Risk to reward ratio looks unattractive in Indian markets: CLSA", "entities": {"Indian markets": "negative", "CLSA": "neutral"}}
+{"id": 4068, "text": "Sebi imposes Rs 3 lakh fine on Tak Machinery promoters", "entities": {"Tak Machinery": "negative", "Sebi": "neutral"}}
+{"id": 4086, "text": "Stocks head for worst quarter since euro crisis, dollar reigns", "entities": {"dollar": "positive", "Stocks": "negative"}}
+{"id": 4092, "text": "Telecom space not prudent for long-term investors: ICICI Prudential AMC", "entities": {"Telecom space": "negative", "ICICI Prudential AMC": "neutral"}}
+{"id": 4098, "text": "TPG David Bonderman says 'Narendra Modi euphoria' makes India overpriced", "entities": {"India": "negative", "TPG": "neutral"}}
+{"id": 4108, "text": "Vikram Oberoi revokes all pledged shares in EIH; shares fall", "entities": {"EIH": "negative", "Vikram Oberoi": "neutral"}}
+{"id": 4115, "text": "Won't look at textile space: Sajiv Dhawan, JV Capital Services", "entities": {"textile space": "negative", "JV Capital Services": "neutral"}}
+{"id": 4116, "text": "Worried about Infosys' stability of margins: Saurabh Mukherjea, Ambit Capital", "entities": {"Infosys": "negative", "Ambit Capital": "neutral"}}
+{"id": 4118, "text": "Yen weakens as risk sentiment improves, BoJ maintains status quo", "entities": {"Yen": "negative", "BoJ": "neutral"}}
+{"id": 4136, "text": "Ambit Capital sees 25% downside in L&T, advises investors to 'sell'", "entities": {"L&T": "negative", "Ambit Capital": "neutral"}}
+{"id": 4138, "text": "Astrazeneca Pharma India falls 3%; SEBI says exchanges to monitor delisting", "entities": {"Astrazeneca Pharma": "negative", "SEBI": "neutral"}}
+{"id": 4139, "text": "Avoid Reliance Power: Prakash Diwan, Asit C. Mehta Investment Intermediates Ltd.", "entities": {"Reliance Power": "negative", "Asit C. Mehta Investment Intermediates Ltd.": "neutral"}}
+{"id": 4153, "text": "BSE gets an earful from SAT for denying payment to broker", "entities": {"BSE": "negative", "SAT": "neutral"}}
+{"id": 4166, "text": "Citigroup sells shares worth Rs 480 cr of 35 Indian cos", "entities": {"Indian cos": "negative", "Citigroup": "neutral"}}
+{"id": 4176, "text": "Credit Suisse cuts Bharti Airtel to Underperform, stock falls over 4%", "entities": {"Bharti Airtel": "negative", "Credit Suisse": "neutral"}}
+{"id": 4178, "text": "Cyient cracks on reports PE firm Carlyle may offload 10% stake", "entities": {"Cyient": "negative", "Carlyle": "neutral"}}
+{"id": 4192, "text": "Euro, bond yields dip as looser European Central Bank policy eyed", "entities": {"bond": "positive", "Euro": "negative"}}
+{"id": 4216, "text": "Gold declines by Rs 140 on weak global cues; silver recovers", "entities": {"silver": "positive", "Gold": "negative"}}
+{"id": 4241, "text": "Jain Irrigation ends in red; Morgan Stanley upgrades stock to 'equal-weight'", "entities": {"Jain Irrigation": "negative", "Morgan Stanley": "neutral"}}
+{"id": 4260, "text": "Nifty may show signs of weakness; IT, banks hold the key", "entities": {"IT": "positive", "banks": "positive", "Nifty": "negative"}}
+{"id": 4268, "text": "Overall trend is down for Anant Raj Industries: Deepak Mohoni, trendwatchindia.com", "entities": {"Anant Raj Industries": "negative", "trendwatchindia.com": "neutral"}}
+{"id": 4301, "text": "SAT rejects Rose Valley's plea seeking more time to sell properties", "entities": {"Rose Valley": "negative", "SAT": "neutral"}}
+{"id": 4336, "text": "Swiss Finance Corp sells Yes Bank shares worth Rs 92.55 cr", "entities": {"Yes Bank": "negative", "Swiss Finance Corp": "neutral"}}
+{"id": 4360, "text": "Yen slips to 7-year low vs dollar; euro hits 2-year low", "entities": {"Yen": "negative", "euro": "negative", "dollar": "neutral"}}
+{"id": 4364, "text": "AAP may decimate Cong, no big moves seen on Sensex: Credit Suisse", "entities": {"Sensex": "negative", "Credit Suisse": "neutral"}}
+{"id": 4383, "text": "CARE downgrades Everonn Education, shares fall as much as 11% on Thursday", "entities": {"Everonn Education": "negative", "CARE": "neutral"}}
+{"id": 4393, "text": "Do not recommend Havells at this valuation: Mehraboon Irani, Nirmal Bang Securities", "entities": {"Havells": "negative", "Nirmal Bang Securities": "neutral"}}
+{"id": 4400, "text": "Exercise caution while booking profits in sectors like metals: Networth Stock Broking", "entities": {"metals": "negative", "Networth Stock Broking": "neutral"}}
+{"id": 4415, "text": "ICRA downgrades Vijay Mallya's United Spirits  for delay in debt servicing", "entities": {"United Spirits": "negative", "ICRA": "neutral"}}
+{"id": 4429, "text": "JustDial falls after CLSA replaces the stock with Maruti in Asia portfolio", "entities": {"JustDial": "negative", "CLSA": "neutral"}}
+{"id": 4432, "text": "Kirloskar Oil Engines is still to make a comeback: Deepak Mohoni, trendwatchindia.com", "entities": {"Kirloskar Oil Engines": "negative", "trendwatchindia.com": "neutral"}}
+{"id": 4433, "text": "Lack of BB penetration will slow BWA revenues: Karan Mittal, ICICI Direct", "entities": {"BWA": "negative", "ICICI Direct": "neutral"}}
+{"id": 4436, "text": "LKP Merchant Finance sells 53.41 lakh Kingfisher shares for Rs 5 cr", "entities": {"Kingfisher": "negative", "LKP Merchant Finance": "neutral"}}
+{"id": 4440, "text": "Market can see a fall post Coal India IPO: Ambareesh Baliga, Karvy", "entities": {"Coal India": "negative", "Karvy": "neutral"}}
+{"id": 4442, "text": "MCX-SX matches NSE, BSE on market capitalisation; lags way behind on turnover", "entities": {"MCX-SX": "negative", "NSE": "neutral", "BSE": "neutral"}}
+{"id": 4474, "text": "Sebi slaps Rs 1 crore fine on Falcon, chairman Pawan Kumar Ruia", "entities": {"Falcon": "negative", "Sebi": "neutral"}}
+{"id": 4475, "text": "SEBI slaps Rs 8 lakh penalty on 2 promoters of Blue Blends", "entities": {"Blue Blends": "negative", "SEBI": "neutral"}}
+{"id": 4508, "text": "Surge in crude will hit Indin stocks markets: Gautam Shah, JM Financial", "entities": {"Indin stocks markets": "negative", "JM Financial": "neutral"}}
+{"id": 4515, "text": "Tough times ahead for ITC's tobacco division: Taher Badshah, Motilal Oswal AMC", "entities": {"ITC": "negative", "Motilal Oswal AMC": "neutral"}}
+{"id": 4521, "text": "US stocks end mixed as decline in Apple shares weighs on Nasdaq", "entities": {"Apple": "negative", "US stocks": "neutral"}}
+{"id": 4550, "text": "Crompton Greaves slips over 5% as Avantha Holdings plans to sell 7% stake", "entities": {"Crompton Greaves": "negative", "Avantha neutralings": "neutral"}}
+{"id": 4551, "text": "DB International Asia sells 1% stake in Yes Bank for Rs 100 cr", "entities": {"Yes Bank": "negative", "DB International Asia": "neutral"}}
+{"id": 4552, "text": "Debt is going to be a drag on Deccan Chronicle:  Angel Broking", "entities": {"Deccan Chronicle": "negative", "Angel Broking": "neutral"}}
+{"id": 4554, "text": "Difficult for Infosys to breach valuation in long term; prefer TCS: Pankaj Pandey", "entities": {"Infosys": "negative", "TCS": "neutral"}}
+{"id": 4559, "text": "Europe stocks dip ; Astra Zeneca rejection of Pfizer takeover bid weighs in", "entities": {"Europe stocks": "negative", "Astra Zeneca": "neutral", "Pfizer": "neutral"}}
+{"id": 4568, "text": "HCC sells 74% in city property to IL&FS Milestone for Rs 575 crore", "entities": {"HCC": "negative", "IL&FS Milestone": "neutral"}}
+{"id": 4578, "text": "Investors should avoid power sector till the Lok Sabha elections: G Chokkalingam, Equinomics", "entities": {"power sector": "negative", "Equinomics": "neutral"}}
+{"id": 4594, "text": "Piem Hotels sells 27 lakh shares of Indian Hotels for Rs 21 cr", "entities": {"Indian Hotels": "negative", "Piem Hotels": "neutral"}}
+{"id": 4600, "text": "Rejection of merger by minorities may drive 40% upside in Cairn India: CLSA", "entities": {"Cairn India": "positive", "CLSA": "neutral"}}
+{"id": 4601, "text": "Sahara chief Subrata Roy should be punished for contempt: SEBI to Supreme Court", "entities": {"Sahara": "negative", "SEBI": "neutral"}}
+{"id": 4611, "text": "Spike in brent prices may cause sell off in oil stocks: Mayuresh Joshi", "entities": {"brent": "positive", "oil stocks": "negative"}}
+{"id": 4618, "text": "Swiss franc hits three week low versus euro, talk of SNB intervention swirls", "entities": {"Swiss franc": "negative", "euro": "neutral"}}
+{"id": 4628, "text": "Buyers waiting for better times ahead for banking stocks: Deven Choksey, KR Choksey Securities", "entities": {"banking stocks": "negative", "KR Choksey Securities": "neutral"}}
+{"id": 4641, "text": "JPMorgan cuts target price on Jet Airways by a massive 40% post Q3 loss", "entities": {"Jet Airways": "negative", "JPMorgan": "neutral"}}
+{"id": 4658, "text": "Some railway stocks have run up too much: Jagdish Malkani, Member, NSE & BSE", "entities": {"railway stocks": "negative", "NSE": "neutral", "BSE": "neutral"}}
+{"id": 4670, "text": "Deregulation of rate will create cost pressure on banks: Dhiraj Agarwal, Standard Chartered Capital Markets", "entities": {"banks": "negative", "Standard Chartered Capital Markets": "neutral"}}
+{"id": 4672, "text": "Equity outflows at 15-week high as investors seek bond safety: Bank of America Merrill Lynch", "entities": {"bond": "positive", "Equity": "negative", "Bank of America Merrill Lynch": "neutral"}}
+{"id": 4688, "text": "Better to stay away from metals space until SC verdict is out: IV Subramaniam, Quantum AMC", "entities": {"metals space": "negative", "Quantum AMC": "neutral"}}
+{"id": 4689, "text": "Blue Star Infotech plunges 20% as co sells IT biz to Infogain for Rs 181 crore", "entities": {"Blue Star Infotech": "negative", "Infogain": "neutral"}}
+{"id": 4693, "text": "Margin in real estate and cement sectors likely to come down 6-7%: Mukesh Agarwal, CRISIL Research", "entities": {"real estate": "negative", "cement sectors": "negative", "CRISIL Research": "neutral"}}
+{"id": 4696, "text": "Stake sale by promoters to provide no aid to Pipavav's balance sheet: Mayuresh Joshi, Angel Broking", "entities": {"Pipavav": "negative", "Angel Broking": "neutral"}}
+{"id": 4699, "text": "HDFC Bank runs the risk of being an underperformer in the short term: Prashasta Seth, IIFL AMC", "entities": {"HDFC Bank": "negative", "IIFL AMC": "neutral"}}
+{"id": 4701, "text": "UBS turns cautious on Indian markets, cuts Nifty target to 9200; top 11 stocks to bet on", "entities": {"Nifty": "negative", "Indian markets": "negative", "UBS": "neutral"}}
+{"id": 4703, "text": "Buying OMC stocks may not be a prudent move at the moment: Dipan Mehta, Member, BSE & NSE", "entities": {"OMC stocks": "negative", "BSE": "neutral", "NSE": "neutral"}}
+{"id": 4707, "text": "Spike in oil prices is a big risk and makes the foreign flows a lot more nervous: IV Subramaniam, Quantum AMC", "entities": {"oil": "negative", "Quantum AMC": "neutral"}}
+{"id": 4708, "text": "CARE 'A+' to Yes Bank perpetual bonds", "entities": {"Yes Bank": "positive", "CARE": "neutral"}}
+{"id": 4717, "text": "Larsen is a buy in large caps; Federal Bank, Century Textile & Orient Cement in midcaps: Parag Thakkar, HDFC Securities", "entities": {"Larsen": "positive", "Federal Bank": "positive", "Century Textile": "positive", "Orient Cement": "positive", "HDFC Securities": "neutral"}}
+{"id": 4720, "text": "ONGC, Oil India top pick in oil & gas space; can rally up to 46% in one year: Macquarie", "entities": {"ONGC": "positive", "Oil India": "positive", "Macquarie": "neutral"}}
+{"id": 4721, "text": "Will go for stocks like Bajaj Finserv, Max India at lower levels: Gaurang Shah, Geojit BNP Paribas Financial Services", "entities": {"Bajaj Finserv": "positive", "Max India": "positive", "Geojit BNP Paribas Financial Services": "neutral"}}
+{"id": 4722, "text": "Dismal US retail sales data lifts Asia Forex, South Korean Won up ahead of central bank rate decision", "entities": {"Asia Forex": "positive", "South Korean Won": "positive", "US retail": "negative"}}
+{"id": 4723, "text": "IRB Infra and IL&FS Transnet two preferred picks in the infrastructure: Gaurang Shah, Geojit BNP Paribas Financial Services", "entities": {"IRB Infra": "positive", "IL&FS Transnet": "positive", "Geojit BNP Paribas Financial Services": "neutral"}}
+{"id": 4724, "text": "Aditya Birla Private Equity to pick up 8% stake in Indian Energy Exchange Ltd for Rs 136 Crore", "entities": {"Indian Energy Exchange Ltd": "positive", "Aditya Birla Private Equity": "neutral"}}
+{"id": 4728, "text": "Difficult for Bank Nifty to get past 15,300; action seen in midcap, small cap stocks: Ashwani Gujral", "entities": {"midcap": "positive", "small cap stocks": "positive", "Bank Nifty": "negative"}}
+{"id": 4731, "text": "Ranbaxy stock up 50% post deal with Sun Pharma; co grabs 13% market share after Diovans launch", "entities": {"Ranbaxy": "positive", "Sun Pharma": "neutral"}}
+{"id": 4735, "text": "Value is emerging in metals, PSU companies and real estate post correction: Parag Thakkar, HDFC Securities", "entities": {"metals": "positive", "PSU companies": "positive", "real estate": "positive", "HDFC Securities": "neutral"}}
+{"id": 4739, "text": "HDFC, OBC, LIC Housing Finance among six companies that stand to benefit from RBI rate cut", "entities": {"HDFC": "positive", "OBC": "positive", "LIC Housing Finance": "positive", "RBI": "neutral"}}
+{"id": 4740, "text": "IPOs fail to live up to their price; power, realty fare badly and FMCG the best", "entities": {"FMCG": "positive", "power": "negative", "realty": "negative"}}
+{"id": 4741, "text": "ITC, Godrej Consumer, United Spirits & Jubilant Foods top bets in consumer sector for 2015: CLSA", "entities": {"ITC": "positive", "Godrej Consumer": "positive", "United Spirits": "positive", "Jubilant Foods": "positive", "CLSA": "neutral"}}
+{"id": 4742, "text": "L&T, Bajaj Auto scrips may gain as their weight on MSCI India Index likely to increase", "entities": {"L&T": "positive", "Bajaj Auto": "positive", "MSCI India Index": "neutral"}}
+{"id": 4744, "text": "Meltdown in China has helped India with some FIIs taking aggressive bets in Nifty futures: Analysts", "entities": {"Nifty futures": "positive", "China": "negative"}}
+{"id": 4746, "text": "Potential future growth in pharma space and in the generic space, says Deepak Shenoy, Capital Mind", "entities": {"pharma space": "positive", "generic space": "positive", "Capital Mind": "neutral"}}
+{"id": 4749, "text": "Ranbaxy, Cipla and Glenmark may go up by 20-25% in longer term: K R Choksey Securities", "entities": {"Ranbaxy": "positive", "Cipla": "positive", "Glenmark": "positive", "K R Choksey Securities": "neutral"}}
+{"id": 4751, "text": "Uptrend likely for PSU bank stocks; SBI, PNB to lead charge: Rajat Rajgarhia, Motilal Oswal Securities", "entities": {"PSU bank stocks": "positive", "SBI": "positive", "PNB": "positive", "Motilal Oswal Securities": "neutral"}}
+{"id": 4752, "text": "Vote On Account 2014: OMCs like ONGC, BPCL to benefit from lower subsidies, says Religare Capital", "entities": {"ONGC": "positive", "BPCL": "positive", "Religare Capital": "neutral"}}
+{"id": 4754, "text": "Broader market outshines Sensex in April; top 10 midcap stocks to track this earnings season", "entities": {"Broader market": "positive", "Sensex": "negative"}}
+{"id": 4757, "text": "Investor should focus on equipment manufacturers rather than telecom players: Avinash Gorakshekar, Anagram Capital Ltd", "entities": {"equipment manufacturers": "positive", "telecom players": "negative", "Anagram Capital": "neutral"}}
+{"id": 4760, "text": "South Korean shares slip as China PMI shrugged off; won pares losses to close flat", "entities": {"South Korean shares": "negative", "won": "neutral"}}
+{"id": 4761, "text": "Add IT, pharma names to portfolio; Mastek, Aurobindo Pharma top bets: Daljeet Singh Kohli, IndiaNivesh", "entities": {"IT": "positive", "pharma": "positive", "Mastek": "positive", "Aurobindo Pharma": "positive", "IndiaNivesh": "neutral"}}
+{"id": 4769, "text": "Exposure increased to oil and gas space; look at energy sector more favourably: David Pezarkar", "entities": {"energy sector": "positive", "oil and gas space": "negative"}}
+{"id": 4770, "text": "HPCL, BPCL, IOC rally even as global crude oil prices on the boil, rupee declines", "entities": {"HPCL": "positive", "BPCL": "positive", "IOC": "positive", "global crude oil": "positive", "rupee": "negative"}}
+{"id": 4783, "text": "Birla Corporation surges as company to acquire Jojobera and Sonadih cement from Lafarge India", "entities": {"Birla Corporation": "positive", "Lafarge India": "neutral"}}
+{"id": 4785, "text": "IT stocks fall after UBS downgrades Infosys to 'sell'; Wipro, TCS down over 1%", "entities": {"IT stocks": "negative", "Infosys": "negative", "Wipro": "negative", "TCS": "negative", "UBS": "neutral"}}
+{"id": 4790, "text": "Small is the new big! Small and midcap funds outperform in Sept quarter: Crisil", "entities": {"Small and midcap funds": "positive", "Crisil": "neutral"}}
+{"id": 4792, "text": "Australian dollar scales multi-month highs vs yen & pound; New Zealand dollar off lows", "entities": {"Australian dollar": "positive", "New Zealand dollar": "neutral", "yen": "neutral", "pound": "neutral"}}
+{"id": 4794, "text": "Better to invest in FMCG, pharma and IT: Prashastha Seth, IIFL Wealth, India Infoline", "entities": {"FMCG": "positive", "pharma": "positive", "IT": "positive", "IIFL Wealth": "neutral", "India Infoline": "neutral"}}
+{"id": 4795, "text": "Coalgate verdict: Jindal Steel, Hindalco lose big; Tata Steel, SAIL unlikely to be hit", "entities": {"Jindal Steel": "negative", "Hindalco": "negative", "Tata Steel": "neutral", "SAIL": "neutral"}}
+{"id": 4804, "text": "Have 'sell' rating on Tata Motors; prefer Hero MotoCorp among auto stocks: Harendra Kumar", "entities": {"Hero MotoCorp": "positive", "Tata Motors": "negative"}}
+{"id": 4807, "text": "ITC falls as CS, CLSA cut target price to Rs 310 post Q4 earnings", "entities": {"ITC": "negative", "CLSA": "neutral"}}
+{"id": 4810, "text": "LIC, GIC and Indiabulls Housing Finance are good bets now: Phani Shekhar, Angel Broking", "entities": {"LIC": "positive", "GIC": "positive", "Indiabulls Housing Finance": "positive", "Angel Broking": "neutral"}}
+{"id": 4821, "text": "General Atlantic in talks to buy stakes in Just Dial, Info Edge: Sources", "entities": {"Just Dial": "positive", "Info Edge": "positive", "General Atlantic": "neutral"}}
+{"id": 4828, "text": "Airlines in sweet spot; expect SpiceJet to see rerating on IndiGo listing: Bandyopadhyay", "entities": {"Airlines": "positive", "SpiceJet": "positive", "IndiGo": "neutral"}}
+{"id": 4830, "text": "Avoid buying JSPL and DLF due to uncertainity: Mehraboon Irani, Nirmal Bang Securities", "entities": {"JSPL": "negative", "DLF": "negative", "Nirmal Bang Securities": "neutral"}}
+{"id": 4833, "text": "Be selective in buying RNRL, Reliance Power: Sandeep Wagle, APTART Technical Advisory Services", "entities": {"RNRL": "positive", "Reliance Power": "positive", "APTART Technical Advisory Services": "neutral"}}
+{"id": 4836, "text": "BPCL, HPCL on declines look like a good bet: Mayuresh Joshi, Angel Broking", "entities": {"BPCL": "positive", "HPCL": "positive", "Angel Broking": "neutral"}}
+{"id": 4853, "text": "Private sector banks may do well, sell on PSU banks: Centrum Wealth Management", "entities": {"Private sector banks": "positive", "PSU banks": "negative", "Centrum Wealth Management": "neutral"}}
+{"id": 4857, "text": "South Korean shares inch lower, falls stymied as Hyundai gains 6%; won lower", "entities": {"Hyundai": "positive", "South Korean shares": "negative", "won": "negative"}}
+{"id": 4859, "text": "Yen, Swiss franc rise on Iraq concerns, pound at 5-yr high vs dollar", "entities": {"Yen": "positive", "Swiss franc": "positive", "pound": "positive", "dollar": "neutral"}}
+{"id": 4861, "text": "Diageo Plc, United Spirits open offer for Pioneer Distilleries from August 28", "entities": {"Pioneer Distilleries": "positive", "Diageo Plc": "neutral", "United Spirits": "neutral"}}
+{"id": 4864, "text": "Euro dips on caution ahead of bank stress test results, yen firm", "entities": {"Euro": "negative", "yen": "neutral"}}
+{"id": 4865, "text": "Euro inches away from 2-1/2-month lows, fall in US yields hurts dollar", "entities": {"dollar": "negative", "Euro": "neutral"}}
+{"id": 4870, "text": "HUL, TCS, Asian Paints, Lupin show resilience in a falling market: CLSA", "entities": {"HUL": "positive", "TCS": "positive", "Asian Paints": "positive", "Lupin": "positive", "CLSA": "neutral"}}
+{"id": 4871, "text": "IOC up nearly 6% as EGoM okays share sale to ONGC, OIL", "entities": {"IOC": "positive", "ONGC": "neutral", "OIL": "neutral"}}
+{"id": 4873, "text": "Lupin, Power Grid, Zee Entertainment to be deleted from MSCI India Index", "entities": {"Lupin": "negative", "Power Grid": "negative", "Zee Entertainment": "negative", "MSCI India Index": "neutral"}}
+{"id": 4876, "text": "3i Infotech shares in a free fall as ICICI Bank trims stake", "entities": {"3i Infotech": "negative", "ICICI Bank": "neutral"}}
+{"id": 4877, "text": "Aussie dollar drops on fall in retail sales, New Zealand dollar steady", "entities": {"Aussie dollar": "negative", "New Zealand dollar": "neutral"}}
+{"id": 4879, "text": "Australian dollar struggles ahead of RBA review, New Zealand dollar edges up", "entities": {"New Zealand dollar": "positive", "Australian dollar": "negative"}}
+{"id": 4881, "text": "Bank, IT stocks to underperform Nifty in the short run: Ashwani Gujral", "entities": {"Bank": "negative", "IT stocks": "negative", "Nifty": "neutral"}}
+{"id": 4883, "text": "Bearish on United Phosphorous and Jain Irrigation: Seshadri Bharathan, KSEMA Fincon Ltd.", "entities": {"United Phosphorous": "positive", "Jain Irrigation": "positive", "KSEMA Fincon Ltd.": "neutral"}}
+{"id": 4891, "text": "Dynamatic Tech gains 20% in 2 days; Goldman, HDFC fund picking shares", "entities": {"Dynamatic Tech": "positive", "Goldman": "neutral", "HDFC fund": "neutral"}}
+{"id": 4892, "text": "Euro falls to two-year low against dollar, European shares and Bunds rise", "entities": {"European shares": "positive", "Bunds": "positive", "Euro": "negative"}}
+{"id": 4896, "text": "German stocks power to new high; euro, US Federal Reserve in focus", "entities": {"German stocks": "positive", "euro": "neutral", "US Federal Reserve": "neutral"}}
+{"id": 4904, "text": "New MSCI order puts stocks into overdrive; NTPC to be biggest gainer", "entities": {"NTPC": "positive", "MSCI": "neutral"}}
+{"id": 4905, "text": "OMCs & aviation to get boost from crude's price performance: Networth Broking", "entities": {"OMCs": "positive", "aviation": "positive", "Networth Broking": "neutral"}}
+{"id": 4911, "text": "Positive on oil and gas stocks: Sadanand Shetty, Taurus Asset Management Company", "entities": {"oil and gas stocks": "positive", "Taurus Asset Management Company": "neutral"}}
+{"id": 4916, "text": "S.Korean shares rise as investors look past weak China PMIs; won flat", "entities": {"S.Korean shares": "positive", "won": "neutral"}}
+{"id": 4917, "text": "S.Korean shares up as energy counters rally on oil rebound; won slips", "entities": {"S.Korean shares": "positive", "energy": "positive", "won": "negative"}}
+{"id": 4918, "text": "Sensex ends on flat note; IT stocks lead post Infosy Q3 results", "entities": {"IT stocks": "positive", "Infosy": "positive", "Sensex": "neutral"}}
+{"id": 4919, "text": "Sensex pares losses after falling over 100 points; TCS, Tata Motors lead", "entities": {"TCS": "positive", "Tata Motors": "positive", "Sensex": "neutral"}}
+{"id": 4921, "text": "Sensex registers triple digit loss on weak global cues; Nifty tests 6450", "entities": {"Sensex": "negative", "Nifty": "neutral"}}
+{"id": 4925, "text": "Tata Steel, JSPL top Nifty losers, sink over Goa mining ban uncertainty", "entities": {"Tata Steel": "negative", "JSPL": "negative", "Nifty": "neutral"}}
+{"id": 4929, "text": "UBS initiates coverage on Bharat Forge and Motherson Sumi with a 'buy'", "entities": {"Bharat Forge": "positive", "Motherson Sumi": "positive", "UBS": "neutral"}}
+{"id": 4933, "text": "After the Q2 show, should you shift from TCS to Infosys?", "entities": {"Infosys": "positive", "TCS": "neutral"}}
+{"id": 4934, "text": "Australia shares slip from six-year highs, uptick in banks cap losses", "entities": {"Australia shares": "negative", "banks": "neutral"}}
+{"id": 4937, "text": "Dollar supported before jobs data, Aussie dollar slides after RBA comments", "entities": {"Aussie dollar": "negative", "Dollar": "neutral"}}
+{"id": 4939, "text": "GDP lifts Dow over 18k; biotechs have worst day since April", "entities": {"Dow": "positive", "biotechs": "negative"}}
+{"id": 4940, "text": "IOC, HPCL, BPCL rally; medium-to-long term story intact for OMCs: Goldman", "entities": {"IOC": "positive", "HPCL": "positive", "BPCL": "positive", "OMCs": "positive", "Goldman": "neutral"}}
+{"id": 4942, "text": "LIC, four banks likely to invest Rs 161 cr in Videocon", "entities": {"Videocon": "positive", "LIC": "neutral"}}
+{"id": 4945, "text": "Pound hits 4-month low after BoE's dovish shift, euro eyes GDP", "entities": {"Pound": "negative", "euro": "neutral"}}
+{"id": 4946, "text": "Two-wheeler stocks available at compelling valuations, prefer Hero MotoCorp: Harendra Kumar", "entities": {"Hero MotoCorp": "positive", "Two-wheeler stocks": "negative"}}
+{"id": 4952, "text": "Australian, NZ dollars hold gains vs euro on ECB easing talk", "entities": {"Australian": "positive", "NZ dollars": "positive", "euro": "neutral"}}
+{"id": 4953, "text": "Auto, cement sectors could see margin improvement: Taher Badshah, Motilal Oswal", "entities": {"Auto": "positive", "cement": "positive", "Motilal Oswal": "neutral"}}
+{"id": 4954, "text": "Auto, realty, bank stocks recover as RBI maintains status-quo on rates", "entities": {"Auto": "positive", "realty": "positive", "bank stocks": "positive", "RBI": "neutral"}}
+{"id": 4959, "text": "BPCL and IOC look good: Ashish Maheshwari, Globe capital market Ltd", "entities": {"BPCL": "positive", "IOC": "positive", "Globe capital market Ltd": "neutral"}}
+{"id": 4966, "text": "Colgate-Palmolive rallies nearly 3%, Marico hits 52-week high; Credit Suisse upgrades", "entities": {"Colgate-Palmolive": "positive", "Marico": "positive", "Credit Suisse": "neutral"}}
+{"id": 4967, "text": "Dena, Syndicate Bank look good, Oriental Bank long bet: ICICI Securities", "entities": {"Dena": "positive", "Syndicate Bank": "positive", "Oriental Bank": "positive", "ICICI Securities": "neutral"}}
+{"id": 4968, "text": "DLF, Unitech top picks in real estate: Jitendra Mehta,  Edelweiss", "entities": {"DLF": "positive", "Unitech": "positive", "Edelweiss": "neutral"}}
+{"id": 4972, "text": "Euro drops back towards 2-week lows vs sterling on Ukraine news", "entities": {"Euro": "negative", "sterling": "neutral"}}
+{"id": 4974, "text": "Expecting corrections in FMCG, IT & auto: Ashit Suri, JV Capital", "entities": {"FMCG": "positive", "IT": "positive", "auto": "positive", "JV Capital": "neutral"}}
+{"id": 4978, "text": "L&T, BHEL are available at attractive levels: Suresh Mahadevan, UBS Securities", "entities": {"L&T": "positive", "BHEL": "positive", "UBS Securities": "neutral"}}
+{"id": 4989, "text": "Neutral on FMCG space, prefer ITC within the pack: Pankaj Pandey", "entities": {"ITC": "positive", "FMCG": "neutral"}}
+{"id": 4990, "text": "Prefer Bajaj, Titan in the largecap space: Pankaj Pandey, HoR, ICICIdirect.com", "entities": {"Bajaj": "positive", "Titan": "positive", "ICICIdirect.com": "neutral"}}
+{"id": 4992, "text": "Prefer TV Today over Zee in media space: P Phani Sekhar", "entities": {"TV Today": "positive", "Zee": "neutral"}}
+{"id": 4999, "text": "SAIL, Sterlite to exit Nifty index; UltraTech, Lupin to move in", "entities": {"UltraTech": "positive", "Lupin": "positive", "SAIL": "negative", "Sterlite": "negative"}}
+{"id": 5005, "text": "Sensex tests 25000, Nifty slips below 7500; top 20 trading bets", "entities": {"Nifty": "negative", "Sensex": "neutral"}}
+{"id": 5006, "text": "Sensex tests 27,000, Nifty trading below 8100; top 20 trading ideas", "entities": {"Nifty": "negative", "Sensex": "neutral"}}
+{"id": 5011, "text": "Sensex@22,339, fresh closing high; Nifty seen at 6,900 in 30 days", "entities": {"Sensex": "positive", "Nifty": "neutral"}}
+{"id": 5012, "text": "Seoul shares fall on China PMI, won retreats as dollar rallies", "entities": {"dollar": "positive", "Seoul shares": "negative", "won": "negative"}}
+{"id": 5016, "text": "Very positive on most NBFCs such as M&M Financial, IDFC: Edelweiss", "entities": {"M&M Financial": "positive", "IDFC": "positive", "Edelweiss": "neutral"}}
+{"id": 5018, "text": "Watch out for ICICI Bank, SBI next week : Technical Trends", "entities": {"ICICI Bank": "positive", "SBI": "negative"}}
+{"id": 5019, "text": "10-year bond yield slips to 8.17% as oil falls further", "entities": {"10-year bond": "positive", "oil": "negative"}}
+{"id": 5021, "text": "Asian markets retreat, oil near 3-month high on Iraq concerns", "entities": {"oil": "positive", "Asian markets": "negative"}}
+{"id": 5025, "text": "Brent slips below $105, Iraq oil output steady amid conflict", "entities": {"Brent": "negative", "Iraq oil": "neutral"}}
+{"id": 5026, "text": "China yuan slips vs dollar after another weaker midpoint fixed", "entities": {"China yuan": "negative", "dollar": "neutral"}}
+{"id": 5027, "text": "Dollar basks in post-payrolls glow, touches 7-year high vs yen", "entities": {"Dollar": "positive", "yen": "neutral"}}
+{"id": 5028, "text": "Dollar falls to 3-week low vs yen after Fed minutes", "entities": {"Dollar": "negative", "yen": "neutral"}}
+{"id": 5029, "text": "Dollar firms, hits 7-year high vs yen after U.S. elections", "entities": {"Dollar": "positive", "yen": "neutral"}}
+{"id": 5032, "text": "Euro on defensive after ECB bond buying report, yen soft", "entities": {"yen": "negative", "Euro": "neutral"}}
+{"id": 5035, "text": "Gold falls Rs 135 on global cues; silver ends steady", "entities": {"Gold": "negative", "silver": "neutral"}}
+{"id": 5040, "text": "Nikkei hits 2-month high on China PMI; Dai-ichi Life dives", "entities": {"Nikkei": "positive", "Dai-ichi Life": "negative"}}
+{"id": 5045, "text": "Asia stocks stall after Wall Street slips, dollar holds gains", "entities": {"dollar": "positive", "Asia stocks": "neutral"}}
+{"id": 5052, "text": "Bharat Forge, Bharti Infra may make it to MSCI India", "entities": {"Bharat Forge": "positive", "Bharti Infra": "positive", "MSCI India": "neutral"}}
+{"id": 5062, "text": "BSE, NSE to shift Kingfisher Airlines, Moser-Baer to restricted group", "entities": {"Kingfisher Airlines": "negative", "Moser-Baer": "negative", "BSE": "neutral", "NSE": "neutral"}}
+{"id": 5063, "text": "CERC order slightly negative for NTPC and Power Grid: CLSA", "entities": {"NTPC": "negative", "Power Grid": "negative", "CLSA": "neutral"}}
+{"id": 5064, "text": "Chill on street continues; Sensex slips 93 points, Infosys shines", "entities": {"Infosys": "positive", "Sensex": "negative"}}
+{"id": 5065, "text": "Seoul shares poised to gain for 3rd day, won eases", "entities": {"Seoul shares": "positive", "won": "negative"}}
+{"id": 5068, "text": "CLSA overweight on financials; ICICI Bank, Axis Bank top picks", "entities": {"financials": "positive", "ICICI Bank": "positive", "Axis Bank": "positive", "CLSA": "neutral"}}
+{"id": 5070, "text": "Sterling steady vs dollar, hovers near 2-year high against euro", "entities": {"Sterling": "positive", "dollar": "neutral", "euro": "neutral"}}
+{"id": 5071, "text": "Cyient, NIIT Tech performed better than expected: Pankaj Pandey, ICICIdirect.com", "entities": {"Cyient": "positive", "NIIT Tech": "positive", "ICICIdirect.com": "neutral"}}
+{"id": 5074, "text": "Dow, S&P 500 fall on Fed nervousness; Nasdaq inches up", "entities": {"Nasdaq": "positive", "Dow": "negative", "S&P 500": "negative"}}
+{"id": 5077, "text": "Upbeat China PMI boosts Asian stocks; oil firm on Iraq", "entities": {"Asian stocks": "positive", "oil": "neutral"}}
+{"id": 5078, "text": "Upbeat China PMI lifts Asia shares and commodities, euro wobbly", "entities": {"Asia shares and commodities": "positive", "euro": "negative"}}
+{"id": 5080, "text": "Valentine Day lifts stocks of Hanung Toys, Archies on BSE", "entities": {"Hanung Toys": "positive", "Archies": "positive", "BSE": "neutral"}}
+{"id": 5082, "text": "Yen rises after Japan PM comments, German data hurts euro", "entities": {"Yen": "positive", "euro": "neutral"}}
+{"id": 5083, "text": "Ginger surges on high demand, pepper ends mixed, copra steady", "entities": {"Ginger": "positive", "pepper": "neutral", "copra": "neutral"}}
+{"id": 5085, "text": "Gloomy French data hits European stocks, Iraq keeps oil high", "entities": {"oil": "positive", "European stocks": "negative"}}
+{"id": 5086, "text": "Go for Glenmark Pharma than Ranbaxy or Wockhardt: Jagannadham Thunuguntla", "entities": {"Glenmark Pharma": "positive", "Ranbaxy": "neutral", "Wockhardt": "neutral"}}
+{"id": 5087, "text": "Go short on pepper & jeera: Amar Singh, Angel Broking", "entities": {"pepper": "negative", "jeera": "negative", "Angel Broking": "neutral"}}
+{"id": 5089, "text": "Hopeful of Tata Motors, Maruti in auto pack: Dimensions Consulting", "entities": {"Tata Motors": "positive", "Maruti": "positive", "Dimensions Consulting": "neutral"}}
+{"id": 5090, "text": "HSBC says Kaveri, PI Industries top picks in agri sector", "entities": {"Kaveri": "positive", "PI Industries": "positive", "HSBC": "neutral"}}
+{"id": 5092, "text": "Irda stops IGE, J&K Bank from subscribing to MetLife issue", "entities": {"MetLife": "negative", "IGE": "neutral", "J&K Bank": "neutral", "Irda": "neutral"}}
+{"id": 5093, "text": "Italy leads Europe shares higher, France lags in election aftermath", "entities": {"Europe shares": "positive", "Italy": "positive", "France": "negative"}}
+{"id": 5094, "text": "Lupin, UltraTech gain; to replace SAIL, Sterlite in NSE index", "entities": {"Lupin": "positive", "UltraTech": "positive", "SAIL": "negative", "Sterlite": "negative"}}
+{"id": 5096, "text": "Markets@record high: TCS, HCL lose sheen, down on strong rupee", "entities": {"rupee": "positive", "TCS": "negative", "HCL": "negative"}}
+{"id": 5101, "text": "Midcap, smallcap indices crack over 2% each on the BSE", "entities": {"Midcap": "positive", "smallcap indices": "positive", "BSE": "neutral"}}
+{"id": 5102, "text": "Nifty ends on flat note; Maruti tanks post Q3 results", "entities": {"Maruti": "negative", "Nifty": "neutral"}}
+{"id": 5105, "text": "Offshore yuan strengthens, premium over onshore yuan at 19-month high", "entities": {"Offshore yuan": "positive", "onshore yuan": "neutral"}}
+{"id": 5118, "text": "Realty, banking stocks slip over 2% on hawkish RBI stance", "entities": {"Realty": "negative", "banking stocks": "negative", "RBI": "neutral"}}
+{"id": 5119, "text": "S.Korea shares edge down in directionless trade; won nearly flat", "entities": {"S.Korea shares": "negative", "won": "neutral"}}
+{"id": 5124, "text": "Sensex rangebound, Nifty below 7450; top ten stocks in focus", "entities": {"Nifty": "negative", "Sensex": "neutral"}}
+{"id": 5125, "text": "Sensex rangebound, Nifty below 7800; top fifteen stocks in focus", "entities": {"Nifty": "negative", "Sensex": "neutral"}}
+{"id": 5128, "text": "Sensex rangebound, Nifty reclaims 8100; TCS, Tech Mahindra top gainers", "entities": {"Nifty": "positive", "TCS": "positive", "Tech Mahindra": "positive", "Sensex": "neutral"}}
+{"id": 5132, "text": "Sensex rangebound, Nifty turns choppy; top ten stocks in focus", "entities": {"Nifty": "negative", "Sensex": "neutral"}}
+{"id": 5133, "text": "Sensex rangebound; Infosys, Sun Pharma, TCS and DRL top losers", "entities": {"Infosys": "negative", "Sun Pharma": "negative", "TCS": "negative", "DRL": "negative", "Sensex": "neutral"}}
+{"id": 5135, "text": "Sensex, Nifty hit fresh record high ahead of RBI policy", "entities": {"Sensex": "positive", "Nifty": "positive", "RBI": "neutral"}}
+{"id": 5137, "text": "SPARC, Sun Pharma slide as USFDA rescinds approval to drug", "entities": {"SPARC": "negative", "Sun Pharma": "negative", "USFDA": "neutral"}}
+{"id": 5141, "text": "Takata shares sink by a quarter, Mitsubishi says reconsidering inflators", "entities": {"Takata shares": "negative", "Mitsubishi": "neutral"}}
+{"id": 5142, "text": "Tata, M&M, Hero, TVS, Adani outshine Sensex, Nifty in FY14", "entities": {"Tata": "positive", "M&M": "positive", "Hero": "positive", "TVS": "positive", "Adani": "positive", "Sensex": "neutral", "Nifty": "neutral"}}
+{"id": 5146, "text": "Yuan weakens, backs away from gains as dollar appetite returns", "entities": {"dollar": "positive", "Yuan": "negative"}}
+{"id": 5147, "text": "30-40% upside in ONGC and IOC: Hemang Jani, Sharekhan", "entities": {"ONGC": "positive", "IOC": "positive", "Sharekhan": "neutral"}}
+{"id": 5148, "text": "Asian currencies firm; ringgit falls on weak oil demand", "entities": {"ringgit": "negative", "Asian currencies": "neutral"}}
+{"id": 5152, "text": "Brent drops towards $107; strong dollar overshadows global tensions", "entities": {"dollar": "positive", "Brent": "negative"}}
+{"id": 5156, "text": "Euro shaky on ECB and Greece, dollar keeps edge", "entities": {"Euro": "negative", "dollar": "neutral"}}
+{"id": 5157, "text": "Euro steadies after selloff, sterling drops after BoE report", "entities": {"sterling": "negative", "Euro": "neutral"}}
+{"id": 5159, "text": "Euro, yen rally as risk aversion intensifies, Aussie sinks", "entities": {"Euro": "positive", "yen": "positive", "Aussie": "negative"}}
+{"id": 5163, "text": "Gold continues to fall on weak demand; silver rebounds", "entities": {"silver": "positive", "Gold": "negative"}}
+{"id": 5170, "text": "Iraq fears hit European shares, German bond yields fall", "entities": {"German bond": "positive", "European shares": "negative"}}
+{"id": 5171, "text": "Iraq jitters hit European shares, German bond yields slip", "entities": {"German bond": "positive", "European shares": "negative"}}
+{"id": 5177, "text": "Nikkei advances on weaker yen; investors await earnings season", "entities": {"Nikkei": "positive", "yen": "negative"}}
+{"id": 5185, "text": "S&P 500, Nasdaq break 3-day slide but Dow dips", "entities": {"S&P 500": "positive", "Nasdaq": "positive", "Dow": "negative"}}
+{"id": 5188, "text": "Sensex hits new record of 22,959.33; Nifty at 6,846", "entities": {"Sensex": "positive", "Nifty": "neutral"}}
+{"id": 5191, "text": "Sensex rangebound, Nifty holds 8500 levels; Infosys top loser", "entities": {"Infosys": "negative", "Sensex": "neutral", "Nifty": "neutral"}}
+{"id": 5192, "text": "Sensex slips over 100 points; Nifty tests 7900 levels", "entities": {"Sensex": "negative", "Nifty": "neutral"}}
+{"id": 5193, "text": "Sensex slips over 200 points, Nifty tests 6,250 levels", "entities": {"Sensex": "negative", "Nifty": "neutral"}}
+{"id": 5197, "text": "Sensex, Nifty rangebound; ITC, TCS, Tata Motors top gainers", "entities": {"ITC": "positive", "TCS": "positive", "Tata Motors": "positive", "Sensex": "neutral", "Nifty": "neutral"}}
+{"id": 5198, "text": "Sensex, Nifty rangebound; Tata Motors, HDFC, ONGC top losers", "entities": {"Tata Motors": "negative", "HDFC": "negative", "ONGC": "negative", "Sensex": "neutral", "Nifty": "neutral"}}
+{"id": 5199, "text": "Seoul shares pare gains on foreign selling; won eases", "entities": {"won": "negative", "Seoul shares": "neutral"}}
+{"id": 5202, "text": "Tech leads Nasdaq, S&P 500; Disney sparks media selloff", "entities": {"Tech": "positive", "Nasdaq": "neutral", "S&P 500": "neutral", "Disney": "neutral"}}
+{"id": 5207, "text": "Avoid sugar stocks, go for frontline stocks: Jagannadham Thunuguntla", "entities": {"frontline stocks": "positive", "sugar stocks": "negative"}}
+{"id": 5211, "text": "HCC, Nagarjuna Constructions look robust: Anand Tandon, Brics Securities", "entities": {"HCC": "positive", "Nagarjuna Constructions": "positive", "Brics Securities": "neutral"}}
+{"id": 5221, "text": "SEB debt restructuring positive for financial, power sectors: Analysts", "entities": {"financial": "positive", "power sectors": "positive", "SEB": "neutral"}}
+{"id": 5224, "text": "US Federal Reserve optimism lifts Asia stocks, dollar struggles", "entities": {"Asia stocks": "positive", "dollar": "negative"}}
+{"id": 5226, "text": "Wall Street flat, but tech and biotech lift Nasdaq", "entities": {"tech": "positive", "biotech": "positive", "Wall Street": "neutral"}}
+{"id": 5227, "text": "Yen firms after Bank of Japan minutes; dollar retreats", "entities": {"dollar": "negative", "Yen": "neutral", "Bank of Japan": "neutral"}}
+{"id": 5228, "text": "Yen slips against dollar, euro as risk sentiment improves", "entities": {"Yen": "negative", "dollar": "neutral", "euro": "neutral"}}
+{"id": 5234, "text": "Australian dollar higher on capex numbers, euro steadies", "entities": {"Australian dollar": "positive", "euro": "neutral"}}
+{"id": 5237, "text": "BPCL, HPCL good for selling: Devang Visaria, devangvisaria.com", "entities": {"BPCL": "negative", "HPCL": "negative", "devangvisaria.com": "neutral"}}
+{"id": 5246, "text": "Dollar wobbles vs yen as risk appetite declines", "entities": {"Dollar": "negative", "yen": "neutral"}}
+{"id": 5248, "text": "Euro slips against dollar, yen in Asian trade", "entities": {"Euro": "negative", "yen": "neutral"}}
+{"id": 5249, "text": "Europe stocks steady, euro hostage to ECB decision", "entities": {"euro": "negative", "Europe stocks": "neutral"}}
+{"id": 5251, "text": "European shares steady ahead of ECB; Remy drops", "entities": {"Remy": "negative", "European shares": "neutral"}}
+{"id": 5252, "text": "European stock rally stalls; DAX eyes record high", "entities": {"DAX": "positive", "European stock": "neutral"}}
+{"id": 5253, "text": "Fitch Ratings affirms stable outlook rating to RIL", "entities": {"RIL": "positive", "Fitch Ratings": "neutral"}}
+{"id": 5254, "text": "Gold dives on selling by stockists, silver rises", "entities": {"silver": "positive", "Gold": "negative"}}
+{"id": 5255, "text": "Gold extends gains on festive buying, weak rupee", "entities": {"Gold": "positive", "rupee": "negative"}}
+{"id": 5256, "text": "Gold extends gains on festive buying, weak rupee", "entities": {"Gold": "positive", "rupee": "negative"}}
+{"id": 5258, "text": "Goldman sees copper, aluminum sliding amid 'cost deflation'", "entities": {"copper": "negative", "aluminum": "negative", "Goldman": "neutral"}}
+{"id": 5267, "text": "Pharma, cement will continue to perform: IIFL Wealth", "entities": {"Pharma": "positive", "cement": "positive", "IIFL Wealth": "neutral"}}
+{"id": 5272, "text": "Profit-booking hits auto stocks, M&M top Sensex loser", "entities": {"auto stocks": "negative", "M&M": "negative", "Sensex": "neutral"}}
+{"id": 5281, "text": "Sensex turns choppy, Nifty trades near 7950 levels", "entities": {"Sensex": "negative", "Nifty": "neutral"}}
+{"id": 5290, "text": "Financials, infra, capital goods look exciting: Goldman Sachs", "entities": {"Financials": "positive", "infra": "positive", "capital goods": "positive", "Goldman Sachs": "neutral"}}
+{"id": 5297, "text": "Pre-market: Nifty seen opening lower; TCS, RIL eyed", "entities": {"Nifty": "negative", "TCS": "neutral", "RIL": "neutral"}}
+{"id": 5301, "text": "Russian rouble hits new all-time low vs dollar", "entities": {"rouble": "negative", "dollar": "neutral"}}
+{"id": 5307, "text": "Wall Street little changed but S&P hits record", "entities": {"S&P": "positive", "Wall Street": "neutral"}}
+{"id": 5320, "text": "Hong Kong shares end flat, Kunlun jumps", "entities": {"Kunlun": "positive", "Hong Kong shares": "neutral"}}
+{"id": 5328, "text": "Synergy with iGate to propel Patni Computer", "entities": {"Patni Computer": "positive", "iGate": "neutral"}}
+{"id": 5331, "text": "Citi bullish on metals, upgrades Tata Steel", "entities": {"metals": "positive", "Tata Steel": "positive", "Citi": "neutral"}}
+{"id": 5333, "text": "Europe shares open lower, Glencore halts slide", "entities": {"Europe shares": "negative", "Glencore": "neutral"}}
+{"id": 5334, "text": "European shares steady, pegged back by Vodafone", "entities": {"Vodafone": "negative", "European shares": "neutral"}}
+{"id": 5339, "text": "Infra, manufacturing may get Jaitely thumbs-up: Sharekhan", "entities": {"Infra": "positive", "manufacturing": "positive", "Sharekhan": "neutral"}}
+{"id": 5345, "text": "UPL, Persistent Systems fall after MSCI exclusion", "entities": {"UPL": "negative", "Persistent Systems": "negative", "MSCI": "neutral"}}
+{"id": 5355, "text": "Markets rangebound, Nifty below 8,100 levels", "entities": {"Nifty": "negative", "Markets": "neutral"}}
+{"id": 5356, "text": "Markets rangebound, Nifty reclaims 8,100 levels", "entities": {"Nifty": "positive", "Markets": "neutral"}}
+{"id": 5362, "text": "Sensex@25,000; metals, capital goods, power gain", "entities": {"metals": "positive", "capital goods": "positive", "power": "positive", "Sensex": "neutral"}}
+{"id": 5363, "text": "TCS, financial stocks drive Sensex higher", "entities": {"TCS": "positive", "financial stocks": "positive", "Sensex": "neutral"}}
+{"id": 5366, "text": "Asian shares sag, dollar steadies", "entities": {"Asian shares": "negative", "dollar": "neutral"}}
+{"id": 5412, "text": "Credit Suisse trims Nifty earnings estimates", "entities": {"Nifty": "negative", "Credit Suisse": "neutral"}}
+{"id": 5762, "text": "First State Investment raises stake in Mahindra Lifespace", "entities": {"Mahindra Lifespace": "positive", "First State Investment": "neutral"}}
+{"id": 5893, "text": "Sebi directs Suraksha Agrotech to refund investor money", "entities": {"Suraksha Agrotech": "negative", "Sebi": "neutral"}}
+{"id": 5955, "text": "Yogesh Munjal to quit Hero stake for Showa", "entities": {"Showa": "positive", "Hero": "negative"}}
+{"id": 5998, "text": "Central Bank sells entire stake in CIBIL to Transunion", "entities": {"CIBIL": "negative", "Central Bank": "neutral", "Transunion": "neutral"}}
+{"id": 6153, "text": "S.Korean stocks slip for 3rd consecutive session, won up", "entities": {"won": "positive", "S.Korean stocks": "negative"}}
+{"id": 6226, "text": "2010 could well be the year of midcaps: BNP Paribas", "entities": {"midcaps": "positive", "BNP Paribas": "neutral"}}
+{"id": 6599, "text": "Sebi directs Kim Infra to refund public money within 3 months", "entities": {"Kim Infra": "negative", "Sebi": "neutral"}}
+{"id": 6663, "text": "Copper's plunge: Bad omen for world economy or just an interesting sideshow?", "entities": {"Copper": "negative", "world economy": "neutral"}}
+{"id": 6927, "text": "Sensex rangebound; tech, auto, banks advance", "entities": {"tech": "positive", "auto": "positive", "banks": "positive", "Sensex": "neutral"}}
+{"id": 6940, "text": "Goldman Sachs upgrades RCOM to neutral", "entities": {"RCOM": "positive", "Goldman Sachs": "neutral"}}
+{"id": 6951, "text": "Serum Institute hikes Orchid Chemicals stake", "entities": {"Orchid Chemicals": "positive", "Serum Institute": "neutral"}}
+{"id": 6970, "text": "As long as foreign flows continue into India, it is likely that the market may remain buoyant: IV Subramaniam, Quantum AMC", "entities": {"market": "positive", "Quantum AMC": "neutral"}}
+{"id": 6979, "text": "Edelweiss maintains Buy on IRB Infrastructure", "entities": {"IRB Infrastructure": "positive", "Edelweiss": "neutral"}}
+{"id": 6984, "text": "RBS maintains 'Buy' on Hindalco", "entities": {"Hindalco": "positive", "RBS": "neutral"}}
+{"id": 6985, "text": "Bofa-ML upgrades Hindalco Industries to 'buy'", "entities": {"Hindalco Industries": "positive", "Bofa-ML": "neutral"}}
+{"id": 6994, "text": "GCPL shares gain on RBI move", "entities": {"GCPL": "positive", "RBI": "neutral"}}
+{"id": 6999, "text": "Nomura retains buy on Dish TV", "entities": {"Dish TV": "positive", "Nomura": "neutral"}}
+{"id": 7012, "text": "Centum Learning gets funds from Mayfield", "entities": {"Centum Learning": "positive", "Mayfield": "neutral"}}
+{"id": 7015, "text": "Cement companies rally on Holcim-Lafarge merger", "entities": {"Cement companies": "positive", "Holcim-Lafarge": "neutral"}}
+{"id": 7021, "text": "Dip in capital goods price would make them attractive for longer term: Prakash Diwan, Asit C. Mehta Investment Intermediates Ltd.", "entities": {"capital goods": "positive", "Asit C. Mehta Investment Intermediates Ltd.": "neutral"}}
+{"id": 7077, "text": "Deutsche Bank upgrades Hindustan Unilever to 'buy'", "entities": {"Hindustan Unilever": "positive", "Deutsche Bank": "neutral"}}
+{"id": 7078, "text": "Diageo bid talk props up UK's FTSE", "entities": {"FTSE": "positive", "Diageo": "neutral"}}
+{"id": 7083, "text": "Edelweiss recommends Buy on Coal India IPO", "entities": {"Coal India": "positive", "Edelweiss": "neutral"}}
+{"id": 7084, "text": "Eros gains ahead of rival Shemaroo's IPO", "entities": {"Eros": "positive", "Shemaroo": "neutral"}}
+{"id": 7085, "text": "EU pain has an upside for India", "entities": {"India": "positive", "EU": "neutral"}}
+{"id": 7092, "text": "FIPB okays Reliance Broadcast proposal; stock up", "entities": {"Reliance Broadcast": "positive", "FIPB": "neutral"}}
+{"id": 7093, "text": "Forward Markets Commission frees up commex pricing", "entities": {"commex": "positive", "Forward Markets Commission": "neutral"}}
+{"id": 7106, "text": "ICRA upgrades rating of Thomas Cook India", "entities": {"Thomas Cook India": "positive", "ICRA": "neutral"}}
+{"id": 7108, "text": "IndiGos Rs 2,500-crore IPO gets Sebi nod", "entities": {"IndiGos": "positive", "Sebi": "neutral"}}
+{"id": 7113, "text": "Infosys to beat NASSCOM estimate: Sudip Bandyopadhyay", "entities": {"Infosys": "positive", "NASSCOM": "neutral"}}
+{"id": 7116, "text": "IRFC raises $500 million via offshore bonds", "entities": {"IRFC": "positive", "offshore bonds": "neutral"}}
+{"id": 7120, "text": "Jefferies upgrades Jubliant Foodworks ahead of results", "entities": {"Jubliant Foodworks": "positive", "Jefferies": "neutral"}}
+{"id": 7122, "text": "Kim Eng India recommends Buy on HDIL", "entities": {"HDIL": "positive", "Kim Eng India": "neutral"}}
+{"id": 7125, "text": "Like Orient paper: Harendra Kumar, Elara Capital", "entities": {"Orient paper": "positive", "Elara Capital": "neutral"}}
+{"id": 7134, "text": "NBFCs may outperform strong banks: BP Singh", "entities": {"NBFC": "positive", "strong banks": "negative"}}
+{"id": 7142, "text": "Prabhudas Lilladher puts 'accumulate' on KPIT Cummins", "entities": {"KPIT Cummins": "positive", "Prabhudas Lilladher": "neutral"}}
+{"id": 7158, "text": "Sandhar Technologies gets Sebi nod for IPO", "entities": {"Sandhar Technologies": "positive", "Sebi": "neutral"}}
+{"id": 7166, "text": "Smaller stocks reap big gains; outshine blue-chips", "entities": {"Smaller stocks": "positive", "blue-chips": "neutral"}}
+{"id": 7201, "text": "Adani Port gains on inclusion in NSE index", "entities": {"Adani Port": "positive", "NSE": "neutral"}}
+{"id": 7212, "text": "Atlas Copco can move Rs 900-1200 higher: Ventura", "entities": {"Atlas Copco": "positive", "Ventura": "neutral"}}
+{"id": 7214, "text": "Aventis Pharma surges by 6 pc on BSE", "entities": {"Aventis Pharma": "positive", "BSE": "neutral"}}
+{"id": 7216, "text": "Barclays overweight on HCL Tech, target Rs 1,065.", "entities": {"HCL Tech": "positive", "Barclays": "neutral"}}
+{"id": 7227, "text": "BPCL's subsidiary strikes gas in Mozambique, stock up", "entities": {"BPCL": "positive", "Mozambique": "neutral"}}
+{"id": 7250, "text": "Elder Pharma rallies 5% on Max Healthcare acquisition", "entities": {"Elder Pharma": "positive", "Max Healthcare": "neutral"}}
+{"id": 7252, "text": "Emkay raises TCS target price to Rs 1075", "entities": {"TCS": "positive", "Emkay": "neutral"}}
+{"id": 7263, "text": "Funny Software to list on BSE SME platform", "entities": {"Funny Software": "positive", "BSE SME": "neutral"}}
+{"id": 7281, "text": "Huge activity in Nifty December series surprises market", "entities": {"Nifty": "positive", "market": "neutral"}}
+{"id": 7284, "text": "Indraprastha Gas surges ahead of Mahanagar Gas IPO", "entities": {"Indraprastha Gas": "positive", "Mahanagar Gas": "neutral"}}
+{"id": 7290, "text": "Kiwi surges on aggressive rate message, euro steady", "entities": {"Kiwi": "positive", "euro": "neutral"}}
+{"id": 7294, "text": "Mangalore Chemicals surges on SCM,Deepak Fertilisers open offer", "entities": {"Mangalore Chemicals": "positive", "Deepak Fertilisers": "neutral"}}
+{"id": 7297, "text": "Mayur Uniquoters jumps; DSP Blackrock Fund buys shares", "entities": {"Mayur Uniquoters": "positive", "DSP Blackrock Fund": "neutral"}}
+{"id": 7327, "text": "Petronet LNG to benefit post budget: Prabhudas Lilladher", "entities": {"Petronet LNG": "positive", "Prabhudas Lilladher": "neutral"}}
+{"id": 7329, "text": "PNB shareholders approve preferential issue to Govt, LIC", "entities": {"LIC": "positive", "PNB": "neutral"}}
+{"id": 7336, "text": "Railways upgrade project to benefit Kolkata-based GPT Infra", "entities": {"GPT Infra": "positive", "Railways": "neutral"}}
+{"id": 7338, "text": "Re-$ futures soars to new high in DGCX", "entities": {"Re-$": "positive", "DGCX": "neutral"}}
+{"id": 7346, "text": "Renault shares jump on sale of Volvo stake", "entities": {"Renault": "positive", "Volvo": "neutral"}}
+{"id": 7353, "text": "Sebi disposes case against stock broker SPFL Securities", "entities": {"SPFL Securities": "positive", "Sebi": "neutral"}}
+{"id": 7357, "text": "Shapoorjee Chandabhoy to invest in Ace Tours, Liverpool", "entities": {"Ace Tours": "positive", "Liverpool": "positive", "Shapoorjee Chandabhoy": "neutral"}}
+{"id": 7359, "text": "Shares of Financial Technologies surge 10% on BSE", "entities": {"Financial Technologies": "positive", "BSE": "neutral"}}
+{"id": 7381, "text": "Textile sector will perform now: Tata Investment Corporation", "entities": {"Textile sector": "positive", "Tata Investment Corporation": "neutral"}}
+{"id": 7384, "text": "Two-wheeler: Weak rupee will add to companies' margins", "entities": {"Two-wheeler": "positive", "rupee": "negative"}}
+{"id": 7389, "text": "Uptrend in BHEL to continue: Amit Harchekar, IIFL", "entities": {"BHEL": "positive", "IIFL": "neutral"}}
+{"id": 7390, "text": "US Federal relief lifts Asian stocks, dents dollar", "entities": {"Asian stocks": "positive", "dollar": "negative"}}
+{"id": 7392, "text": "Very bullish on Hindustan Unilever : Sharyans Resources", "entities": {"Hindustan Unilever": "positive", "Sharyans Resources": "neutral"}}
+{"id": 7393, "text": "Video: Hot midcap stocks on move: IDBI, Wockhardt", "entities": {"midcap stocks": "positive", "IDBI": "neutral", "Wockhardt": "neutral"}}
+{"id": 7421, "text": "Aviation shares up as RBI extends ECB borrowing window", "entities": {"Aviation": "positive", "RBI": "neutral"}}
+{"id": 7426, "text": "Behind enemy lines: Foreign hedge funds thrive in China", "entities": {"hedge funds": "positive", "China": "neutral"}}
+{"id": 7431, "text": "BofA-ML upgrades Glenmark to 'buy'; ends up nearly 2%", "entities": {"Glenmark": "positive", "BofA-ML": "neutral"}}
+{"id": 7443, "text": "Capital goods stocks' prospects look better: Pankaj Pandey, ICICIdirect.com", "entities": {"Capital goods stocks": "positive", "ICICIdirect.com": "neutral"}}
+{"id": 7445, "text": "Castex clarification lifts Amtek Auto shares, ends 6% higher", "entities": {"Amtek Auto": "positive", "Castex": "neutral"}}
+{"id": 7455, "text": "CLSA initiates coverage on Motherson Sumi, expects 22% upside", "entities": {"CLSA": "positive", "Motherson Sumi": "neutral"}}
+{"id": 7463, "text": "Cummins India shares gain after Deutsche upgrades to 'buy'", "entities": {"Cummins India": "positive", "Deutsche": "neutral"}}
+{"id": 7467, "text": "Deccan Chronicle. Buy on dips: Ambareesh Baliga, Way2Wealth Brokers", "entities": {"Deccan Chronicle": "positive", "Way2Wealth Brokers": "neutral"}}
+{"id": 7471, "text": "Diageo acquires United Spirits shares worth Rs 472 crore", "entities": {"United Spirits": "positive", "Diageo": "neutral"}}
+{"id": 7472, "text": "Dollar gains on uptick in USCPI, euro banking concerns", "entities": {"Dollar": "positive", "USCPI": "positive", "euro": "negative"}}
+{"id": 7478, "text": "Eka Software picks up 120 crore stake in MatrixGroup", "entities": {"MatrixGroup": "positive", "Eka Software": "neutral"}}
+{"id": 7489, "text": "Everonn Education gains 8% on buyout of Centum Learning", "entities": {"Everonn Education": "positive", "Centum Learning": "neutral"}}
+{"id": 7497, "text": "Fidelity buys Jubilant FoodWorks shares for Rs 48.9 crore", "entities": {"Jubilant FoodWorks": "positive", "Fidelity": "neutral"}}
+{"id": 7503, "text": "FTIL shares up 5% as Merrill Lynch buys shares", "entities": {"FTIL": "positive", "Merrill Lynch": "neutral"}}
+{"id": 7504, "text": "Further FII investment in Gujarat Pipavav after approval: RBI", "entities": {"Gujarat Pipavav": "positive", "RBI": "neutral"}}
+{"id": 7506, "text": "Gammon Infrastructure rallies as RBI ups FII investment limit", "entities": {"Gammon Infrastructure": "positive", "RBI": "neutral"}}
+{"id": 7508, "text": "GE India to acquire 70% stake in Advanced Systek", "entities": {"Advanced Systek": "positive", "GE India": "neutral"}}
+{"id": 7524, "text": "Hedger earns big notional gain in MCX gold futures", "entities": {"Hedger": "positive", "MCX gold": "neutral"}}
+{"id": 7527, "text": "Hindustan Zinc climbs 6% after Glencore's production cut announcement", "entities": {"Hindustan Zinc": "positive", "Glencore": "negative"}}
+{"id": 7533, "text": "IGL rallies on rumours of out-of-court settlement with PNGRB", "entities": {"IGL": "positive", "PNGRB": "neutral"}}
+{"id": 7555, "text": "Kitex Garments surges as Motilal Oswal sees 50% upside", "entities": {"Kitex Garments": "positive", "Motilal Oswal": "neutral"}}
+{"id": 7561, "text": "LIC stake in Axis Bank crosses 10 per cent", "entities": {"LIC": "positive", "Axis Bank": "neutral"}}
+{"id": 7562, "text": "Life Insurance Corporation increases stake in BHEL to 9%", "entities": {"Life Insurance Corporation": "positive", "BHEL": "neutral"}}
+{"id": 7563, "text": "London Stock Exchange H1 earnings see boost from FTSE-Russell", "entities": {"London Stock Exchange": "positive", "FTSE-Rusnegative": "neutral"}}
+{"id": 7565, "text": "M&M is a buy: Seshadri Bharathan, KSEMA Fincon Ltd", "entities": {"M&M": "positive", "KSEMA Fincon Ltd": "neutral"}}
+{"id": 7572, "text": "MEP Infrastructure gets Sebi nod for Rs 360-crore IPO", "entities": {"MEP Infrastructure": "positive", "Sebi": "neutral"}}
+{"id": 7573, "text": "Mercator Lines has potential to touch Rs 180: Ventura", "entities": {"Mercator Lines": "positive", "Ventura": "neutral"}}
+{"id": 7575, "text": "Merrill Lynch buys 2.35 lakh shares in Financial Technologies", "entities": {"Financial Technologies": "positive", "Merrill Lynch": "neutral"}}
+{"id": 7585, "text": "Nagarjuna Construction is a value buy: Networth Stock Broking", "entities": {"Nagarjuna Construction": "positive", "Networth Stock Broking": "neutral"}}
+{"id": 7606, "text": "Pfizer Ltd shares end 3% higher on Allergen deal", "entities": {"Pfizer Ltd": "positive", "Allergen": "neutral"}}
+{"id": 7626, "text": "Rel Broadcast Network up 4pc on deal with CBS", "entities": {"Rel Broadcast Network": "positive", "CBS": "neutral"}}
+{"id": 7627, "text": "Repco Home gains; RBI allows FIIs to buy shares", "entities": {"Repco Home": "positive", "RBI": "neutral"}}
+{"id": 7633, "text": "Saregama India climbs 6% on Reliance Capital stake buy", "entities": {"Saregama India": "positive", "Reliance Capital": "neutral"}}
+{"id": 7635, "text": "SCI to operate GAILs nine LNG ships; stock rallies", "entities": {"SCI": "positive", "GAIL": "neutral"}}
+{"id": 7638, "text": "Sentiment back in retail market again: Ambareesh Baliga, Edelweiss", "entities": {"retail market": "positive", "Edelweiss": "neutral"}}
+{"id": 7659, "text": "STFC looks more expensive than M&M Financial: Mehraboon Irani", "entities": {"STFC": "positive", "M&M Financial": "neutral"}}
+{"id": 7662, "text": "Suffolk raises stake in Patni Computer Services to 5.3%", "entities": {"Patni Computer Services": "positive", "Suffolk": "neutral"}}
+{"id": 7667, "text": "Swiss franc rises after SNB keeps rates on hold", "entities": {"Swiss franc": "positive", "SNB": "neutral"}}
+{"id": 7677, "text": "Thomas Cook buys 61.44 lakh shares of Sterling Holiday", "entities": {"Sterling Holiday": "positive", "Thomas Cook": "neutral"}}
+{"id": 7691, "text": "Venus Remedies Ltd rallies on strategic tie-up with Teva", "entities": {"Venus Remedies Ltd": "positive", "Teva": "neutral"}}
+{"id": 7700, "text": "Wipro rallies on winning 10-year outsourcing engagement with ATCO", "entities": {"Wipro": "positive", "ATCO": "neutral"}}
+{"id": 7723, "text": "ArcelorMittal's best day in 3 years on Citi double upgrade", "entities": {"ArcelorMittal": "positive", "Citi": "neutral"}}
+{"id": 7745, "text": "BNP Paribas to buy Belgian government stake in Fortis unit", "entities": {"Fortis": "positive", "Belgian government": "neutral", "BNP Paribas": "neutral"}}
+{"id": 7746, "text": "BofA-ML sees 20% upside potential in Infosys, upgrades to buy", "entities": {"Infosys": "positive", "BofA-ML": "neutral"}}
+{"id": 7751, "text": "Bullish on Reliance Communications: Aviral Gupta, Fund Manager, Indian Equities", "entities": {"Reliance Communications": "positive", "Indian Equities": "neutral"}}
+{"id": 7752, "text": "Bullish on TCS in the IT sector: Pankaj Pandey, ICICIdirect.com", "entities": {"TCS": "positive", "ICICIdirect.com": "neutral"}}
+{"id": 7755, "text": "Camlin Fine surges 11% on US based DuPont takeover talks", "entities": {"Camlin Fine": "positive", "DuPont": "neutral"}}
+{"id": 7757, "text": "CARE Ratings rises up to 4.1% after CLSA buys stake", "entities": {"CARE Ratings": "positive", "CLSA": "neutral"}}
+{"id": 7767, "text": "Coal India, buy on dips: Deven Choksey, KR Choksey Securities", "entities": {"Coal India": "positive", "KR Choksey Securities": "neutral"}}
+{"id": 7778, "text": "Deal with Adidas will benefit Lovable: Phani Shekhar, Angel Broking", "entities": {"Lovable": "positive", "Adidas": "neutral", "Angel Broking": "neutral"}}
+{"id": 7782, "text": "Dhanlaxmi Bank surges to upper limit on Kotak takeover report", "entities": {"Dhanlaxmi Bank": "positive", "Kotak": "neutral"}}
+{"id": 7783, "text": "Dish TV is a very good stock: Networth Stock Broking", "entities": {"Dish TV": "positive", "Networth Stock Broking": "neutral"}}
+{"id": 7792, "text": "Emkay maintains 'buy' on IRB Infrastructure post service tax order", "entities": {"IRB Infrastructure": "positive", "Emkay": "neutral"}}
+{"id": 7793, "text": "EPFO subscribes to SBIs entire Rs 2,000 crore bond issue", "entities": {"SBI": "positive", "EPFO": "neutral"}}
+{"id": 7801, "text": "FDC jumps over 12% after multiple block deals on BSE", "entities": {"FDC": "positive", "BSE": "neutral"}}
+{"id": 7804, "text": "Fitch upgrades Tata Steel outlook to stable after two years", "entities": {"Tata Steel": "positive", "Fitch": "neutral"}}
+{"id": 7805, "text": "Force Motors' promoters increase stake as row with Bajajs ends", "entities": {"Force Motors": "positive", "Bajajs": "neutral"}}
+{"id": 7807, "text": "Force Motors, others surge on BSE revision of circuit limits", "entities": {"Force Motors": "positive", "BSE": "neutral"}}
+{"id": 7811, "text": "GAIL's prospects look very good: Ashit Suri, JV Capital Services", "entities": {"GAIL": "positive", "JV Capital Services": "neutral"}}
+{"id": 7827, "text": "Gujarat Pipavav is a good buy: Parag Thakkar, HDFC Securities", "entities": {"Gujarat Pipavav": "positive", "HDFC Securities": "neutral"}}
+{"id": 7836, "text": "Hot stock: Espirito Santo sees 85% upside in SKS Microfinance", "entities": {"SKS Microfinance": "positive", "Espirito Santo": "neutral"}}
+{"id": 7837, "text": "HT Media rallies 7% as Jhunjhunwala buys 15 lakh shares", "entities": {"HT Media": "positive", "Jhunjhunwala": "neutral"}}
+{"id": 7839, "text": "IDBI Bank is a buy: Rohit Shinde, Nimbus Wealth Management", "entities": {"IDBI Bank": "positive", "Nimbus Wealth Management": "neutral"}}
+{"id": 7841, "text": "IFC doubles global rupee bond plan on strong investor demand", "entities": {"rupee bond": "positive", "IFC": "neutral"}}
+{"id": 7842, "text": "IFC increases exposure limit in rupee bonds by $50 million", "entities": {"rupee bonds": "positive", "IFC": "neutral"}}
+{"id": 7844, "text": "Ind Swift Laboratories up 13% on Piramal stake buy reports", "entities": {"Ind Swift Laboratories": "positive", "Piramal": "neutral"}}
+{"id": 7855, "text": "Japan shares hit 15 year high, BOJ stays the course", "entities": {"Japan shares": "positive", "BOJ": "neutral"}}
+{"id": 7857, "text": "Jaypee Sports International merger with Jaiprakash Associates gets NSE nod", "entities": {"Jaypee Sports International": "positive", "Jaiprakash Associates": "positive", "NSE": "neutral"}}
+{"id": 7862, "text": "JSW Energy to be included in Nifty Midcap 50 index", "entities": {"JSW Energy": "positive", "Nifty Midcap": "neutral"}}
+{"id": 7872, "text": "Like Tata Motors, despite capex plan overhang: Pankaj Pandey, ICICIdirect.com", "entities": {"Tata Motors": "positive", "ICICIdirect.com": "neutral"}}
+{"id": 7888, "text": "MFSL makes stellar debut, opens 14 pc higher on BSE", "entities": {"MFSL": "positive", "BSE": "neutral"}}
+{"id": 7893, "text": "Momentum in markets looks upbeat: Anand Tandon, CEO, JRG Securities", "entities": {"markets": "positive", "JRG Securities": "neutral"}}
+{"id": 7935, "text": "Prime Focus rallies over 5% on acquisition reports of DAX", "entities": {"Prime Focus": "positive", "DAX": "neutral"}}
+{"id": 7938, "text": "Prudential Management's holding in Mahindra goes up to 11.4 pc", "entities": {"Prudential Management": "positive", "Mahindra": "neutral"}}
+{"id": 7950, "text": "Rupee recovers by 21 paise, trades at 61.28 against dollar", "entities": {"Rupee": "positive", "dollar": "neutral"}}
+{"id": 7953, "text": "Saksoft surges over 15% on acquiring stake in ThreeSixty Logica", "entities": {"Saksoft": "positive", "ThreeSixty Logica": "neutral"}}
+{"id": 7975, "text": "Srei Infra shares zoom 14% on BNP Paribas stake buying", "entities": {"Srei Infra": "positive", "BNP Paribas": "neutral"}}
+{"id": 7994, "text": "Unity Infra could give a decent upside: Hemang Jani, Sharekhan", "entities": {"Unity Infra": "positive", "Sharekhan": "neutral"}}
+{"id": 7995, "text": "Upside expected in the market, post-budget : KR Choksey Securities", "entities": {"market": "positive", "KR Choksey Securities": "neutral"}}
+{"id": 8004, "text": "View on Reliance Industries remains bullish: Shardul Kulkarni, Angel Broking", "entities": {"Reliance Industries": "positive", "Angel Broking": "neutral"}}
+{"id": 8026, "text": "Attractive opportunities in midcap space:  Arindam Ghosh, Blackridge Capital Advisors", "entities": {"midcap space": "positive", "Blackridge Capital Advisors": "neutral"}}
+{"id": 8031, "text": "Bharti Infratel hits 52-week high on tower deal with Reliance Jio", "entities": {"Bharti Infratel": "positive", "Reliance Jio": "neutral"}}
+{"id": 8035, "text": "Bilcare signs $61 mn deal with United Drug, stock up 16%", "entities": {"Bilcare": "positive", "United Drug": "neutral"}}
+{"id": 8037, "text": "BofA Merrill Lynch bullish on energy sector as oil price steadies", "entities": {"energy sector": "positive", "BofA Merrill Lynch": "neutral"}}
+{"id": 8043, "text": "Buying opportunities may emerge in Asian oil and gas space: Macquarie", "entities": {"Asian oil and gas space": "positive", "Macquarie": "neutral"}}
+{"id": 8046, "text": "Career Point is a great company: Avinash Gorakshekar, Anagram Capital Ltd", "entities": {"Career Point": "positive", "Anagram Capital Ltd": "neutral"}}
+{"id": 8050, "text": "CERC order likely to boost Tata Powers credit quality, says Moodys", "entities": {"Tata Powers": "positive", "CERC": "neutral", "Moodys": "neutral"}}
+{"id": 8057, "text": "Coffee stocks in for some good times: Deepak Shenoy, Capital Mind", "entities": {"Coffee stocks": "positive", "Capital Mind": "neutral"}}
+{"id": 8083, "text": "Financial Technologies rallies over 8% on signing technology contract with MCX", "entities": {"Financial Technologies": "positive", "MCX": "neutral"}}
+{"id": 8088, "text": "Gas stocks jump on report RasGas may modify SPA with Petronet", "entities": {"Gas stocks": "positive", "RasGas": "neutral", "Petronet": "neutral"}}
+{"id": 8096, "text": "Have a buy rating on HCL Tech: Pankaj Pandey, ICICI Direct", "entities": {"HCL Tech": "positive", "ICICI Direct": "neutral"}}
+{"id": 8117, "text": "Indo Count top bet in textile sector: Vinay Khattar, Edelweiss Financial", "entities": {"Indo Count": "positive", "Edelweiss Financial": "neutral"}}
+{"id": 8128, "text": "J&K Bank a good buy at current levels: Pankaj Pandey, ICICIdirect.com", "entities": {"J&K Bank": "positive", "ICICIdirect.com": "neutral"}}
+{"id": 8129, "text": "Jet Airways flies nearly 20% post Etihad deal, hits 52-week high", "entities": {"Jet Airways": "positive", "Etihad": "neutral"}}
+{"id": 8134, "text": "Jyothy Labs looks interesting over a two-three year timeframe: IDBI Capital", "entities": {"Jyothy Labs": "positive", "IDBI Capital": "neutral"}}
+{"id": 8142, "text": "KKR buys 9% in IPO-bound Avantha Power for Rs 217 cr", "entities": {"Avantha Power": "positive", "KKR": "neutral"}}
+{"id": 8145, "text": "Large move is on way for RIL: CK Narayan, Sharyans Resources", "entities": {"RIL": "positive", "Sharyans Resources": "neutral"}}
+{"id": 8148, "text": "Look at PSU banks from 12-15 months perspective: Pankaj Pandey, ICICIdirect.com", "entities": {"PSU banks": "positive", "ICICIdirect.com": "neutral"}}
+{"id": 8151, "text": "Media report on DVR led Tata Motors to surge: Jagdish Malkani", "entities": {"Tata Motors": "positive", "DVR": "neutral"}}
+{"id": 8155, "text": "Moody's gives fifth reason for markets to cheer; record highs seen", "entities": {"markets": "positive", "Moody": "neutral"}}
+{"id": 8156, "text": "MTNL well placed for a next probable upmove: Aditya Birla Money", "entities": {"MTNL": "positive", "Aditya Birla Money": "neutral"}}
+{"id": 8168, "text": "Nikkei rises as MSCI review supports sentiment, eyes on BOJ meeting", "entities": {"Nikkei": "positive", "MSCI": "neutral", "BOJ": "neutral"}}
+{"id": 8169, "text": "Nomura Holdings Inc: Sensex to touch 30,310 points by August 2015", "entities": {"Sensex": "positive", "Nomura neutralings Inc": "neutral"}}
+{"id": 8177, "text": "Outlook not bleak for Infosys going ahead: Prakash Diwan, Altamount Capital", "entities": {"Infosys": "positive", "Altamount Capital": "neutral"}}
+{"id": 8182, "text": "Power Finance Corporation FPO fairly priced: Sajiv Dhawan, JV Capital Services", "entities": {"Power Finance Corporation": "positive", "JV Capital Services": "neutral"}}
+{"id": 8192, "text": "RBS surges 5 per cent on forming JV with CBS Corp", "entities": {"RBS": "positive", "CBS Corp": "neutral"}}
+{"id": 8193, "text": "RComm a good stock in the telecom space: Deepak Mohoni, trendwatchindia.com", "entities": {"RComm": "positive", "trendwatchindia.com": "neutral"}}
+{"id": 8195, "text": "Reiterate 'Buy' on Infosys for target of Rs 3250: Prabhudas Lilladher", "entities": {"Infosys": "positive", "Prabhudas Lilladher": "neutral"}}
+{"id": 8205, "text": "SAT upholds Sebi order on 9 entities in Rich Universe case", "entities": {"Rich Universe": "negative", "SAT": "neutral", "Sebi": "neutral"}}
+{"id": 8219, "text": "Sobha Developers heading to 200, JP stuck at 90: Ashwani Gujral", "entities": {"Sobha Developers": "positive", "JP": "neutral"}}
+{"id": 8249, "text": "UB group stocks surge upto 20% on Diageo stake buy talks", "entities": {"UB group": "positive", "Diageo": "neutral"}}
+{"id": 8250, "text": "UltraTech Cement hits 52-week high on Nifty inclusion, Lupin up 2%", "entities": {"UltraTech Cement": "positive", "Lupin": "positive", "Nifty": "neutral"}}
+{"id": 8253, "text": "Urban theme looks good given the deficient monsoon: Pankaj Pandey, ICICIdirect.com", "entities": {"Urban theme": "positive", "ICICIdirect.com": "neutral"}}
+{"id": 8262, "text": "Wipro share auction fetches Rs 750 cr for Azim Premji Trust", "entities": {"Wipro": "positive", "Azim Premji Trust": "neutral"}}
+{"id": 8263, "text": "Would prefer India Infoline in NBFC space: Pankaj Pandey, ICICI Direct", "entities": {"India Infoline": "positive", "ICICI Direct": "neutral"}}
+{"id": 8266, "text": "10-year yield at over 2-week high as RBI says to cut HTM", "entities": {"10-year ": "positive", "RBI": "neutral"}}
+{"id": 8267, "text": "40-50% earnings growth expected for Amara Raja Batteries in FY11: Anagram Capital", "entities": {"Amara Raja Batteries": "positive", "Anagram Capital": "neutral"}}
+{"id": 8274, "text": "Ballarpur Industries rallies over 13% as IFC invest $100 mn in subsidiary", "entities": {"Ballarpur Industries": "positive", "IFC": "neutral"}}
+{"id": 8278, "text": "Blackstone ups stake in MCX,buys 14.2 lakh shares for Rs 81 cr", "entities": {"Blackstone": "positive", "MCX": "neutral"}}
+{"id": 8294, "text": "Continue to be positive on Titan, part of portfolio: Pankaj Pandey, ICICIdirect.com", "entities": {"Titan": "positive", "ICICIdirect.com": "neutral"}}
+{"id": 8304, "text": "Diageo buys USL shares worth Rs 866 crore; ups stake to 29%", "entities": {"USL": "positive", "Diageo": "neutral"}}
+{"id": 8305, "text": "Diamond prices set to outpace gold as luxury spending in Asia rises", "entities": {"Diamond": "positive", "gold": "neutral"}}
+{"id": 8333, "text": "HNI's interest in markets leads to rise in midcap stocks: David Pezarkar", "entities": {"midcap stocks": "positive", "HNI": "neutral"}}
+{"id": 8336, "text": "ICRA jumps 20% on Moody's open offer;M-cap swells by Rs 318 crore", "entities": {"ICRA": "positive", "Moody": "neutral", "M-cap": "neutral"}}
+{"id": 8339, "text": "IFC sells Masala Re Bonds; raises Rs 1,000 cr for Axis Bank", "entities": {"IFC": "positive", "Axis Bank": "neutral"}}
+{"id": 8343, "text": "Inox raises stake in Fame India to 68.35% for Rs 89 cr", "entities": {"Inox": "positive", "Fame India": "neutral"}}
+{"id": 8347, "text": "IREDA seeks Sebi's nod to raise upto Rs 1,000 cr via bonds", "entities": {"IREDA": "positive", "Sebi": "neutral"}}
+{"id": 8359, "text": "LIC Housing raises Rs 810 cr by issuing preference shares to LIC", "entities": {"LIC Housing": "positive", "LIC": "neutral"}}
+{"id": 8378, "text": "OIJIF ups stake in NCDEX, buys more shares from Jaypee Capital Services", "entities": {"NCDEX": "positive", "OIJIF": "neutral", "Jaypee Capital Services": "neutral"}}
+{"id": 8382, "text": "ONGCs long term pattern is positive: Sandeep Wagle, APTART Technical Advisory Services", "entities": {"ONGCs": "positive", "APTART Technical Advisory Services": "neutral"}}
+{"id": 8385, "text": "Piramal to acquire 10% stake in Shriram City for Rs 790 cr", "entities": {"Shriram City": "positive", "Piramal": "neutral"}}
+{"id": 8390, "text": "Private sector banks poised to outdo PSU peers: Mayuresh Joshi, Angel Broking", "entities": {"Private sector banks": "positive", "PSU": "negative", "Angel Broking": "neutral"}}
+{"id": 8401, "text": "Reliance Industries crosses Rs 1k after 3 years on FIIs Nifty play", "entities": {"Reliance Industries": "positive", "Nifty": "neutral"}}
+{"id": 8405, "text": "RPM International to make open offer for additional 20 pc in Kemrock", "entities": {"RPM International": "positive", "Kemrock": "neutral"}}
+{"id": 8413, "text": "SRF rallies over 10%, hits 52-week high on acquisition of DuPont Dymel", "entities": {"SRF": "positive", "DuPont Dymel": "neutral"}}
+{"id": 8428, "text": "Titagarh Wagons launches open offer to buy up to 25% in Cimmco", "entities": {"Titagarh Wagons": "positive", "Cimmco": "neutral"}}
+{"id": 8431, "text": "Trent rallies over 2% as Tesco completes establishment of a 50:50 JV", "entities": {"Trent": "positive", "Tesco": "neutral"}}
+{"id": 8432, "text": "TTK Prestige has been a big performing stock: CK Narayan, Sharyans Resources", "entities": {"TTK Prestige": "positive", "Sharyans Resources": "neutral"}}
+{"id": 8444, "text": "Worst seems to be over for sugar sector: Jagdish Malkani, Member, NSE", "entities": {"sugar sector": "positive", "NSE": "neutral"}}
+{"id": 8445, "text": "Wyeth locked at 20% upper circuit on plan to merge with Pfizer", "entities": {"Wyeth": "positive", "Pfizer": "neutral"}}
+{"id": 8446, "text": "25% minimum upside in the South India Bank over one year: Angel Broking", "entities": {"South India Bank": "positive", "Angel Broking": "neutral"}}
+{"id": 8449, "text": "Apollo Hospitals a good bet for medium to long term: Avinnash Gorakssakar, Mintdirect.com", "entities": {"Apollo Hospitals": "positive", "Mintdirect.com": "neutral"}}
+{"id": 8450, "text": "Arvind Ltd ties up with GAP for new stores; stock hits 52-week high", "entities": {"Arvind Ltd": "positive", "GAP": "neutral"}}
+{"id": 8454, "text": "Berger Paints a decent bet from a medium term horizon: Avinnash Gorakssakar, Mintdirect.com", "entities": {"Berger Paints": "positive", "Mintdirect.com": "neutral"}}
+{"id": 8464, "text": "Core Projects to buy UK firm ITN Mark for $25 mn; stock up", "entities": {"Core Projects": "positive", "ITN Mark": "neutral"}}
+{"id": 8469, "text": "CTT hits turnover of MCX, NCDEX by up to 50% on first day", "entities": {"MCX": "positive", "NCDEX": "positive", "CTT": "neutral"}}
+{"id": 8475, "text": "Facebook goes express to mega-cap status - now valued more than AT&T, Coca-Cola", "entities": {"Facebook": "positive", "AT&T": "neutral", "Coca-Cola": "neutral"}}
+{"id": 8476, "text": "Fading monsoon concerns may lift agri stocks; positive on Rallis India: Pankaj Pandey", "entities": {"Rallis India": "positive", "agri stocks": "negative"}}
+{"id": 8478, "text": "Gallant Ispat should move up for few days: Avinash Gorakshekar, Anagram Capital Ltd", "entities": {"Gallant Ispat": "positive", "Anagram Capital Ltd": "neutral"}}
+{"id": 8479, "text": "Gas price hike positive for both Reliance & ONGC: Pramod Gubbi, Ambit Capital", "entities": {"Reliance": "positive", "ONGC": "positive", "Ambit Capital": "neutral"}}
+{"id": 8482, "text": "Have a buy call on Ipca Laboratories: Sharmila Joshi, Emkay Global Financial Services", "entities": {"Ipca Laboratories": "positive", "Emkay Global Financial Services": "neutral"}}
+{"id": 8484, "text": "HDIL a good stock to look at: Devang Mehta, Anand Rathi Financial Services", "entities": {"HDIL": "positive", "Anand Rathi Financial Services": "neutral"}}
+{"id": 8486, "text": "HSBC sees Sensex hitting 30,100 by December-end; top 10 stocks to bet on", "entities": {"Sensex": "positive", "HSBC": "neutral"}}
+{"id": 8492, "text": "Info Edge rallies over 7%, hits 52-week high on additional investment in Zomato", "entities": {"Info Edge": "positive", "Zomato": "neutral"}}
+{"id": 8497, "text": "Jaypee Group stocks rally over 12% on power plant deal with JSW Energy", "entities": {"Jaypee Group": "positive", "JSW Energy": "neutral"}}
+{"id": 8503, "text": "Midcaps correcting more than normal; good time to accumulate: Neeraj Deewan, Quantum Securities", "entities": {"Midcaps": "positive", "Quantum Securities": "neutral"}}
+{"id": 8504, "text": "Mid-caps to outperform large-caps in 2H15; top five stocks to bet on: HSBC", "entities": {"Mid-caps": "positive", "large-caps": "neutral", "HSBC": "neutral"}}
+{"id": 8506, "text": "Morgan Stanley sees 30% upside in Reliance Communications post Rs 1200 cr deal", "entities": {"Reliance Communications": "positive", "Morgan Stanley": "neutral"}}
+{"id": 8509, "text": "NBFC have gone little euphoric before the budget: Deven Choksey, KR Choksey Securities", "entities": {"NBFC": "positive", "KR Choksey Securities": "neutral"}}
+{"id": 8516, "text": "Platinum becomes cheaper than gold; demand up 40-50% in Indian markets in Feb-March", "entities": {"gold": "positive", "Platinum": "negative"}}
+{"id": 8521, "text": "RComm's pact with Reliance Jio will help it to reduce debt: Nitin Raheja", "entities": {"RComm": "positive", "Reliance Jio": "neutral"}}
+{"id": 8524, "text": "Seeing strong upmove for Nifty for next 3-5 years: Ajay Bodke, Prabhudas Lilladher", "entities": {"Nifty": "positive", "Prabhudas Lilladher": "neutral"}}
+{"id": 8527, "text": "Snowman Logistics hits upper circuit of 5% as Reliance Mutual Fund buys shares", "entities": {"Snowman Logistics": "positive", "Reliance Mutual Fund": "neutral"}}
+{"id": 8528, "text": "Some upside still left in Vijaya Bank: Devang Mehta, Anand Rathi Financial Services", "entities": {"Vijaya Bank": "positive", "Anand Rathi Financial Services": "neutral"}}
+{"id": 8533, "text": "TVS Motors still good; recent drubbing just a correction: Parag Thakkar, HDFC Securities", "entities": {"TVS Motors": "positive", "HDFC Securities": "neutral"}}
+{"id": 8536, "text": "Videocon buys 5.5 lakh shares of ABG Shipyard for over Rs 20 crore", "entities": {"ABG Shipyard": "positive", "Videocon": "neutral"}}
+{"id": 8539, "text": "Within top tier pack, Dr Reddys our preferred pick: Mayuresh Joshi, Angel Broking", "entities": {"Dr Reddys": "positive", "Angel Broking": "neutral"}}
+{"id": 8540, "text": "Wockhardt gains 5 pc to hit upper circuit of Rs 398.40 on BSE", "entities": {"Wockhardt": "positive", "BSE": "neutral"}}
+{"id": 8555, "text": "Cadila Healthcare remains preferred pick in pharma space:  Hemang Jani, Sr VP, Sharekhan", "entities": {"Cadila Healthcare": "positive", "Sharekhan": "neutral"}}
+{"id": 8556, "text": "Can buy Reliance on declines of Rs 15-20: Sandeep Wagle, APTART Technical Advisory Services", "entities": {"Reliance": "positive", "APTART Technical Advisory Services": "neutral"}}
+{"id": 8558, "text": "Claris Lifesciences is a good buy: G Chokkalingam, Equinomics Research & Advisory Pvt Ltd", "entities": {"Claris Lifesciences": "positive", "Equinomics Research & Advisory Pvt Ltd": "neutral"}}
+{"id": 8559, "text": "Corrections offer long term investors entry into pharma stocks: Dipan Mehta, member BSE, NSE", "entities": {"pharma stocks": "positive", "BSE": "neutral", "NSE": "neutral"}}
+{"id": 8560, "text": "Deccan Gold Mines gets Sebi's nod to raise Rs 44 crore through rights issue", "entities": {"Deccan Gold Mines": "positive", "Sebi": "neutral"}}
+{"id": 8563, "text": "Engineers India a value buy at the current level: Avinash Gorakshekar, Anagram Capital Ltd", "entities": {"Engineers India": "positive", "Anagram Capital Ltd": "neutral"}}
+{"id": 8571, "text": "HSBC adds HDFC Bank to its 'Asia super ten stocks' portfolio; ups target price", "entities": {"HDFC Bank": "positive", "HSBC": "neutral"}}
+{"id": 8572, "text": "IIFL recommends Apollo Tyres with a `Buy and a target price of Rs 94", "entities": {"Apollo Tyres": "positive", "IIFL": "neutral"}}
+{"id": 8576, "text": "Jain Irrigation looks an excellent bet at this point: Deven Choksey, KR Choksey Securities", "entities": {"Jain Irrigation": "positive", "KR Choksey Securities": "neutral"}}
+{"id": 8578, "text": "Keep UPL in your portfolio for long term returns: Deven Choksey, KR Choksey Securities", "entities": {"UPL": "positive", "KR Choksey Securities": "neutral"}}
+{"id": 8585, "text": "SBI beats asset woes, shares rally nearly 8% post Q3 results; top Sensex gainer", "entities": {"SBI": "positive", "Sensex": "neutral"}}
+{"id": 8587, "text": "Shriram City seeks Sebi nod to raise up to Rs 200 cr via NCDs", "entities": {"Shriram City": "positive", "Sebi": "neutral"}}
+{"id": 8599, "text": "Ajay Piramal to strengthen role in Shriram Group, takes over as Chairman of Shriram Capital", "entities": {"Shriram Group": "positive", "Shriram Capital": "neutral"}}
+{"id": 8607, "text": "BHEL a safe bet for investors having 6-12 months horizon: Gajendra Nagpal, Unicon Financial Solutions", "entities": {"BHEL": "positive", "Unicon Financial Solutions": "neutral"}}
+{"id": 8616, "text": "Decent uptick in a stock like Bharti can happen if Reliance bids aggressively: Prashastha Seth", "entities": {"Bharti": "positive", "Reliance": "neutral"}}
+{"id": 8621, "text": "GVK Power surges 12% as arm set to file draft papers with Sebi by Feb-end", "entities": {"GVK Power": "positive", "Sebi": "neutral"}}
+{"id": 8630, "text": "Nestle is a favoured stock in terms of valuation gap:  Emkay Global Financial Services", "entities": {"Nestle": "positive", "Emkay Global Financial Services": "neutral"}}
+{"id": 8631, "text": "Nitin Fire bags Rs 250 crore order from Abu Dhabi airport; stock surges over 5%", "entities": {"Nitin Fire": "positive", "Abu Dhabi airport": "neutral"}}
+{"id": 8640, "text": "Spike in Jubilant price may be result of Burger King tie up talks: Dipan Mehta", "entities": {"Jubilant": "positive", "Burger King": "neutral"}}
+{"id": 8643, "text": "There is a lot of enthusiasm in the market for IDFC: Ajay Bodke, Prabhudas Lilladher", "entities": {"IDFC": "positive", "Prabhudas Lilladher": "neutral"}}
+{"id": 8644, "text": "There is a lot of positivity in the Nifty: Sandeep Wagle, APTART Technical Advisory Services", "entities": {"Nifty": "positive", "APTART Technical Advisory Services": "neutral"}}
+{"id": 8650, "text": "HCC rallies over 12% as Lavasa gets Sebi nod to raise Rs 750 cr via IPO", "entities": {"HCC": "positive", "Lavasa": "positive", "Sebi": "neutral"}}
+{"id": 8664, "text": "Uptrend in Infosys on account of relative value, not on standalone basis: Emkay Global Financial Services", "entities": {"Infosys": "positive", "Emkay Global Financial Services": "neutral"}}
+{"id": 8668, "text": "Momentum will be back in FMCG stocks as the consumer spending picks up: Harendra Kumar, Elara Capital", "entities": {"FMCG stocks": "positive", "Elara Capital": "neutral"}}
+{"id": 8670, "text": "Month on month sales numbers of auto sector have improved: Gaurang Shah, Geojit BNP Paribas Financial Services", "entities": {"auto sector": "positive", "Geojit BNP Paribas Financial Services": "neutral"}}
+{"id": 8671, "text": "Pipavav Defence rebounds after slipping over 4% as SEBI sought detail of trades prior to stake sale", "entities": {"Pipavav Defence": "positive", "SEBI": "neutral"}}
+{"id": 8672, "text": "Singapore-based hedge fund Tree Line Asia Master Fund sells VA Tech Wabag shares worth Rs 20 crore", "entities": {"Tree Line Asia Master": "positive", "VA Tech Wabag": "neutral"}}
+{"id": 8673, "text": "No reason to shy away from buying ITC because of excise duty hike: Mehraboon Irani, Nirmal Bang Securities", "entities": {"ITC": "positive", "Nirmal Bang Securities": "neutral"}}
+{"id": 8677, "text": "Rallis India can give decent return in 3 to 4 months based on strong fundamentals: Neeraj Deewan, Quantum Securities", "entities": {"Rallis India": "positive", "Quantum Securities": "neutral"}}
+{"id": 8679, "text": "Brazilian sugar threat to Indian millers", "entities": {"Brazilian sugar": "positive", "Indian millers": "negative"}}
+{"id": 8682, "text": "Vedanta mis-stated facts in Sebi filings", "entities": {"Vedanta": "negative", "Sebi": "neutral"}}
+{"id": 8695, "text": "Sterling dips before UK inflation report", "entities": {"Sterling": "negative", "UK": "neutral"}}
+{"id": 8696, "text": "Sterling falls back after BoE minutes", "entities": {"Sterling": "negative", "BoE": "neutral"}}
+{"id": 8706, "text": "Fresh bout of liquidity on the rupee could weaken it further: Prakash Diwan, Asit C. Mehta Investment Intermediates Ltd.", "entities": {"rupee": "negative", "Asit C. Mehta Investment Intermediates Ltd.": "neutral"}}
+{"id": 8715, "text": "Pratibha Industries shares down; Crisil downgrades", "entities": {"Pratibha Industries": "negative", "Crisil": "neutral"}}
+{"id": 8721, "text": "NTPC shares slip as Barclays downgrades", "entities": {"NTPC": "negative", "Barclays": "neutral"}}
+{"id": 8745, "text": "Paris underperforms flat European stock markets", "entities": {"European stock market": "negative", "Paris": "neutral"}}
+{"id": 8746, "text": "Ukraine nerves send European shares lower", "entities": {"European shares": "negative", "Ukraine": "neutral"}}
+{"id": 8747, "text": "Russia rout hits European shares", "entities": {"European": "negative", "Russia": "neutral"}}
+{"id": 8750, "text": "DLF approaches SAT against Sebi order", "entities": {"DLF": "negative", "Sebi": "neutral"}}
+{"id": 8774, "text": "NCDEX hikes transaction charges on agri-commodities", "entities": {"agri-commodities": "negative", "NCDEX": "neutral"}}
+{"id": 8789, "text": "Anant Raj on intermediate downtrend: Sharyans Resources", "entities": {"Anant Raj": "negative", "Sharyans Resources": "neutral"}}
+{"id": 8797, "text": "Bharti Airtel underperforms on Reliance Jio worries", "entities": {"Bharti Airtel": "negative", "Reliance Jio": "neutral"}}
+{"id": 8805, "text": "BSE expels Parsoli Corp as trading member", "entities": {"Parsoli Corp": "negative", "BSE": "neutral"}}
+{"id": 8812, "text": "Cement stocks bearish: Vinith Jain, Siddh Capital", "entities": {"Cement stocks": "negative", "Siddh Capital": "neutral"}}
+{"id": 8829, "text": "Do not Subscribe' to Prestige Estates IPO:Edelweiss", "entities": {"Prestige Estates": "negative", "Edelweiss": "neutral"}}
+{"id": 8841, "text": "Gokaldas faces resistance of 175-180: Siddh Capital", "entities": {"Gokaldas": "negative", "Siddh Capital": "neutral"}}
+{"id": 8865, "text": "Ishtitmar to convert SpiceJet bonds, sell shares", "entities": {"SpiceJet bonds": "negative", "Ishtitmar": "neutral"}}
+{"id": 8866, "text": "JSPL down on CAG report: Prakash Diwan", "entities": {"JSPL": "negative", "CAG": "neutral"}}
+{"id": 8868, "text": "Karvy Computershare indulged in IPO irregularities: Sebi", "entities": {"Karvy Computershare": "negative", "Sebi": "neutral"}}
+{"id": 8871, "text": "Macquarie lowers 2015 gold, silver price forecasts", "entities": {"gold": "negative", "silver": "negative", "Macquarie": "neutral"}}
+{"id": 8876, "text": "MNCs face Sebi heat on public-holding norms", "entities": {"MNCs": "negative", "Sebi": "neutral"}}
+{"id": 8892, "text": "OPEC decision knocks oil down; dollar gains", "entities": {"dollar": "positive", "oil": "negative", "OPEC": "neutral"}}
+{"id": 8896, "text": "Petronet LNG on verge of breakout: Emkay", "entities": {"Petronet LNG": "negative", "Emkay": "neutral"}}
+{"id": 8908, "text": "Russian shares down after Malaysian airliner crash", "entities": {"Russian shares": "negative", "Malaysian airliner": "neutral"}}
+{"id": 8910, "text": "SAT upholds penalty against Akriti Global Traders", "entities": {"Akriti Global Traders": "negative", "SAT": "neutral"}}
+{"id": 8911, "text": "SAT upholds Sebi order against Indira Securities", "entities": {"Indira Securities": "negative", "SAT": "neutral", "Sebi": "neutral"}}
+{"id": 8912, "text": "Sebi prohibits Almondz Securities for six months", "entities": {"Almondz Securities": "negative", "Sebi": "neutral"}}
+{"id": 8913, "text": "Securities Appellate Tribunal disposes of Sahara appeal", "entities": {"Sahara": "negative", "Securities Appellate Tribunal": "neutral"}}
+{"id": 8919, "text": "Siemens to delist from London, Swiss exchanges", "entities": {"Siemens": "negative", "London": "neutral", "Swiss exchanges": "neutral"}}
+{"id": 8923, "text": "Sterling falls after surprise UK output dip", "entities": {"Sterling": "negative", "UK": "neutral"}}
+{"id": 8931, "text": "Tribunal upholds Sebi order against Comfort Fincap", "entities": {"Comfort Fincap": "negative", "Sebi": "neutral"}}
+{"id": 8932, "text": "TTK Prestige shares fall; Standard Chartered downgrades", "entities": {"TTK Prestige": "negative", "Standard Chartered": "neutral"}}
+{"id": 8935, "text": "Underweight on commodities: Vijai Mantri, Pramerica MF", "entities": {"commodities": "negative", "Pramerica MF": "neutral"}}
+{"id": 8947, "text": "Allahabad Bank may sell stake in insurance company", "entities": {"insurance company": "negative", "Allahabad Bank": "neutral"}}
+{"id": 8961, "text": "Bearish on tyre companies: Rajesh Kothari, AlfAccurate Advisors", "entities": {"tyre companies": "negative", "AlfAccurate Advisors": "neutral"}}
+{"id": 8967, "text": "Blended fuel could add to pressure on cane", "entities": {"cane": "negative", "Blended fuel": "neutral"}}
+{"id": 8979, "text": "CCI smells cartelisation in guar trade, orders probe", "entities": {"guar": "negative", "CCI": "neutral"}}
+{"id": 8982, "text": "Coal India closes 2.3% down on CCI report", "entities": {"Coal India": "negative", "CCI": "neutral"}}
+{"id": 8990, "text": "Credit Suisse downgrades Ipca Labs; stock plunges 15%", "entities": {"Ipca Labs": "negative", "Credit Suisse": "neutral"}}
+{"id": 8995, "text": "Disappointments ahead in consumer staples, says Ambit Capital", "entities": {"consumer staples": "negative", "Ambit Capital": "neutral"}}
+{"id": 8997, "text": "DLF: Reviewing $8.4 million penalty slapped by SEBI", "entities": {"DLF": "negative", "SEBI": "neutral"}}
+{"id": 9022, "text": "Gitanjali Gems to buy DIT Group; stock down", "entities": {"Gitanjali Gems": "negative", "DIT Group": "neutral"}}
+{"id": 9023, "text": "Global coffee exports drop 8.4% in Jan: ICO", "entities": {"Global coffee exports": "negative", "ICO": "neutral"}}
+{"id": 9027, "text": "Grasim good for short selling: Deepak Mohoni, trendwatchindia.com", "entities": {"Grasim": "negative", "trendwatchindia.com": "neutral"}}
+{"id": 9038, "text": "Icra downgrades bonds of United Bank of India", "entities": {"United Bank of India": "negative", "Icra": "neutral"}}
+{"id": 9039, "text": "ICRA holds negative outlook for metal, power sectors", "entities": {"metal": "negative", "power sectors": "negative", "ICRA": "neutral"}}
+{"id": 9040, "text": "IDBI Trusteeship Services sells 3.64 lakh Geometric shares", "entities": {"Geometric": "negative", "IDBI Trusteeship Services": "neutral"}}
+{"id": 9049, "text": "Jet Airways plunge on ratings downgrade by ICRA", "entities": {"Jet Airways": "negative", "ICRA": "neutral"}}
+{"id": 9052, "text": "Kotak Mahindra Bank shares fall on Macquarie downgrade", "entities": {"Kotak Mahindra Bank": "negative", "Macquarie": "neutral"}}
+{"id": 9077, "text": "Oil prices fall after OPEC keeps production high", "entities": {"Oil": "negative", "OPEC": "neutral"}}
+{"id": 9081, "text": "OPEC does little as Brent drops under $75/bbl", "entities": {"Brent": "negative", "OPEC": "neutral"}}
+{"id": 9084, "text": "Patni fundamentally very weak: Girish Pai, Centrum Broking", "entities": {"Patni": "negative", "Centrum Broking": "neutral"}}
+{"id": 9102, "text": "SAT upholds Sebi restraint on SMC Global Securities", "entities": {"SMC Global Securities": "negative", "SAT": "neutral", "Sebi": "neutral"}}
+{"id": 9103, "text": "Sebi asks Moneyworld to stop providing investment advice", "entities": {"Moneyworld": "negative", "Sebi": "neutral"}}
+{"id": 9112, "text": "SKS Microfinance scrip tanks 5 pc on BSE", "entities": {"SKS Microfinance": "negative", "BSE": "neutral"}}
+{"id": 9121, "text": "Stress in Indusind stock: Harendra Kumar, Elara Capital", "entities": {"Indusind": "negative", "Elara Capital": "neutral"}}
+{"id": 9122, "text": "Subex falls as co seeks FCCB payment extension", "entities": {"Subex": "negative", "FCCB": "neutral"}}
+{"id": 9128, "text": "Telecos under pressure as S&P raises debt concerns", "entities": {"Telecos": "negative", "S&P": "neutral"}}
+{"id": 9136, "text": "Underweight on construction & infrastructure: Blackstone Asia Advisors", "entities": {"construction": "negative", "infrastructure": "negative", "Blackstone Asia Advisors": "neutral"}}
+{"id": 9140, "text": "Venus Remedies slips over 16% post Crisil downgrade", "entities": {"Venus Remedies": "negative", "Crisil": "neutral"}}
+{"id": 9141, "text": "Volkswagen scandal: Motherson Sumi Systems allays investor fears", "entities": {"Volkswagen": "negative", "Motherson Sumi": "neutral"}}
+{"id": 9146, "text": "Yahoo shares take hit after Alibaba IPO filing", "entities": {"Yahoo": "negative", "Alibaba": "neutral"}}
+{"id": 9153, "text": "Aberdeen CEO says bond market poses 'huge systemic risk'", "entities": {"bond market": "negative", "Aberdeen": "neutral"}}
+{"id": 9159, "text": "Apple's SIM move chips away at Gemalto's share price", "entities": {"Apple": "negative", "Gemalto": "neutral"}}
+{"id": 9172, "text": "Bearish on commodity space: Taher Badshah, Motilal Oswal AMC", "entities": {"commodity space": "negative", "Motilal Oswal AMC": "neutral"}}
+{"id": 9185, "text": "BSE writes to Sebi on NSE 'unfair' trade practices", "entities": {"NSE": "negative", "Sebi": "neutral", "BSE": "neutral"}}
+{"id": 9191, "text": "Career Point erases gains; falls 1.54 pc on BSE", "entities": {"Career Point": "negative", "BSE": "neutral"}}
+{"id": 9197, "text": "Choppy times ahead for the market: Religare Mutual Fund", "entities": {"market": "negative", "Religare Mutual Fund": "neutral"}}
+{"id": 9200, "text": "CLSA downgrades JSPL to sell, says risk-reward is unfavourable", "entities": {"JSPL": "negative", "CLSA": "neutral"}}
+{"id": 9232, "text": "Gold ends steady, silver remains weak on reduced offtake", "entities": {"silver": "negative", "Gold": "neutral"}}
+{"id": 9236, "text": "Gulf mixed; Dubai falls as money flows into Amlak", "entities": {"Dubai": "negative", "Amlak": "neutral"}}
+{"id": 9241, "text": "IDBI falls on S&P downgrade to below investment grade", "entities": {"IDBI": "negative", "S&P": "neutral"}}
+{"id": 9245, "text": "Investors dump higher oil bets as prices fall: IntercontinentalExchange", "entities": {"oil": "negative", "IntercontinentalExchange": "neutral"}}
+{"id": 9247, "text": "ITC edges lower as Nomura downgrades stock to 'neutral'", "entities": {"ITC": "negative", "Nomura": "neutral"}}
+{"id": 9251, "text": "JGB prices fall as Greek deal boosts Japanese stocks", "entities": {"Japanese stocks": "positive", "JGB": "negative"}}
+{"id": 9266, "text": "Markets fall for 5th straight session, LIC spotted buying", "entities": {"Markets": "negative", "LIC": "neutral"}}
+{"id": 9267, "text": "Mavi Investment moves SAT to sell shares, repatriate funds", "entities": {"Mavi Investment": "negative", "SAT": "neutral"}}
+{"id": 9269, "text": "MF agent's guaranteed returns to Flipkart violate Sebi norms", "entities": {"Flipkart": "negative", "Sebi": "neutral"}}
+{"id": 9273, "text": "More trouble for FTIL as MCX holds back payment", "entities": {"FTIL": "negative", "MCX": "neutral"}}
+{"id": 9276, "text": "MRPL shares tank 8 pc to one-year-low on BSE", "entities": {"MRPL": "negative", "BSE": "neutral"}}
+{"id": 9290, "text": "Not excited about NBFC space: Gaurav Mehta, Ambit Capital", "entities": {"NBFC space": "negative", "Ambit Capital": "neutral"}}
+{"id": 9292, "text": "Oil hits two-year low; dollar rises ahead of Fed", "entities": {"dollar": "positive", "Oil": "negative"}}
+{"id": 9293, "text": "Oil prices plunge after OPEC decides against output cut", "entities": {"Oil": "negative", "OPEC": "neutral"}}
+{"id": 9301, "text": "Profit-booking pulls down RIL by 2.54 pc on BSE", "entities": {"RIL": "negative", "BSE": "neutral"}}
+{"id": 9311, "text": "Rolta India slips 6%, cuts losses after Deutsche upgrade", "entities": {"Rolta India": "negative", "Deutsche": "neutral"}}
+{"id": 9326, "text": "Sebi rejects Alka India promoter plea for waiving interest", "entities": {"Alka India": "negative", "Sebi": "neutral"}}
+{"id": 9328, "text": "SEC probes Pimco chief Bill Gross ETF bond fund", "entities": {"Pimco": "negative", "SEC": "neutral"}}
+{"id": 9351, "text": "Talwalkars' business model not exciting: Mayuresh Joshi, Angel Broking", "entities": {"Talwalkars": "negative", "Angel Broking": "neutral"}}
+{"id": 9352, "text": "Telcos have very stretched balance sheets: : ASK Investment", "entities": {"Telcos": "negative", "ASK Investment": "neutral"}}
+{"id": 9375, "text": "ADAG stocks plummet further, RCOM hits record low on BSE", "entities": {"ADAG": "negative", "RCOM": "negative", "BSE": "neutral"}}
+{"id": 9407, "text": "Citigroup downgrades Maruti Suzuki to 'neutral' from 'buy' citing valuations", "entities": {"Maruti Suzuki": "negative", "Citigroup": "neutral"}}
+{"id": 9422, "text": "DLF falls 5%; BSE removes stock from Group A category", "entities": {"DLF": "negative", "BSE": "neutral"}}
+{"id": 9440, "text": "Fortis Healthcare to transfer land assets to REIT; stock down", "entities": {"Fortis Healthcare": "negative", "REIT": "neutral"}}
+{"id": 9450, "text": "Gold down as dollar rises on US rate hike talk", "entities": {"dollar": "positive", "Gold": "negative"}}
+{"id": 9453, "text": "Goldman Sachs remains underweight on commodities for next 12 months", "entities": {"commodities": "negative", "Goldman Sachs": "neutral"}}
+{"id": 9461, "text": "HDFC is down on subdued banking space: Pankaj Pandey, ICICIdirect.com", "entities": {"HDFC": "negative", "ICICIdirect.com": "neutral"}}
+{"id": 9465, "text": "Hero MotoCorp replaces HUL as JPMorgan top stock to avoid", "entities": {"HUL": "positive", "Hero MotoCorp": "negative", "JPMorgan": "neutral"}}
+{"id": 9472, "text": "Housing finance cos stocks valuations not very attractive: Angel Broking", "entities": {"Housing finance cos": "negative", "Angel Broking": "neutral"}}
+{"id": 9478, "text": "International Energy Agency sees bear oil market as stocks balloon", "entities": {"oil market": "negative", "International Energy Agency": "neutral"}}
+{"id": 9494, "text": "LKP Merchant Financing sells Kingfisher shares worth Rs 7 crore", "entities": {"Kingfisher": "negative", "LKP Merchant Financing": "neutral"}}
+{"id": 9499, "text": "Mandarin Oriental in in talks with Oberoi Realty; stock down", "entities": {"Mandarin Oriental": "negative", "Oberoi Realty": "neutral"}}
+{"id": 9503, "text": "MindTree ends 4% lower on weak Q4 outlook, Kotak downgrade", "entities": {"MindTree": "negative", "Kotak": "neutral"}}
+{"id": 9512, "text": "NBCC on disinvestment radar this fiscal, SAIL FPO next month", "entities": {"NBCC": "negative", "SAIL": "neutral"}}
+{"id": 9514, "text": "Negative on Tata Motors: Ambareesh Baliga, Way2Wealth Brokers Pvt. Ltd", "entities": {"Tata Motors": "negative", "Way2Wealth Brokers Pvt. Ltd": "neutral"}}
+{"id": 9517, "text": "Nikkei extends losses into fourth day on yen's sudden revival", "entities": {"yen": "positive", "Nikkei": "negative"}}
+{"id": 9521, "text": "Northern Trust sells Satyam Computer shares worth Rs 84 crore", "entities": {"Satyam Computer": "negative", "Northern Trust": "neutral"}}
+{"id": 9524, "text": "OMC space not a favourite: Vetri Subramaniam, Religare Mutual Fund", "entities": {"OMC space": "negative", "Religare Mutual Fund": "neutral"}}
+{"id": 9538, "text": "Sebi imposes Rs 26 lakh penalty on Safari Industries promoters", "entities": {"Safari Industries": "negative", "Sebi": "neutral"}}
+{"id": 9539, "text": "Securities Appellate Tribunal backs Sebi order against Usha India Ltd", "entities": {"Usha India Ltd": "negative", "Securities Appellate Tribunal": "neutral", "Sebi": "neutral"}}
+{"id": 9554, "text": "Stay away from construction sector: Mehraboon Irani, Nirmal Bang Securities", "entities": {"construction sector": "negative", "Nirmal Bang Securities": "neutral"}}
+{"id": 9556, "text": "Sterling edges down on dovish BoE comments; eyes on Fed", "entities": {"Sterling": "negative", "BoE": "neutral"}}
+{"id": 9567, "text": "TPG keen to sell balance 10% in Shriram Transport Finance", "entities": {"Shriram Transport Finance": "negative", "TPG": "neutral"}}
+{"id": 9608, "text": "Barclays expects gold prices to struggle as Fed plans rate hike", "entities": {"gold": "negative", "Barclays": "neutral"}}
+{"id": 9623, "text": "CIL IPO reminds of betrayal; Balco workers yet to get shares", "entities": {"CIL": "negative", "Balco": "neutral"}}
+{"id": 9626, "text": "CNX IT nearing 9200 could put pressure on Nifty: Mitesh Thacker", "entities": {"Nifty": "negative", "CNX IT": "neutral"}}
+{"id": 9631, "text": "Daiichi Sankyo's $3.6 billion exit from Sun Pharma hits rupee, stocks", "entities": {"rupee": "negative", "Sun Pharma": "negative", "Daiichi Sankyo": "neutral"}}
+{"id": 9634, "text": "Difficult to predict anything in power sector: Deepak Shenoy, Capital Mind", "entities": {"power sector": "negative", "Capital Mind": "neutral"}}
+{"id": 9645, "text": "Euro to fall below parity with dollar by 2017: Deutsche Bank", "entities": {"Euro": "negative", "Deutsche Bank": "neutral"}}
+{"id": 9648, "text": "Experts expect rupee to fall against dollar despite Moodys rate lift", "entities": {"rupee": "negative", "Moodys": "neutral"}}
+{"id": 9653, "text": "Financial Technologies slips 20% after government  orders merger with NSEL", "entities": {"Financial Technologies": "negative", "NSEL": "neutral"}}
+{"id": 9657, "text": "FTIL drags Forward Markets Commission to court over amended shareholding norms", "entities": {"Forward Markets Commission": "negative", "FTIL": "neutral"}}
+{"id": 9659, "text": "Funds in a bind as Sebi acts tough on minimum capital", "entities": {"minimum capital": "negative", "Sebi": "neutral"}}
+{"id": 9672, "text": "Hathway Cable slides 4% as Macquarie Bank cuts stake by 2/3rd", "entities": {"Hathway Cable": "negative", "Macquarie Bank": "neutral"}}
+{"id": 9679, "text": "ICRA places SMILE Microfinance on ratings watch, cites management control dispute", "entities": {"SMILE Microfinance": "negative", "ICRA": "neutral"}}
+{"id": 9680, "text": "IiAS tells Maruti's institutional holders to oppose Suzukis's proposed Gujarat plant", "entities": {"Suzuki": "negative", "Maruti": "neutral", "IiAS": "neutral"}}
+{"id": 9688, "text": "IndusInd Bank shares fall over four per cent on RBI move", "entities": {"IndusInd Bank": "negative", "RBI": "neutral"}}
+{"id": 9701, "text": "LIC reduces stake in Tata Chemicals by over 2 per cent", "entities": {"Tata Chemicals": "negative", "LIC": "neutral"}}
+{"id": 9705, "text": "Lot of negativity in Telecom stocks: Vikas Khemani, Edelweiss Securities Ltd", "entities": {"Telecom stocks": "negative", "Edelweiss Securities Ltd": "neutral"}}
+{"id": 9719, "text": "Negative on entire commodity space: Dipan Mehta, Member, BSE and NSE", "entities": {"commodity space": "negative", "BSE": "neutral", "NSE": "neutral"}}
+{"id": 9731, "text": "Only across-the-board profit-taking can bring Nifty down: Sanjay Dutt, Quantum Securities", "entities": {"Nifty": "negative", "Quantum Securities": "neutral"}}
+{"id": 9737, "text": "Profit of Sensex firms likely to fall 3.7% in Q2: BofA-ML", "entities": {"Sensex firms": "negative", "BofA-ML": "neutral"}}
+{"id": 9738, "text": "Proxy advisory company SES tells Wyeth investors to oppose Pfizer merger", "entities": {"Pfizer": "negative", "Wyeth": "neutral", "SES": "neutral"}}
+{"id": 9749, "text": "Rolta slumps over 14% after Glaucus Research recommends a 'strong sell'", "entities": {"Rolta": "negative", "Glaucus Research": "neutral"}}
+{"id": 9769, "text": "Shift from large caps to midcaps for near term: Ashwani Gujral", "entities": {"midcaps": "positive", "large caps": "negative"}}
+{"id": 9780, "text": "Top five reasons why Deutsche Bank cut Indian markets to 'neutral'", "entities": {"Indian markets": "negative", "Deutsche Bank": "neutral"}}
+{"id": 9795, "text": "10-yr bond yield may not go below 8.70 per cent: IDBI Bank", "entities": {"10-yr bond": "negative", "IDBI Bank": "neutral"}}
+{"id": 9800, "text": "AAP may decimate Congress, no big moves seen on Sensex: Credit Suisse", "entities": {"Sensex": "negative", "Credit Suisse": "neutral"}}
+{"id": 9801, "text": "Africa operations taking a toll on Bharti's earnings, prefer Idea: Hemindra Hazari", "entities": {"Idea": "positive", "Bharti": "negative"}}
+{"id": 9811, "text": "Axis Bank slips over 3% as SUUTI plans to offload 9% stake", "entities": {"Axis Bank": "negative", "SUUTI": "neutral"}}
+{"id": 9813, "text": "BlackRock ETFs near $1 trillion as it loses market share to Vanguard", "entities": {"BlackRock": "negative", "Vanguard": "neutral"}}
+{"id": 9815, "text": "Ceat drops by over 6 pc on BSE after disappointing FY11 nos", "entities": {"Ceat": "negative", "BSE": "neutral"}}
+{"id": 9830, "text": "EIL files draft prospectus with Sebi to sell 10% stake via FPO", "entities": {"EIL": "negative", "Sebi": "neutral"}}
+{"id": 9835, "text": "GAIL slips nearly 5% as CLSA downgrades it to 'sell' from 'outperform'", "entities": {"GAIL": "negative", "CLSA": "neutral"}}
+{"id": 9850, "text": "IDBI Bank plunges as CBI registers inquiry against loan to Kingfisher Airlines", "entities": {"IDBI Bank": "negative", "CBI": "neutral", "Kingfisher Airlines": "neutral"}}
+{"id": 9852, "text": "Improvement required in balance sheets of real estate cos: Birla Sun life", "entities": {"real estate cos": "negative", "Birla Sun life": "neutral"}}
+{"id": 9857, "text": "Infra stocks will remain under some pressure: Dhiraj Agarwal, Standard Chartered Capital", "entities": {"Infra stocks": "negative", "Standard Chartered Capital": "neutral"}}
+{"id": 9859, "text": "IOB drops on RBI action; steps not to impact earnings, says bank", "entities": {"IOB": "negative", "RBI": "neutral"}}
+{"id": 9864, "text": "JLR plants unrest could be near-term negative for Tata Motors: Goldman Sachs", "entities": {"Tata Motors": "negative", "Goldman Sachs": "neutral"}}
+{"id": 9869, "text": "Not very bullish on sugar stocks: Fayeza Hafizee, Intime Spectrum Securities Ltd", "entities": {"sugar stocks": "negative", "Intime Spectrum Securities Ltd": "neutral"}}
+{"id": 9872, "text": "Overall condition do not look that compelling for banks: Nine Rivers Capital", "entities": {"banks": "negative", "Nine Rivers Capital": "neutral"}}
+{"id": 9876, "text": "Prakash Industries slumps 20% in intraday deals on CARE downgrade, bribery scam", "entities": {"Prakash Industries": "negative", "CARE": "neutral"}}
+{"id": 9938, "text": "Asset quality issues will continue to haunt PSU banks: IV Subramaniam, Quantum AMC", "entities": {"PSU banks": "negative", "Quantum AMC": "neutral"}}
+{"id": 9940, "text": "Bain Capital raises $115 million through Hero share sale; exits with 2x return", "entities": {"Hero": "negative", "Bain Capital": "neutral"}}
+{"id": 9944, "text": "Beaten down IT stocks stage a pullback ahead of Infosys results on Tuesday", "entities": {"IT stocks": "negative", "Infosys": "neutral"}}
+{"id": 9950, "text": "CARE Ratings initiates process to offload PSU bank's stake in the company: Sources", "entities": {"PSU bank": "negative", "CARE Ratings": "neutral"}}
+{"id": 9951, "text": "Cement consumption unlikely to increase in near term: Prateek Agarwal, ASK Investment Managers", "entities": {"Cement": "negative", "ASK Investment Managers": "neutral"}}
+{"id": 9954, "text": "Cyient Q1 revenue drops 2.6% as Rangson Electronics orders deferred, services growth slows", "entities": {"Cyient": "negative", "Rangson Electronics": "neutral"}}
+{"id": 9971, "text": "Infra project may take a hit when interest rate go up: Avendus Capital", "entities": {"Infra project": "negative", "Avendus Capital": "neutral"}}
+{"id": 9977, "text": "Lot of money cannot be put in energy: Rajan Malik, Philip Capital PCG", "entities": {"energy": "negative", "Philip Capital PCG": "neutral"}}
+{"id": 9987, "text": "Outlook for most defence stocks not sunny: G Chokkalingam, Equinomics Research & Advisory", "entities": {"defence stocks": "negative", "Equinomics Research & Advisory": "neutral"}}
+{"id": 9992, "text": "PVR down on sale of Phoenix Mills property for over Rs 100 crore", "entities": {"PVR": "negative", "Phoenix Mills": "neutral"}}
+{"id": 10001, "text": "Short-term investors should not look at Hindustan Unilever: Sajiv Dhawan, JV Capital Services", "entities": {"Hindustan Unilever": "negative", "JV Capital Services": "neutral"}}
+{"id": 10003, "text": "Shree Renuka Sugars slips 10% on fears of equity dilution after Wilmar deal", "entities": {"Shree Renuka Sugars": "negative", "Wilmar": "neutral"}}
+{"id": 10009, "text": "Swiss franc drops to 2-week low on talk of SNB hand, informal band", "entities": {"Swiss franc": "negative", "SNB": "neutral"}}
+{"id": 10026, "text": "Avoid sugar stocks as too many people are stuck: Sajiv Dhawan, JV Capital Services", "entities": {"sugar stocks": "negative", "JV Capital Services": "neutral"}}
+{"id": 10031, "text": "Credit Suisse maintains underperform rating on Bharti Airtel post Q4; sees over 30% downside", "entities": {"Bharti Airtel": "negative", "Credit Suisse": "neutral"}}
+{"id": 10046, "text": "Hotel Leela Venture fails to pay quarterly interest on LIC loan; stock falls 6%", "entities": {"Hotel Leela Venture": "negative", "LIC": "neutral"}}
+{"id": 10049, "text": "MD CP Gurnani sells 1.46 lakh shares of Tech Mahindra for Rs 15.51 crore", "entities": {"Tech Mahindra": "negative", "MD CP Gurnani": "neutral"}}
+{"id": 10058, "text": "Real estate business will take time to pick up: Deven Choksey, KR Choksey Securities", "entities": {"Real estate business": "negative", "KR Choksey Securities": "neutral"}}
+{"id": 10068, "text": "World rice trade to drop to 41.3 million tonnes in 2015: UN food agency", "entities": {"rice trade": "negative", "UN food agency": "neutral"}}
+{"id": 10069, "text": "Action against shell companies: Trading stops in around 300 stocks after Sebi cracks the whip", "entities": {"shell companies": "negative", "Sebi": "neutral"}}
+{"id": 10070, "text": "At the current level, I would sell in the Nifty: Sandeep Wagle, Power My Wealth", "entities": {"Nifty": "negative", "Power My Wealth": "neutral"}}
+{"id": 10078, "text": "FY16 not a good year for large drug makers; prefer midcap pharma stocks: Hemindra Hazari", "entities": {"midcap pharma stocks": "positive", "large drug makers": "negative"}}
+{"id": 10083, "text": "Lot of negative news is the reason for sharp decline in telecom stocks: Angel Broking", "entities": {"telecom stocks": "negative", "Angel Broking": "neutral"}}
+{"id": 10088, "text": "PSU banks are being impacted due to stress on asset quality: Pankaj Pandey, Head-Research, ICICIdirect.com", "entities": {"PSU banks": "negative", "ICICIdirect.com": "neutral"}}
+{"id": 10089, "text": "Real estate is not a good long-term investment option: Dipan Mehta, Member, BSE & NSE", "entities": {"Real estate": "negative", "BSE": "neutral", "NSE": "neutral"}}
+{"id": 10091, "text": "Shree Renuka Sugars ends 6% down on Wilmar deal: To sell the stock or not?", "entities": {"Shree Renuka Sugars": "negative", "Wilmar": "neutral"}}
+{"id": 10094, "text": "UBS sceptical about Infosys Vision 2020 - companys growth plan over the next five years", "entities": {"Infosys": "negative", "UBS": "neutral"}}
+{"id": 10097, "text": "Lack of substantial increase in the rural income is impacting M&M: Sandeep J Shah, Sampriti Capital", "entities": {"M&M": "negative", "Sampriti Capital": "neutral"}}
+{"id": 10098, "text": "Lenders including Bank of India ask Sakthi Sugars to sell assets or equity to repay debt", "entities": {"Sakthi Sugars": "negative", "Bank of India": "neutral"}}
+{"id": 10099, "text": "RBI's rate hike will see rise in number of stressed firms in BSE 500: India Ratings", "entities": {"BSE 500": "negative", "RBI": "neutral"}}
+{"id": 10103, "text": "Adverse conditions in US and Europe markets took a toll on ours: Prakash Diwan, Altamount Capital Management", "entities": {"US": "negative", "Europe markets": "negative", "Altamount Capital Management": "neutral"}}
+{"id": 10108, "text": "Sun Pharma declines 1.7 per cent on getting warning letter from  US Food and Drug Administration", "entities": {"Sun Pharma": "negative", "US Food and Drug Administration": "neutral"}}
+{"id": 10109, "text": "Goldman Sachs thinks oil prices could fall another 50% as the market spends another year sorting itself out", "entities": {"oil": "negative", "Goldman Sachs": "neutral"}}
+{"id": 10111, "text": "United Spirits tanks 8% as traders short sell on buzz that Diageo open offer to be around 53%", "entities": {"United Spirits": "negative", "Diageo": "neutral"}}
+{"id": 10116, "text": "SBI, PNB rally about 6% as RBI extends deadline for Basel III by a year to March 2019", "entities": {"SBI": "positive", "PNB": "positive", "RBI": "neutral"}}
+{"id": 10124, "text": "Upside left in oil PSUs; infra and engineering stocks need to justify their current pricing: IV Subramaniam", "entities": {"oil PSUs": "positive", "infra": "neutral", "engineering stocks": "neutral"}}
+{"id": 10127, "text": "Aban and Reliance can be picked up at current levels: Sandeep Wagle, APTART Technical Advisory Services", "entities": {"Aban": "positive", "Reliance": "positive", "APTART Technical Advisory Services": "neutral"}}
+{"id": 10128, "text": "CBI raids NSEL offices; Financial Tech, MCX tank: Is the rally in these two stocks over?", "entities": {"Financial Tech": "negative", "MCX": "negative", "NSEL": "negative", "CBI": "neutral"}}
+{"id": 10133, "text": "Results of Whirlpool and Symphony make them much more credit worthy: P Phani Sekhar, Angel Broking", "entities": {"Whirlpool": "positive", "Symphony": "positive", "Angel Broking": "neutral"}}
+{"id": 10136, "text": "Sensex rallies over 100 points, Nifty tests 8600 levels; ten stocks in focus in Monday's trade", "entities": {"Sensex": "positive", "Nifty": "neutral"}}
+{"id": 10137, "text": "Subsidy phase-out will drive further upside in oil & gas stocks: Deven Choksey, KR Choksey Sec", "entities": {"oil & gas stocks": "positive", "KR Choksey Sec": "neutral"}}
+{"id": 10139, "text": "USFDA becoming dreaded word in Dalal Street; pharma companies need to keep Street in the loop", "entities": {"pharma companies": "negative", "USFDA": "neutral"}}
+{"id": 10140, "text": "Baba Ramdev's Patanjali bigger than Emami and Jyothy Labs, wish it was listed: CLSA report", "entities": {"Patanjali": "positive", "Emami": "negative", "Jyothy Labs": "negative", "CLSA": "neutral"}}
+{"id": 10141, "text": "Coca-Cola takes on Pepsi, woos IPL fans outside stadium venues at Rs 10-15 per bottle", "entities": {"Coca-Cola": "positive", "Pepsi": "negative"}}
+{"id": 10145, "text": "BSE small and midcap stocks shine; over 100 stocks hit fresh 52-week high on BSE", "entities": {"BSE small and midcap stocks": "positive", "BSE": "neutral"}}
+{"id": 10150, "text": "IOC, BPCL may still offer value for long term investors: Mayuresh Joshi of Angel Broking", "entities": {"IOC": "positive", "BPCL": "positive", "Angel Broking": "neutral"}}
+{"id": 10151, "text": "Need to be patient while investing in oil and gas stocks: IV Subramaniam, Quantum AMC", "entities": {"oil and gas stocks": "positive", "Quantum AMC": "neutral"}}
+{"id": 10152, "text": "Not easy to make money in Maruti; Tata Motors top bet in auto: Mehraboon Irani", "entities": {"Tata Motors": "positive", "Maruti": "negative"}}
+{"id": 10162, "text": "M&M, RIL are the pick among large cap stocks: Sajiv Dhawan, JV Capital Services", "entities": {"M&M": "positive", "RIL": "positive", "JV Capital Services": "neutral"}}
+{"id": 10163, "text": "Metals, oil and gas to lead earnings downgrade this quarter: Prashasta Seth, IIFL AMC", "entities": {"Metals": "negative", "oil and gas": "negative", "IIFL AMC": "neutral"}}
+{"id": 10164, "text": "Unlike Facebook, Alibaba is not eligible for membership in the S&P 500: David Blitzer", "entities": {"Facebook": "positive", "Alibaba": "negative"}}
+{"id": 10165, "text": "8200 holds the key for Nifty; Sensex likely to climb to 27,375: Mitesh Thacker", "entities": {"Sensex": "positive", "Nifty": "neutral"}}
+{"id": 10180, "text": "HUL, Reliance good bets for long term investment purposes: Deven Choksey, KR Choksey Securities", "entities": {"HUL": "positive", "Reliance": "positive", "KR Choksey Securities": "neutral"}}
+{"id": 10187, "text": "Overweight on the ancillaries and underweight on the auto at this point: BP Singh", "entities": {"ancillaries": "positive", "auto": "negative"}}
+{"id": 10199, "text": "Banking sector getting over the hump; exercise caution on IT counters: Ajay Bodke", "entities": {"Banking sector": "positive", "IT": "negative"}}
+{"id": 10205, "text": "Nikkei falls as anti-austerity party wins Greek election; stronger yen weighs on market", "entities": {"yen": "positive", "Nikkei": "negative"}}
+{"id": 10206, "text": "Nikkei falls as yen bounces after Swiss jolt; down for a third week", "entities": {"yen": "positive", "Nikkei": "negative"}}
+{"id": 10209, "text": "South Korea stocks edge down on profit taking, won hovers at 6-year high", "entities": {"won": "positive", "South Korea stocks": "negative"}}
+{"id": 10213, "text": "ACC, Ambuja Cements fall 5 per cent post Q4 results; top Nifty losers", "entities": {"ACC": "negative", "Ambuja Cements": "negative", "Nifty": "neutral"}}
+{"id": 10216, "text": "Airline stocks in for turbulent times, new entrants AirAsia, Tata-SIA to raise competition", "entities": {"Airline stocks": "negative", "AirAsia": "neutral", "Tata-SIA": "neutral"}}
+{"id": 10217, "text": "Airtel, Idea, RCom plunge upto 6.6% as Reliance Jio raises 2G auction bar", "entities": {"Reliance Jio": "positive", "Airtel": "negative", "Idea": "negative", "RCom": "negative"}}
+{"id": 10226, "text": "Keep holding long positions; Nifty to outperform CNX IT, CNX Bank: Ashwani Gujral", "entities": {"Nifty": "positive", "CNX IT": "neutral", "CNX Bank": "neutral"}}
+{"id": 10227, "text": "L&T, Adani Ports, Adani Enterprises & IRB Infrastructure top bets post Budget: CLSA", "entities": {"L&T": "positive", "Adani Ports": "positive", "Adani Enterprises": "positive", "IRB Infrastructure": "positive", "CLSA": "neutral"}}
+{"id": 10228, "text": "LIC's Rs 45,000 crore purchase exceeds 2014 infusion, accumulates tech and banking shares", "entities": {"tech": "positive", "banking": "positive", "LIC": "neutral"}}
+{"id": 10231, "text": "Mutual funds sell IT, banking stocks in March; go long on auto, pharma", "entities": {"auto": "positive", "pharma": "positive", "IT": "negative", "banking": "negative"}}
+{"id": 10241, "text": "South Korean shares slide to 3-week low on China growth worries; won up", "entities": {"won": "positive", "South Korean shares": "negative"}}
+{"id": 10250, "text": "Bharti, Idea good for long term investors: Sajiv Dhawan, JV Capital Services", "entities": {"Bharti": "positive", "Idea": "positive", "JV Capital Services": "neutral"}}
+{"id": 10253, "text": "Defensives like pharma, FMCG perform better than all cyclical stocks: Ashwani Gujral", "entities": {"pharma": "positive", "FMCG": "positive", "cyclical": "neutral"}}
+{"id": 10256, "text": "South Korean shares reverse early gains to close flat; won edges lower", "entities": {"won": "negative", "South Korean shares": "neutral"}}
+{"id": 10258, "text": "Australian, New Zealand dollars slide vs sterling on early Scottish vote results", "entities": {"Australian": "negative", "New Zealand dollars": "negative", "sterling": "neutral"}}
+{"id": 10259, "text": "Avoid PSU oil & gas space altogether: Mehraboon Irani, Nirmal Bang Securities", "entities": {"PSU oil & gas space": "negative", "Nirmal Bang Securities": "neutral"}}
+{"id": 10260, "text": "Banking, energy and FMCG stocks may push Nifty towards 6650-6700: Mitesh Thacker", "entities": {"Banking": "positive", "energy": "positive", "FMCG stocks": "positive", "Nifty": "neutral"}}
+{"id": 10262, "text": "BNP Paribas upgrades India to 'overweight', sees Sensex hitting 24k by end-2014", "entities": {"Sensex": "positive", "BNP Paribas": "neutral"}}
+{"id": 10265, "text": "Cautious on IT stocks, bullish on banking: Arindam Ghosh, BlackRidge Capital Advisors", "entities": {"banking": "positive", "IT stocks": "negative", "BlackRidge Capital Advisors": "neutral"}}
+{"id": 10275, "text": "IDBI, Canara Bank, SBI seen in talks to sell CARE Ratings stake", "entities": {"CARE Ratings": "negative", "IDBI": "neutral", "Canara Bank": "neutral", "SBI": "neutral"}}
+{"id": 10277, "text": "M&M, Tata Group eyeing defence sector for long-term growth opportunities: Vikas Khemani", "entities": {"defence sector": "positive", "M&M": "neutral", "Tata Group": "neutral"}}
+{"id": 10281, "text": "Maruti, M&M top picks in auto space: Jagannadham Thunuguntla, SMC Global Securities", "entities": {"Maruti": "positive", "M&M": "positive", "SMC Global Securities": "neutral"}}
+{"id": 10284, "text": "Mining stocks snub DMF concerns, surge up to 3%; Hindalco top gainer", "entities": {"Mining stocks": "positive", "Hindalco": "positive", "DMF": "neutral"}}
+{"id": 10290, "text": "ONGC, GAIL our top bets in OMCs: Tirthankar Patnaik, Religare Capital Markets", "entities": {"ONGC": "positive", "GAIL": "positive", "Religare Capital Markets": "neutral"}}
+{"id": 10291, "text": "Orix Corp in talks to buy TPG Capital stake; Shriram Transport up", "entities": {"Shriram Transport": "positive", "Orix Corp": "positive", "TPG Capital": "neutral"}}
+{"id": 10292, "text": "Over 100-point gap down opening seen for Nifty; Sensex may retest 27K", "entities": {"Nifty": "negative", "Sensex": "neutral"}}
+{"id": 10296, "text": "Prefer Hero Motocorp over Bajaj Auto in  two-wheeler space: Mehraboon Irani", "entities": {"Hero Motocorp": "positive", "Bajaj Auto": "negative"}}
+{"id": 10300, "text": "Seoul shares fall as foreigners' 5-day buying streak ends; won edges up", "entities": {"won": "positive", "Seoul shares": "negative"}}
+{"id": 10305, "text": "South Korean won falls nearly 1% against the dollar; shares edge lower", "entities": {"South Korean won": "negative", "dollar": "neutral"}}
+{"id": 10309, "text": "Ukraine crisis over? Oil marketing companies gain as rupee appreciates, crude slips", "entities": {"Oil marketing companies": "positive", "rupee": "positive", "crude": "negative"}}
+{"id": 10312, "text": "2014 not to be easier for rupee, other Asian currencies: HSBC", "entities": {"rupee": "negative", "HSBC": "neutral"}}
+{"id": 10313, "text": "DoT not to cancel R-Com, Tata Teles dual licenses; stocks up", "entities": {"R-Com": "positive", "Tata Teles": "positive", "DoT": "neutral"}}
+{"id": 10320, "text": "Not positive on metal pack including Hindalco: Pankaj Pandey, HoR, ICICIdirect.com", "entities": {"metal pack": "negative", "Hindalco": "negative", "ICICIdirect.com": "neutral"}}
+{"id": 10321, "text": "Remain bullish on SKF India, MRF: Mehraboon Irani, Nirmal Bang Securities", "entities": {"SKF India": "positive", "MRF": "positive", "Nirmal Bang Securities": "neutral"}}
+{"id": 10324, "text": "Betting on IOC, ONGC in the OMC space: Pankaj Pandey, ICICIdirect.com", "entities": {"IOC": "positive", "ONGC": "positive", "ICICIdirect.com": "neutral"}}
+{"id": 10328, "text": "Book profits with Sesa Sterlite, stay with Hindustan Zinc: Deven Choksey", "entities": {"Hindustan Zinc": "positive", "Sesa Sterlite": "negative"}}
+{"id": 10329, "text": "CERC tariff order: NTPC at 5-year low, Tata Power zooms 7%", "entities": {"Tata Power": "positive", "NTPC": "negative", "CERC": "neutral"}}
+{"id": 10331, "text": "China, East Asian stocks to extend rally on PBC's easing: Poll", "entities": {"China": "positive", "East Asian stocks": "positive", "PBC": "neutral"}}
+{"id": 10335, "text": "Dollar sits tight ahead of Fed meeting and data; kiwi sags", "entities": {"kiwi": "negative", "Dollar": "neutral"}}
+{"id": 10338, "text": "Emerging stocks at new 13-month high; politics weigh on rouble, shekel", "entities": {"Emerging stocks": "positive", "rouble": "negative", "shekel": "negative"}}
+{"id": 10340, "text": "Euro steady ahead of ECB; Aussie slides on weak jobs data", "entities": {"Aussie": "negative", "Euro": "neutral"}}
+{"id": 10343, "text": "HDIL, LITL a BTST call: Sandeep Wagle, APTART Technical Advisory Services", "entities": {"HDIL": "positive", "LITL": "positive", "APTART Technical Advisory Services": "neutral"}}
+{"id": 10348, "text": "IT stocks to underperform market; cyclicals look more attractive: Parag Thakkar", "entities": {"cyclicals": "positive", "IT stocks": "negative"}}
+{"id": 10353, "text": "Midcap, smallcaps outperform large cap stocks, better results cited as reason", "entities": {"Midcap": "positive", "smallcaps": "positive", "large cap stocks": "neutral"}}
+{"id": 10356, "text": "Mutual funds favour IT stocks like Infosys over pharma and auto", "entities": {"Infosys": "positive", "pharma": "neutral", "auto": "neutral"}}
+{"id": 10357, "text": "Nifty slips below 6,150; Infosys firm as Q3 PAT rises 19.4%", "entities": {"Nifty": "negative", "Infosys": "neutral"}}
+{"id": 10366, "text": "Prefer Idea Cellular over Bharti Airtel in Telecom space: Ajay Bodke", "entities": {"Idea Cellular": "positive", "Bharti Airtel": "neutral"}}
+{"id": 10369, "text": "Rupee, rupiah lead Asia FX losses as Iraq tension boosts oil", "entities": {"oil": "positive", "Rupee": "negative", "rupiah": "negative"}}
+{"id": 10375, "text": "Sensex ends past 27,000-mark for first time; Nifty closes at 8,083", "entities": {"Sensex": "positive", "Nifty": "neutral"}}
+{"id": 10376, "text": "Sensex reclaims 27000, Nifty holds 8100; top ten stocks in focus", "entities": {"Sensex": "positive", "Nifty": "neutral"}}
+{"id": 10377, "text": "Sensex shines brighter than gold; returns over 600% in 14 years", "entities": {"Sensex": "positive", "gold": "neutral"}}
+{"id": 10378, "text": "Sensex under pressure, Nifty holds 8500; top 20 intraday trading bets", "entities": {"Sensex": "negative", "Nifty": "neutral"}}
+{"id": 10386, "text": "Underweight on metals & manufacturing stocks : Vijai Mantri, Pramerica MF", "entities": {"metals": "negative", "manufacturing stocks": "negative", "Pramerica MF": "neutral"}}
+{"id": 10388, "text": "Wall Street ends near flat; Dow hits record for fourth day", "entities": {"Dow": "positive", "Wall Street": "neutral"}}
+{"id": 10389, "text": "Wall Street rebounds with small-caps; Dow, S&P 500 dip for week", "entities": {"Wall Street": "positive", "Dow": "negative", "S&P 500": "negative"}}
+{"id": 10390, "text": "Wipro shares fall 7 per cent, top loser on Sensex, Nifty", "entities": {"Wipro": "negative", "Sensex": "neutral", "Nifty": "neutral"}}
+{"id": 10392, "text": "10-year bonds hit over 13-month high; fall in crude helps", "entities": {"10-year bonds": "positive", "crude": "negative"}}
+{"id": 10393, "text": "ABB, BHEL better than L&T at the moment: Deepak Mohoni", "entities": {"ABB, BHEL": "positive", "L&T": "neutral"}}
+{"id": 10401, "text": "Biotechs lift Wall Street; Dow back in black for 2014", "entities": {"Biotechs": "positive", "Wall Street": "positive", "Dow": "negative"}}
+{"id": 10402, "text": "Brent oil dips below $102 on demand fears, strong dollar", "entities": {"dollar": "positive", "Brent oil": "negative"}}
+{"id": 10403, "text": "China Yuan edges lower on Dollar demand for dividend payments", "entities": {"Dollar": "positive", "China Yuan": "negative"}}
+{"id": 10406, "text": "Gold edges lower on steady equities, flat dollar limits downside", "entities": {"Gold": "negative", "dollar": "neutral"}}
+{"id": 10410, "text": "HDFC, HDFC Bank rally on hopes ahead of MSCI review", "entities": {"HDFC": "positive", "HDFC Bank": "positive", "MSCI": "neutral"}}
+{"id": 10413, "text": "Nikkei falls to 1-week low; MUFG rises on brokerage upgrade", "entities": {"MUFG": "positive", "Nikkei": "negative"}}
+{"id": 10416, "text": "Akshaya Tritiya turns inauspicious for gold, Sensex bags the medal", "entities": {"Sensex": "positive", "gold": "negative"}}
+{"id": 10419, "text": "Asian stocks mixed; link date lifts Hong Kong and Shanghai", "entities": {"Hong Kong": "positive", "Shanghai": "positive", "Asian stocks": "neutral"}}
+{"id": 10424, "text": "Banks, realty, capital goods stocks plunge on RBI status quo", "entities": {"Banks": "negative", "realty": "negative", "capital goods": "negative", "RBI": "neutral"}}
+{"id": 10430, "text": "Rupiah rises from 16-year low; won buoyed by firmer yen", "entities": {"Rupiah": "positive", "won": "positive", "yen": "neutral"}}
+{"id": 10438, "text": "Cairn, Coal India great midcap bets: Jagannadham Thunuguntla, SMC Capitals", "entities": {"Cairn": "positive", "Coal India": "positive", "SMC Capitals": "neutral"}}
+{"id": 10439, "text": "CERC order positive for Adani Power, Tata Power, say brokerages", "entities": {"Adani Power": "positive", "Tata Power": "positive", "CERC": "neutral"}}
+{"id": 10452, "text": "Yen up against dollar in Asia on global growth fears", "entities": {"Yen": "positive", "dollar": "neutral"}}
+{"id": 10454, "text": "Gloomy French data hits European shares, Iraq keeps oil high", "entities": {"oil": "positive", "European shares": "negative"}}
+{"id": 10455, "text": "Gloomy French data hits European stocks, Iraq keeps oil high", "entities": {"oil": "positive", "European stocks": "negative"}}
+{"id": 10459, "text": "Infosys, Wipro reasonable value pick in IT sector: JRG Securities", "entities": {"Infosys": "positive", "Wipro": "positive", "JRG Securities": "neutral"}}
+{"id": 10464, "text": "Lupin, Bharat Forge, 6 others added to MSCI India index", "entities": {"Lupin": "positive", "Bharat Forge": "positive", "MSCI India index": "neutral"}}
+{"id": 10466, "text": "M&M, Tata Motors outperformers in July; TVS and Maruti underperform", "entities": {"M&M": "positive", "Tata Motors": "positive", "TVS": "negative", "Maruti": "negative"}}
+{"id": 10471, "text": "Network18, TV18 shares drop over 6 per cent on BSE", "entities": {"Network18": "negative", "TV18": "negative", "BSE": "neutral"}}
+{"id": 10475, "text": "Nifty, Sensex start on a cautious note; Infosys, TCS up", "entities": {"Infosys": "positive", "TCS": "positive", "Nifty": "negative", "Sensex": "negative"}}
+{"id": 10476, "text": "Nikkei falls on Greece worries, weak oil prices; Sony surges", "entities": {"Sony": "positive", "Nikkei": "negative", "oil": "negative"}}
+{"id": 10477, "text": "Nikkei rises to 3-week high as weaker yen helps sentiment", "entities": {"Nikkei": "positive", "yen": "negative"}}
+{"id": 10478, "text": "Nikkei rises to fresh 2-month high as Yen supports sentiment", "entities": {"Nikkei": "positive", "Yen": "negative"}}
+{"id": 10482, "text": "PEs to buy into HIPL; Hero Honda down over 2%", "entities": {"HIPL": "positive", "Hero Honda": "negative"}}
+{"id": 10491, "text": "S&P, Markit finalists for $1 billion-plus Barclays index unit: Sources", "entities": {"S&P": "positive", "Markit": "positive", "Barclays": "neutral"}}
+{"id": 10492, "text": "S.Korean stocks post best day in 4-weeks; won closes weaker", "entities": {"S.Korean stocks": "positive", "won": "negative"}}
+{"id": 10493, "text": "SC judgment neutral for telecom majors, Bharti top pick: Analysts", "entities": {"Bharti": "positive", "telecom majors": "neutral"}}
+{"id": 10496, "text": "Sensex rangebound, Nifty below 8050; top fifteen stocks in focus", "entities": {"Nifty": "negative", "Sensex": "neutral"}}
+{"id": 10497, "text": "Sensex rangebound, Nifty flirts with 6800; top 20 trading bets", "entities": {"Nifty": "negative", "Sensex": "neutral"}}
+{"id": 10501, "text": "Sensex starts on a cautious note; Nifty tests 6500 levels", "entities": {"Nifty": "positive", "Sensex": "negative"}}
+{"id": 10504, "text": "South Korea stocks reach fresh 3-year high, won trads water", "entities": {"South Korea stocks": "positive", "won": "negative"}}
+{"id": 10505, "text": "South Korean shares poised for 4-day winning streak, won steady", "entities": {"South Korean shares": "positive", "won": "neutral"}}
+{"id": 10506, "text": "South Korean stocks end up; won firmer on exporter demand", "entities": {"South Korean stocks": "negative", "won": "neutral"}}
+{"id": 10518, "text": "Actis, FTIL and IFCI plan to sell NSE shares", "entities": {"Actis": "positive", "FTIL": "positive", "IFCI": "positive", "NSE": "negative"}}
+{"id": 10525, "text": "BSE, NSE among top five emerging market bourses: Sebi", "entities": {"BSE": "positive", "NSE": "positive", "Sebi": "neutral"}}
+{"id": 10529, "text": "Citi downgrades Reliance Industries to neutral; prefers Cairn India", "entities": {"Cairn India": "positive", "Reliance Industries": "negative", "Citi": "neutral"}}
+{"id": 10533, "text": "Dollar jumps on yen, gives Japanese stocks a lift", "entities": {"Dollar": "positive", "Japanese stocks": "positive", "yen": "negative"}}
+{"id": 10535, "text": "Dollar steadies before Yellen and ADP data, sterling shines", "entities": {"sterling": "positive", "Dollar": "neutral"}}
+{"id": 10544, "text": "Fitch ratings raise outlook on Malaysia; ringgit, stocks jump", "entities": {"Malaysia": "positive", "Fitch": "neutral"}}
+{"id": 10546, "text": "Galloping IndiGo stock outpaces combined m-cap of Jet, SpiceJet", "entities": {"IndiGo": "positive", "SpiceJet": "neutral", "Jet": "neutral"}}
+{"id": 10547, "text": "German data brings relief to euro, dollar rise stalls", "entities": {"euro": "positive", "dollar": "negative"}}
+{"id": 10549, "text": "Gold climbs to fresh two-week high on softer dollar", "entities": {"Gold": "positive", "dollar": "negative"}}
+{"id": 10550, "text": "Gold crawls back on modest buying; silver edges lower", "entities": {"Gold": "positive", "silver": "negative"}}
+{"id": 10554, "text": "HDFC, L&T fall on BSE ahead of Q2 numbers", "entities": {"HDFC": "negative", "L&T": "negative", "BSE": "neutral"}}
+{"id": 10555, "text": "Infy, HCL, TCS should do well : Emkay Global", "entities": {"Infy": "positive", "HCL": "positive", "TCS": "positive", "Emkay Global": "neutral"}}
+{"id": 10557, "text": "IT companies to benefit on weak rupee: Dipan Mehta", "entities": {"IT companies": "positive", "rupee": "negative"}}
+{"id": 10567, "text": "NSE, BSE to exclude United Spirits from F&O segment", "entities": {"United Spirits": "negative", "BSE": "neutral", "NSE": "neutral"}}
+{"id": 10569, "text": "Optimistic on auto, auto ancillaries: Mayuresh Joshi, Angel Broking", "entities": {"auto": "positive", "auto ancillaries": "positive", "Angel Broking": "neutral"}}
+{"id": 10570, "text": "Prefer HDFC Bank over ICICI, Axis Bank: Sonam Udasi", "entities": {"HDFC Bank": "positive", "ICICI": "negative", "Axis Bank": "negative"}}
+{"id": 10571, "text": "Prefer Infosys over TCS in IT sector: Prashastha Seth", "entities": {"Infosys": "positive", "TCS": "negative", "IT sector": "neutral"}}
+{"id": 10572, "text": "Prefer LIC Housing Finance from NBFC space: Gaurav Mehta", "entities": {"LIC Housing Finance": "positive", "NBFC space": "neutral"}}
+{"id": 10574, "text": "RelCap, MCX, Spice in race for stake in OTCEI", "entities": {"RelCap": "positive", "MCX": "positive", "Spice": "positive", "OTCEI": "neutral"}}
+{"id": 10576, "text": "Renuka Sugar, Balrampur strongest bets in sugar: JV Capital", "entities": {"Renuka Sugar": "positive", "Balrampur": "positive", "JV Capital": "neutral"}}
+{"id": 10578, "text": "Rouble drops against dollar as oil price slumps again", "entities": {"dollar": "positive", "Rouble": "negative", "oil": "negative"}}
+{"id": 10580, "text": "SEB reforms positive for PNB, Canara Bank: Deutsche Bank", "entities": {"PNB": "positive", "Canara Bank": "positive", "SEB": "neutral", "Deutsche Bank": "neutral"}}
+{"id": 10586, "text": "Sensex slips over 200 points; Infosys Q2 beat estimates", "entities": {"Infosys": "positive", "Sensex": "negative"}}
+{"id": 10590, "text": "Sensex@1,00,000 by 2020, says Karvy; but is it possible?", "entities": {"Sensex": "positive", "Karvy": "neutral"}}
+{"id": 10591, "text": "Shares cautious on Ukraine anxiety; China, India lead gains", "entities": {"China": "positive", "India": "positive", "Shares": "negative"}}
+{"id": 10603, "text": "DLF, Unitech, Indiabulls Real Estate bearish: Deepak Mohoni, trendwatchindia.com", "entities": {"DLF": "negative", "Unitech": "negative", "Indiabulls Real Estate": "negative", "trendwatchindia.com": "neutral"}}
+{"id": 10606, "text": "Euronext to list first on French, Dutch, Belgian exchanges", "entities": {"Euronext": "positive", "French": "neutral", "Dutch": "neutral", "Belgian exchanges": "neutral"}}
+{"id": 10607, "text": "Europe shares dip early; Actelion up on drug results", "entities": {"Europe shares": "negative", "Actelion": "neutral"}}
+{"id": 10612, "text": "Maruti, BoB may be among MSCI India index picks", "entities": {"Maruti": "positive", "BoB": "positive", "MSCI India": "neutral"}}
+{"id": 10619, "text": "Pre-market: Nifty seen opening lower; Reliance Industries, Wipro eyed", "entities": {"Nifty": "negative", "Reliance Industries": "neutral", "Wipro": "neutral"}}
+{"id": 10622, "text": "RBI policy a non-event, Equities to maintain upward bias", "entities": {"Equities": "positive", "RBI": "neutral"}}
+{"id": 10624, "text": "Russian rouble down over 1 per cent versus dollar", "entities": {"Russian rouble": "negative", "dollar": "neutral"}}
+{"id": 10626, "text": "Sterling hits 8-week low vs dollar on war worries", "entities": {"Sterling": "negative", "dollar": "neutral"}}
+{"id": 10644, "text": "Dollar dips versus yen, euro remains under pressure", "entities": {"Dollar": "negative", "euro": "negative", "yen": "neutral"}}
+{"id": 10645, "text": "Dollar extends gains, hits 6-year high against yen", "entities": {"Dollar": "positive", "yen": "neutral"}}
+{"id": 10654, "text": "Gold rises on softer dollar, Syria air strikes", "entities": {"Gold": "positive", "dollar": "neutral"}}
+{"id": 10660, "text": "Gulf markets's decline eases as China markets recover", "entities": {"China markets": "positive", "Gulf markets": "negative"}}
+{"id": 10664, "text": "Nifty rangebound; Hindalco, Tata Steel, Sesa Sterlite lead", "entities": {"Hindalco": "positive", "Tata Steel": "positive", "Sesa Sterlite": "positive", "Nifty": "neutral"}}
+{"id": 10665, "text": "Nifty rangebound; ONGC, RIL, Wipro, Ambuja Cements down", "entities": {"ONGC": "negative", "RIL": "negative", "Wipro": "negative", "Ambuja Cements": "negative", "Nifty": "neutral"}}
+{"id": 10668, "text": "Prefer Indian FMCG companies to HUL: Dipan Mehta", "entities": {"Indian FMCG companies": "positive", "HUL": "negative"}}
+{"id": 10682, "text": "Gold recovers on scattered buying; silver remains weak", "entities": {"Gold": "positive", "silver": "negative"}}
+{"id": 10688, "text": "Palladium slips from 3-1/2-year high; gold barely changed", "entities": {"Palladium": "negative", "gold": "neutral"}}
+{"id": 10692, "text": "Pre-market: Nifty seen opening lower; RBI policy eyed", "entities": {"Nifty": "negative", "RBI": "neutral"}}
+{"id": 10695, "text": "Sterling dips against euro after German Ifo survey", "entities": {"Sterling": "negative", "euro": "neutral"}}
+{"id": 10696, "text": "Sugar, food grains, eggs, medicines driving inflation: RBI", "entities": {"Sugar": "negative", "food grains": "negative", "eggs": "negative", "medicines": "negative", "RBI": "neutral"}}
+{"id": 10697, "text": "Vedanta, Hindalco to exit Sensex on December 21", "entities": {"Vedanta": "negative", "Hindalco": "negative", "Sensex": "neutral"}}
+{"id": 10700, "text": "Wall Street opens flat as Microsoft offsets Amazon", "entities": {"Microsoft": "positive", "Wall Street": "neutral", "Amazon": "neutral"}}
+{"id": 10710, "text": "European shares steady, Vodafone down after results", "entities": {"Vodafone": "negative", "European shares": "neutral"}}
+{"id": 10713, "text": "Maintain Buy on IOC, BPCL, HPCL: Emkay", "entities": {"IOC": "positive", "BPCL": "positive", "HPCL": "positive", "Emkay": "neutral"}}
+{"id": 10716, "text": "Recommend TCS over HCL Tech: Pankaj Pandey", "entities": {"TCS": "positive", "HCL Tech": "negative"}}
+{"id": 10717, "text": "Sensex holds 26,400; Nifty slips below 7,900", "entities": {"Nifty": "negative", "Sensex": "neutral"}}
+{"id": 10718, "text": "Sensex rangebound; capital goods, banks, power decline", "entities": {"capital goods": "negative", "banks": "negative", "power": "negative", "Sensex": "neutral"}}
+{"id": 10719, "text": "Sensex, Nifty rangebound; L&T, Infosys top losers", "entities": {"L&T": "negative", "Infosys": "negative", "Sensex": "neutral", "Nifty": "neutral"}}
+{"id": 10724, "text": "Asian shares edge higher, oil nurses losses", "entities": {"Asian shares": "positive", "oil": "negative"}}
+{"id": 10725, "text": "Dollar firms, euro cracks under rates pressure", "entities": {"euro": "negative", "Dollar": "neutral"}}
+{"id": 10726, "text": "Euro steadies after German survey, Aussie slips", "entities": {"Aussie": "negative", "Euro": "neutral"}}
+{"id": 10728, "text": "Foreign investors prefer Indian cyclicals, utilities: Macquarie", "entities": {"Indian cyclicals": "positive", "utilities": "positive", "Macquarie": "neutral"}}
+{"id": 10737, "text": "Rupee gains 29 paise against US dollar", "entities": {"Rupee": "positive", "US dollar": "neutral"}}
+{"id": 10738, "text": "Southeast Asia stocks-mostly weak; Indonesia bucks trend", "entities": {"Indonesia": "positive", "Southeast Asia stocks": "negative"}}
+{"id": 10739, "text": "Sterling hits three-week high against weaker dollar", "entities": {"Sterling": "positive", "dollar": "negative"}}
+{"id": 10751, "text": "Rupee slips against US dollar", "entities": {"Rupee": "negative", "US dollar": "neutral"}}
+{"id": 10752, "text": "Rupee weak against US dollar", "entities": {"Rupee": "negative", "US dollar": "neutral"}}
