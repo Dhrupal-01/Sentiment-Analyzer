@@ -1,6 +1,8 @@
 """Tests for the SEntFiN download: pinned commit, checked bytes, licence kept with the data."""
 
 import hashlib
+import json
+import shutil
 from pathlib import Path
 
 import httpx
@@ -75,3 +77,22 @@ def test_files_already_there_and_unchanged_are_not_downloaded_again(tmp_path: Pa
     fetch_sentfin.download(tmp_path, _client({}, requested))
 
     assert requested == []
+
+
+def test_the_script_writes_the_sets_from_the_downloaded_file(tmp_path: Path) -> None:
+    """With both files in place it needs no network (which the test suite blocks)."""
+    shutil.copy(fetch_sentfin.DEFAULT_DIR / "LICENSE", tmp_path / "LICENSE")
+    shutil.copytree(fetch_sentfin.DEFAULT_DIR / "raw", tmp_path / "raw")
+
+    assert fetch_sentfin.main(["--dest", str(tmp_path)]) == 0
+
+    metadata = json.loads((tmp_path / "metadata.json").read_text(encoding="utf-8"))
+    assert metadata["rows"] == 10_753
+    assert metadata["sha256"] == fetch_sentfin.FILES["SEntFiN.csv"][1]
+    assert metadata["phrasebank_sentences_checked"] > 0
+    counts = {
+        **metadata["split_counts"],
+        **{n: metadata["sets"][n]["count"] for n in ("agree", "mixed")},
+    }
+    for name, count in counts.items():
+        assert len((tmp_path / f"{name}.jsonl").read_text(encoding="utf-8").splitlines()) == count

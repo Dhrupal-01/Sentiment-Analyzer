@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Download SEntFiN 1.0 (MIT licence) at a pinned commit and check it byte for byte.
+"""Download SEntFiN 1.0 (MIT licence) at a pinned commit, check it, and write its sets.
 
 Sinha, A., Kedas, S., Kumar, R., & Malo, P. (2022). SEntFiN 1.0: Entity-aware sentiment
 analysis for financial news. JASIST, 73(9), 1314-1335. https://doi.org/10.1002/asi.24634
 
-The licence notice is saved next to the data, as the licence requires.
+The licence notice is saved next to the data, as the licence requires. The sets and their
+split are defined in news_sentiment.evaluation.sentfin (ADR-046).
 """
 
 from __future__ import annotations
@@ -16,8 +17,12 @@ from pathlib import Path
 
 import httpx
 
+from news_sentiment.evaluation.benchmarks import load_benchmark_split
+from news_sentiment.evaluation.sentfin import write_sets
+
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_DIR = ROOT_DIR / "data" / "benchmarks" / "sentfin"
+PHRASEBANK_DIR = ROOT_DIR / "data" / "benchmarks" / "financial_phrasebank"
 
 COMMIT = "eba43610fe3cb57a3e5773cd6c037da1f8992ad5"
 BASE_URL = f"https://raw.githubusercontent.com/pyRis/SEntFiN/{COMMIT}"
@@ -65,6 +70,18 @@ def main(argv: list[str] | None = None) -> int:
         download(args.dest, client)
     for relative_path, expected in FILES.values():
         print(f"{relative_path}: SHA-256 {expected} OK")
+
+    phrasebank = [
+        item.text
+        for split in ("train", "val", "test")
+        for item in load_benchmark_split(PHRASEBANK_DIR / f"{split}.jsonl")
+    ]
+    metadata = write_sets(args.dest, phrasebank)
+    print(f"{metadata['rows']} rows, {len(metadata['unparsed_ids'])} left out (do not parse)")
+    for name, entry in metadata["sets"].items():
+        print(f"  {name}: {entry}")
+    print(f"  single split: {metadata['split_counts']}")
+    print(f"No headline is among {len(phrasebank)} Financial PhraseBank sentences")
     return 0
 
 
