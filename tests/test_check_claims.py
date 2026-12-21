@@ -16,13 +16,15 @@ GENERATED_DOCS = (
     "docs/report/main.tex",
 )
 PHRASEBANK = "data/benchmarks/financial_phrasebank"
+SENTFIN = "data/benchmarks/sentfin"
 
 
 def _copy_generated_docs(repo: Path, dest: Path) -> None:
     for name in GENERATED_DOCS:
         (dest / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(repo / name, dest / name)
-    shutil.copytree(repo / PHRASEBANK, dest / PHRASEBANK, ignore=shutil.ignore_patterns("raw"))
+    for data in (PHRASEBANK, SENTFIN):
+        shutil.copytree(repo / data, dest / data, ignore=shutil.ignore_patterns("raw"))
 
 
 def _use_tree(monkeypatch: pytest.MonkeyPatch, check_claims: object, root: Path) -> None:
@@ -354,6 +356,38 @@ def test_data_card_lists_removed_and_near_duplicate_sentences() -> None:
     assert "id 1026 (copy of test id 1027)" in card
     assert "id 625 (copy of validation id 626)" in card
     assert "validation 163 and test 165" in card
+
+
+def test_data_card_describes_the_three_sentfin_sets() -> None:
+    import scripts.check_claims as check_claims
+
+    card = check_claims.generate_data_card_sentfin()
+
+    assert "10,753 rows" in card and "13 left out" in card and "10621" in card
+    assert "7,906 headlines: 2,837 positive, 2,693 neutral, 2,376 negative" in card
+    assert "1,608 headlines: 523 positive, 752 neutral, 333 negative" in card
+    assert "1,226 headlines" in card
+    assert "156 have both a positive and a negative company" in card
+    assert "Train ($N=5,532$), Validation ($N=1,184$), Test ($N=1,190$)" in card
+    assert "1147 (neutral) and 4262 (negative), both in train" in card
+    assert card.count(", both in ") == 8
+    assert "23 `single` headlines" in card
+
+
+def test_a_stale_sentfin_number_in_the_data_card_is_caught(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import scripts.check_claims as check_claims
+
+    shutil.copytree(Path("reports"), tmp_path / "reports")
+    _copy_generated_docs(Path.cwd(), tmp_path)
+    _use_tree(monkeypatch, check_claims, tmp_path)
+    card = tmp_path / "docs" / "DATA_CARD.md"
+    card.write_text(card.read_text(encoding="utf-8").replace("7,906", "7,960"), encoding="utf-8")
+
+    errors = check_claims.check_marker_sections()
+
+    assert [e for e in errors if "data_card_sentfin" in e]
 
 
 def test_numbers_for_the_majority_baseline_need_reports(
