@@ -590,3 +590,21 @@ This document tracks all non-trivial technical and architectural decisions for t
   - **Headlines**: The test uses all "single" headlines (train, validation and test), because the fine-tuned model it tests was trained on the Financial PhraseBank and saw none of them. A model trained on SEntFiN is not the model of this test.
   - **Known count**: `reports/error_analysis/sentfin_comparison_counts.json`, written by `scripts/comparison_patterns.py --counts-only` from headline text alone, finds 2 `number_only` headlines among the 7,906 "single" headlines (5 are `direction_word` and none is `sign_contrast`).
   - **Consequence**: If `number_only` is below 30, the test reports counts and makes no claim. With 2, it will make no claim.
+
+## ADR-046: SEntFiN Sets, and a Split That Keeps Near-Duplicates Together
+- **Date**: 2026-12-21
+- **Decision**: `news_sentiment.evaluation.sentfin` builds three sets from SEntFiN 1.0. The counts and the ids named below are in `data/benchmarks/sentfin/metadata.json` and `splits.json`, and `docs/DATA_CARD.md` is generated from them.
+  - **Sets**: "single" holds headlines that name one company, "agree" those that name several with the same label, and "mixed" those whose labels differ. "single" is split 70/15/15 within each label with seed 42. "agree" and "mixed" are for testing only.
+  - **Near-duplicates**: Headlines that match under the PhraseBank near-duplicate rule (ADR-040) move as one group, so they never fall on two sides of the split.
+  - **Overlap between sets**: A "single" headline that matches one in "agree" or "mixed" goes to test.
+  - **Conflicting labels**: Titles that appear twice in "single" with different labels are kept, both copies on the same side, and listed in the data card.
+  - **No label for "mixed"**: The records hold each company's label and no headline label.
+  - **PhraseBank**: The build stops if any headline matches a Financial PhraseBank sentence under the same rule.
+- **Reasoning**:
+  - Some headlines repeat with only the figures changed. Grouping exact copies alone would let such pairs fall in train and test.
+  - "agree" and "mixed" test a model trained on "single", so it must not have trained on their headlines.
+  - Choosing between two published labels, or giving a "mixed" headline one label, would mean labelling the data ourselves.
+- **Alternatives Rejected**:
+  - Removing train copies and only reporting near-duplicates, as for the PhraseBank (ADR-040): Rejected because that kept a split that already had results. This one has none, so the leak can be avoided from the start.
+  - Dropping the titles with conflicting labels: Rejected because it would hide a limit of the labels.
+  - Repairing the rows that do not parse: Rejected because the labels would then be our reading of broken text; they are left out and their ids recorded.
