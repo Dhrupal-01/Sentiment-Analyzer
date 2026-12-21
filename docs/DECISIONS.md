@@ -609,3 +609,36 @@ This document tracks all non-trivial technical and architectural decisions for t
   - Removing train copies and only reporting near-duplicates, as for the PhraseBank (ADR-040): Rejected because that kept a split that already had results. This one has none, so the leak can be avoided from the start.
   - Dropping the titles with conflicting labels: Rejected because it would hide a limit of the labels.
   - Repairing the rows that do not parse: They fail because a company name holds an unescaped apostrophe (such as Moody's or Dr Reddy's), which ends the quoted name early; the text itself is readable. Rejected because it would need a parsing rule of our own for a few rows, all of which name several companies, so "single" loses none. They are left out and their ids recorded.
+
+## ADR-047: No Fresh Headline Set
+- **Date**: 2026-12-22
+- **Decision**: The project collects no fresh Indian headlines. The planned sample of 200 headlines and its two labelling files are dropped. The feeds were opened only to count their headlines, and none was stored. Result table 1 will compare the Financial PhraseBank with SEntFiN only. No model has run on SEntFiN yet, so until then it holds Financial PhraseBank results alone.
+- **Reasoning**:
+  - The set needed headlines that a script may collect, that may be used to test AI models, and that may be shared in a public repository, from several outlets. The table below gives what each outlet's own pages said on 2026-12-21. None clearly allows all three.
+  - BusinessLine came closest. It offers its feeds for non-commercial use, but bars copying and distributing for public purposes, and its `robots.txt` blocks AI crawlers by name (ClaudeBot, Claude-Web, Anthropic-ai, GPTBot, CCBot and Google-Extended). It is also a single outlet.
+  - Forbes India and The New Indian Express say nothing about feeds or reuse. Silence is not permission.
+- **Consequence**: The results say nothing about headlines newer than SEntFiN's, which are from 2011 to 2015. SEntFiN stays in use because its authors published it under the MIT licence (see `docs/DATA_CARD.md`).
+- **Later**: A fresh set may be added only with an outlet's written permission.
+- **Alternatives Rejected**:
+  - Using BusinessLine alone: Rejected for the reasons above.
+  - Collecting anyway and keeping the text out of the repository: Rejected because most of these terms restrict the collecting and the use, not only the publishing.
+  - Asking outlets for permission now: Not done. It stays open as the only way to add a set later.
+
+Checked on 2026-12-21. Each sentence is quoted from the linked page.
+
+| Outlet | Page | Exact sentence or clause |
+| :--- | :--- | :--- |
+| BusinessLine | [RSS page](https://www.thehindubusinessline.com/rssfeeds/) | "The Hindu BusinessLine offers RSS feeds for personal and non-commercial use by the user." |
+| BusinessLine | [Terms](https://www.thehindubusinessline.com/termsofuse/) | "Users are prohibited from modifying, copying, distributing, transmitting, displaying, publishing, selling, licensing, creating derivative works or using any Content available on or through the Site for commercial or public purposes." |
+| BusinessLine | [Terms](https://www.thehindubusinessline.com/termsofuse/) | "The use shall also be subject to non-commercial use and limited to personal or academic dissemination." |
+| The Economic Times | [RSS page](https://economictimes.indiatimes.com/rss.cms) | "Users should not download, modify, publish, distribute, resell, aggregate, host, or put these feeds to commercial use without the express consent of Times Internet Ltd." |
+| The Economic Times | [Terms](https://economictimes.indiatimes.com/terms-conditions) | "no person or entity may access, copy, extract, scrape, crawl, index, cache, mine or otherwise use the content of this Site, in whole or in part, for the purpose of (a) training, developing, testing or improving any artificial intelligence, machine learning, large language model or similar technology" |
+| Mint | [RSS page](https://www.livemint.com/rss) | "These RSS feeds from www.livemint.com are provided solely for the purpose of allowing individuals to view headlines from www.livemint.com within newsreaders for their personal, noncommercial use." |
+| Mint | [Terms](https://www.livemint.com/terms-of-use) | "You must not use our content or metadata to train, fine tune, evaluate, benchmark, or improve AI/ML systems without a written licence." |
+| Business Standard | [Terms](https://www.business-standard.com/terms-conditions) | Without written consent, users shall not "use the Content for the development of any software program, model, algorithm, or generative AI tool", "or otherwise use, access, or collect the Content, data or information from the Services using automated means". |
+| The Hindu | [Terms](https://www.thehindu.com/termsofuse/) | "You will not create registration or use the Content for the development of any software program, including, but not limited to, training a machine learning or artificial intelligence (AI) system." |
+| Moneycontrol | [Terms](https://www.moneycontrol.com/cdata/termsofuse.php) | Users shall not "use the information, data, content of the Site in a searchable and/or machine-readable format, including as a database, for any purpose, including creating large language models and/or training of A.I. tools, unless separately and specifically authorized in writing by Moneycontrol.com". |
+| Business Today | [Terms](https://specials.indiatoday.com/common/termsandconditions.phtml) | "Not to use any automated systems or means, except for those provided by us, for the selection or downloading of the Content" |
+| Financial Express | [Terms](https://www.financialexpress.com/terms-and-conditions/) | Listed among prohibited uses: "Use the Content for training or developing artificial intelligence, machine learning models, or other automated systems." |
+| Forbes India | [Disclaimer](https://www.forbesindia.com/disclaimer) | Nothing on feeds or reuse. "Copyright Network18 Media & Investments Limited. All rights reserved." |
+| The New Indian Express | [Terms](https://www.newindianexpress.com/terms-of-use) | Nothing on feeds or reuse. "Copyright - newindianexpress.com 2026. All rights reserved." |

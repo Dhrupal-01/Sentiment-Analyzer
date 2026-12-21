@@ -16,7 +16,7 @@ This repository references three dataset resources:
    - **Nature**: Synthetic, author-written, for pipeline testing only, not a benchmark.
    - **Stratification**: 5 synthetic topic categories (`markets`, `tech`, `climate`, `politics`, `world`).
    - **Class Distribution**: 100 Positive, 100 Neutral, 100 Negative.
-   - **Status**: Not sampled from wire feeds; created purely for test suite validation and integration testing. Authentic human in-domain benchmarking remains planned.
+   - **Status**: Not sampled from wire feeds; created purely for test suite validation and integration testing. A set of fresh headlines labelled by two people was planned and has been dropped (ADR-047).
 
 2. **Financial PhraseBank Benchmark Splits** (`data/benchmarks/financial_phrasebank/`):
 <!-- BEGIN:generated:data_card_splits -->
@@ -89,7 +89,7 @@ Tooling and database schemas for annotation are provided in the CLI:
 
 ### B. Status
 - The development set in `data/benchmarks/synthetic_dev_set.jsonl` is synthetic and author-written for pipeline verification only.
-- Dual-annotation protocols and independent human reviews remain pending for future authentic benchmarking.
+- The planned set of fresh headlines, to be labelled by two people, was dropped (ADR-047). No headline set uses this tooling now.
 
 ---
 

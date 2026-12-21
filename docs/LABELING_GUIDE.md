@@ -1,5 +1,7 @@
 # Headline Sentiment Annotation Guide
 
+> **Note (2026-12-22)**: No headline set uses this guide now. The fresh set it was meant for was dropped (ADR-047 in `docs/DECISIONS.md`). The guide is kept in case a set is added later.
+
 This guide defines the standardized methodology, label definitions, decision rules, and edge-case protocols for human annotation of news headlines in the **News Sentiment Analyzer** project.
 
 ---
