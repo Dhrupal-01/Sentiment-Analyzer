@@ -68,7 +68,7 @@ Sampling was balanced across five synthetic topic categories:
 5. **World**: International trade, diplomacy, and global macroeconomic developments (60 headlines).
 
 ### 3.3 Labeling Protocol and Annotation Status
-Annotation schemas and Cohen's kappa verification tooling (`newsent label`, `newsent label-agreement`) are implemented in the CLI and storage layer. Authentic independent double-annotation and human rationale span collection remain pending human work.
+Annotation schemas and Cohen's kappa verification tooling (`newsent label`, `newsent label-agreement`) are implemented in the CLI and storage layer. The planned set of fresh headlines, to be labelled independently by two people, was dropped (ADR-047 in `docs/DECISIONS.md`). Human rationale span collection remains pending human work.
 
 ---
 
@@ -259,7 +259,7 @@ The following table categorizes misclassifications across linguistic failure mod
 We explicitly highlight the following methodological constraints:
 1. **Synthetic Development Set**: The 300-headline in-domain set is synthetic and author-written for pipeline testing; authentic human benchmarking remains pending.
 2. **Single-Sentence Isolation**: Headlines were evaluated in isolation without access to full article text, financial statements, or market context.
-3. **Pending Annotations**: Independent double-labeling and human rationale annotations remain pending real human execution.
+3. **Missing Annotations**: The planned double-labeled set of fresh headlines was dropped (ADR-047), so this project has no human headline labels of its own. Human rationale annotations remain pending real human execution.
 4. **Perturbation Syntactic Artifacts**: Progressive token deletion in AOPC tests creates ungrammatical sub-phrases. Although benchmarking against random-token deletion mitigates this effect, syntax corruption remains a confounding factor in token ablation.
 
 ---
