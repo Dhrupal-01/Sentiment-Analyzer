@@ -9,6 +9,8 @@ import httpx
 import pytest
 from scripts import fetch_sentfin
 
+from news_sentiment.evaluation.benchmarks import near_duplicate_key
+
 CSV = b"S No.,Title,Decisions,Words\r\n"
 LICENCE = b"MIT License\n"
 
@@ -96,3 +98,34 @@ def test_the_script_writes_the_sets_from_the_downloaded_file(tmp_path: Path) -> 
     }
     for name, count in counts.items():
         assert len((tmp_path / f"{name}.jsonl").read_text(encoding="utf-8").splitlines()) == count
+
+
+def test_the_committed_sets_are_what_the_script_builds(tmp_path: Path) -> None:
+    committed = fetch_sentfin.DEFAULT_DIR
+    shutil.copy(committed / "LICENSE", tmp_path / "LICENSE")
+    shutil.copytree(committed / "raw", tmp_path / "raw")
+
+    fetch_sentfin.main(["--dest", str(tmp_path)])
+
+    built = sorted(p.relative_to(tmp_path) for p in tmp_path.rglob("*") if p.is_file())
+    assert built == sorted(p.relative_to(committed) for p in committed.rglob("*") if p.is_file())
+    differing = [p for p in built if (tmp_path / p).read_bytes() != (committed / p).read_bytes()]
+    assert differing == []
+
+
+def test_no_committed_training_headline_is_in_a_test_set_or_in_phrasebank() -> None:
+    def keys(path: Path) -> set[str]:
+        lines = path.read_text(encoding="utf-8").splitlines()
+        return {near_duplicate_key(json.loads(line)["text"]) for line in lines}
+
+    sentfin = {
+        name: keys(fetch_sentfin.DEFAULT_DIR / f"{name}.jsonl")
+        for name in ("train", "val", "test", "agree", "mixed")
+    }
+    for held_out in ("val", "test", "agree", "mixed"):
+        assert not sentfin["train"] & sentfin[held_out], held_out
+    for held_out in ("test", "agree", "mixed"):
+        assert not sentfin["val"] & sentfin[held_out], held_out
+    for split in ("train", "val", "test"):
+        phrasebank = keys(fetch_sentfin.PHRASEBANK_DIR / f"{split}.jsonl")
+        assert not phrasebank & set().union(*sentfin.values()), split
