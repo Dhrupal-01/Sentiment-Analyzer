@@ -585,3 +585,8 @@ This document tracks all non-trivial technical and architectural decisions for t
 - **Alternatives Rejected**:
   - Testing on the Financial PhraseBank split: Rejected because the rule was written after seeing its errors and it has too few `number_only` sentences.
   - Adjusting the rule until its Financial PhraseBank counts matched the hand count: Not needed and not done; the rule was committed before it was run on the split, and its counts were then taken as they came.
+- **Amendment (2026-12-21)**: Made after counting the SEntFiN groups from headline text and before any model has run on SEntFiN.
+  - **Word lists**: Frozen unchanged at `e52d413`. This replaces the permission above to extend them in Phase 2. They are frozen so that the rule is not tuned to reach 30: adding a comparison marker, a currency or a unit can move headlines into `number_only`.
+  - **Headlines**: The test uses all "single" headlines (train, validation and test), because the fine-tuned model it tests was trained on the Financial PhraseBank and saw none of them. A model trained on SEntFiN is not the model of this test.
+  - **Known count**: `reports/error_analysis/sentfin_comparison_counts.json`, written by `scripts/comparison_patterns.py --counts-only` from headline text alone, finds 2 `number_only` headlines among the 7,906 "single" headlines (5 are `direction_word` and none is `sign_contrast`).
+  - **Consequence**: If `number_only` is below 30, the test reports counts and makes no claim. With 2, it will make no claim.
