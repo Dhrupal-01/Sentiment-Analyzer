@@ -22,7 +22,21 @@ import yaml
 
 from news_sentiment.evaluation.benchmarks import reject_synthetic_dataset
 from news_sentiment.evaluation.metrics import compute_classification_metrics
+from news_sentiment.evaluation.sentfin import sentfin_dir
 from news_sentiment.models.registry import weights_sha256
+
+# The datasets a model can be fine-tuned on, named by data.dataset in the config, each with
+# the label its test split gets in the printed summary. A model card exists for each.
+DEFAULT_DATASET = "financial_phrasebank"
+DATASET_TEST_LABELS = {"financial_phrasebank": "FPB Test", "sentfin_single": "SEntFiN Test"}
+# The variable that names the PhraseBank model's Hugging Face repository. Another model reads
+# its repository from the variable its config names and may never upload to this one.
+PHRASEBANK_REPO_ENV = "HF_REPO_ID"
+
+
+def dataset_name(config: dict[str, Any]) -> str:
+    """The dataset the config trains on; configs written before Phase 2 mean the PhraseBank."""
+    return str(config["data"].get("dataset") or DEFAULT_DATASET)
 
 
 def get_git_commit() -> str:
@@ -584,6 +598,7 @@ def run_hf_training(
     in_domain_metrics = summarize_split(seed_indomain_f1s, seed_indomain_accs)
 
     train_path = Path(config["data"]["train_path"])
+    dataset = dataset_name(config)
     best_weights = best_dir / "model.safetensors"
     best_sha256 = weights_sha256(best_weights) if best_weights.is_file() else None
     summary = {
@@ -594,10 +609,11 @@ def run_hf_training(
             "model_revision": f"sha256:{best_sha256}" if best_sha256 else "none",
             # The Hugging Face commit of model_id that training started from.
             "base_model_revision": base_revision,
-            "dataset": "financial_phrasebank_train",
+            "dataset": f"{dataset}_train",
             "dataset_sha256": get_file_sha256(train_path),
             "created_at": datetime.now(UTC).isoformat(),
         },
+        "dataset": dataset,
         "status": "completed",
         "mode": "real",
         "model_architecture": base_model_id,
@@ -605,7 +621,7 @@ def run_hf_training(
         "seeds": seeds,
         "per_seed_results": per_seed_results,
         "validation_metrics": summarize_split(seed_val_f1s, seed_val_accs),
-        "financial_phrasebank_test_metrics": test_metrics,
+        f"{dataset}_test_metrics": test_metrics,
         "in_domain_news_test_metrics": in_domain_metrics,
         "domain_gap": compute_domain_gap(test_metrics, in_domain_metrics),
         "best_checkpoint_path": str(best_dir),
@@ -618,8 +634,18 @@ def run_hf_training(
 
 
 def build_model_card(summary: dict[str, Any]) -> str:
-    """The README.md uploaded with the weights. They are a derivative of Financial PhraseBank
-    (CC BY-NC-SA 3.0), so they carry its non-commercial terms."""
+    """The README.md uploaded with the weights, for the dataset they were trained on."""
+    dataset = summary.get("dataset") or DEFAULT_DATASET
+    if dataset == "sentfin_single":
+        return _sentfin_model_card(summary)
+    if dataset != DEFAULT_DATASET:
+        raise ValueError(f"No model card for weights trained on '{dataset}'.")
+    return _phrasebank_model_card(summary)
+
+
+def _phrasebank_model_card(summary: dict[str, Any]) -> str:
+    """The weights are a derivative of Financial PhraseBank (CC BY-NC-SA 3.0), so they carry its
+    non-commercial terms."""
     seeds = ", ".join(str(s) for s in summary.get("seeds", []))
     return "\n".join(
         [
@@ -656,6 +682,56 @@ def build_model_card(summary: dict[str, Any]) -> str:
     )
 
 
+def _sentfin_model_card(summary: dict[str, Any]) -> str:
+    """The weights are licensed Apache-2.0, like the base model. The training headlines are The
+    Economic Times' text, which SEntFiN's authors published under MIT; the card carries their
+    licence notice as that licence asks."""
+    seeds = ", ".join(str(s) for s in summary.get("seeds", []))
+    licence = (sentfin_dir() / "LICENSE").read_text(encoding="utf-8").strip()
+    return "\n".join(
+        [
+            "---",
+            "license: apache-2.0",
+            "language: en",
+            "base_model: distilbert/distilroberta-base",
+            "pipeline_tag: text-classification",
+            "tags:",
+            "- financial-sentiment",
+            "---",
+            "",
+            "# DistilRoBERTa fine-tuned on SEntFiN",
+            "",
+            "Three-class sentiment (negative, neutral, positive) for English financial news "
+            "headlines.",
+            "",
+            "The weights are licensed Apache-2.0, as is the base model.",
+            "",
+            "## Training data",
+            "",
+            'The train split of the "single" headlines of SEntFiN 1.0: Indian financial news '
+            "headlines that name one company (or index, sector or commodity), labelled with "
+            "that one's sentiment. The split is defined in the project repository (ADR-046).",
+            "",
+            "Sinha, A., Kedas, S., Kumar, R., & Malo, P. (2022). SEntFiN 1.0: Entity-aware "
+            "sentiment analysis for financial news. JASIST, 73(9), 1314-1335. "
+            "https://doi.org/10.1002/asi.24634",
+            "",
+            "The headlines are The Economic Times' text. SEntFiN's authors published them, with "
+            "their labels, under the MIT licence; the project relied on that release and "
+            "collected nothing from The Economic Times' site. Their licence notice:",
+            "",
+            "```",
+            licence,
+            "```",
+            "",
+            f"Trained with seeds {seeds}; these are the weights of seed "
+            f"{summary.get('best_seed')}, the best on the SEntFiN validation split. Scores are "
+            "in `reports/training_sentfin/run_summary.json` of the project repository.",
+            "",
+        ]
+    )
+
+
 def upload_to_hub(best_dir: Path, repo_id: str, token: str, summary: dict[str, Any]) -> None:
     """Upload the best checkpoint and its model card to a private Hugging Face repository."""
     from huggingface_hub import HfApi
@@ -666,15 +742,24 @@ def upload_to_hub(best_dir: Path, repo_id: str, token: str, summary: dict[str, A
     api.upload_folder(folder_path=str(best_dir), repo_id=repo_id)
 
 
-def maybe_upload(summary: dict[str, Any]) -> None:
-    """Upload after every result is saved. Skipped without HF_TOKEN and HF_REPO_ID; a failed
-    upload is reported and the run still succeeds, because the results are already on disk."""
-    token, repo_id = os.environ.get("HF_TOKEN"), os.environ.get("HF_REPO_ID")
-    missing = [name for name, value in (("HF_TOKEN", token), ("HF_REPO_ID", repo_id)) if not value]
+def maybe_upload(summary: dict[str, Any], repo_env: str = PHRASEBANK_REPO_ENV) -> None:
+    """Upload after every result is saved. Skipped without HF_TOKEN and the repository named by
+    repo_env; a failed upload is reported and the run still succeeds, because the results are
+    already on disk. Only the PhraseBank model may upload to the PhraseBank model's repository."""
+    token, repo_id = os.environ.get("HF_TOKEN"), os.environ.get(repo_env)
+    missing = [name for name, value in (("HF_TOKEN", token), (repo_env, repo_id)) if not value]
     if missing:
         print(f"Skipping the Hugging Face upload: {' and '.join(missing)} not set.")
         return
     assert token and repo_id
+    if repo_env != PHRASEBANK_REPO_ENV and repo_id == os.environ.get(PHRASEBANK_REPO_ENV):
+        print(
+            f"Refusing the Hugging Face upload: {repo_env} names the same repository as "
+            f"{PHRASEBANK_REPO_ENV}, and this model would overwrite the PhraseBank model. "
+            "The results are saved; set a different repository and rerun the upload.",
+            file=sys.stderr,
+        )
+        return
     best_dir = Path(summary["best_checkpoint_path"])
     print(f"Uploading {best_dir} to the Hugging Face Hub as {repo_id} (private)...")
     try:
@@ -696,9 +781,10 @@ def _fmt_metrics(m: dict[str, float]) -> tuple[str, str]:
 
 def print_summary_table(summary: dict[str, Any]) -> None:
     """Print the training summary; splits that were not evaluated are left out."""
+    dataset = summary.get("dataset") or DEFAULT_DATASET
     rows = [
         ("Validation", summary.get("validation_metrics")),
-        ("FPB Test", summary.get("financial_phrasebank_test_metrics")),
+        (DATASET_TEST_LABELS[dataset], summary.get(f"{dataset}_test_metrics")),
         ("In-domain", summary.get("in_domain_news_test_metrics")),
     ]
     print("\n" + "=" * 76)
@@ -740,7 +826,8 @@ def main() -> int:
         "--push-to-hub",
         action="store_true",
         help="After saving every result, upload the best model to the private Hugging Face "
-        "repository named by HF_REPO_ID, using HF_TOKEN.",
+        "repository named by the variable in the config's hub.repo_id_env (HF_REPO_ID for the "
+        "PhraseBank model), using HF_TOKEN.",
     )
     parser.add_argument(
         "--eval-test", action="store_true", default=True, help="Evaluate on held-out test splits."
@@ -766,6 +853,12 @@ def main() -> int:
         config["training"]["per_device_train_batch_size"] = args.batch_size
     if args.push_to_hub:
         config.setdefault("hub", {})["push_to_hub"] = True
+
+    dataset = dataset_name(config)
+    if dataset not in DATASET_TEST_LABELS:
+        known = ", ".join(DATASET_TEST_LABELS)
+        print(f"Error: data.dataset '{dataset}' is not one of: {known}.", file=sys.stderr)
+        return 1
 
     train_path = Path(config["data"]["train_path"])
     val_path = Path(config["data"]["val_path"])
@@ -814,8 +907,9 @@ def main() -> int:
 
     print_summary_table(summary)
 
-    if config.get("hub", {}).get("push_to_hub", False):
-        maybe_upload(summary)
+    hub = config.get("hub") or {}
+    if hub.get("push_to_hub", False):
+        maybe_upload(summary, hub.get("repo_id_env") or PHRASEBANK_REPO_ENV)
 
     return 0
 

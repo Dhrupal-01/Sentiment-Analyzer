@@ -17,6 +17,8 @@ model:
     positive: 2
 
 data:
+  # Names the summary's test metrics ("<dataset>_test_metrics") and picks the model card.
+  dataset: "financial_phrasebank"
   train_path: "data/benchmarks/financial_phrasebank/train.jsonl"
   val_path: "data/benchmarks/financial_phrasebank/val.jsonl"
   test_path: "data/benchmarks/financial_phrasebank/test.jsonl"
@@ -45,6 +47,7 @@ training:
   logging_dir: "reports/training"
 
 hub:
-  # --push-to-hub turns this on. The repository comes from HF_REPO_ID and the token from
-  # HF_TOKEN, never from this file; without both, the upload is skipped.
+  # --push-to-hub turns this on. The repository comes from the variable named here and the
+  # token from HF_TOKEN, never from this file; without both, the upload is skipped.
   push_to_hub: false
+  repo_id_env: "HF_REPO_ID"

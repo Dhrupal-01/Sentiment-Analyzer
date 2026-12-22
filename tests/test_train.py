@@ -398,7 +398,11 @@ def test_compute_warmup_steps() -> None:
 
 
 def _run_main_with_upload(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, upload: Any, env: dict[str, str]
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    upload: Any,
+    env: dict[str, str],
+    repo_id_env: str | None = None,
 ) -> tuple[int, Path]:
     import sys
 
@@ -407,6 +411,8 @@ def _run_main_with_upload(
     with Path("configs/train.yaml").open(encoding="utf-8") as f:
         config = yaml.safe_load(f)
     config["training"]["logging_dir"] = str(tmp_path / "logs")
+    if repo_id_env is not None:
+        config["hub"]["repo_id_env"] = repo_id_env
     cfg_path = tmp_path / "train.yaml"
     cfg_path.write_text(yaml.safe_dump(config), encoding="utf-8")
     best_dir = tmp_path / "best"
@@ -423,7 +429,7 @@ def _run_main_with_upload(
 
     monkeypatch.setattr(train, "run_hf_training", lambda **kw: dict(summary))
     monkeypatch.setattr(train, "upload_to_hub", upload)
-    for name in ("HF_TOKEN", "HF_REPO_ID"):
+    for name in ("HF_TOKEN", "HF_REPO_ID", "HF_SENTFIN_REPO_ID"):
         monkeypatch.delenv(name, raising=False)
     for name, value in env.items():
         monkeypatch.setenv(name, value)
@@ -485,6 +491,135 @@ def test_the_upload_gets_the_repo_id_from_the_environment(
     assert calls == [(tmp_path / "best", "someone/model", "hf_x")]
     with Path("configs/train.yaml").open(encoding="utf-8") as f:
         assert "hub_model_id" not in (yaml.safe_load(f).get("hub") or {})
+
+
+def test_the_phrasebank_config_names_its_dataset_and_its_repo_variable() -> None:
+    with Path("configs/train.yaml").open(encoding="utf-8") as f:
+        config = yaml.safe_load(f)
+
+    assert config["data"]["dataset"] == "financial_phrasebank"
+    assert config["hub"]["repo_id_env"] == "HF_REPO_ID"
+
+
+def test_an_upload_reads_the_repo_from_the_variable_the_config_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[str] = []
+    env = {"HF_TOKEN": "hf_x", "HF_REPO_ID": "someone/phrasebank", "HF_SENTFIN_REPO_ID": "a/b"}
+
+    def upload(best_dir: Path, repo_id: str, token: str, summary: dict[str, Any]) -> None:
+        calls.append(repo_id)
+
+    code, _ = _run_main_with_upload(tmp_path, monkeypatch, upload, env, "HF_SENTFIN_REPO_ID")
+
+    assert code == 0
+    assert calls == ["a/b"]
+
+
+def test_an_upload_never_falls_back_to_the_phrasebank_repo(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    calls: list[str] = []
+    env = {"HF_TOKEN": "hf_x", "HF_REPO_ID": "someone/phrasebank"}
+
+    code, summary_path = _run_main_with_upload(
+        tmp_path, monkeypatch, lambda *a, **kw: calls.append("upload"), env, "HF_SENTFIN_REPO_ID"
+    )
+
+    assert code == 0
+    assert calls == []
+    assert summary_path.exists()
+    assert "HF_SENTFIN_REPO_ID" in capsys.readouterr().out
+
+
+def test_an_upload_refuses_the_repo_of_the_phrasebank_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The SEntFiN model must not overwrite the PhraseBank model on the Hub."""
+    calls: list[str] = []
+    same = "someone/model"
+    env = {"HF_TOKEN": "hf_x", "HF_REPO_ID": same, "HF_SENTFIN_REPO_ID": same}
+
+    code, summary_path = _run_main_with_upload(
+        tmp_path, monkeypatch, lambda *a, **kw: calls.append("upload"), env, "HF_SENTFIN_REPO_ID"
+    )
+
+    assert code == 0
+    assert calls == []
+    assert summary_path.exists()
+    err = capsys.readouterr().err
+    assert "HF_SENTFIN_REPO_ID" in err and "HF_REPO_ID" in err
+
+
+def test_training_refuses_a_dataset_it_has_no_model_card_for(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import sys
+
+    import scripts.train as train
+
+    with Path("configs/train.yaml").open(encoding="utf-8") as f:
+        config = yaml.safe_load(f)
+    config["data"]["dataset"] = "some_other_set"
+    config["training"]["logging_dir"] = str(tmp_path / "logs")
+    config["training"]["output_dir"] = str(tmp_path / "models")
+    cfg_path = tmp_path / "train.yaml"
+    cfg_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    ran: list[str] = []
+    monkeypatch.setattr(train, "run_hf_training", lambda **kw: ran.append("train"))
+    monkeypatch.setattr(sys, "argv", ["train.py", "--config", str(cfg_path)])
+
+    assert train.main() == 1
+    assert ran == []
+    assert "some_other_set" in capsys.readouterr().err
+
+
+def test_run_hf_training_names_the_dataset_it_trained_on(tmp_path: Path) -> None:
+    from scripts.train import run_hf_training
+
+    from tests.tiny_roberta import (
+        build_tiny_roberta,
+        load_phrasebank_train,
+        require_ml_stack,
+        tiny_train_config,
+    )
+
+    require_ml_stack()
+    base_dir = build_tiny_roberta(tmp_path / "tiny_base")
+    config = tiny_train_config(base_dir, tmp_path)
+    config["data"]["dataset"] = "sentfin_single"
+    records = load_phrasebank_train()
+
+    summary = run_hf_training(
+        config=config,
+        train_data=records[:64],
+        val_data=records[64:96],
+        test_data=records[96:128],
+        indomain_data=None,
+        logger=MetricLogger(tmp_path / "metrics.csv"),
+    )
+
+    assert summary["dataset"] == "sentfin_single"
+    assert summary["provenance"]["dataset"] == "sentfin_single_train"
+    assert summary["sentfin_single_test_metrics"]["macro_f1_mean"] >= 0
+    assert "financial_phrasebank_test_metrics" not in summary
+
+
+def test_the_sentfin_model_card_is_apache_and_carries_the_data_licence() -> None:
+    """The headlines are The Economic Times' text, published by SEntFiN's authors under MIT."""
+    from scripts.train import build_model_card
+
+    card = build_model_card({"best_seed": 43, "seeds": [42, 43, 44], "dataset": "sentfin_single"})
+    front_matter = card.split("---")[1]
+    licence = Path("data/benchmarks/sentfin/LICENSE").read_text(encoding="utf-8")
+
+    assert "license: apache-2.0" in front_matter
+    assert "# DistilRoBERTa fine-tuned on SEntFiN" in card
+    assert "The Economic Times" in card
+    assert "Copyright (c) 2021 Ankur Sinha, Satishwar Kedas, Rishu Kumar, Pekka Malo" in card
+    assert all(line in card for line in licence.splitlines())
+    assert "reports/training_sentfin/run_summary.json" in card
+    assert "cc-by-nc" not in card
 
 
 def test_the_hub_model_card_says_non_commercial() -> None:
