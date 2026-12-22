@@ -4,7 +4,8 @@ Every document that shows a result table (README, docs/EVALUATION.md, docs/repor
 here from the saved results, so each prints the same rows and no number is typed by hand.
 
 Result table 1 (ADR-049) gives each model's macro-F1 on the Financial PhraseBank test split
-and on SEntFiN single test, and the drop from one to the other.
+and on SEntFiN single test, and the drop from one to the other. Result table 2 gives each
+model's accuracy per company decision on SEntFiN, next to the best a one-label model can do.
 """
 
 import json
@@ -268,3 +269,77 @@ def domain_gap_tex_sentences(data: dict[str, Any]) -> list[str]:
                 f"{tex_escape(c['not_run'])}."
             )
     return sentences
+
+
+DECISIONS_KEY = "sentfin_decision_accuracy"
+DECISION_SET_TITLES = {
+    "sentfin_single_test": "SEntFiN single test",
+    "sentfin_agree": "Agree",
+    "sentfin_mixed": "Mixed",
+    "sentfin_mixed_positive_and_negative": "Mixed, positive and negative",
+}
+CEILING_LABEL = "Ceiling: best one-label model"
+
+
+def decision_cells(data: dict[str, Any]) -> tuple[list[str], list[tuple[str, list[str]]]]:
+    """Result table 2: the column titles, then the ceiling row and one row per model.
+
+    Each row is a key ("" for the ceiling) and its cells. Empty without decision results.
+    """
+    report = data.get(DECISIONS_KEY) or {}
+    sets = {k: report["sets"][k] for k in DECISION_SET_TITLES if k in report.get("sets", {})}
+    if not sets:
+        return [], []
+    header = ["Model"] + [
+        f"{DECISION_SET_TITLES[k]} ({s['headlines']} headlines, {s['decisions']} decisions)"
+        for k, s in sets.items()
+    ]
+    rows: list[tuple[str, list[str]]] = [
+        ("", [CEILING_LABEL] + [f"{s['ceiling']:.3f}" for s in sets.values()])
+    ]
+    models = {m for s in sets.values() for m in s["models"]}
+    for key in ordered(models):
+        cells = [display_name(key)]
+        for s in sets.values():
+            v = s["models"].get(key)
+            cells.append(
+                f"{v['accuracy']:.3f} [{v['ci_low']:.3f}, {v['ci_high']:.3f}]" if v else NOT_RUN
+            )
+        rows.append((key, cells))
+    return header, rows
+
+
+def decision_notes(data: dict[str, Any]) -> list[str]:
+    """The sentences under result table 2, each a paragraph of its own (no Markdown marks)."""
+    report = data.get(DECISIONS_KEY) or {}
+    if not report.get("sets"):
+        return []
+    return [
+        "Accuracy per company decision: each company label is one decision, and a headline's "
+        "label is right for the companies that have it. The ceiling is the share of decisions "
+        "that the best single label for each headline gets right; no model that gives one "
+        "label per headline can score higher.",
+        f"95% CI from {report['n_resamples']:,} bootstrap resamples of whole headlines "
+        f"(seed {report['seed']}), because the decisions of one headline share its label.",
+        "The last column holds the mixed headlines whose companies include both a positive and "
+        "a negative label. It is part of the mixed column, so its interval rests on fewer "
+        "headlines.",
+        "All results in this table are exploratory (ADR-049).",
+    ]
+
+
+def decision_table(data: dict[str, Any], name: Callable[[str], str] | None = None) -> list[str]:
+    """Result table 2 in Markdown, with its notes. Empty without decision results."""
+    header, rows = decision_cells(data)
+    if not rows:
+        return []
+    lines = [
+        "| " + " | ".join(header) + " |",
+        "| :--- |" + " :---: |" * (len(header) - 1),
+    ]
+    for key, cells in rows:
+        shown = [name(key) if name and key else cells[0], *cells[1:]]
+        lines.append("| " + " | ".join(shown) + " |")
+    for note in decision_notes(data):
+        lines.extend(["", f"*{note}*"])
+    return lines

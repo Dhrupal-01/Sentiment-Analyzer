@@ -18,6 +18,9 @@ from news_sentiment.evaluation.comparisons import (
     render_comparisons_markdown,
 )
 from news_sentiment.evaluation.tables import (
+    decision_cells,
+    decision_notes,
+    decision_table,
     domain_gap_cells,
     domain_gap_header,
     domain_gap_notes,
@@ -221,6 +224,34 @@ def generate_domain_gap_table(data: dict[str, Any]) -> tuple[str, str]:
         "\\end{table}"
     )
     return latex, "\n".join(domain_gap_table(data))
+
+
+def generate_decision_table(data: dict[str, Any]) -> tuple[str, str]:
+    """Result table 2: accuracy per company decision and the ceiling (LaTeX & Markdown).
+
+    Two empty strings without decision results: main() then writes no file.
+    """
+    header, rows = decision_cells(data)
+    if not rows:
+        return "", ""
+    head = " & ".join(f"\\textbf{{{tex_escape(h)}}}" for h in header)
+    body = "\n".join(" & ".join(tex_escape(c) for c in cells) + " \\\\" for _, cells in rows)
+    notes = " ".join(tex_escape(n) for n in decision_notes(data))
+    latex = (
+        "\\begin{table}[t]\n"
+        "\\centering\n"
+        "\\footnotesize\n"
+        "\\caption{Result table 2: accuracy per company decision on SEntFiN, next to the "
+        f"best a one-label model could score. {notes}}}\n"
+        "\\label{tab:mixed}\n"
+        "\\begin{tabular}{l" + "c" * (len(header) - 1) + "}\n"
+        "\\toprule\n" + head + " \\\\\n"
+        "\\midrule\n" + body + "\n"
+        "\\bottomrule\n"
+        "\\end{tabular}\n"
+        "\\end{table}"
+    )
+    return latex, "\n".join(decision_table(data))
 
 
 def generate_multiseed_table(data: dict[str, Any]) -> tuple[str, str]:
@@ -823,6 +854,11 @@ def main() -> None:
     if tab_gap_tex:
         (TABLES_DIR / "table_domain_gap.tex").write_text(tab_gap_tex, encoding="utf-8")
         (MARKDOWN_DIR / "table_domain_gap.md").write_text(tab_gap_md, encoding="utf-8")
+
+    tab_mixed_tex, tab_mixed_md = generate_decision_table(bench_data)
+    if tab_mixed_tex:
+        (TABLES_DIR / "table_mixed.tex").write_text(tab_mixed_tex, encoding="utf-8")
+        (MARKDOWN_DIR / "table_mixed.md").write_text(tab_mixed_md, encoding="utf-8")
 
     tab_multi_tex, tab_multi_md = generate_multiseed_table(train_data)
     tab_comp_tex, tab_comp_md = generate_comparison_table(bench_data)

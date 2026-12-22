@@ -6,6 +6,7 @@ The fixture headlines are made-up strings for the tests only; they are not SEntF
 import json
 import random
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -15,7 +16,9 @@ from news_sentiment.evaluation.decisions import (
     decision_counts,
     has_positive_and_negative,
 )
+from news_sentiment.evaluation.runner import BenchmarkRunner
 from news_sentiment.evaluation.sentfin import load_set, sentfin_dir
+from news_sentiment.models.base import Prediction, SentimentModel
 
 
 def test_a_decision_is_correct_when_the_headline_label_matches_the_company_label() -> None:
@@ -143,3 +146,126 @@ def sentfin_dir_fixture(tmp_path: Path) -> Path:
     _write(directory / "agree.jsonl", AGREE)
     _write(directory / "mixed.jsonl", MIXED)
     return directory
+
+
+# --------------------------------------------------------------------------------------
+# Result table 2 in the documents
+# --------------------------------------------------------------------------------------
+
+
+class NeutralModel(SentimentModel):
+    """Always predicts neutral: right for 1 of the 4 "mixed" decisions in the fixture."""
+
+    @property
+    def name(self) -> str:
+        return "fine_tuned"
+
+    @property
+    def version(self) -> str:
+        return "1"
+
+    def predict(self, texts: list[str]) -> list[Prediction]:
+        return [Prediction(label="neutral", score=0.0, probabilities={}) for _ in texts]
+
+
+def _saved(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    sentfin: Path,
+    models: list[SentimentModel] | None = None,
+) -> tuple[Any, dict[str, Any]]:
+    """reports/ from a run on the fixture sets, with check_claims pointed at it."""
+    import scripts.check_claims as check_claims
+
+    from tests.test_sentfin_evaluation import NamedModel, _fpb_items
+
+    runner = BenchmarkRunner(output_dir=tmp_path / "reports" / "eval")
+    monkeypatch.setattr(runner, "load_financial_phrasebank_test", _fpb_items)
+    models = models or [NamedModel("fine_tuned"), NamedModel("finbert")]
+    json_path, _ = runner.save_reports(
+        runner.run_all_evaluations(models=models, sentfin_dir=sentfin)
+    )
+    monkeypatch.setattr(check_claims, "ROOT_DIR", tmp_path)
+    monkeypatch.setattr(check_claims, "REPORTS_DIR", tmp_path / "reports")
+    monkeypatch.setattr(check_claims, "README_FILE", tmp_path / "README.md")
+    monkeypatch.setattr(check_claims, "DOCS_DIR", tmp_path / "docs")
+    (tmp_path / "docs").mkdir()
+    return check_claims, json.loads(json_path.read_text(encoding="utf-8"))
+
+
+def test_table_two_gives_the_ceiling_then_each_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sentfin_dir_fixture: Path
+) -> None:
+    from news_sentiment.evaluation.tables import decision_table
+
+    _, data = _saved(tmp_path, monkeypatch, sentfin_dir_fixture)
+    fine_tuned = {
+        name: s["models"]["fine_tuned"]
+        for name, s in data["sentfin_decision_accuracy"]["sets"].items()
+    }
+
+    lines = decision_table(data)
+
+    assert lines[0] == (
+        "| Model | SEntFiN single test (3 headlines, 3 decisions) "
+        "| Agree (2 headlines, 4 decisions) | Mixed (2 headlines, 4 decisions) "
+        "| Mixed, positive and negative (1 headlines, 2 decisions) |"
+    )
+    assert lines[2] == "| Ceiling: best one-label model | 1.000 | 1.000 | 0.500 | 0.500 |"
+    cells = [
+        f"{v['accuracy']:.3f} [{v['ci_low']:.3f}, {v['ci_high']:.3f}]" for v in fine_tuned.values()
+    ]
+    assert f"| Fine-tuned DistilRoBERTa | {' | '.join(cells)} |" in lines
+    notes = " ".join(line for line in lines if line.startswith("*"))
+    assert "resamples of whole headlines" in notes
+    assert "exploratory (ADR-049)" in notes
+
+
+def test_table_two_is_absent_without_decision_results() -> None:
+    from news_sentiment.evaluation.tables import decision_table
+
+    assert decision_table({"financial_phrasebank": []}) == []
+
+
+def test_generated_documents_carry_table_two_and_pass_the_number_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sentfin_dir_fixture: Path
+) -> None:
+    import scripts.evaluate as evaluate
+    from scripts.report_figures import generate_decision_table
+
+    check_claims, data = _saved(tmp_path, monkeypatch, sentfin_dir_fixture)
+    ceiling = "| Ceiling: best one-label model |"
+    latex, md = generate_decision_table(data)
+    documents = {
+        "readme.md": check_claims.generate_readme_results(),
+        "report.md": check_claims.generate_report_benchmark(),
+        "evaluation.md": evaluate.build_evaluation_docs_markdown(data),
+        "table.md": md,
+    }
+
+    for name, text in documents.items():
+        assert ceiling in text, name
+        (tmp_path / "docs" / name).write_text(text + "\n", encoding="utf-8")
+    assert "Ceiling: best one-label model & 1.000" in latex
+    (tmp_path / "docs" / "table.tex").write_text(latex + "\n", encoding="utf-8")
+    audit = check_claims.generate_audit_numbers()
+    assert "| SEntFiN Decision Accuracy, Mixed (Fine-tuned DistilRoBERTa) |" in audit
+    (tmp_path / "docs" / "audit.md").write_text(audit + "\n", encoding="utf-8")
+    assert check_claims.check_model_numbers() == []
+
+
+def test_decision_numbers_in_documents_must_come_from_reports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sentfin_dir_fixture: Path
+) -> None:
+    check_claims, data = _saved(tmp_path, monkeypatch, sentfin_dir_fixture, [NeutralModel()])
+    mixed = data["sentfin_decision_accuracy"]["sets"]["sentfin_mixed"]["models"]["fine_tuned"]
+    assert mixed["accuracy"] == 0.25
+    lines = [
+        f"| Fine-tuned DistilRoBERTa | {mixed['accuracy']:.3f} |",
+        f"| Fine-tuned DistilRoBERTa | {mixed['accuracy'] + 0.123:.3f} |",
+    ]
+    (tmp_path / "docs" / "x.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    errors = check_claims.check_model_numbers()
+
+    assert [e.split(":")[1] for e in errors] == ["2"]

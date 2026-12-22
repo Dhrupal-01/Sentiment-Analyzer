@@ -24,6 +24,8 @@ from news_sentiment.evaluation.comparisons import (
     render_comparisons_markdown,
 )
 from news_sentiment.evaluation.tables import (
+    DECISION_SET_TITLES,
+    decision_table,
     domain_gap_table,
     domain_gap_tex_sentences,
     has_sentfin,
@@ -252,6 +254,10 @@ def _reported_results() -> tuple[dict[str, list[float]], set[tuple[str, str]], s
     for model, drop in (bench.get("phrasebank_to_sentfin_drop") or {}).get("models", {}).items():
         if "difference" in drop:
             numbers.setdefault(model, []).extend(_numbers_in([drop[k] for k in COMPARISON_VALUES]))
+    for decision_set in (bench.get("sentfin_decision_accuracy") or {}).get("sets", {}).values():
+        for model, v in decision_set["models"].items():
+            values = [v["accuracy"], v["ci_low"], v["ci_high"]]
+            numbers.setdefault(model, []).extend(_numbers_in(values))
     methods: set[tuple[str, str]] = set()
     for model, by_method in faith.get("models", {}).items():
         for method, values in by_method.items():
@@ -471,6 +477,12 @@ def generate_readme_results() -> str:
         lines.extend(domain_gap_table(bench_data))
         lines.extend(["", "### Comparisons (SEntFiN Single Test)", ""])
         lines.extend(sentfin_comparison_lines(bench_data))
+    table_two = decision_table(bench_data)
+    if table_two:
+        lines.extend(
+            ["", "### Result Table 2: Headlines Whose Companies Have Different Labels", ""]
+        )
+        lines.extend(table_two)
 
     lines.append("")
 
@@ -864,6 +876,9 @@ def generate_report_benchmark() -> str:
         lines.extend(domain_gap_table(_benchmark()))
         lines.extend(["", "#### Comparisons on SEntFiN Single Test", ""])
         lines.extend(sentfin_comparison_lines(_benchmark()))
+    table_two = decision_table(_benchmark())
+    if table_two:
+        lines.extend(["", "#### Result Table 2: Conflicting Headlines", "", *table_two])
     return "\n".join(lines)
 
 
@@ -1082,6 +1097,14 @@ def generate_audit_numbers() -> str:
                     f"{c['difference']:+.3f} [{c['ci_low']:+.3f}, {c['ci_high']:+.3f}] | "
                     f"{bench_src} |"
                 )
+    decision_sets = (bench.get("sentfin_decision_accuracy") or {}).get("sets", {})
+    for set_key, title in DECISION_SET_TITLES.items():
+        for model_key in ordered(decision_sets.get(set_key, {}).get("models", {})):
+            v = decision_sets[set_key]["models"][model_key]
+            lines.append(
+                f"| SEntFiN Decision Accuracy, {title} ({_model_name(model_key)}) | {docs} | "
+                f"{v['accuracy']:.3f} [{v['ci_low']:.3f}, {v['ci_high']:.3f}] | {bench_src} |"
+            )
     fdocs = "`README.md`, `docs/EXPLAINABILITY.md`, `docs/report/`"
     for model_key, method_key, v in _faithfulness_rows():
         label = f"{_model_name(model_key)} {METHOD_NAMES.get(method_key, method_key)}"

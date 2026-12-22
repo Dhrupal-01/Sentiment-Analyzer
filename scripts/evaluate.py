@@ -26,7 +26,11 @@ from news_sentiment.evaluation.runner import (
     render_training_summary_markdown,
 )
 from news_sentiment.evaluation.sentfin import sentfin_dir
-from news_sentiment.evaluation.tables import domain_gap_table, sentfin_comparison_lines
+from news_sentiment.evaluation.tables import (
+    decision_table,
+    domain_gap_table,
+    sentfin_comparison_lines,
+)
 from news_sentiment.models.base import SentimentModel
 from news_sentiment.models.catalog import ordered, training_label
 from news_sentiment.models.registry import get_model, list_models
@@ -299,6 +303,16 @@ def build_evaluation_docs_markdown(
                 "#### Comparisons on SEntFiN Single Test",
                 "",
                 *sentfin_comparison_lines(results_data),
+                "",
+            ]
+        )
+    table_two = decision_table(results_data, name=lambda key: f"`{key}`")
+    if table_two:
+        lines.extend(
+            [
+                "### 5.5 Result Table 2: Headlines Whose Companies Have Different Labels",
+                "",
+                *table_two,
                 "",
             ]
         )
