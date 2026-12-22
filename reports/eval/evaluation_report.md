@@ -90,7 +90,7 @@
 | **Neutral** | 0 | 210 | 0 |
 | **Negative** | 0 | 46 | 0 |
 
-#### Model: `tfidf_logreg` (version: scikit-learn 1.6.1; train sha256 92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417)
+#### Model: `tfidf_logreg` (version: scikit-learn 1.10.0; train sha256 92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417)
 
 | Class | Precision | Recall | F1-Score | Support |
 | :--- | :---: | :---: | :---: | :---: |
@@ -188,7 +188,7 @@
 | **Neutral** | 0 | 406 | 0 |
 | **Negative** | 0 | 357 | 0 |
 
-#### Model: `tfidf_logreg` (version: scikit-learn 1.6.1; train sha256 92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417)
+#### Model: `tfidf_logreg` (version: scikit-learn 1.10.0; train sha256 92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417)
 
 | Class | Precision | Recall | F1-Score | Support |
 | :--- | :---: | :---: | :---: | :---: |
@@ -268,7 +268,7 @@
 | **Neutral** | 44 | 312 | 50 |
 | **Negative** | 12 | 86 | 259 |
 
-#### Model: `tfidf_logreg_sentfin` (version: scikit-learn 1.6.1; train sha256 475089014b2cd680b45181c3150cf1cd4779a79bef95acc83508e55922f78755)
+#### Model: `tfidf_logreg_sentfin` (version: scikit-learn 1.10.0; train sha256 475089014b2cd680b45181c3150cf1cd4779a79bef95acc83508e55922f78755)
 
 | Class | Precision | Recall | F1-Score | Support |
 | :--- | :---: | :---: | :---: | :---: |
@@ -318,7 +318,7 @@
 | **Neutral** | 0 | 752 | 0 |
 | **Negative** | 0 | 333 | 0 |
 
-#### Model: `tfidf_logreg` (version: scikit-learn 1.6.1; train sha256 92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417)
+#### Model: `tfidf_logreg` (version: scikit-learn 1.10.0; train sha256 92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417)
 
 | Class | Precision | Recall | F1-Score | Support |
 | :--- | :---: | :---: | :---: | :---: |
@@ -398,7 +398,7 @@
 | **Neutral** | 106 | 568 | 78 |
 | **Negative** | 19 | 64 | 250 |
 
-#### Model: `tfidf_logreg_sentfin` (version: scikit-learn 1.6.1; train sha256 475089014b2cd680b45181c3150cf1cd4779a79bef95acc83508e55922f78755)
+#### Model: `tfidf_logreg_sentfin` (version: scikit-learn 1.10.0; train sha256 475089014b2cd680b45181c3150cf1cd4779a79bef95acc83508e55922f78755)
 
 | Class | Precision | Recall | F1-Score | Support |
 | :--- | :---: | :---: | :---: | :---: |

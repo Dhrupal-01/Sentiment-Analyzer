@@ -1,9 +1,9 @@
 {
   "provenance": {
-    "git_commit": "45a67430c86be342ad905b88dc14e96799bca678",
+    "git_commit": "24c20e62b088177dc1856f916d59d5d300918735",
     "run_mode": "real",
     "model_id": "majority,tfidf_logreg,vader,roberta,fine_tuned,finbert,tfidf_logreg_sentfin,fine_tuned_sentfin",
-    "model_revision": "always-neutral,scikit-learn 1.6.1; train sha256 92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417,3.3.2,cardiffnlp/twitter-roberta-base-sentiment-latest@3216a57f2a0d9c45a2e6c20157c20c49fb4bf9c7,fine_tuned@sha256:5da5e3b3b89a4494ff20650100e755ad9d6afca860353c2f3daf2452c1d65ff5,ProsusAI/finbert@0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031,scikit-learn 1.6.1; train sha256 475089014b2cd680b45181c3150cf1cd4779a79bef95acc83508e55922f78755,fine_tuned_sentfin@sha256:9763194f96a8b4b3d59b344cc63583a05a7e6b8bc195c926fc34d1f4349df149",
+    "model_revision": "always-neutral,scikit-learn 1.10.0; train sha256 92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417,3.3.2,cardiffnlp/twitter-roberta-base-sentiment-latest@3216a57f2a0d9c45a2e6c20157c20c49fb4bf9c7,fine_tuned@sha256:5da5e3b3b89a4494ff20650100e755ad9d6afca860353c2f3daf2452c1d65ff5,ProsusAI/finbert@0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031,scikit-learn 1.10.0; train sha256 475089014b2cd680b45181c3150cf1cd4779a79bef95acc83508e55922f78755,fine_tuned_sentfin@sha256:9763194f96a8b4b3d59b344cc63583a05a7e6b8bc195c926fc34d1f4349df149",
     "dataset": "financial_phrasebank_test",
     "dataset_sha256": "03ae156a0785cfd8c54b9fae157deabd1d5200ab3305da647a0c7ac1cf40e46e",
     "dataset_sha256_by_key": {
@@ -12,7 +12,7 @@
       "sentfin_agree": "9625d41a881684b0e09cb53333f6ecf440959405265d2fbb3e23fb4fe7554a3b",
       "sentfin_mixed": "9e8dd9e5307d32a61cfdc355d2fb3541ba1002366476c7f16fc25307b1c7033d"
     },
-    "created_at": "2026-12-22T16:15:59.571023+00:00"
+    "created_at": "2026-12-22T16:59:12.734681+00:00"
   },
   "financial_phrasebank": [
     {
@@ -1251,7 +1251,7 @@
     },
     {
       "model_name": "tfidf_logreg",
-      "model_version": "scikit-learn 1.6.1; train sha256 92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417",
+      "model_version": "scikit-learn 1.10.0; train sha256 92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417",
       "dataset_name": "financial_phrasebank",
       "contamination": {
         "model_name": "tfidf_logreg",
@@ -11034,7 +11034,7 @@
     },
     {
       "model_name": "tfidf_logreg",
-      "model_version": "scikit-learn 1.6.1; train sha256 92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417",
+      "model_version": "scikit-learn 1.10.0; train sha256 92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417",
       "dataset_name": "sentfin_single_test",
       "contamination": {
         "model_name": "tfidf_logreg",
@@ -30169,7 +30169,7 @@
     },
     {
       "model_name": "tfidf_logreg_sentfin",
-      "model_version": "scikit-learn 1.6.1; train sha256 475089014b2cd680b45181c3150cf1cd4779a79bef95acc83508e55922f78755",
+      "model_version": "scikit-learn 1.10.0; train sha256 475089014b2cd680b45181c3150cf1cd4779a79bef95acc83508e55922f78755",
       "dataset_name": "sentfin_single_test",
       "contamination": {
         "model_name": "tfidf_logreg_sentfin",
@@ -42892,7 +42892,7 @@
     },
     {
       "model_name": "tfidf_logreg",
-      "model_version": "scikit-learn 1.6.1; train sha256 92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417",
+      "model_version": "scikit-learn 1.10.0; train sha256 92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417",
       "dataset_name": "sentfin_agree",
       "contamination": {
         "model_name": "tfidf_logreg",
@@ -68370,7 +68370,7 @@
     },
     {
       "model_name": "tfidf_logreg_sentfin",
-      "model_version": "scikit-learn 1.6.1; train sha256 475089014b2cd680b45181c3150cf1cd4779a79bef95acc83508e55922f78755",
+      "model_version": "scikit-learn 1.10.0; train sha256 475089014b2cd680b45181c3150cf1cd4779a79bef95acc83508e55922f78755",
       "dataset_name": "sentfin_agree",
       "contamination": {
         "model_name": "tfidf_logreg_sentfin",
@@ -73552,7 +73552,7 @@
               "text": "Why investors should say no to United Spirits and Maruti Suzuki",
               "true_label": "negative",
               "pred_label": "neutral",
-              "pred_score": -0.1747,
+              "pred_score": -0.1748,
               "category": "negation"
             },
             {
@@ -81017,7 +81017,7 @@
     },
     {
       "model_name": "tfidf_logreg",
-      "model_version": "scikit-learn 1.6.1; train sha256 92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417",
+      "model_version": "scikit-learn 1.10.0; train sha256 92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417",
       "dataset_name": "sentfin_mixed",
       "item_ids": [
         9,
@@ -93322,7 +93322,7 @@
     },
     {
       "model_name": "tfidf_logreg_sentfin",
-      "model_version": "scikit-learn 1.6.1; train sha256 475089014b2cd680b45181c3150cf1cd4779a79bef95acc83508e55922f78755",
+      "model_version": "scikit-learn 1.10.0; train sha256 475089014b2cd680b45181c3150cf1cd4779a79bef95acc83508e55922f78755",
       "dataset_name": "sentfin_mixed",
       "item_ids": [
         9,
