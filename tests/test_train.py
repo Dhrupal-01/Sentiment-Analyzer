@@ -51,6 +51,47 @@ def test_train_config_structure() -> None:
     assert training_cfg["seeds"] == [42, 43, 44]
 
 
+def _config(name: str) -> dict[str, Any]:
+    with Path("configs", name).open(encoding="utf-8") as f:
+        config: dict[str, Any] = yaml.safe_load(f)
+    return config
+
+
+def test_the_sentfin_config_changes_only_the_data_the_folders_and_the_repo() -> None:
+    """Same base model, revision and hyperparameters as the PhraseBank run (ADR-049)."""
+    phrasebank, sentfin = _config("train.yaml"), _config("train_sentfin.yaml")
+
+    assert sentfin["model"] == phrasebank["model"]
+    folders = ("output_dir", "logging_dir")
+    same = {k: v for k, v in sentfin["training"].items() if k not in folders}
+    assert same == {k: v for k, v in phrasebank["training"].items() if k not in folders}
+    assert sentfin["data"]["max_length"] == phrasebank["data"]["max_length"]
+    assert sentfin["data"]["in_domain_path"] is None
+
+
+def test_the_sentfin_config_trains_on_sentfin_single_and_picks_its_seed_on_validation() -> None:
+    data = _config("train_sentfin.yaml")["data"]
+
+    assert data["dataset"] == "sentfin_single"
+    assert data["train_path"] == "data/benchmarks/sentfin/train.jsonl"
+    assert data["val_path"] == "data/benchmarks/sentfin/val.jsonl"
+    assert data["test_path"] == "data/benchmarks/sentfin/test.jsonl"
+    assert all(Path(data[k]).is_file() for k in ("train_path", "val_path", "test_path"))
+
+
+def test_the_sentfin_model_never_overwrites_the_phrasebank_model() -> None:
+    """Its own weights folder, reports folder and Hub repository variable."""
+    phrasebank, sentfin = _config("train.yaml"), _config("train_sentfin.yaml")
+
+    assert sentfin["training"]["output_dir"] == "models/fine_tuned_sentfin"
+    assert sentfin["training"]["logging_dir"] == "reports/training_sentfin"
+    assert sentfin["hub"] == {"push_to_hub": False, "repo_id_env": "HF_SENTFIN_REPO_ID"}
+    for key in ("output_dir", "logging_dir"):
+        assert sentfin["training"][key] != phrasebank["training"][key]
+    ignored = Path(".gitignore").read_text(encoding="utf-8").splitlines()
+    assert "models/fine_tuned_sentfin/" in ignored
+
+
 def test_calculate_mean_std() -> None:
     """Test sample mean and standard deviation statistical calculations."""
     # Empty

@@ -12,8 +12,10 @@ dist/
 # Virtual environments
 .venv/
 .venv311/
-# Model weights are never committed: they come from CC BY-NC-SA data and are large.
+# Model weights are never committed: they are large, and the PhraseBank model's come from
+# CC BY-NC-SA data.
 models/fine_tuned/
+models/fine_tuned_sentfin/
 *.safetensors
 # evaluate.py also writes one JSON per model; benchmark_results.json holds the same results.
 reports/eval/*.json
