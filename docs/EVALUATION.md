@@ -91,7 +91,6 @@ To account for class imbalance, models are evaluated on:
 
 **Not run** (no results in this report):
 
-- `fine_tuned_sentfin`: Could not load: Fine-tuned model checkpoint not found or missing weights in 'models/fine_tuned_sentfin/best'. Expected model.safetensors or pytorch_model.bin. Train the model using 'python scripts/train.py --config configs/train_sentfin.yaml' or set FINE_TUNED_SENTFIN_MODEL_PATH.
 - `in_domain_benchmark`: not requested in this run (no --in-domain-path given)
 
 ### 5.2 Detailed Per-Class Metrics and Confusion Matrices
@@ -308,6 +307,22 @@ To account for class imbalance, models are evaluated on:
 | **Neutral** | 45 | 330 | 31 |
 | **Negative** | 26 | 46 | 285 |
 
+##### Model: `fine_tuned_sentfin`
+
+| Class | Precision | Recall | F1-Score | Support |
+| :--- | :---: | :---: | :---: | :---: |
+| Positive | 0.878 | 0.942 | 0.908 | 427 |
+| Neutral | 0.896 | 0.828 | 0.860 | 406 |
+| Negative | 0.922 | 0.922 | 0.922 | 357 |
+
+**Confusion Matrix** (Rows: True Label, Columns: Predicted Label):
+
+| True \ Predicted | Positive | Neutral | Negative |
+| :--- | :---: | :---: | :---: |
+| **Positive** | 402 | 21 | 4 |
+| **Neutral** | 46 | 336 | 24 |
+| **Negative** | 10 | 18 | 329 |
+
 ### 5.3 Fine-Tuned DistilRoBERTa: Multi-Seed Training Variance
 
 To guard against cherry-picking a single stochastic checkpoint, the fine-tuning pipeline trains across several random seeds using the Hugging Face Trainer with validation checkpoint selection. We report sample mean ± standard deviation ($\mu \pm \sigma$) across all runs.
@@ -332,7 +347,7 @@ To guard against cherry-picking a single stochastic checkpoint, the fine-tuning 
 | `fine_tuned` | Trained on PhraseBank train | 0.959 [0.929, 0.984] | 0.758 [0.734, 0.781] | +0.201 [+0.163, +0.236] (main) |
 | `finbert` | Trained on PhraseBank | 0.960 [0.933, 0.983] (contaminated) | 0.746 [0.719, 0.769] | not reported |
 | `tfidf_logreg_sentfin` | Trained on SEntFiN single train | — | 0.805 [0.782, 0.827] | — |
-| `fine_tuned_sentfin` | Trained on SEntFiN single train | — | not run | — |
+| `fine_tuned_sentfin` | Trained on SEntFiN single train | — | 0.897 [0.879, 0.915] | — |
 
 *Macro-F1 with its 95% CI from 1,000 bootstrap resamples (seed 42). The drop is the PhraseBank score minus the SEntFiN score; its 95% CI comes from 10,000 resamples that draw each test set on its own (seed 42), because the two sets hold different sentences (ADR-049).*
 
@@ -344,15 +359,13 @@ To guard against cherry-picking a single stochastic checkpoint, the fine-tuning 
 
 *The majority baseline always predicts neutral; the most common label in SEntFiN single train is positive.*
 
-*Models marked not run were not evaluated in this run: `fine_tuned_sentfin` (Could not load: Fine-tuned model checkpoint not found or missing weights in 'models/fine_tuned_sentfin/best'. Expected model.safetensors or pytorch_model.bin. Train the model using 'python scripts/train.py --config configs/train_sentfin.yaml' or set FINE_TUNED_SENTFIN_MODEL_PATH.).*
-
 #### Comparisons on SEntFiN Single Test
 
 | Comparison (A vs B) | Kind | Macro-F1 A | Macro-F1 B | A − B [95% CI] |
 | :--- | :--- | :---: | :---: | :---: |
 | Fine-tuned DistilRoBERTa vs TF-IDF + logistic regression | Main | 0.758 | 0.420 | +0.339 [+0.304, +0.373] |
-| DistilRoBERTa fine-tuned on SEntFiN vs Fine-tuned DistilRoBERTa | Main | not run: fine_tuned_sentfin was not evaluated in this run | — | — |
-| DistilRoBERTa fine-tuned on SEntFiN vs TF-IDF + logistic regression (SEntFiN) | Main | not run: fine_tuned_sentfin was not evaluated in this run | — | — |
+| DistilRoBERTa fine-tuned on SEntFiN vs Fine-tuned DistilRoBERTa | Main | 0.897 | 0.758 | +0.139 [+0.116, +0.162] |
+| DistilRoBERTa fine-tuned on SEntFiN vs TF-IDF + logistic regression (SEntFiN) | Main | 0.897 | 0.805 | +0.092 [+0.068, +0.115] |
 | TF-IDF + logistic regression vs Majority baseline | Exploratory | 0.420 | 0.170 | +0.250 [+0.222, +0.278] |
 | VADER vs Majority baseline | Exploratory | 0.518 | 0.170 | +0.348 [+0.318, +0.377] |
 | VADER vs TF-IDF + logistic regression | Exploratory | 0.518 | 0.420 | +0.098 [+0.058, +0.137] |
@@ -373,6 +386,11 @@ To guard against cherry-picking a single stochastic checkpoint, the fine-tuning 
 | TF-IDF + logistic regression (SEntFiN) vs Twitter-RoBERTa | Exploratory | 0.805 | 0.609 | +0.197 [+0.162, +0.232] |
 | TF-IDF + logistic regression (SEntFiN) vs Fine-tuned DistilRoBERTa | Exploratory | 0.805 | 0.758 | +0.047 [+0.019, +0.075] |
 | TF-IDF + logistic regression (SEntFiN) vs FinBERT | Exploratory | 0.805 | 0.746 | +0.059 [+0.030, +0.088] |
+| DistilRoBERTa fine-tuned on SEntFiN vs Majority baseline | Exploratory | 0.897 | 0.170 | +0.727 [+0.706, +0.748] |
+| DistilRoBERTa fine-tuned on SEntFiN vs TF-IDF + logistic regression | Exploratory | 0.897 | 0.420 | +0.477 [+0.443, +0.510] |
+| DistilRoBERTa fine-tuned on SEntFiN vs VADER | Exploratory | 0.897 | 0.518 | +0.379 [+0.347, +0.412] |
+| DistilRoBERTa fine-tuned on SEntFiN vs Twitter-RoBERTa | Exploratory | 0.897 | 0.609 | +0.288 [+0.258, +0.319] |
+| DistilRoBERTa fine-tuned on SEntFiN vs FinBERT | Exploratory | 0.897 | 0.746 | +0.151 [+0.125, +0.177] |
 
 *Paired bootstrap: 10,000 resamples of the same test headlines for both models, seed 42, 95% percentile interval. An interval that excludes zero means A and B differ on this test set. The main comparisons were fixed in ADR-049 before any SEntFiN run; the others are exploratory. FinBERT is contaminated on the Financial PhraseBank only, so on SEntFiN it is compared.*
 
@@ -388,6 +406,7 @@ To guard against cherry-picking a single stochastic checkpoint, the fine-tuning 
 | `fine_tuned` | 0.756 [0.732, 0.780] | 0.709 [0.686, 0.731] | 0.473 [0.463, 0.482] | 0.429 [0.394, 0.460] |
 | `finbert` | 0.744 [0.717, 0.767] | 0.679 [0.653, 0.704] | 0.464 [0.453, 0.475] | 0.391 [0.351, 0.428] |
 | `tfidf_logreg_sentfin` | 0.805 [0.781, 0.827] | 0.780 [0.759, 0.800] | 0.472 [0.461, 0.482] | 0.429 [0.396, 0.459] |
+| `fine_tuned_sentfin` | 0.897 [0.879, 0.914] | 0.865 [0.847, 0.882] | 0.505 [0.496, 0.513] | 0.477 [0.452, 0.501] |
 
 *Accuracy per company decision: each company label is one decision, and a headline's label is right for the companies that have it. The ceiling is the share of decisions that the best single label for each headline gets right; no model that gives one label per headline can score higher.*
 

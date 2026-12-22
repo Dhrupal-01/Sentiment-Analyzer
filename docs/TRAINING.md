@@ -94,6 +94,8 @@ Kaggle provides 30 hours per week of free GPU compute (Nvidia P100 / T4).
 | **Summary ($\mu \pm \sigma$)** | **0.977 ± 0.005** | **98.3% ± 0.2%** | **0.961 ± 0.012** | **97.5% ± 0.7%** | `models/fine_tuned/best` |
 <!-- END:generated:training_results -->
 
+In `metrics.csv`, a seed's test row carries the epoch and step where training stopped, but its scores come from that seed's best checkpoint, chosen on validation Macro-F1.
+
 ---
 
 ## 5. Configuration Reference (`configs/train.yaml`)

@@ -9,7 +9,7 @@
 
 ## Abstract
 
-Automated sentiment analysis of news headlines plays a critical role in media monitoring and economic surveillance. However, operational deployment is frequently impeded by distribution shift across reporting styles and the opacity of deep representations. In this paper, we establish an evaluation and explainability framework for news headline sentiment analysis. On the Financial PhraseBank benchmark test split ($N=342$) we evaluate two reference baselines (majority class, TF-IDF with logistic regression), a rule-based lexicon (VADER), two off-the-shelf transformers (Twitter-RoBERTa, and FinBERT, which is contaminated and reported apart) and a DistilRoBERTa model fine-tuned with three seeds, with paired-bootstrap comparisons between them. Furthermore, we implement axiomatic feature attribution using Leave-One-Out Occlusion, Layer Integrated Gradients, and SHAP, evaluating faithfulness via progressive token perturbation curves (AOPC); faithfulness has so far been measured for VADER only. We then score every model on SEntFiN 1.0, Indian financial news headlines labelled for each company they name by the dataset's authors (Sinha et al., 2022), and report the drop in Macro-F1 from the PhraseBank test split to SEntFiN single test, and the accuracy per company decision on headlines whose companies have different labels. A DistilRoBERTa model fine-tuned on SEntFiN has not been run yet. Faithfulness for the other models and plausibility against human rationales remain pending.
+Automated sentiment analysis of news headlines plays a critical role in media monitoring and economic surveillance. However, operational deployment is frequently impeded by distribution shift across reporting styles and the opacity of deep representations. In this paper, we establish an evaluation and explainability framework for news headline sentiment analysis. On the Financial PhraseBank benchmark test split ($N=342$) we evaluate two reference baselines (majority class, TF-IDF with logistic regression), a rule-based lexicon (VADER), two off-the-shelf transformers (Twitter-RoBERTa, and FinBERT, which is contaminated and reported apart) and a DistilRoBERTa model fine-tuned with three seeds, with paired-bootstrap comparisons between them. Furthermore, we implement axiomatic feature attribution using Leave-One-Out Occlusion, Layer Integrated Gradients, and SHAP, evaluating faithfulness via progressive token perturbation curves (AOPC); faithfulness has so far been measured for VADER only. We then score every model on SEntFiN 1.0, Indian financial news headlines labelled for each company they name by the dataset's authors (Sinha et al., 2022), and report the drop in Macro-F1 from the PhraseBank test split to SEntFiN single test, and the accuracy per company decision on headlines whose companies have different labels. A DistilRoBERTa model fine-tuned on SEntFiN with three seeds is scored on SEntFiN only and compared with the model fine-tuned on the PhraseBank and with TF-IDF + logistic regression trained on SEntFiN. Faithfulness for the other models and plausibility against human rationales remain pending.
 
 ---
 
@@ -87,7 +87,7 @@ We establish evaluation interfaces for eight sentiment models:
 5. **FinBERT**: `ProsusAI/finbert`, a BERT model fine-tuned for financial sentiment (Araci, 2019), at a pinned revision. It was fine-tuned on Financial PhraseBank, so its result there is contaminated: it is reported apart and left out of every comparison on the PhraseBank. It is contaminated on the PhraseBank only, so on SEntFiN it is compared like the other models, and its drop from the PhraseBank to SEntFiN is not reported (ADR-049).
 6. **Fine-Tuned DistilRoBERTa**: `distilbert/distilroberta-base` fine-tuning on our Financial PhraseBank train split across three seeds with validation Macro-F1 checkpoint selection.
 7. **TF-IDF + logistic regression (SEntFiN)**: The same pipeline as model 2, trained on SEntFiN `single` train: the baseline for the models trained on SEntFiN.
-8. **DistilRoBERTa fine-tuned on SEntFiN**: The base model, revision and hyperparameters of model 6, fine-tuned on SEntFiN `single` train with three seeds; each checkpoint and the seed are chosen on SEntFiN validation (`configs/train_sentfin.yaml`). It needs a GPU (`notebooks/04_finetune_sentfin.ipynb`) and has not been run yet.
+8. **DistilRoBERTa fine-tuned on SEntFiN**: The base model, revision and hyperparameters of model 6, fine-tuned on SEntFiN `single` train with three seeds; each checkpoint and the seed are chosen on SEntFiN validation (`configs/train_sentfin.yaml`). It was trained on a GPU with `notebooks/04_finetune_sentfin.ipynb`; each seed's scores are in `reports/training_sentfin/run_summary.json`.
 
 Models 7 and 8 are scored on SEntFiN only.
 
@@ -162,16 +162,16 @@ The following table details benchmark results extracted directly from `reports/e
 
 #### Result Table 1: Domain Gap
 
-| Model | Training | Financial PhraseBank test (N=342) | SEntFiN single test (N=1190) | Drop, PhraseBank − SEntFiN [95% CI] |
-| :--- | :--- | :---: | :---: | :---: |
-| Majority baseline | Constant baseline (always neutral) | 0.254 [0.239, 0.266] | 0.170 [0.158, 0.180] | +0.084 [+0.068, +0.100] |
-| TF-IDF + logistic regression | Trained on PhraseBank train | 0.826 [0.766, 0.875] | 0.420 [0.391, 0.450] | +0.406 [+0.341, +0.463] |
-| VADER | Zero-shot (general-purpose lexicon) | 0.507 [0.446, 0.569] | 0.518 [0.489, 0.545] | -0.011 [-0.078, +0.056] |
-| Twitter-RoBERTa | Zero-shot (trained on tweets) | 0.587 [0.510, 0.655] | 0.609 [0.581, 0.637] | -0.021 [-0.098, +0.049] |
-| Fine-tuned DistilRoBERTa | Trained on PhraseBank train | 0.959 [0.929, 0.984] | 0.758 [0.734, 0.781] | +0.201 [+0.163, +0.236] (main) |
-| FinBERT | Trained on PhraseBank | 0.960 [0.933, 0.983] (contaminated) | 0.746 [0.719, 0.769] | not reported |
-| TF-IDF + logistic regression (SEntFiN) | Trained on SEntFiN single train | — | 0.805 [0.782, 0.827] | — |
-| DistilRoBERTa fine-tuned on SEntFiN | Trained on SEntFiN single train | — | not run | — |
+| Model | Training | Financial PhraseBank test (N=342) | SEntFiN single test (N=1190) | SEntFiN single test, 3 seeds (μ ± σ) | Drop, PhraseBank − SEntFiN [95% CI] |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| Majority baseline | Constant baseline (always neutral) | 0.254 [0.239, 0.266] | 0.170 [0.158, 0.180] | — | +0.084 [+0.068, +0.100] |
+| TF-IDF + logistic regression | Trained on PhraseBank train | 0.826 [0.766, 0.875] | 0.420 [0.391, 0.450] | — | +0.406 [+0.341, +0.463] |
+| VADER | Zero-shot (general-purpose lexicon) | 0.507 [0.446, 0.569] | 0.518 [0.489, 0.545] | — | -0.011 [-0.078, +0.056] |
+| Twitter-RoBERTa | Zero-shot (trained on tweets) | 0.587 [0.510, 0.655] | 0.609 [0.581, 0.637] | — | -0.021 [-0.098, +0.049] |
+| Fine-tuned DistilRoBERTa | Trained on PhraseBank train | 0.959 [0.929, 0.984] | 0.758 [0.734, 0.781] | — | +0.201 [+0.163, +0.236] (main) |
+| FinBERT | Trained on PhraseBank | 0.960 [0.933, 0.983] (contaminated) | 0.746 [0.719, 0.769] | — | not reported |
+| TF-IDF + logistic regression (SEntFiN) | Trained on SEntFiN single train | — | 0.805 [0.782, 0.827] | — | — |
+| DistilRoBERTa fine-tuned on SEntFiN | Trained on SEntFiN single train | — | 0.897 [0.879, 0.915] | 0.890 ± 0.011 | — |
 
 *Macro-F1 with its 95% CI from 1,000 bootstrap resamples (seed 42). The drop is the PhraseBank score minus the SEntFiN score; its 95% CI comes from 10,000 resamples that draw each test set on its own (seed 42), because the two sets hold different sentences (ADR-049).*
 
@@ -181,17 +181,17 @@ The following table details benchmark results extracted directly from `reports/e
 
 *Models trained on SEntFiN are scored on SEntFiN only, so they have no PhraseBank score and no drop.*
 
-*The majority baseline always predicts neutral; the most common label in SEntFiN single train is positive.*
+*DistilRoBERTa fine-tuned on SEntFiN is seed 42 of seeds 42, 43, 44, chosen on SEntFiN validation Macro-F1; SEntFiN test played no part in the choice. Its seeds column is the mean ± standard deviation of the SEntFiN single test Macro-F1 of all 3 seeds.*
 
-*Models marked not run were not evaluated in this run: `fine_tuned_sentfin` (Could not load: Fine-tuned model checkpoint not found or missing weights in 'models/fine_tuned_sentfin/best'. Expected model.safetensors or pytorch_model.bin. Train the model using 'python scripts/train.py --config configs/train_sentfin.yaml' or set FINE_TUNED_SENTFIN_MODEL_PATH.).*
+*The majority baseline always predicts neutral; the most common label in SEntFiN single train is positive.*
 
 #### Comparisons on SEntFiN Single Test
 
 | Comparison (A vs B) | Kind | Macro-F1 A | Macro-F1 B | A − B [95% CI] |
 | :--- | :--- | :---: | :---: | :---: |
 | Fine-tuned DistilRoBERTa vs TF-IDF + logistic regression | Main | 0.758 | 0.420 | +0.339 [+0.304, +0.373] |
-| DistilRoBERTa fine-tuned on SEntFiN vs Fine-tuned DistilRoBERTa | Main | not run: fine_tuned_sentfin was not evaluated in this run | — | — |
-| DistilRoBERTa fine-tuned on SEntFiN vs TF-IDF + logistic regression (SEntFiN) | Main | not run: fine_tuned_sentfin was not evaluated in this run | — | — |
+| DistilRoBERTa fine-tuned on SEntFiN vs Fine-tuned DistilRoBERTa | Main | 0.897 | 0.758 | +0.139 [+0.116, +0.162] |
+| DistilRoBERTa fine-tuned on SEntFiN vs TF-IDF + logistic regression (SEntFiN) | Main | 0.897 | 0.805 | +0.092 [+0.068, +0.115] |
 | TF-IDF + logistic regression vs Majority baseline | Exploratory | 0.420 | 0.170 | +0.250 [+0.222, +0.278] |
 | VADER vs Majority baseline | Exploratory | 0.518 | 0.170 | +0.348 [+0.318, +0.377] |
 | VADER vs TF-IDF + logistic regression | Exploratory | 0.518 | 0.420 | +0.098 [+0.058, +0.137] |
@@ -212,6 +212,11 @@ The following table details benchmark results extracted directly from `reports/e
 | TF-IDF + logistic regression (SEntFiN) vs Twitter-RoBERTa | Exploratory | 0.805 | 0.609 | +0.197 [+0.162, +0.232] |
 | TF-IDF + logistic regression (SEntFiN) vs Fine-tuned DistilRoBERTa | Exploratory | 0.805 | 0.758 | +0.047 [+0.019, +0.075] |
 | TF-IDF + logistic regression (SEntFiN) vs FinBERT | Exploratory | 0.805 | 0.746 | +0.059 [+0.030, +0.088] |
+| DistilRoBERTa fine-tuned on SEntFiN vs Majority baseline | Exploratory | 0.897 | 0.170 | +0.727 [+0.706, +0.748] |
+| DistilRoBERTa fine-tuned on SEntFiN vs TF-IDF + logistic regression | Exploratory | 0.897 | 0.420 | +0.477 [+0.443, +0.510] |
+| DistilRoBERTa fine-tuned on SEntFiN vs VADER | Exploratory | 0.897 | 0.518 | +0.379 [+0.347, +0.412] |
+| DistilRoBERTa fine-tuned on SEntFiN vs Twitter-RoBERTa | Exploratory | 0.897 | 0.609 | +0.288 [+0.258, +0.319] |
+| DistilRoBERTa fine-tuned on SEntFiN vs FinBERT | Exploratory | 0.897 | 0.746 | +0.151 [+0.125, +0.177] |
 
 *Paired bootstrap: 10,000 resamples of the same test headlines for both models, seed 42, 95% percentile interval. An interval that excludes zero means A and B differ on this test set. The main comparisons were fixed in ADR-049 before any SEntFiN run; the others are exploratory. FinBERT is contaminated on the Financial PhraseBank only, so on SEntFiN it is compared.*
 
@@ -227,6 +232,7 @@ The following table details benchmark results extracted directly from `reports/e
 | Fine-tuned DistilRoBERTa | 0.756 [0.732, 0.780] | 0.709 [0.686, 0.731] | 0.473 [0.463, 0.482] | 0.429 [0.394, 0.460] |
 | FinBERT | 0.744 [0.717, 0.767] | 0.679 [0.653, 0.704] | 0.464 [0.453, 0.475] | 0.391 [0.351, 0.428] |
 | TF-IDF + logistic regression (SEntFiN) | 0.805 [0.781, 0.827] | 0.780 [0.759, 0.800] | 0.472 [0.461, 0.482] | 0.429 [0.396, 0.459] |
+| DistilRoBERTa fine-tuned on SEntFiN | 0.897 [0.879, 0.914] | 0.865 [0.847, 0.882] | 0.505 [0.496, 0.513] | 0.477 [0.452, 0.501] |
 
 *Accuracy per company decision: each company label is one decision, and a headline's label is right for the companies that have it. The ceiling is the share of decisions that the best single label for each headline gets right; no model that gives one label per headline can score higher.*
 
@@ -360,7 +366,7 @@ We explicitly highlight the following methodological constraints:
 
 ## 10. Conclusion
 
-This paper presented an evaluation and explainability framework for news headline sentiment analysis. We reported Financial PhraseBank results for two reference baselines, a lexicon, two pre-trained transformers and a model fine-tuned with three seeds, with paired-bootstrap comparisons between them (Table 1 and the comparison table after it), and established an AOPC perturbation pipeline for measuring feature attribution faithfulness, run so far for VADER. We also scored every model except the one fine-tuned on SEntFiN on SEntFiN's Indian financial headlines (Result Tables 1 and 2). The model fine-tuned on SEntFiN, faithfulness for models other than VADER, and plausibility against human rationales remain pending.
+This paper presented an evaluation and explainability framework for news headline sentiment analysis. We reported Financial PhraseBank results for two reference baselines, a lexicon, two pre-trained transformers and a model fine-tuned with three seeds, with paired-bootstrap comparisons between them (Table 1 and the comparison table after it), and established an AOPC perturbation pipeline for measuring feature attribution faithfulness, run so far for VADER. We also scored every model, the one fine-tuned on SEntFiN included, on SEntFiN's Indian financial headlines (Result Tables 1 and 2). Faithfulness for models other than VADER and plausibility against human rationales remain pending.
 
 > **[YOUR CONCLUSION]**: *What Result Tables 1 and 2 say about the research question.*
 

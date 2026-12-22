@@ -273,8 +273,9 @@ def test_phrasebank_comparisons_still_follow_adr_039(tmp_path: Path) -> None:
 class ScriptedModel(SentimentModel):
     """Correct on the PhraseBank; on SEntFiN correct if trained on it, else always neutral."""
 
-    def __init__(self, name: str) -> None:
+    def __init__(self, name: str, version: str = "1") -> None:
         self._name = name
+        self._version = version
 
     @property
     def name(self) -> str:
@@ -282,7 +283,7 @@ class ScriptedModel(SentimentModel):
 
     @property
     def version(self) -> str:
-        return "1"
+        return self._version
 
     def predict(self, texts: list[str]) -> list[Prediction]:
         labels = []
@@ -293,8 +294,17 @@ class ScriptedModel(SentimentModel):
         return [Prediction(label=lab, score=0.0, probabilities={}) for lab in labels]  # type: ignore[arg-type]
 
 
-def _claims(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Any, dict[str, Any]]:
-    """reports/ from a save_reports run on both sets, with check_claims pointed at it."""
+SEEDED_SHA = "ab" * 32
+
+
+def _claims(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sentfin_model: bool = False
+) -> tuple[Any, dict[str, Any]]:
+    """reports/ from a save_reports run on both sets, with check_claims pointed at it.
+
+    The model fine-tuned on SEntFiN is not run, unless sentfin_model: then it is scored with
+    weights whose SHA-256 is SEEDED_SHA.
+    """
     import scripts.check_claims as check_claims
 
     runner = BenchmarkRunner(output_dir=tmp_path / "reports" / "eval")
@@ -309,8 +319,12 @@ def _claims(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Any, dict[
         "financial_phrasebank": [],
         "sentfin_single_test": [],
     }
-    for name in ["majority", "tfidf_logreg", "fine_tuned", "finbert", "tfidf_logreg_sentfin"]:
-        model = ScriptedModel(name)
+    names = ["majority", "tfidf_logreg", "fine_tuned", "finbert", "tfidf_logreg_sentfin"]
+    if sentfin_model:
+        names.append("fine_tuned_sentfin")
+    for name in names:
+        version = f"{name}@sha256:{SEEDED_SHA}" if name == "fine_tuned_sentfin" else "1"
+        model = ScriptedModel(name, version)
         if not name.endswith("_sentfin"):
             results["financial_phrasebank"].append(
                 runner.evaluate_model_on_dataset(model, "financial_phrasebank", fpb)
@@ -318,7 +332,8 @@ def _claims(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Any, dict[
         results["sentfin_single_test"].append(
             runner.evaluate_model_on_dataset(model, "sentfin_single_test", sentfin)
         )
-    json_path, _ = runner.save_reports(results, not_run={"fine_tuned_sentfin": "no weights"})
+    not_run = {} if sentfin_model else {"fine_tuned_sentfin": "no weights"}
+    json_path, _ = runner.save_reports(results, not_run=not_run)
     monkeypatch.setattr(check_claims, "ROOT_DIR", tmp_path)
     monkeypatch.setattr(check_claims, "REPORTS_DIR", tmp_path / "reports")
     monkeypatch.setattr(check_claims, "README_FILE", tmp_path / "README.md")
@@ -487,6 +502,104 @@ def test_generated_documents_carry_table_one_and_pass_the_number_check(
     assert "### Comparisons (SEntFiN Single Test)" in documents["readme.md"]
     assert "fixed in ADR-049" in documents["readme.md"]
     assert check_claims.check_model_numbers() == []
+
+
+# The model fine-tuned on SEntFiN: its seeds' mean and std next to its best seed (as Phase 1B
+# shows them for the model fine-tuned on the PhraseBank), from reports/training_sentfin/.
+
+
+def _seed_summary(tmp_path: Path, sha: str = SEEDED_SHA, run_mode: str = "real") -> None:
+    path = tmp_path / "reports" / "training_sentfin" / "run_summary.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    summary = {
+        "provenance": {"run_mode": run_mode},
+        "dataset": "sentfin_single",
+        "best_seed": 43,
+        "seeds": [42, 43, 44],
+        "sentfin_single_test_metrics": {
+            "macro_f1_mean": 0.7777,
+            "macro_f1_std": 0.0123,
+            "accuracy_mean": 0.7,
+            "accuracy_std": 0.01,
+        },
+        "best_checkpoint_sha256": sha,
+    }
+    path.write_text(json.dumps(summary), encoding="utf-8")
+
+
+def _seeds_cell(row: str) -> str:
+    """The cell after the SEntFiN score: model, training, PhraseBank, SEntFiN, seeds, drop."""
+    return row.strip("|").split("|")[4].strip()
+
+
+def test_table_one_shows_the_sentfin_model_seed_mean_and_std_next_to_its_best_seed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from news_sentiment.models.catalog import display_name
+
+    check_claims, data = _claims(tmp_path, monkeypatch, sentfin_model=True)
+    _seed_summary(tmp_path)
+    best = next(o for o in data["sentfin_single_test"] if o["model_name"] == "fine_tuned_sentfin")
+    name = display_name("fine_tuned_sentfin")
+
+    for doc in (check_claims.generate_readme_results(), check_claims.generate_report_benchmark()):
+        # Result table 1 only: the PhraseBank benchmark table before it has rows of its own.
+        lines = doc.split("Result Table 1")[1].splitlines()
+        assert (
+            "| SEntFiN single test (N=12) | SEntFiN single test, 3 seeds (μ ± σ) | Drop, "
+            in next(line for line in lines if "Financial PhraseBank test (N=" in line)
+        )
+        assert f"| {_cell(best)} | 0.778 ± 0.012 | — |" in _row(lines, name)
+        assert _seeds_cell(_row(lines, "Fine-tuned DistilRoBERTa")) == "—"
+        assert _seeds_cell(_row(lines, "TF-IDF + logistic regression (SEntFiN)")) == "—"
+        assert (
+            f"*{name} is seed 43 of seeds 42, 43, 44, chosen on SEntFiN validation Macro-F1; "
+            "SEntFiN test played no part in the choice." in doc
+        )
+    assert (
+        f"{name} is seed 43 of seeds 42, 43, 44, chosen on SEntFiN validation Macro-F1; over the "
+        "3 seeds, its SEntFiN single test Macro-F1 is $0.778 \\pm 0.012$"
+        in check_claims.generate_tex_benchmark_summary()
+    )
+
+
+def test_sentfin_seed_mean_and_std_pass_the_number_check_and_others_do_not(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    check_claims, _ = _claims(tmp_path, monkeypatch, sentfin_model=True)
+    _seed_summary(tmp_path)
+    for name, text in {
+        "readme.md": check_claims.generate_readme_results(),
+        "report.md": check_claims.generate_report_benchmark(),
+        "summary.tex": check_claims.generate_tex_benchmark_summary(),
+    }.items():
+        (tmp_path / "docs" / name).write_text(text + "\n", encoding="utf-8")
+
+    assert check_claims.check_model_numbers() == []
+    errors = _error_lines(
+        check_claims, tmp_path, "| DistilRoBERTa fine-tuned on SEntFiN | 0.779 ± 0.012 |"
+    )
+    assert errors == ["1"]
+
+
+@pytest.mark.parametrize(
+    "summary",
+    [
+        pytest.param({"sha": "cd" * 32}, id="other weights"),
+        pytest.param({"run_mode": "dry_run"}, id="not a real run"),
+        pytest.param(None, id="no summary"),
+    ],
+)
+def test_sentfin_seed_stats_are_left_out_unless_the_summary_is_of_the_scored_weights(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, summary: dict[str, str] | None
+) -> None:
+    check_claims, _ = _claims(tmp_path, monkeypatch, sentfin_model=True)
+    if summary is not None:
+        _seed_summary(tmp_path, **summary)
+
+    assert "seeds (μ ± σ)" not in check_claims.generate_readme_results()
+    assert "seeds (μ ± σ)" not in check_claims.generate_report_benchmark()
+    assert "SEntFiN validation" not in check_claims.generate_tex_benchmark_summary()
 
 
 def test_report_figures_writes_no_domain_gap_table_without_sentfin() -> None:

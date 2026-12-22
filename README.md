@@ -192,16 +192,16 @@ Every metric reported in this project is reproducible via `make eval` and `scrip
 
 ### Result Table 1: Financial PhraseBank and SEntFiN Single Test
 
-| Model | Training | Financial PhraseBank test (N=342) | SEntFiN single test (N=1190) | Drop, PhraseBank − SEntFiN [95% CI] |
-| :--- | :--- | :---: | :---: | :---: |
-| Majority baseline | Constant baseline (always neutral) | 0.254 [0.239, 0.266] | 0.170 [0.158, 0.180] | +0.084 [+0.068, +0.100] |
-| TF-IDF + logistic regression | Trained on PhraseBank train | 0.826 [0.766, 0.875] | 0.420 [0.391, 0.450] | +0.406 [+0.341, +0.463] |
-| VADER | Zero-shot (general-purpose lexicon) | 0.507 [0.446, 0.569] | 0.518 [0.489, 0.545] | -0.011 [-0.078, +0.056] |
-| Twitter-RoBERTa | Zero-shot (trained on tweets) | 0.587 [0.510, 0.655] | 0.609 [0.581, 0.637] | -0.021 [-0.098, +0.049] |
-| Fine-tuned DistilRoBERTa | Trained on PhraseBank train | 0.959 [0.929, 0.984] | 0.758 [0.734, 0.781] | +0.201 [+0.163, +0.236] (main) |
-| FinBERT | Trained on PhraseBank | 0.960 [0.933, 0.983] (contaminated) | 0.746 [0.719, 0.769] | not reported |
-| TF-IDF + logistic regression (SEntFiN) | Trained on SEntFiN single train | — | 0.805 [0.782, 0.827] | — |
-| DistilRoBERTa fine-tuned on SEntFiN | Trained on SEntFiN single train | — | not run | — |
+| Model | Training | Financial PhraseBank test (N=342) | SEntFiN single test (N=1190) | SEntFiN single test, 3 seeds (μ ± σ) | Drop, PhraseBank − SEntFiN [95% CI] |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| Majority baseline | Constant baseline (always neutral) | 0.254 [0.239, 0.266] | 0.170 [0.158, 0.180] | — | +0.084 [+0.068, +0.100] |
+| TF-IDF + logistic regression | Trained on PhraseBank train | 0.826 [0.766, 0.875] | 0.420 [0.391, 0.450] | — | +0.406 [+0.341, +0.463] |
+| VADER | Zero-shot (general-purpose lexicon) | 0.507 [0.446, 0.569] | 0.518 [0.489, 0.545] | — | -0.011 [-0.078, +0.056] |
+| Twitter-RoBERTa | Zero-shot (trained on tweets) | 0.587 [0.510, 0.655] | 0.609 [0.581, 0.637] | — | -0.021 [-0.098, +0.049] |
+| Fine-tuned DistilRoBERTa | Trained on PhraseBank train | 0.959 [0.929, 0.984] | 0.758 [0.734, 0.781] | — | +0.201 [+0.163, +0.236] (main) |
+| FinBERT | Trained on PhraseBank | 0.960 [0.933, 0.983] (contaminated) | 0.746 [0.719, 0.769] | — | not reported |
+| TF-IDF + logistic regression (SEntFiN) | Trained on SEntFiN single train | — | 0.805 [0.782, 0.827] | — | — |
+| DistilRoBERTa fine-tuned on SEntFiN | Trained on SEntFiN single train | — | 0.897 [0.879, 0.915] | 0.890 ± 0.011 | — |
 
 *Macro-F1 with its 95% CI from 1,000 bootstrap resamples (seed 42). The drop is the PhraseBank score minus the SEntFiN score; its 95% CI comes from 10,000 resamples that draw each test set on its own (seed 42), because the two sets hold different sentences (ADR-049).*
 
@@ -211,17 +211,17 @@ Every metric reported in this project is reproducible via `make eval` and `scrip
 
 *Models trained on SEntFiN are scored on SEntFiN only, so they have no PhraseBank score and no drop.*
 
-*The majority baseline always predicts neutral; the most common label in SEntFiN single train is positive.*
+*DistilRoBERTa fine-tuned on SEntFiN is seed 42 of seeds 42, 43, 44, chosen on SEntFiN validation Macro-F1; SEntFiN test played no part in the choice. Its seeds column is the mean ± standard deviation of the SEntFiN single test Macro-F1 of all 3 seeds.*
 
-*Models marked not run were not evaluated in this run: `fine_tuned_sentfin` (Could not load: Fine-tuned model checkpoint not found or missing weights in 'models/fine_tuned_sentfin/best'. Expected model.safetensors or pytorch_model.bin. Train the model using 'python scripts/train.py --config configs/train_sentfin.yaml' or set FINE_TUNED_SENTFIN_MODEL_PATH.).*
+*The majority baseline always predicts neutral; the most common label in SEntFiN single train is positive.*
 
 ### Comparisons (SEntFiN Single Test)
 
 | Comparison (A vs B) | Kind | Macro-F1 A | Macro-F1 B | A − B [95% CI] |
 | :--- | :--- | :---: | :---: | :---: |
 | Fine-tuned DistilRoBERTa vs TF-IDF + logistic regression | Main | 0.758 | 0.420 | +0.339 [+0.304, +0.373] |
-| DistilRoBERTa fine-tuned on SEntFiN vs Fine-tuned DistilRoBERTa | Main | not run: fine_tuned_sentfin was not evaluated in this run | — | — |
-| DistilRoBERTa fine-tuned on SEntFiN vs TF-IDF + logistic regression (SEntFiN) | Main | not run: fine_tuned_sentfin was not evaluated in this run | — | — |
+| DistilRoBERTa fine-tuned on SEntFiN vs Fine-tuned DistilRoBERTa | Main | 0.897 | 0.758 | +0.139 [+0.116, +0.162] |
+| DistilRoBERTa fine-tuned on SEntFiN vs TF-IDF + logistic regression (SEntFiN) | Main | 0.897 | 0.805 | +0.092 [+0.068, +0.115] |
 | TF-IDF + logistic regression vs Majority baseline | Exploratory | 0.420 | 0.170 | +0.250 [+0.222, +0.278] |
 | VADER vs Majority baseline | Exploratory | 0.518 | 0.170 | +0.348 [+0.318, +0.377] |
 | VADER vs TF-IDF + logistic regression | Exploratory | 0.518 | 0.420 | +0.098 [+0.058, +0.137] |
@@ -242,6 +242,11 @@ Every metric reported in this project is reproducible via `make eval` and `scrip
 | TF-IDF + logistic regression (SEntFiN) vs Twitter-RoBERTa | Exploratory | 0.805 | 0.609 | +0.197 [+0.162, +0.232] |
 | TF-IDF + logistic regression (SEntFiN) vs Fine-tuned DistilRoBERTa | Exploratory | 0.805 | 0.758 | +0.047 [+0.019, +0.075] |
 | TF-IDF + logistic regression (SEntFiN) vs FinBERT | Exploratory | 0.805 | 0.746 | +0.059 [+0.030, +0.088] |
+| DistilRoBERTa fine-tuned on SEntFiN vs Majority baseline | Exploratory | 0.897 | 0.170 | +0.727 [+0.706, +0.748] |
+| DistilRoBERTa fine-tuned on SEntFiN vs TF-IDF + logistic regression | Exploratory | 0.897 | 0.420 | +0.477 [+0.443, +0.510] |
+| DistilRoBERTa fine-tuned on SEntFiN vs VADER | Exploratory | 0.897 | 0.518 | +0.379 [+0.347, +0.412] |
+| DistilRoBERTa fine-tuned on SEntFiN vs Twitter-RoBERTa | Exploratory | 0.897 | 0.609 | +0.288 [+0.258, +0.319] |
+| DistilRoBERTa fine-tuned on SEntFiN vs FinBERT | Exploratory | 0.897 | 0.746 | +0.151 [+0.125, +0.177] |
 
 *Paired bootstrap: 10,000 resamples of the same test headlines for both models, seed 42, 95% percentile interval. An interval that excludes zero means A and B differ on this test set. The main comparisons were fixed in ADR-049 before any SEntFiN run; the others are exploratory. FinBERT is contaminated on the Financial PhraseBank only, so on SEntFiN it is compared.*
 
@@ -257,6 +262,7 @@ Every metric reported in this project is reproducible via `make eval` and `scrip
 | Fine-tuned DistilRoBERTa | 0.756 [0.732, 0.780] | 0.709 [0.686, 0.731] | 0.473 [0.463, 0.482] | 0.429 [0.394, 0.460] |
 | FinBERT | 0.744 [0.717, 0.767] | 0.679 [0.653, 0.704] | 0.464 [0.453, 0.475] | 0.391 [0.351, 0.428] |
 | TF-IDF + logistic regression (SEntFiN) | 0.805 [0.781, 0.827] | 0.780 [0.759, 0.800] | 0.472 [0.461, 0.482] | 0.429 [0.396, 0.459] |
+| DistilRoBERTa fine-tuned on SEntFiN | 0.897 [0.879, 0.914] | 0.865 [0.847, 0.882] | 0.505 [0.496, 0.513] | 0.477 [0.452, 0.501] |
 
 *Accuracy per company decision: each company label is one decision, and a headline's label is right for the companies that have it. The ceiling is the share of decisions that the best single label for each headline gets right; no model that gives one label per headline can score higher.*
 
@@ -275,7 +281,6 @@ Every metric reported in this project is reproducible via `make eval` and `scrip
 ### Not Run
 
 Evaluation (`reports/eval/benchmark_results.json`):
-- `fine_tuned_sentfin`: Could not load: Fine-tuned model checkpoint not found or missing weights in 'models/fine_tuned_sentfin/best'. Expected model.safetensors or pytorch_model.bin. Train the model using 'python scripts/train.py --config configs/train_sentfin.yaml' or set FINE_TUNED_SENTFIN_MODEL_PATH.
 - `in_domain_benchmark`: not requested in this run (no --in-domain-path given)
 
 Faithfulness (`reports/explainability/faithfulness_results.json`):

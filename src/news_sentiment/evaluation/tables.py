@@ -27,6 +27,12 @@ SENTFIN_TEST_KEY = "sentfin_single_test"
 DROP_KEY = "phrasebank_to_sentfin_drop"
 NOT_RUN = "not run"
 NOT_SCORED = "—"
+# The model whose training run's seed statistics result table 1 can show (ADR-049).
+SEEDED_SENTFIN_MODEL = "fine_tuned_sentfin"
+
+# Seed statistics, as scripts/check_claims.py reads them from the training run's summary:
+# best_seed, seeds, and the SEntFiN single test Macro-F1 mean and std over the seeds.
+SeedStats = dict[str, Any]
 
 SENTFIN_COMPARISONS_FOOTER = (
     "The main comparisons were fixed in ADR-049 before any SEntFiN run; the others are "
@@ -73,11 +79,15 @@ def _not_run_models(data: dict[str, Any]) -> dict[str, str]:
     return {k: v for k, v in not_run.items() if k not in NOT_RUN_BENCHMARKS}
 
 
-def domain_gap_cells(data: dict[str, Any]) -> list[tuple[str, list[str]]]:
+def domain_gap_cells(
+    data: dict[str, Any], seeds: SeedStats | None = None
+) -> list[tuple[str, list[str]]]:
     """Each row of result table 1: the model key, then its five cells.
 
     The cells are the model's name, its training, its PhraseBank and SEntFiN macro-F1 with
-    95% intervals, and its drop. Empty when no model was scored on SEntFiN single test.
+    95% intervals, and its drop. Empty when no model was scored on SEntFiN single test. With
+    seeds, a sixth cell after the SEntFiN score holds the SEntFiN single test Macro-F1 mean
+    ± std of the model fine-tuned on SEntFiN over its seeds, and "—" for every other model.
     """
     if not has_sentfin(data):
         return []
@@ -103,21 +113,40 @@ def domain_gap_cells(data: dict[str, Any]) -> list[tuple[str, list[str]]]:
             drop_cell = "not reported"
         else:
             drop_cell = _difference(drop) + (" (main)" if key in MAIN_DROPS else "")
+        seed_cells = []
+        if seeds:
+            seed_cells.append(
+                f"{seeds['mean']:.3f} ± {seeds['std']:.3f}"
+                if key == SEEDED_SENTFIN_MODEL
+                else NOT_SCORED
+            )
         rows.append(
-            (key, [display_name(key), training_label(key), fpb_cell, sentfin_cell, drop_cell])
+            (
+                key,
+                [
+                    display_name(key),
+                    training_label(key),
+                    fpb_cell,
+                    sentfin_cell,
+                    *seed_cells,
+                    drop_cell,
+                ],
+            )
         )
     return rows
 
 
-def domain_gap_header(data: dict[str, Any]) -> list[str]:
-    """The five column titles of result table 1, with each test set's size."""
+def domain_gap_header(data: dict[str, Any], seeds: SeedStats | None = None) -> list[str]:
+    """The column titles of result table 1, with each test set's size."""
     n_fpb = _size(_scored(data, FPB_KEY))
     n_sentfin = _size(_scored(data, SENTFIN_TEST_KEY))
+    seed_title = [f"SEntFiN single test, {len(seeds['seeds'])} seeds (μ ± σ)"] if seeds else []
     return [
         "Model",
         "Training",
         f"Financial PhraseBank test (N={n_fpb})",
         f"SEntFiN single test (N={n_sentfin})",
+        *seed_title,
         "Drop, PhraseBank − SEntFiN [95% CI]",
     ]
 
@@ -131,7 +160,16 @@ def _sentfin_train_majority() -> str | None:
     return max(labels, key=labels.__getitem__)
 
 
-def domain_gap_notes(data: dict[str, Any]) -> list[str]:
+def _seed_choice(seeds: SeedStats) -> str:
+    """Which seed the model fine-tuned on SEntFiN is, and how it was chosen."""
+    listed = ", ".join(str(s) for s in seeds["seeds"])
+    return (
+        f"{display_name(SEEDED_SENTFIN_MODEL)} is seed {seeds['best_seed']} of seeds {listed}, "
+        "chosen on SEntFiN validation Macro-F1"
+    )
+
+
+def domain_gap_notes(data: dict[str, Any], seeds: SeedStats | None = None) -> list[str]:
     """The sentences under result table 1, each a paragraph of its own (no Markdown marks)."""
     rows = {key for key, _ in domain_gap_cells(data)}
     notes = [
@@ -154,6 +192,12 @@ def domain_gap_notes(data: dict[str, Any]) -> list[str]:
             "Models trained on SEntFiN are scored on SEntFiN only, so they have no PhraseBank "
             "score and no drop."
         )
+    if seeds and SEEDED_SENTFIN_MODEL in rows:
+        notes.append(
+            f"{_seed_choice(seeds)}; SEntFiN test played no part in the choice. Its seeds "
+            "column is the mean ± standard deviation of the SEntFiN single test Macro-F1 of all "
+            f"{len(seeds['seeds'])} seeds."
+        )
     majority = _sentfin_train_majority()
     if "majority" in rows and majority and majority != "neutral":
         notes.append(
@@ -167,19 +211,28 @@ def domain_gap_notes(data: dict[str, Any]) -> list[str]:
     return notes
 
 
-def domain_gap_table(data: dict[str, Any], name: Callable[[str], str] | None = None) -> list[str]:
-    """Result table 1 in Markdown, with its notes. Empty without SEntFiN results."""
-    rows = domain_gap_cells(data)
+def domain_gap_table(
+    data: dict[str, Any],
+    name: Callable[[str], str] | None = None,
+    seeds: SeedStats | None = None,
+) -> list[str]:
+    """Result table 1 in Markdown, with its notes. Empty without SEntFiN results.
+
+    With seeds, a column next to the SEntFiN scores gives the seed mean ± std of the model
+    fine-tuned on SEntFiN.
+    """
+    rows = domain_gap_cells(data, seeds)
     if not rows:
         return []
+    header = domain_gap_header(data, seeds)
     lines = [
-        "| " + " | ".join(domain_gap_header(data)) + " |",
-        "| :--- | :--- | :---: | :---: | :---: |",
+        "| " + " | ".join(header) + " |",
+        "| :--- | :--- |" + " :---: |" * (len(header) - 2),
     ]
     for key, cells in rows:
         shown = [name(key) if name else cells[0], *cells[1:]]
         lines.append("| " + " | ".join(shown) + " |")
-    for note in domain_gap_notes(data):
+    for note in domain_gap_notes(data, seeds):
         lines.extend(["", f"*{note}*"])
     return lines
 
@@ -213,10 +266,11 @@ def tex_escape(text: str) -> str:
     return text
 
 
-def domain_gap_tex_sentences(data: dict[str, Any]) -> list[str]:
+def domain_gap_tex_sentences(data: dict[str, Any], seeds: SeedStats | None = None) -> list[str]:
     """main.tex: one sentence per line for each SEntFiN result, then the main comparisons.
 
     A line holds the numbers of the models it names only, so the number check can read it.
+    With seeds, the model fine-tuned on SEntFiN also gets its seed mean and std.
     """
     sentfin = _scored(data, SENTFIN_TEST_KEY)
     if not sentfin:
@@ -232,6 +286,12 @@ def domain_gap_tex_sentences(data: dict[str, Any]) -> list[str]:
             f"{m['accuracy'] * 100:.1f}\\% accuracy and a Macro-F1 of ${m['macro_f1']:.3f}$ "
             f"[95\\% CI: ${lo:.3f}, {hi:.3f}$]."
         )
+        if seeds and key == SEEDED_SENTFIN_MODEL:
+            sentences.append(
+                f"{tex_escape(_seed_choice(seeds))}; over the {len(seeds['seeds'])} seeds, "
+                "its SEntFiN single test Macro-F1 is "
+                f"${seeds['mean']:.3f} \\pm {seeds['std']:.3f}$ (mean $\\pm$ standard deviation)."
+            )
         drop = drops.get(key) or {}
         if "difference" in drop:
             kind = "main" if key in MAIN_DROPS else "exploratory"

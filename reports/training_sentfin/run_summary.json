@@ -1,0 +1,70 @@
+{
+  "provenance": {
+    "git_commit": "45a67430c86be342ad905b88dc14e96799bca678",
+    "run_mode": "real",
+    "model_id": "distilbert/distilroberta-base",
+    "model_revision": "sha256:9763194f96a8b4b3d59b344cc63583a05a7e6b8bc195c926fc34d1f4349df149",
+    "base_model_revision": "fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b",
+    "dataset": "sentfin_single_train",
+    "dataset_sha256": "475089014b2cd680b45181c3150cf1cd4779a79bef95acc83508e55922f78755",
+    "created_at": "2026-12-22T16:11:33.620822+00:00"
+  },
+  "dataset": "sentfin_single",
+  "status": "completed",
+  "mode": "real",
+  "model_architecture": "distilbert/distilroberta-base",
+  "best_seed": 42,
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "per_seed_results": [
+    {
+      "seed": 42,
+      "val_macro_f1": 0.8779,
+      "val_accuracy": 0.8775,
+      "test_macro_f1": 0.8968,
+      "test_accuracy": 0.8966,
+      "indomain_macro_f1": null,
+      "indomain_accuracy": null,
+      "checkpoint_path": "models/fine_tuned_sentfin/seed_42/best"
+    },
+    {
+      "seed": 43,
+      "val_macro_f1": 0.8719,
+      "val_accuracy": 0.8716,
+      "test_macro_f1": 0.878,
+      "test_accuracy": 0.8773,
+      "indomain_macro_f1": null,
+      "indomain_accuracy": null,
+      "checkpoint_path": "models/fine_tuned_sentfin/seed_43/best"
+    },
+    {
+      "seed": 44,
+      "val_macro_f1": 0.8715,
+      "val_accuracy": 0.8708,
+      "test_macro_f1": 0.8964,
+      "test_accuracy": 0.8958,
+      "indomain_macro_f1": null,
+      "indomain_accuracy": null,
+      "checkpoint_path": "models/fine_tuned_sentfin/seed_44/best"
+    }
+  ],
+  "validation_metrics": {
+    "macro_f1_mean": 0.8738,
+    "macro_f1_std": 0.0036,
+    "accuracy_mean": 0.8733,
+    "accuracy_std": 0.0037
+  },
+  "sentfin_single_test_metrics": {
+    "macro_f1_mean": 0.8904,
+    "macro_f1_std": 0.0107,
+    "accuracy_mean": 0.8899,
+    "accuracy_std": 0.0109
+  },
+  "in_domain_news_test_metrics": null,
+  "domain_gap": null,
+  "best_checkpoint_path": "models/fine_tuned_sentfin/best",
+  "best_checkpoint_sha256": "9763194f96a8b4b3d59b344cc63583a05a7e6b8bc195c926fc34d1f4349df149"
+}

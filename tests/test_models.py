@@ -539,6 +539,9 @@ def test_fine_tuned_sentfin_looks_in_its_own_folder_by_default(
     monkeypatch.setattr(
         registry, "__file__", str(root / "src" / "news_sentiment" / "models" / "registry.py")
     )
+    # The loader also looks in ./models when run from the repo, which may hold trained
+    # weights on a developer machine, so the test runs from an empty folder.
+    monkeypatch.chdir(tmp_path)
     phrasebank = root / "models" / "fine_tuned" / "best"
     phrasebank.mkdir(parents=True)
     (phrasebank / "model.safetensors").write_bytes(b"phrasebank-weights")
