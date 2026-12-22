@@ -193,10 +193,18 @@ def _keep_only(tmp_path: Path, keep: list[str], not_run: list[str]) -> None:
         if isinstance(items, list) and key != "comparisons":
             bench[key] = [i for i in items if i.get("model_name") in keep]
     bench.pop("comparisons", None)
-    near = bench.get("without_near_duplicates", {}).get("models", {})
-    for name in list(near):
-        if name not in keep:
-            del near[name]
+    bench.pop("sentfin_comparisons", None)
+    by_model = [
+        bench.get("without_near_duplicates", {}).get("models", {}),
+        bench.get("phrasebank_to_sentfin_drop", {}).get("models", {}),
+        *(s["models"] for s in bench.get("sentfin_decision_accuracy", {}).get("sets", {}).values()),
+    ]
+    for models in by_model:
+        for name in list(models):
+            if name not in keep:
+                del models[name]
+    if bench.get("sentfin_single_all", {}).get("model_name") not in keep:
+        bench.pop("sentfin_single_all", None)
     bench["not_run"] = dict.fromkeys(not_run, "not requested in this run")
     bench_path.write_text(json.dumps(bench), encoding="utf-8")
     # The training summary also gives fine_tuned results, so it goes when fine_tuned is kept out.
