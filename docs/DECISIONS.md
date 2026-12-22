@@ -618,6 +618,7 @@ This document tracks all non-trivial technical and architectural decisions for t
   - BusinessLine came closest. It offers its feeds for non-commercial use, but bars copying and distributing for public purposes, and its `robots.txt` blocks AI crawlers by name (ClaudeBot, Claude-Web, Anthropic-ai, GPTBot, CCBot and Google-Extended). It is also a single outlet.
   - Forbes India and The New Indian Express say nothing about feeds or reuse. Silence is not permission.
 - **Consequence**: The results say nothing about headlines newer than SEntFiN's, which are from 2011 to 2015. SEntFiN stays in use because its authors published it under the MIT licence (see `docs/DATA_CARD.md`).
+- **SEntFiN's text**: The SEntFiN headlines are The Economic Times' text. The project relies on the authors' published release and collects nothing from The Economic Times' site itself, which is why it uses SEntFiN but collects no fresh set.
 - **Later**: A fresh set may be added only with an outlet's written permission.
 - **Alternatives Rejected**:
   - Using BusinessLine alone: Rejected for the reasons above.
