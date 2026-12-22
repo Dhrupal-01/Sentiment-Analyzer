@@ -126,3 +126,14 @@ def test_check_claims_tables_follow_the_shared_order(
 
     _assert_order_and_labels(check_claims.generate_readme_results())
     _assert_order_and_labels(check_claims.generate_report_benchmark())
+
+
+def test_models_trained_on_sentfin_are_named_and_labelled() -> None:
+    """They are scored on the SEntFiN sets only (ADR-049), and their label says so."""
+    from news_sentiment.models.catalog import SENTFIN_TRAINED
+
+    assert "tfidf_logreg_sentfin" in SENTFIN_TRAINED
+    assert SENTFIN_TRAINED.issubset(MODEL_ORDER)
+    for name in SENTFIN_TRAINED:
+        assert "SEntFiN" in TRAINING[name]
+        assert "SEntFiN" in DISPLAY_NAMES[name]

@@ -7,8 +7,9 @@ scripts can use it without the ML extra.
 
 from collections.abc import Iterable
 
-# Baselines first, then zero-shot models, then models trained on PhraseBank train. FinBERT
-# comes last: it was trained on PhraseBank, so its result is shown apart and never compared.
+# Baselines first, then zero-shot models, then models trained on PhraseBank train, then
+# FinBERT: it was trained on PhraseBank, so on PhraseBank its result is shown apart and never
+# compared. The models trained on SEntFiN come last; they are scored on SEntFiN only.
 MODEL_ORDER: tuple[str, ...] = (
     "majority",
     "tfidf_logreg",
@@ -16,7 +17,12 @@ MODEL_ORDER: tuple[str, ...] = (
     "roberta",
     "fine_tuned",
     "finbert",
+    "tfidf_logreg_sentfin",
 )
+
+# Trained on SEntFiN "single" train, so scored on the SEntFiN sets only and never given a
+# drop from the PhraseBank (ADR-049).
+SENTFIN_TRAINED: frozenset[str] = frozenset({"tfidf_logreg_sentfin"})
 
 DISPLAY_NAMES: dict[str, str] = {
     "majority": "Majority baseline",
@@ -25,6 +31,7 @@ DISPLAY_NAMES: dict[str, str] = {
     "roberta": "Twitter-RoBERTa",
     "fine_tuned": "Fine-tuned DistilRoBERTa",
     "finbert": "FinBERT",
+    "tfidf_logreg_sentfin": "TF-IDF + logistic regression (SEntFiN)",
 }
 
 # How each model relates to the PhraseBank test split, as the tables label it.
@@ -35,6 +42,7 @@ TRAINING: dict[str, str] = {
     "roberta": "Zero-shot (trained on tweets)",
     "fine_tuned": "Trained on PhraseBank train",
     "finbert": "Trained on PhraseBank (contaminated)",
+    "tfidf_logreg_sentfin": "Trained on SEntFiN single train",
 }
 
 

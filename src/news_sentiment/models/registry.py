@@ -6,6 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from news_sentiment.evaluation.benchmarks import phrasebank_split_counts
+from news_sentiment.evaluation.sentfin import sentfin_dir, sentfin_split_counts
 from news_sentiment.models.base import SentimentModel
 from news_sentiment.models.baselines import MajorityModel, TfidfLogRegModel
 from news_sentiment.models.transformer import MODEL_TRAINING_DOMAINS, HFTransformerModel
@@ -95,11 +96,17 @@ _REGISTRY: dict[str, Callable[[], SentimentModel]] = {
     "fine_tuned": _load_fine_tuned_model,
     "majority": lambda: MajorityModel(),
     "tfidf_logreg": lambda: TfidfLogRegModel(),
+    # ADR-041's pipeline fitted on SEntFiN "single" train: the baseline for models trained on
+    # SEntFiN (ADR-049).
+    "tfidf_logreg_sentfin": lambda: TfidfLogRegModel(
+        train_path=sentfin_dir() / "train.jsonl", name="tfidf_logreg_sentfin"
+    ),
 }
 
-# Reference baselines that evaluation scripts use but the API, the website and the startup
-# preload never offer: always predicting "neutral" is no use to a reader.
-EVALUATION_ONLY_MODELS = frozenset({"majority"})
+# Models that evaluation scripts use but the API, the website and the startup preload never
+# offer: always predicting "neutral" is no use to a reader, and the models trained on SEntFiN
+# are kept to the evaluation for now.
+EVALUATION_ONLY_MODELS = frozenset({"majority", "tfidf_logreg_sentfin"})
 
 # Cache instantiated model singletons
 _INSTANCES: dict[str, SentimentModel] = {}
@@ -171,6 +178,13 @@ def get_model_domain(name: str) -> str:
         return (
             "Reference baseline: TF-IDF words and bigrams with logistic regression, "
             f"trained on the {size}Financial PhraseBank train sentences."
+        )
+    if clean_name == "tfidf_logreg_sentfin":
+        n_train = sentfin_split_counts().get("train")
+        size = f"{n_train:,} " if n_train else ""
+        return (
+            "Reference baseline: TF-IDF words and bigrams with logistic regression, "
+            f'trained on the {size}SEntFiN "single" train headlines.'
         )
     if clean_name == "majority":
         return "Reference baseline: always predicts neutral, the most common PhraseBank class."

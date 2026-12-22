@@ -626,6 +626,40 @@ def test_tfidf_logreg_is_registered_and_served() -> None:
     assert "train" in get_model_domain("tfidf_logreg").lower()
 
 
+def test_tfidf_logreg_can_be_named_for_another_train_file(tmp_path: Path) -> None:
+    from news_sentiment.models.baselines import TfidfLogRegModel
+
+    model = TfidfLogRegModel(
+        train_path=_write_train_file(tmp_path / "train.jsonl"), name="tfidf_logreg_sentfin"
+    )
+
+    assert model.name == "tfidf_logreg_sentfin"
+
+
+def test_tfidf_logreg_sentfin_is_fitted_on_sentfin_single_train() -> None:
+    """The same pipeline as tfidf_logreg (ADR-041), fitted on SEntFiN "single" train (ADR-049)."""
+    from news_sentiment.models.baselines import TfidfLogRegModel
+    from news_sentiment.models.registry import get_model
+
+    model = get_model("tfidf_logreg_sentfin")
+
+    assert isinstance(model, TfidfLogRegModel)
+    assert model.name == "tfidf_logreg_sentfin"
+    assert model.train_path.resolve() == Path("data/benchmarks/sentfin/train.jsonl").resolve()
+
+
+def test_tfidf_logreg_sentfin_is_for_evaluation_only() -> None:
+    """Scripts evaluate it; the API, the website and the startup preload never offer it."""
+    from news_sentiment.models.registry import get_model_domain, list_models, list_serving_models
+
+    meta = json.loads(Path("data/benchmarks/sentfin/metadata.json").read_text(encoding="utf-8"))
+    train = meta["split_counts"]["train"]
+
+    assert "tfidf_logreg_sentfin" in list_models()
+    assert "tfidf_logreg_sentfin" not in list_serving_models()
+    assert f"{train:,} SEntFiN" in get_model_domain("tfidf_logreg_sentfin")
+
+
 # --------------------------------------------------------------------------------------
 # The fine-tuned model's version is the SHA-256 of its weights, never a path
 # --------------------------------------------------------------------------------------

@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from news_sentiment.config.logging import get_logger
-from news_sentiment.evaluation.benchmarks import NEAR_DUPLICATE_RULE, near_duplicate_key
+from news_sentiment.evaluation.benchmarks import DATA_DIR, NEAR_DUPLICATE_RULE, near_duplicate_key
 
 logger = get_logger(__name__)
 
@@ -30,6 +30,24 @@ SETS = ("single", "agree", "mixed")
 RAW_FILE = Path("raw") / "SEntFiN.csv"
 SEED = 42
 TRAIN_RATIO, VAL_RATIO = 0.70, 0.15
+SENTFIN_DIR = DATA_DIR / "sentfin"
+
+
+def sentfin_dir() -> Path:
+    """The prepared SEntFiN sets: under the working directory, else under the repo root."""
+    for directory in (SENTFIN_DIR, Path(__file__).resolve().parents[3] / SENTFIN_DIR):
+        if (directory / "metadata.json").is_file():
+            return directory
+    return SENTFIN_DIR
+
+
+def sentfin_split_counts(directory: Path | None = None) -> dict[str, int]:
+    """Headlines per split of "single", from metadata.json; empty if it is missing."""
+    meta = (directory or sentfin_dir()) / "metadata.json"
+    if not meta.is_file():
+        return {}
+    counts: dict[str, int] = json.loads(meta.read_text(encoding="utf-8"))["split_counts"]
+    return counts
 
 
 @dataclass(frozen=True)

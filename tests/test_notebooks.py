@@ -39,14 +39,16 @@ def _text(nb_path: Path) -> str:
 
 
 def test_finetune_notebook_installs_trains_and_evaluates_every_model() -> None:
-    from news_sentiment.models.catalog import MODEL_ORDER
+    """Every model except those trained on SEntFiN, which notebook 04 evaluates."""
+    from news_sentiment.models.catalog import MODEL_ORDER, SENTFIN_TRAINED
 
     code = _code(FINETUNE)
     evaluate = next(line for line in code.splitlines() if "scripts/evaluate.py" in line)
 
     assert 'pip install -q -e ".[ml,explain]"' in code
     assert "scripts/train.py --config configs/train.yaml" in code
-    assert set(evaluate.split("--models ")[1].split()[0].split(",")) == set(MODEL_ORDER)
+    expected = set(MODEL_ORDER) - SENTFIN_TRAINED
+    assert set(evaluate.split("--models ")[1].split()[0].split(",")) == expected
     assert code.index("scripts/train.py") < code.index("scripts/evaluate.py")
     assert code.index("scripts/evaluate.py") < code.index("scripts/report_figures.py")
     assert code.index("scripts/report_figures.py") < code.index("scripts/check_claims.py --update")
