@@ -493,3 +493,79 @@ def test_report_figures_writes_no_domain_gap_table_without_sentfin() -> None:
     from scripts.report_figures import generate_domain_gap_table
 
     assert generate_domain_gap_table({"financial_phrasebank": []}) == ("", "")
+
+
+# --------------------------------------------------------------------------------------
+# docs/EVALUATION.md says what was run on real headlines, and nothing is left "pending"
+# --------------------------------------------------------------------------------------
+
+
+def _intro(doc: str) -> str:
+    return doc.split("## 2.")[0]
+
+
+def test_evaluation_doc_names_sentfin_once_models_ran_on_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import scripts.evaluate as evaluate
+
+    _, data = _claims(tmp_path, monkeypatch)
+    doc = evaluate.build_evaluation_docs_markdown(data)
+
+    assert "SEntFiN" in _intro(doc)
+    assert "Result Table 1" in _intro(doc)
+    assert "None has been run yet" not in doc
+    assert "pending" not in doc.lower()
+
+
+def test_evaluation_doc_gives_the_reason_sentfin_was_not_run() -> None:
+    import scripts.evaluate as evaluate
+
+    reason = "not requested in this run (--no-sentfin given)"
+    doc = evaluate.build_evaluation_docs_markdown(
+        {"financial_phrasebank": [], "not_run": {"sentfin": reason}}
+    )
+
+    assert f"Not run: {reason}." in _intro(doc)
+    assert "Result Table 1" not in _intro(doc)
+
+
+def test_evaluation_doc_says_the_in_domain_set_was_dropped() -> None:
+    import scripts.evaluate as evaluate
+
+    doc = evaluate.build_evaluation_docs_markdown({"financial_phrasebank": []})
+
+    assert "ADR-047" in _intro(doc)
+    assert "None has been run yet" not in doc
+
+
+def test_evaluation_doc_says_finbert_is_contaminated_on_the_phrasebank_only() -> None:
+    """ADR-049: on SEntFiN it takes part in the comparisons; its drop is not reported."""
+    import scripts.evaluate as evaluate
+
+    doc = evaluate.build_evaluation_docs_markdown({"financial_phrasebank": []})
+    notice = next(line for line in doc.splitlines() if "Contamination Notice" in line)
+
+    assert "left out of every comparison on the Financial PhraseBank" in notice
+    assert "ADR-049" in notice
+
+
+def test_evaluation_doc_describes_sentfin_and_its_labels() -> None:
+    import scripts.evaluate as evaluate
+
+    doc = evaluate.build_evaluation_docs_markdown({"financial_phrasebank": []})
+    section = doc.split("### 2.3 SEntFiN 1.0")[1].split("\n## ")[0]
+
+    assert "doi.org/10.1002/asi.24634" in section
+    assert "MIT" in section
+    assert "The Economic Times" in section
+    assert "a company, not the headline" in section
+    assert "docs/DATA_CARD.md" in section
+
+
+def test_evaluation_doc_without_a_training_summary_says_nothing_is_pending() -> None:
+    import scripts.evaluate as evaluate
+
+    doc = evaluate.build_evaluation_docs_markdown({"financial_phrasebank": []})
+
+    assert "pending" not in doc.lower()

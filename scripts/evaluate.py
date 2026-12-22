@@ -29,6 +29,7 @@ from news_sentiment.evaluation.sentfin import sentfin_dir
 from news_sentiment.evaluation.tables import (
     decision_table,
     domain_gap_table,
+    has_sentfin,
     sentfin_comparison_lines,
 )
 from news_sentiment.models.base import SentimentModel
@@ -40,6 +41,17 @@ from news_sentiment.storage.database import init_db
 def _in_model_order(outputs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     by_name = {o["model_name"]: o for o in outputs}
     return [by_name[n] for n in ordered(by_name)]
+
+
+def _sentfin_status(results_data: dict[str, Any]) -> str:
+    """Where the SEntFiN results are, or why there are none, as saved in reports/."""
+    if not has_sentfin(results_data):
+        reason = (results_data.get("not_run") or {}).get("sentfin", "not in this run")
+        return f"Not run: {reason}."
+    tables = "Result Table 1 (section 5.4)"
+    if decision_table(results_data):
+        tables += " and Result Table 2 (section 5.5)"
+    return f"Results in {tables}."
 
 
 def build_evaluation_docs_markdown(
@@ -75,8 +87,13 @@ def build_evaluation_docs_markdown(
             "testing financial domain sentiment precision."
         ),
         (
-            "2. **In-domain headlines**: evaluated only when a human-annotated set is passed "
-            "with `--in-domain-path`. None has been run yet."
+            "2. **Indian financial news headlines**: SEntFiN 1.0, labelled by its authors for "
+            f"each company a headline names (section 2.3). {_sentfin_status(results_data)}"
+        ),
+        (
+            "3. **In-domain headlines**: evaluated only when a human-annotated set is passed "
+            "with `--in-domain-path`. The planned set of fresh headlines was dropped "
+            "(ADR-047), so none exists."
         ),
         "",
         "---",
@@ -125,6 +142,29 @@ def build_evaluation_docs_markdown(
             "Not used as a scientific benchmark."
         ),
         "",
+        "### 2.3 SEntFiN 1.0",
+        (
+            "- **Source Citation**: Sinha, A., Kedas, S., Kumar, R., & Malo, P. (2022). "
+            "*SEntFiN 1.0: Entity-aware sentiment analysis for financial news*. JASIST, 73(9), "
+            "1314-1335. https://doi.org/10.1002/asi.24634"
+        ),
+        (
+            "- **License**: MIT, from SEntFiN's authors. The headlines are The Economic Times' "
+            "text, from 2011 to 2015. The project relies on the authors' published release and "
+            "collects nothing from The Economic Times' site (ADR-047)."
+        ),
+        (
+            "- **Labels**: A label describes a company, not the headline; a regulator or "
+            "government body is neutral by rule. A headline that names one company is in "
+            "`single`, which is split into train, validation and test. One that names several "
+            "is in `agree` when their labels are the same and in `mixed` when they differ; "
+            "both are for testing only (ADR-046)."
+        ),
+        (
+            "- **Counts**: in `docs/DATA_CARD.md`, generated from "
+            "`data/benchmarks/sentfin/metadata.json`."
+        ),
+        "",
         "---",
         "",
         "## 3. Contamination Policy & Data Leakage Protocol",
@@ -136,7 +176,9 @@ def build_evaluation_docs_markdown(
             "Evaluating FinBERT on Financial PhraseBank constitutes an **in-sample evaluation** "
             "and does not measure true generalization. In our reports, FinBERT is explicitly "
             "flagged as **Contaminated**, shown apart from the other models and left out "
-            "of every comparison."
+            "of every comparison on the Financial PhraseBank. It is contaminated on the "
+            "Financial PhraseBank only: on SEntFiN it takes part in the comparisons, and its "
+            "drop from the PhraseBank to SEntFiN is not reported (ADR-049)."
         ),
         "",
         "---",
@@ -285,8 +327,8 @@ def build_evaluation_docs_markdown(
                 ),
                 "",
                 (
-                    "*Multi-seed training and cross-domain generalization benchmarks on "
-                    "authentic news remain pending real experiments.*"
+                    "*No multi-seed training summary was found in "
+                    "`reports/training/run_summary.json`.*"
                 ),
                 "",
             ]
@@ -440,9 +482,10 @@ def build_evaluation_docs_markdown(
                 "to formal journalistic journalism."
             ),
             (
-                "3. **In-Domain Benchmark Scope**: Evaluating model generalization requires "
-                "real human-annotated multi-topic datasets with multi-annotator agreement "
-                "protocols."
+                "3. **Labels from SEntFiN's Authors**: The project has no headline labels of its "
+                "own (ADR-047). SEntFiN labels a company, not the sentence, and labels regulators "
+                "neutral by rule, so the drop from the PhraseBank to SEntFiN mixes two changes, "
+                "new headlines and different labelling rules. The drop alone cannot separate them."
             ),
         ]
     )
