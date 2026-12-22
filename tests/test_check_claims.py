@@ -529,3 +529,137 @@ def test_documents_may_cite_the_scores_without_near_duplicates(
     check_claims = _tree_with_doc(tmp_path, monkeypatch, doc)
 
     assert check_claims.check_model_numbers() == []
+
+
+# --------------------------------------------------------------------------------------
+# Numbers that are not model results: the Result Table 2 ceiling and the owner's prediction
+# (ADR-048). Each is checked only in a sentence that says what it is (ADR-050).
+# --------------------------------------------------------------------------------------
+
+ADR_048 = (
+    "## ADR-048: The Owner's Prediction for SEntFiN, Recorded Before Any Run\n"
+    '- **Prediction**: Asked for "your prediction for SEntFiN", the owner answered, verbatim: '
+    '"about {value}".\n'
+)
+
+
+def _ceilings(root: Path) -> dict[str, float]:
+    bench = json.loads((root / "reports/eval/benchmark_results.json").read_text())
+    sets = bench["sentfin_decision_accuracy"]["sets"]
+    return {name: entry["ceiling"] for name, entry in sets.items()}
+
+
+def test_a_number_called_the_ceiling_must_be_a_result_table_2_ceiling(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mixed = _ceilings(Path.cwd())["sentfin_mixed"]
+    other = round(mixed + 0.1, 3)
+    assert f"{other:.3f}" not in {f"{c:.3f}" for c in _ceilings(Path.cwd()).values()}
+    doc = "\n\n".join(
+        [
+            "A single label per headline can reach an accuracy per company decision of at most "
+            f"{mixed:.3f}, the ceiling in Result Table 2.",
+            # No metric word and no model: the sentence is checked because it says "ceiling".
+            f"On mixed headlines one label per headline gets at most {other:.3f}, the ceiling.",
+        ]
+    )
+    check_claims = _tree_with_doc(tmp_path, monkeypatch, doc)
+
+    assert check_claims.check_model_numbers() == [
+        f"docs/x.md:3: a number not in reports/ for the Result Table 2 ceilings '{other:.3f}'"
+    ]
+
+
+def test_the_ceilings_are_read_from_reports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    doc = "One label per headline can get at most 0.600 of the decisions right, the ceiling."
+    check_claims = _tree_with_doc(tmp_path, monkeypatch, doc)
+    assert len(check_claims.check_model_numbers()) == 1
+
+    path = tmp_path / "reports/eval/benchmark_results.json"
+    bench = json.loads(path.read_text())
+    bench["sentfin_decision_accuracy"]["sets"]["sentfin_mixed"]["ceiling"] = 0.6
+    path.write_text(json.dumps(bench))
+
+    assert check_claims.check_model_numbers() == []
+
+
+def test_the_prediction_is_accepted_only_where_adr_048_is_cited_as_the_prediction(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    doc = "\n\n".join(
+        [
+            'The prediction recorded before any run (ADR-048), "about 0.65", named no model.',
+            "That interval lies wholly above the 0.65 predicted in ADR-048.",
+            "The prediction in ADR-048 was 0.66.",
+            "The fine-tuned DistilRoBERTa's Macro-F1 lies wholly above 0.65.",
+        ]
+    )
+    check_claims = _tree_with_doc(tmp_path, monkeypatch, doc)
+    (tmp_path / "docs/DECISIONS.md").write_text(ADR_048.format(value="0.65"), encoding="utf-8")
+
+    assert check_claims.check_model_numbers() == [
+        "docs/x.md:5: a number not in reports/ or ADR-048 for the prediction in ADR-048 '0.66'",
+        "docs/x.md:7: a number not in reports/ for fine_tuned '0.65'",
+    ]
+
+
+@pytest.mark.parametrize(
+    "decisions",
+    [pytest.param(ADR_048.format(value="0.70"), id="ADR-048 says another value"), None],
+)
+def test_the_prediction_must_be_the_one_adr_048_records(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, decisions: str | None
+) -> None:
+    doc = 'The prediction recorded before any run (ADR-048), "about 0.65", named no model.'
+    check_claims = _tree_with_doc(tmp_path, monkeypatch, doc)
+    if decisions is not None:
+        (tmp_path / "docs/DECISIONS.md").write_text(decisions, encoding="utf-8")
+
+    assert check_claims.check_model_numbers() == [
+        "docs/x.md:1: a number not in reports/ or ADR-048 for the prediction in ADR-048 '0.65'"
+    ]
+
+
+CONCLUSIONS = {
+    "docs/report/REPORT.md": ("## 10. Conclusion", "\n---"),
+    "docs/report/main.tex": ("\\section{Conclusion}", "\\bibliographystyle"),
+}
+
+
+@pytest.mark.parametrize("name", list(CONCLUSIONS))
+def test_every_number_in_the_conclusion_is_checked(
+    name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each number of the conclusion, changed to an impossible value, makes the check fail."""
+    import re
+
+    import scripts.check_claims as check_claims
+
+    repo = Path.cwd()
+    start, end = CONCLUSIONS[name]
+    section = (repo / name).read_text(encoding="utf-8").split(start, 1)[1].split(end, 1)[0]
+    tokens = list(check_claims.RESULT_NUMBER.finditer(section))
+    # Every decimal in the section is one the check reads, so none escapes the test.
+    assert len(tokens) == len(re.findall(r"\d+\.\d+", section))
+    if not tokens:
+        assert "[YOUR CONCLUSION]" in section, "the conclusion holds no number to check"
+        return
+
+    (tmp_path / "docs").mkdir()
+    shutil.copy(repo / "docs/DECISIONS.md", tmp_path / "docs/DECISIONS.md")
+    (tmp_path / "README.md").write_text("", encoding="utf-8")
+    monkeypatch.setattr(check_claims, "ROOT_DIR", tmp_path)
+    monkeypatch.setattr(check_claims, "README_FILE", tmp_path / "README.md")
+    monkeypatch.setattr(check_claims, "DOCS_DIR", tmp_path / "docs")
+    doc = tmp_path / "docs" / Path(name).name
+    doc.write_text(section, encoding="utf-8")
+    assert check_claims.check_model_numbers() == []
+
+    for match in tokens:
+        token = match.group()
+        wrong = (token[0] if token[0] in "+-" else "") + "9.999"
+        doc.write_text(section[: match.start()] + wrong + section[match.end() :], encoding="utf-8")
+        errors = check_claims.check_model_numbers()
+        assert any(f"'{wrong}'" in e for e in errors), f"{token} at {match.start()} is unchecked"
