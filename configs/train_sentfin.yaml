@@ -1,0 +1,54 @@
+# Training configuration for fine-tuning on SEntFiN "single" headlines (ADR-049).
+# Same base model, revision and hyperparameters as configs/train.yaml; only the data, the
+# folders and the Hub repository variable differ, so this model never overwrites the
+# PhraseBank model. Checkpoints and the seed are chosen on SEntFiN validation, never on test.
+
+model:
+  base_model: "distilbert/distilroberta-base"
+  # The Hugging Face commit the base model and tokenizer load at (ADR-044). Required.
+  base_revision: "fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b"
+  num_labels: 3
+  id2label:
+    0: "negative"
+    1: "neutral"
+    2: "positive"
+  label2id:
+    negative: 0
+    neutral: 1
+    positive: 2
+
+data:
+  # Names the summary's test metrics ("<dataset>_test_metrics") and picks the model card.
+  dataset: "sentfin_single"
+  # The "single" split of ADR-046, written by scripts/fetch_sentfin.py.
+  train_path: "data/benchmarks/sentfin/train.jsonl"
+  val_path: "data/benchmarks/sentfin/val.jsonl"
+  test_path: "data/benchmarks/sentfin/test.jsonl"
+  in_domain_path: null
+  max_length: 128
+
+training:
+  learning_rate: 2.0e-5
+  num_train_epochs: 4
+  per_device_train_batch_size: 16
+  per_device_eval_batch_size: 32
+  warmup_ratio: 0.1
+  weight_decay: 0.01
+  evaluation_strategy: "epoch"
+  save_strategy: "epoch"
+  metric_for_best_model: "macro_f1"
+  greater_is_better: true
+  load_best_model_at_end: true
+  seeds:
+    - 42
+    - 43
+    - 44
+  output_dir: "models/fine_tuned_sentfin"
+  logging_dir: "reports/training_sentfin"
+
+hub:
+  # --push-to-hub turns this on. The repository comes from HF_SENTFIN_REPO_ID and the token
+  # from HF_TOKEN, never from this file; without both, the upload is skipped. train.py refuses
+  # to upload when HF_SENTFIN_REPO_ID names the same repository as HF_REPO_ID.
+  push_to_hub: false
+  repo_id_env: "HF_SENTFIN_REPO_ID"

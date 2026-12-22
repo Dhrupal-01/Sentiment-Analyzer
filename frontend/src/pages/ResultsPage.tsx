@@ -100,7 +100,7 @@ function ModelCard({ model }: { model: ModelMetadataItem }) {
         <p className="model-card__domain">{model.domain}</p>
         {model.is_contaminated ? (
           <span className="flag" title={model.contamination_reason ?? undefined}>
-            Trained on the benchmark it is scored on
+            Trained on the Financial PhraseBank, which it is scored on
           </span>
         ) : null}
       </div>

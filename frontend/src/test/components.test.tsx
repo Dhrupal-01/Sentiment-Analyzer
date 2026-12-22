@@ -203,21 +203,20 @@ describe('HeadlinesPage admin flag', () => {
 });
 
 describe('ResultsPage', () => {
+  const scores = {
+    accuracy: 0.5906,
+    macro_f1: 0.5068,
+    bootstrap_ci_macro_f1: [0.4463, 0.5685],
+    sample_size: 342,
+    provenance: null,
+  };
   const vader: ModelMetadataItem = {
     name: 'vader',
     version: '3.3.2',
     domain: 'VADER lexicon',
     is_contaminated: false,
     contamination_reason: null,
-    evaluation_metrics: {
-      financial_phrasebank: {
-        accuracy: 0.5906,
-        macro_f1: 0.5068,
-        bootstrap_ci_macro_f1: [0.4463, 0.5685],
-        sample_size: 342,
-        provenance: null,
-      },
-    },
+    evaluation_metrics: { financial_phrasebank: scores },
     explainability_metrics: {
       deletion_aopc_gain: 0.2615,
       pct_faithful: 70,
@@ -229,6 +228,32 @@ describe('ResultsPage', () => {
     render(<ResultsPage models={[vader]} loading={false} error={null} />);
     expect(screen.getAllByText('Financial PhraseBank (test)').length).toBeGreaterThan(0);
     expect(screen.queryByText('financial_phrasebank')).toBeNull();
+  });
+
+  it('labels the SEntFiN sets readably', () => {
+    const model: ModelMetadataItem = {
+      ...vader,
+      evaluation_metrics: { sentfin_single_test: scores, sentfin_agree: scores },
+    };
+    render(<ResultsPage models={[model]} loading={false} error={null} />);
+    expect(screen.getAllByText('SEntFiN single (test)').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('SEntFiN agree').length).toBeGreaterThan(0);
+    expect(screen.queryByText('sentfin_single_test')).toBeNull();
+    expect(screen.queryByText('sentfin_agree')).toBeNull();
+  });
+
+  it('names the benchmark FinBERT was trained on, as it is also scored on SEntFiN', () => {
+    const finbert: ModelMetadataItem = {
+      ...vader,
+      name: 'finbert',
+      is_contaminated: true,
+      contamination_reason: 'Fine-tuned on the Financial PhraseBank.',
+      evaluation_metrics: { financial_phrasebank: scores, sentfin_single_test: scores },
+    };
+    render(<ResultsPage models={[finbert]} loading={false} error={null} />);
+    expect(
+      screen.getByText('Trained on the Financial PhraseBank, which it is scored on'),
+    ).toBeInTheDocument();
   });
 
   it('shows faithfulness when plausibility has not been run', () => {

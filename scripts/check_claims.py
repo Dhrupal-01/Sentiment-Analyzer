@@ -23,6 +23,14 @@ from news_sentiment.evaluation.comparisons import (
     CONTAMINATED_HEADING,
     render_comparisons_markdown,
 )
+from news_sentiment.evaluation.tables import (
+    DECISION_SET_TITLES,
+    decision_table,
+    domain_gap_table,
+    domain_gap_tex_sentences,
+    has_sentfin,
+    sentfin_comparison_lines,
+)
 from news_sentiment.models.catalog import DISPLAY_NAMES, ordered, training_label
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -101,6 +109,14 @@ def check_reports_provenance() -> list[str]:
 
 
 MODEL_ALIASES = {
+    # The models trained on SEntFiN come first: their names contain the names of the models
+    # trained on the PhraseBank, and _models_named takes out each name it finds.
+    "tfidf_logreg_sentfin": re.compile(
+        r"\btfidf_logreg_sentfin\b|TF-IDF \+ logistic regression \(SEntFiN\)", re.IGNORECASE
+    ),
+    "fine_tuned_sentfin": re.compile(
+        r"\bfine_tuned_sentfin\b|DistilRoBERTa fine-tuned on SEntFiN", re.IGNORECASE
+    ),
     "vader": re.compile(r"\bvader\b", re.IGNORECASE),
     # Not DistilRoBERTa, the fine-tuned model: no word boundary before its "RoBERTa".
     "roberta": re.compile(r"\broberta\b", re.IGNORECASE),
@@ -124,6 +140,22 @@ RESULT_NUMBER = re.compile(
     r"|[+-]?\d+\.\d+(?![\w/%`]|\.\w)(?!\s?[KMGT]i?B\b)"
     r")"
 )
+
+
+def _models_named(text: str) -> list[str]:
+    """The models a text names, in MODEL_ALIASES order.
+
+    Each name found is taken out before the next is looked for, so "TF-IDF + logistic
+    regression (SEntFiN)" names tfidf_logreg_sentfin only, not tfidf_logreg as well.
+    """
+    found = []
+    for name, alias in MODEL_ALIASES.items():
+        if alias.search(text):
+            found.append(name)
+            text = alias.sub(" ", text)
+    return found
+
+
 _INTEGER_CELL = re.compile(r"[*`\s]*([+-]?\d+)[*`\s]*")
 _HEADING_NUMBER = re.compile(r"^\s*#+\s*[\d.]+\s")
 
@@ -210,11 +242,22 @@ def _reported_results() -> tuple[dict[str, list[float]], set[tuple[str, str]], s
         for item in items:
             if item.get("metrics", {}).get("sample_size", 0) > 0:
                 numbers.setdefault(item["model_name"], []).extend(_result_numbers(item))
-    for comparison in bench.get("comparisons") or []:
+    for comparison in [
+        *(bench.get("comparisons") or []),
+        *(bench.get("sentfin_comparisons") or []),
+    ]:
         if "difference" in comparison:
             values = [comparison[k] for k in COMPARISON_VALUES]
             for model in (comparison["model_a"], comparison["model_b"]):
                 numbers.setdefault(model, []).extend(_numbers_in(values))
+    # A drop has the same five values as a comparison, for one model on two test sets.
+    for model, drop in (bench.get("phrasebank_to_sentfin_drop") or {}).get("models", {}).items():
+        if "difference" in drop:
+            numbers.setdefault(model, []).extend(_numbers_in([drop[k] for k in COMPARISON_VALUES]))
+    for decision_set in (bench.get("sentfin_decision_accuracy") or {}).get("sets", {}).values():
+        for model, v in decision_set["models"].items():
+            values = [v["accuracy"], v["ci_low"], v["ci_high"]]
+            numbers.setdefault(model, []).extend(_numbers_in(values))
     methods: set[tuple[str, str]] = set()
     for model, by_method in faith.get("models", {}).items():
         for method, values in by_method.items():
@@ -299,11 +342,7 @@ def _check_prose_results(rel: Path, lines: list[str], numbers: dict[str, list[fl
     for line_no, sentence in _prose_sentences(lines):
         if not METRIC_WORDS.search(sentence):
             continue
-        reported = [
-            name
-            for name, alias in MODEL_ALIASES.items()
-            if alias.search(sentence) and name in numbers
-        ]
+        reported = [name for name in _models_named(sentence) if name in numbers]
         if not reported:
             continue
         values = [v for m in reported for v in numbers[m]]
@@ -336,7 +375,7 @@ def check_model_numbers() -> list[str]:
             found = _numbers_on_line(line, row)
             if not found:
                 continue
-            models = [name for name, alias in MODEL_ALIASES.items() if alias.search(line)]
+            models = _models_named(line)
             for model in models:
                 if model not in numbers:
                     where = " (listed under not_run)" if model in not_run else ""
@@ -433,6 +472,17 @@ def generate_readme_results() -> str:
     if fpb_items and "comparisons" in bench_data:
         lines.extend(["", "### Comparisons (Financial PhraseBank Test Split)", ""])
         lines.extend(_comparison_lines())
+    if has_sentfin(bench_data):
+        lines.extend(["", "### Result Table 1: Financial PhraseBank and SEntFiN Single Test", ""])
+        lines.extend(domain_gap_table(bench_data))
+        lines.extend(["", "### Comparisons (SEntFiN Single Test)", ""])
+        lines.extend(sentfin_comparison_lines(bench_data))
+    table_two = decision_table(bench_data)
+    if table_two:
+        lines.extend(
+            ["", "### Result Table 2: Headlines Whose Companies Have Different Labels", ""]
+        )
+        lines.extend(table_two)
 
     lines.append("")
 
@@ -821,6 +871,14 @@ def generate_report_benchmark() -> str:
         lines.extend(line for note in notes for line in ("", note))
     if "comparisons" in _benchmark():
         lines.extend(["", *_comparison_lines()])
+    if has_sentfin(_benchmark()):
+        lines.extend(["", "#### Result Table 1: Domain Gap", ""])
+        lines.extend(domain_gap_table(_benchmark()))
+        lines.extend(["", "#### Comparisons on SEntFiN Single Test", ""])
+        lines.extend(sentfin_comparison_lines(_benchmark()))
+    table_two = decision_table(_benchmark())
+    if table_two:
+        lines.extend(["", "#### Result Table 2: Conflicting Headlines", "", *table_two])
     return "\n".join(lines)
 
 
@@ -943,6 +1001,7 @@ def generate_tex_benchmark_summary() -> str:
         else:
             reason = c["not_run"].replace("_", "\\_")
             sentences.append(f"The main comparison of {pair} was not run: {reason}.")
+    sentences.extend(domain_gap_tex_sentences(_benchmark()))
     # One sentence per line: LaTeX reads a newline as a space, and the number check works
     # per line, so a sentence about a model that was not run never shares a line with numbers.
     return "\n".join(sentences)
@@ -1010,6 +1069,41 @@ def generate_audit_numbers() -> str:
             lines.append(
                 f"| Macro-F1 difference ({pair}) | `README.md`, `docs/report/` | "
                 f"{c['difference']:+.3f} [{c['ci_low']:+.3f}, {c['ci_high']:+.3f}] | {bench_src} |"
+            )
+    bench = _benchmark()
+    sentfin = [e for e in bench.get("sentfin_single_test") or [] if e.get("metrics")]
+    for item in sentfin:
+        name = _model_name(item["model_name"])
+        m = item["metrics"]
+        lo, hi = m["bootstrap_ci_macro_f1"]
+        lines.append(
+            f"| SEntFiN Single Test Macro-F1 ({name}) | {docs} | "
+            f"{m['macro_f1']:.3f} [{lo:.3f}, {hi:.3f}] | {bench_src} |"
+        )
+    drops = (bench.get("phrasebank_to_sentfin_drop") or {}).get("models", {})
+    for key in ordered(drops):
+        d = drops[key]
+        if "difference" in d:
+            lines.append(
+                f"| Drop, PhraseBank to SEntFiN ({_model_name(key)}) | {docs} | "
+                f"{d['difference']:+.3f} [{d['ci_low']:+.3f}, {d['ci_high']:+.3f}] | {bench_src} |"
+            )
+    if sentfin:
+        for c in bench.get("sentfin_comparisons") or []:
+            if "difference" in c:
+                pair = f"{_model_name(c['model_a'])} vs {_model_name(c['model_b'])}"
+                lines.append(
+                    f"| SEntFiN Macro-F1 difference ({pair}) | `README.md`, `docs/report/` | "
+                    f"{c['difference']:+.3f} [{c['ci_low']:+.3f}, {c['ci_high']:+.3f}] | "
+                    f"{bench_src} |"
+                )
+    decision_sets = (bench.get("sentfin_decision_accuracy") or {}).get("sets", {})
+    for set_key, title in DECISION_SET_TITLES.items():
+        for model_key in ordered(decision_sets.get(set_key, {}).get("models", {})):
+            v = decision_sets[set_key]["models"][model_key]
+            lines.append(
+                f"| SEntFiN Decision Accuracy, {title} ({_model_name(model_key)}) | {docs} | "
+                f"{v['accuracy']:.3f} [{v['ci_low']:.3f}, {v['ci_high']:.3f}] | {bench_src} |"
             )
     fdocs = "`README.md`, `docs/EXPLAINABILITY.md`, `docs/report/`"
     for model_key, method_key, v in _faithfulness_rows():

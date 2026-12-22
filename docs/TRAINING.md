@@ -112,6 +112,7 @@ model:
     positive: 2
 
 data:
+  dataset: "financial_phrasebank"
   train_path: "data/benchmarks/financial_phrasebank/train.jsonl"
   val_path: "data/benchmarks/financial_phrasebank/val.jsonl"
   test_path: "data/benchmarks/financial_phrasebank/test.jsonl"
@@ -138,9 +139,10 @@ training:
   logging_dir: "reports/training"
 
 hub:
-  # --push-to-hub turns this on. The repository comes from HF_REPO_ID and the token from
-  # HF_TOKEN, never from this file; without both, the upload is skipped.
+  # --push-to-hub turns this on. The repository comes from the variable named here and the
+  # token from HF_TOKEN, never from this file; without both, the upload is skipped.
   push_to_hub: false
+  repo_id_env: "HF_REPO_ID"
 ```
 
 ---
@@ -160,4 +162,26 @@ To upload the best checkpoint to the Hugging Face Hub:
    .venv/bin/python scripts/train.py --config configs/train.yaml --push-to-hub
    ```
 
-The upload runs only after `run_summary.json` and `metrics.csv` are saved. Without `HF_TOKEN` or `HF_REPO_ID` it is skipped; if it fails, the error is printed and the saved results stay as they are. The repository is created private, with a model card that marks the weights **non-commercial**: they are a derivative of the Financial PhraseBank, licensed CC BY-NC-SA 3.0.
+The upload runs only after `run_summary.json` and `metrics.csv` are saved. Without `HF_TOKEN` or `HF_REPO_ID` it is skipped; if it fails, the error is printed and the saved results stay as they are. The repository is created private, with a model card that marks the weights **non-commercial**: they are a derivative of the Financial PhraseBank, licensed CC BY-NC-SA 3.0. The model trained on SEntFiN uploads elsewhere (section 7).
+
+---
+
+## 7. Fine-Tuning on SEntFiN
+
+`configs/train_sentfin.yaml` trains the same base model, at the same revision and with the same hyperparameters, on the SEntFiN "single" train split (ADR-049). It differs from `configs/train.yaml` only in:
+
+- `data`: `dataset: "sentfin_single"` and the files `data/benchmarks/sentfin/train.jsonl`, `val.jsonl` and `test.jsonl`. Each checkpoint, and the seed, is chosen on SEntFiN validation; SEntFiN test is used only for the final scores.
+- `training.output_dir: "models/fine_tuned_sentfin"` and `training.logging_dir: "reports/training_sentfin"`, so the PhraseBank model's weights and results are never overwritten.
+- `hub.repo_id_env: "HF_SENTFIN_REPO_ID"`: the upload goes to the repository that variable names. `scripts/train.py` refuses it when that is the repository `HF_REPO_ID` names.
+
+Run it on a GPU with `notebooks/04_finetune_sentfin.ipynb`, as in Option A, with the secrets `HF_TOKEN`, `HF_SENTFIN_REPO_ID` and `HF_REPO_ID`. The notebook stops before training if the two repositories are the same. It evaluates every model, the PhraseBank model included: its weights are downloaded from `HF_REPO_ID` and kept only if their SHA-256 is the one in `reports/training/run_summary.json`. It downloads `finetune_sentfin_results.zip` and `finetune_sentfin_weights.zip`.
+
+Locally:
+
+```bash
+.venv/bin/python scripts/train.py --config configs/train_sentfin.yaml
+```
+
+The registry loads the result as `fine_tuned_sentfin`, from `models/fine_tuned_sentfin/best` or from the folder `FINE_TUNED_SENTFIN_MODEL_PATH` names. It is evaluation-only: the API and the website do not offer it.
+
+The weights are licensed Apache-2.0, like the base model. The model card uploaded with them says that the training headlines are The Economic Times' text, published with their labels by SEntFiN's authors under the MIT licence, and carries their licence notice.

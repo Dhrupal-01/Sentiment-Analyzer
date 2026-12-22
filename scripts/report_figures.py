@@ -17,6 +17,17 @@ from news_sentiment.evaluation.comparisons import (
     CONTAMINATED_HEADING,
     render_comparisons_markdown,
 )
+from news_sentiment.evaluation.tables import (
+    DROP_KEY,
+    decision_cells,
+    decision_notes,
+    decision_table,
+    domain_gap_cells,
+    domain_gap_header,
+    domain_gap_notes,
+    domain_gap_table,
+    tex_escape,
+)
 from news_sentiment.models.catalog import display_name, ordered, training_label
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -186,6 +197,62 @@ def generate_comparison_table(data: dict[str, Any]) -> tuple[str, str]:
         else "*Pending real evaluation runs.*"
     )
     return latex, md
+
+
+def generate_domain_gap_table(data: dict[str, Any]) -> tuple[str, str]:
+    """Result table 1: the PhraseBank and SEntFiN scores and the drop (LaTeX & Markdown).
+
+    Two empty strings when no model was scored on SEntFiN: main() then writes no file.
+    """
+    rows = domain_gap_cells(data)
+    if not rows:
+        return "", ""
+    header = " & ".join(f"\\textbf{{{tex_escape(h)}}}" for h in domain_gap_header(data))
+    body = "\n".join(" & ".join(tex_escape(c) for c in cells) + " \\\\" for _, cells in rows)
+    notes = " ".join(tex_escape(n) for n in domain_gap_notes(data))
+    latex = (
+        "\\begin{table*}[t]\n"
+        "\\centering\n"
+        "\\footnotesize\n"
+        "\\caption{Result table 1: Macro-F1 on the Financial PhraseBank test split and on "
+        f"SEntFiN single test, and the drop between them. {notes}}}\n"
+        "\\label{tab:domain_gap}\n"
+        "\\begin{tabular}{llccc}\n"
+        "\\toprule\n" + header + " \\\\\n"
+        "\\midrule\n" + body + "\n"
+        "\\bottomrule\n"
+        "\\end{tabular}\n"
+        "\\end{table*}"
+    )
+    return latex, "\n".join(domain_gap_table(data))
+
+
+def generate_decision_table(data: dict[str, Any]) -> tuple[str, str]:
+    """Result table 2: accuracy per company decision and the ceiling (LaTeX & Markdown).
+
+    Two empty strings without decision results: main() then writes no file.
+    """
+    header, rows = decision_cells(data)
+    if not rows:
+        return "", ""
+    head = " & ".join(f"\\textbf{{{tex_escape(h)}}}" for h in header)
+    body = "\n".join(" & ".join(tex_escape(c) for c in cells) + " \\\\" for _, cells in rows)
+    notes = " ".join(tex_escape(n) for n in decision_notes(data))
+    latex = (
+        "\\begin{table*}[t]\n"
+        "\\centering\n"
+        "\\footnotesize\n"
+        "\\caption{Result table 2: accuracy per company decision on SEntFiN, next to the "
+        f"best a one-label model could score. {notes}}}\n"
+        "\\label{tab:mixed}\n"
+        "\\begin{tabular}{l" + "c" * (len(header) - 1) + "}\n"
+        "\\toprule\n" + head + " \\\\\n"
+        "\\midrule\n" + body + "\n"
+        "\\bottomrule\n"
+        "\\end{tabular}\n"
+        "\\end{table*}"
+    )
+    return latex, "\n".join(decision_table(data))
 
 
 def generate_multiseed_table(data: dict[str, Any]) -> tuple[str, str]:
@@ -616,26 +683,17 @@ def generate_tikz_figures(
         )
     figures["fig_perturbation.tex"] = fig1
 
-    # Figure 2: Domain Performance Drop Bar Chart
-    fpb_models = {item["model_name"]: item for item in bench_data.get("financial_phrasebank", [])}
-    indomain_models = {item["model_name"]: item for item in bench_data.get("in_domain", [])}
-
-    # Only plot if we have real in_domain results to compare against
-    common_models = ordered(set(fpb_models) & set(indomain_models))
-    if common_models:
-        coords_fpb = " ".join(
-            [
-                f"({display_name(m)}, {fpb_models[m]['metrics']['macro_f1']:.3f})"
-                for m in common_models
-            ]
+    # Figure 2: macro-F1 on the PhraseBank test split and on SEntFiN single test, for each model
+    # whose drop from one to the other is reported (ADR-049). FinBERT's is not, and the models
+    # trained on SEntFiN have no PhraseBank score, so neither is plotted.
+    drops = (bench_data.get(DROP_KEY) or {}).get("models", {})
+    shown = [m for m in ordered(drops) if "difference" in drops[m]]
+    if shown:
+        coords_fpb = " ".join(f"({display_name(m)}, {drops[m]['macro_f1_a']:.3f})" for m in shown)
+        coords_sentfin = " ".join(
+            f"({display_name(m)}, {drops[m]['macro_f1_b']:.3f})" for m in shown
         )
-        coords_in = " ".join(
-            [
-                f"({display_name(m)}, {indomain_models[m]['metrics']['macro_f1']:.3f})"
-                for m in common_models
-            ]
-        )
-        x_coords = ", ".join([display_name(m) for m in common_models])
+        x_coords = ", ".join(display_name(m) for m in shown)
 
         fig2 = (
             "\\begin{figure}[t]\n"
@@ -644,41 +702,48 @@ def generate_tikz_figures(
             "\\begin{axis}[\n"
             "    ybar,\n"
             "    width=0.98\\columnwidth,\n"
-            "    height=3.8cm,\n"
-            "    bar width=13pt,\n"
+            "    height=4.2cm,\n"
+            "    bar width=7pt,\n"
             "    ylabel={Macro-F1 Score},\n"
             f"    symbolic x coords={{{x_coords}}},\n"
             "    xtick=data,\n"
-            "    ymin=0.4, ymax=1.0,\n"
-            "    legend pos=north west,\n"
+            "    ymin=0, ymax=1.0,\n"
+            "    legend pos=north east,\n"
             "    legend style={font=\\scriptsize},\n"
             "    label style={font=\\small},\n"
             "    tick label style={font=\\scriptsize},\n"
+            "    x tick label style={rotate=25, anchor=east},\n"
             "    ymajorgrids=true,\n"
             "    grid style=dashed\n"
             "]\n"
             f"\\addplot[fill=blue!60] coordinates {{{coords_fpb}}};\n"
-            "\\addlegendentry{FPB Benchmark}\n"
-            f"\\addplot[fill=red!60] coordinates {{{coords_in}}};\n"
-            "\\addlegendentry{In-domain headlines}\n"
+            "\\addlegendentry{Financial PhraseBank test}\n"
+            f"\\addplot[fill=red!60] coordinates {{{coords_sentfin}}};\n"
+            "\\addlegendentry{SEntFiN single test}\n"
             "\\end{axis}\n"
             "\\end{tikzpicture}\n"
-            "\\caption{Cross-Domain Generalization Gap across Sentiment Models.}\n"
+            "\\caption{Macro-F1 on the Financial PhraseBank test split and on SEntFiN single "
+            "test, for each model whose drop is reported. FinBERT's is not, as it was trained on "
+            "the PhraseBank, and the models trained on SEntFiN have no PhraseBank score. "
+            "Table~\\ref{tab:domain_gap} gives each drop with its 95\\% interval.}\n"
             "\\label{fig:domain_gap}\n"
             "\\end{figure}"
         )
     else:
+        reason = (bench_data.get("not_run") or {}).get(
+            "sentfin", "no model was scored on both test sets in this run"
+        )
         fig2 = (
             "\\begin{figure}[t]\n"
             "\\centering\n"
             "\\begin{tikzpicture}\n"
             "\\node[draw, dashed, text width=0.8\\columnwidth, align=center, inner sep=1em] {\n"
-            "    \\textbf{Cross-Domain Generalization Gap}\\\\[4pt]\n"
-            "    \\textit{Pending real experiments across models and in-domain dataset.}\n"
+            "    \\textbf{Financial PhraseBank to SEntFiN}\\\\[4pt]\n"
+            f"    \\textit{{Not run: {tex_escape(reason)}.}}\n"
             "};\n"
             "\\end{tikzpicture}\n"
-            "\\caption{Cross-Domain Generalization Gap across Sentiment Models "
-            "(Pending real experiments).}\n"
+            "\\caption{Macro-F1 on the Financial PhraseBank test split and on SEntFiN single "
+            "test (not run).}\n"
             "\\label{fig:domain_gap}\n"
             "\\end{figure}"
         )
@@ -783,6 +848,16 @@ def main() -> None:
     tab_bench_tex, tab_bench_md = generate_benchmark_table(bench_data)
     (TABLES_DIR / "table_benchmark.tex").write_text(tab_bench_tex, encoding="utf-8")
     (MARKDOWN_DIR / "table_benchmark.md").write_text(tab_bench_md, encoding="utf-8")
+
+    tab_gap_tex, tab_gap_md = generate_domain_gap_table(bench_data)
+    if tab_gap_tex:
+        (TABLES_DIR / "table_domain_gap.tex").write_text(tab_gap_tex, encoding="utf-8")
+        (MARKDOWN_DIR / "table_domain_gap.md").write_text(tab_gap_md, encoding="utf-8")
+
+    tab_mixed_tex, tab_mixed_md = generate_decision_table(bench_data)
+    if tab_mixed_tex:
+        (TABLES_DIR / "table_mixed.tex").write_text(tab_mixed_tex, encoding="utf-8")
+        (MARKDOWN_DIR / "table_mixed.md").write_text(tab_mixed_md, encoding="utf-8")
 
     tab_multi_tex, tab_multi_md = generate_multiseed_table(train_data)
     tab_comp_tex, tab_comp_md = generate_comparison_table(bench_data)

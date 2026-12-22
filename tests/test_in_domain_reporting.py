@@ -510,7 +510,7 @@ def test_evaluate_main_records_every_model_it_did_not_run(
         sys,
         "argv",
         ["evaluate.py", "--models", "fixed,broken", "--output-dir", str(tmp_path)]
-        + ["--docs-path", str(tmp_path / "EVALUATION.md")],
+        + ["--docs-path", str(tmp_path / "EVALUATION.md"), "--no-sentfin"],
     )
 
     assert evaluate.main() == 0
@@ -521,6 +521,7 @@ def test_evaluate_main_records_every_model_it_did_not_run(
         "broken": "Could not load: Transformers or PyTorch is not installed.",
         "other": "not requested in this run",
         "in_domain_benchmark": "not requested in this run (no --in-domain-path given)",
+        "sentfin": "not requested in this run (--no-sentfin given)",
     }
 
 
@@ -570,7 +571,7 @@ def test_not_run_reasons_contain_no_local_paths(
         sys,
         "argv",
         ["evaluate.py", "--models", "fixed,broken", "--output-dir", str(tmp_path)]
-        + ["--docs-path", str(tmp_path / "EVALUATION.md")],
+        + ["--docs-path", str(tmp_path / "EVALUATION.md"), "--no-sentfin"],
     )
 
     assert evaluate.main() == 0

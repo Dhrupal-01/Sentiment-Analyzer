@@ -7,8 +7,9 @@ scripts can use it without the ML extra.
 
 from collections.abc import Iterable
 
-# Baselines first, then zero-shot models, then models trained on PhraseBank train. FinBERT
-# comes last: it was trained on PhraseBank, so its result is shown apart and never compared.
+# Baselines first, then zero-shot models, then models trained on PhraseBank train, then
+# FinBERT: it was trained on PhraseBank, so on PhraseBank its result is shown apart and never
+# compared. The models trained on SEntFiN come last; they are scored on SEntFiN only.
 MODEL_ORDER: tuple[str, ...] = (
     "majority",
     "tfidf_logreg",
@@ -16,7 +17,13 @@ MODEL_ORDER: tuple[str, ...] = (
     "roberta",
     "fine_tuned",
     "finbert",
+    "tfidf_logreg_sentfin",
+    "fine_tuned_sentfin",
 )
+
+# Trained on SEntFiN "single" train, so scored on the SEntFiN sets only and never given a
+# drop from the PhraseBank (ADR-049).
+SENTFIN_TRAINED: frozenset[str] = frozenset({"tfidf_logreg_sentfin", "fine_tuned_sentfin"})
 
 DISPLAY_NAMES: dict[str, str] = {
     "majority": "Majority baseline",
@@ -25,6 +32,8 @@ DISPLAY_NAMES: dict[str, str] = {
     "roberta": "Twitter-RoBERTa",
     "fine_tuned": "Fine-tuned DistilRoBERTa",
     "finbert": "FinBERT",
+    "tfidf_logreg_sentfin": "TF-IDF + logistic regression (SEntFiN)",
+    "fine_tuned_sentfin": "DistilRoBERTa fine-tuned on SEntFiN",
 }
 
 # How each model relates to the PhraseBank test split, as the tables label it.
@@ -34,7 +43,11 @@ TRAINING: dict[str, str] = {
     "vader": "Zero-shot (general-purpose lexicon)",
     "roberta": "Zero-shot (trained on tweets)",
     "fine_tuned": "Trained on PhraseBank train",
-    "finbert": "Trained on PhraseBank (contaminated)",
+    # Printed only where FinBERT is not contaminated; on the PhraseBank tables say
+    # "Contaminated" instead (ADR-015, ADR-049).
+    "finbert": "Trained on PhraseBank",
+    "tfidf_logreg_sentfin": "Trained on SEntFiN single train",
+    "fine_tuned_sentfin": "Trained on SEntFiN single train",
 }
 
 
@@ -62,3 +75,14 @@ MAIN_COMPARISONS: tuple[tuple[str, str], ...] = (
     ("fine_tuned", "tfidf_logreg"),
     ("vader", "majority"),
 )
+
+# The main comparisons on SEntFiN single test, fixed in ADR-049 before any SEntFiN run.
+SENTFIN_MAIN_COMPARISONS: tuple[tuple[str, str], ...] = (
+    ("fine_tuned", "tfidf_logreg"),
+    ("fine_tuned_sentfin", "fine_tuned"),
+    ("fine_tuned_sentfin", "tfidf_logreg_sentfin"),
+)
+
+# The main drop from the PhraseBank test split to SEntFiN single test, fixed in ADR-049
+# before any SEntFiN run. Every other model's drop is exploratory; FinBERT's is not reported.
+MAIN_DROPS: tuple[str, ...] = ("fine_tuned",)

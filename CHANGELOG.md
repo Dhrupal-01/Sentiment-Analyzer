@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The 1.0.0 dashboard described below was redesigned (2026-10-14): four pages (Headlines, Try, Compare, Results) with small hand-written SVG charts instead of Recharts.
 - SHAP is computed with `shap.explainers.Permutation` over one player per word, and Integrated Gradients maps tokenizer pieces onto words by character offsets (ADR-034, ADR-035).
-- The notebooks are `01_evaluate_pretrained.ipynb`, `02_finetune.ipynb` and `03_faithfulness.ipynb`.
+- The notebooks are `01_evaluate_pretrained.ipynb`, `02_finetune.ipynb`, `03_faithfulness.ipynb` and `04_finetune_sentfin.ipynb`.
 - `POST /api/v1/topics` requires the API key; topic queries are terms separated by `OR`.
 - `scripts/check_claims.py` compares the numbers in the README, this changelog and `docs/` with `reports/`, instead of banning specific values.
 

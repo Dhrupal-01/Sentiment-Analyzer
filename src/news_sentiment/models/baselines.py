@@ -39,19 +39,21 @@ class MajorityModel(SentimentModel):
 class TfidfLogRegModel(SentimentModel):
     """Word and bigram TF-IDF with a class-balanced logistic regression.
 
-    Trained on the PhraseBank train split only, at the first prediction (about a second on a
-    CPU), so validation and test sentences never reach it. The revision names the
-    scikit-learn version and the SHA-256 of the train file: either one changing changes the
-    model.
+    Trained on one train split only (the PhraseBank's by default), at the first prediction
+    (about a second on a CPU), so validation and test sentences never reach it. The revision
+    names the scikit-learn version and the SHA-256 of the train file: either one changing
+    changes the model. Fitted on another train file, it takes another name, such as
+    "tfidf_logreg_sentfin".
     """
 
-    def __init__(self, train_path: Path | None = None) -> None:
+    def __init__(self, train_path: Path | None = None, name: str = "tfidf_logreg") -> None:
         self.train_path = train_path or phrasebank_dir() / "train.jsonl"
+        self._name = name
         self.pipeline: Any = None
 
     @property
     def name(self) -> str:
-        return "tfidf_logreg"
+        return self._name
 
     @property
     def version(self) -> str:

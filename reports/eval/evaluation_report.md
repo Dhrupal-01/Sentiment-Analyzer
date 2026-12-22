@@ -11,6 +11,20 @@
 | Financial PhraseBank (test, N=342) | `vader` | 59.1% | 0.507 [0.446, 0.569] | ✅ Zero-shot (general-purpose lexicon) |
 | Financial PhraseBank (test, N=342) | `roberta` | 72.2% | 0.587 [0.510, 0.655] | ✅ Zero-shot (trained on tweets) |
 | Financial PhraseBank (test, N=342) | `fine_tuned` | 97.4% | 0.959 [0.929, 0.984] | ✅ Trained on PhraseBank train |
+| SEntFiN single (test, N=1190) | `majority` | 34.1% | 0.170 [0.158, 0.180] | ✅ Constant baseline (always neutral) |
+| SEntFiN single (test, N=1190) | `tfidf_logreg` | 47.5% | 0.420 [0.391, 0.450] | ✅ Trained on PhraseBank train |
+| SEntFiN single (test, N=1190) | `vader` | 51.8% | 0.518 [0.489, 0.545] | ✅ Zero-shot (general-purpose lexicon) |
+| SEntFiN single (test, N=1190) | `roberta` | 61.4% | 0.609 [0.581, 0.637] | ✅ Zero-shot (trained on tweets) |
+| SEntFiN single (test, N=1190) | `fine_tuned` | 75.6% | 0.758 [0.734, 0.781] | ✅ Trained on PhraseBank train |
+| SEntFiN single (test, N=1190) | `finbert` | 74.4% | 0.746 [0.719, 0.769] | ✅ Trained on PhraseBank |
+| SEntFiN single (test, N=1190) | `tfidf_logreg_sentfin` | 80.5% | 0.805 [0.782, 0.827] | ✅ Trained on SEntFiN single train |
+| SEntFiN agree (N=1608) | `majority` | 46.8% | 0.212 [0.205, 0.220] | ✅ Constant baseline (always neutral) |
+| SEntFiN agree (N=1608) | `tfidf_logreg` | 48.8% | 0.312 [0.291, 0.334] | ✅ Trained on PhraseBank train |
+| SEntFiN agree (N=1608) | `vader` | 56.8% | 0.555 [0.530, 0.580] | ✅ Zero-shot (general-purpose lexicon) |
+| SEntFiN agree (N=1608) | `roberta` | 67.9% | 0.641 [0.615, 0.671] | ✅ Zero-shot (trained on tweets) |
+| SEntFiN agree (N=1608) | `fine_tuned` | 71.5% | 0.721 [0.699, 0.741] | ✅ Trained on PhraseBank train |
+| SEntFiN agree (N=1608) | `finbert` | 68.8% | 0.684 [0.658, 0.706] | ✅ Trained on PhraseBank |
+| SEntFiN agree (N=1608) | `tfidf_logreg_sentfin` | 78.6% | 0.774 [0.753, 0.794] | ✅ Trained on SEntFiN single train |
 
 **Contaminated: trained on Financial PhraseBank, so shown apart and left out of every comparison.**
 
@@ -37,6 +51,7 @@
 
 **Not run** (no results in this report):
 
+- `fine_tuned_sentfin`: Could not load: Fine-tuned model checkpoint not found or missing weights in 'models/fine_tuned_sentfin/best'. Expected model.safetensors or pytorch_model.bin. Train the model using 'python scripts/train.py --config configs/train_sentfin.yaml' or set FINE_TUNED_SENTFIN_MODEL_PATH.
 - `in_domain_benchmark`: not requested in this run (no --in-domain-path given)
 
 ---
@@ -154,6 +169,234 @@
 | **Neutral** | 1 | 204 | 5 |
 | **Negative** | 2 | 1 | 43 |
 
+### Dataset: SEntFiN single (test, N=1190)
+
+#### Model: `majority` (version: always-neutral)
+
+| Class | Precision | Recall | F1-Score | Support |
+| :--- | :---: | :---: | :---: | :---: |
+| Positive | 0.000 | 0.000 | 0.000 | 427 |
+| Neutral | 0.341 | 1.000 | 0.509 | 406 |
+| Negative | 0.000 | 0.000 | 0.000 | 357 |
+
+**Confusion Matrix** (Rows: True, Columns: Predicted):
+
+| True \ Pred | Positive | Neutral | Negative |
+| :--- | :---: | :---: | :---: |
+| **Positive** | 0 | 427 | 0 |
+| **Neutral** | 0 | 406 | 0 |
+| **Negative** | 0 | 357 | 0 |
+
+#### Model: `tfidf_logreg` (version: scikit-learn 1.10.0; train sha256 92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417)
+
+| Class | Precision | Recall | F1-Score | Support |
+| :--- | :---: | :---: | :---: | :---: |
+| Positive | 0.700 | 0.316 | 0.435 | 427 |
+| Neutral | 0.404 | 0.921 | 0.562 | 406 |
+| Negative | 0.789 | 0.157 | 0.262 | 357 |
+
+**Confusion Matrix** (Rows: True, Columns: Predicted):
+
+| True \ Pred | Positive | Neutral | Negative |
+| :--- | :---: | :---: | :---: |
+| **Positive** | 135 | 287 | 5 |
+| **Neutral** | 22 | 374 | 10 |
+| **Negative** | 36 | 265 | 56 |
+
+#### Model: `vader` (version: 3.3.2)
+
+| Class | Precision | Recall | F1-Score | Support |
+| :--- | :---: | :---: | :---: | :---: |
+| Positive | 0.515 | 0.506 | 0.511 | 427 |
+| Neutral | 0.451 | 0.618 | 0.521 | 406 |
+| Negative | 0.696 | 0.417 | 0.522 | 357 |
+
+**Confusion Matrix** (Rows: True, Columns: Predicted):
+
+| True \ Pred | Positive | Neutral | Negative |
+| :--- | :---: | :---: | :---: |
+| **Positive** | 216 | 182 | 29 |
+| **Neutral** | 119 | 251 | 36 |
+| **Negative** | 84 | 124 | 149 |
+
+#### Model: `roberta` (version: cardiffnlp/twitter-roberta-base-sentiment-latest@3216a57f2a0d9c45a2e6c20157c20c49fb4bf9c7)
+
+| Class | Precision | Recall | F1-Score | Support |
+| :--- | :---: | :---: | :---: | :---: |
+| Positive | 0.878 | 0.508 | 0.644 | 427 |
+| Neutral | 0.469 | 0.911 | 0.620 | 406 |
+| Negative | 0.929 | 0.403 | 0.562 | 357 |
+
+**Confusion Matrix** (Rows: True, Columns: Predicted):
+
+| True \ Pred | Positive | Neutral | Negative |
+| :--- | :---: | :---: | :---: |
+| **Positive** | 217 | 207 | 3 |
+| **Neutral** | 28 | 370 | 8 |
+| **Negative** | 2 | 211 | 144 |
+
+#### Model: `fine_tuned` (version: fine_tuned@sha256:5da5e3b3b89a4494ff20650100e755ad9d6afca860353c2f3daf2452c1d65ff5)
+
+| Class | Precision | Recall | F1-Score | Support |
+| :--- | :---: | :---: | :---: | :---: |
+| Positive | 0.776 | 0.810 | 0.793 | 427 |
+| Neutral | 0.671 | 0.709 | 0.690 | 406 |
+| Negative | 0.844 | 0.745 | 0.792 | 357 |
+
+**Confusion Matrix** (Rows: True, Columns: Predicted):
+
+| True \ Pred | Positive | Neutral | Negative |
+| :--- | :---: | :---: | :---: |
+| **Positive** | 346 | 74 | 7 |
+| **Neutral** | 76 | 288 | 42 |
+| **Negative** | 24 | 67 | 266 |
+
+#### Model: `finbert` (version: ProsusAI/finbert@0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031)
+
+| Class | Precision | Recall | F1-Score | Support |
+| :--- | :---: | :---: | :---: | :---: |
+| Positive | 0.849 | 0.735 | 0.788 | 427 |
+| Neutral | 0.639 | 0.768 | 0.698 | 406 |
+| Negative | 0.780 | 0.726 | 0.752 | 357 |
+
+**Confusion Matrix** (Rows: True, Columns: Predicted):
+
+| True \ Pred | Positive | Neutral | Negative |
+| :--- | :---: | :---: | :---: |
+| **Positive** | 314 | 90 | 23 |
+| **Neutral** | 44 | 312 | 50 |
+| **Negative** | 12 | 86 | 259 |
+
+#### Model: `tfidf_logreg_sentfin` (version: scikit-learn 1.10.0; train sha256 475089014b2cd680b45181c3150cf1cd4779a79bef95acc83508e55922f78755)
+
+| Class | Precision | Recall | F1-Score | Support |
+| :--- | :---: | :---: | :---: | :---: |
+| Positive | 0.829 | 0.803 | 0.816 | 427 |
+| Neutral | 0.769 | 0.813 | 0.790 | 406 |
+| Negative | 0.821 | 0.798 | 0.810 | 357 |
+
+**Confusion Matrix** (Rows: True, Columns: Predicted):
+
+| True \ Pred | Positive | Neutral | Negative |
+| :--- | :---: | :---: | :---: |
+| **Positive** | 343 | 53 | 31 |
+| **Neutral** | 45 | 330 | 31 |
+| **Negative** | 26 | 46 | 285 |
+
+### Dataset: SEntFiN agree (N=1608)
+
+#### Model: `majority` (version: always-neutral)
+
+| Class | Precision | Recall | F1-Score | Support |
+| :--- | :---: | :---: | :---: | :---: |
+| Positive | 0.000 | 0.000 | 0.000 | 523 |
+| Neutral | 0.468 | 1.000 | 0.637 | 752 |
+| Negative | 0.000 | 0.000 | 0.000 | 333 |
+
+**Confusion Matrix** (Rows: True, Columns: Predicted):
+
+| True \ Pred | Positive | Neutral | Negative |
+| :--- | :---: | :---: | :---: |
+| **Positive** | 0 | 523 | 0 |
+| **Neutral** | 0 | 752 | 0 |
+| **Negative** | 0 | 333 | 0 |
+
+#### Model: `tfidf_logreg` (version: scikit-learn 1.10.0; train sha256 92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417)
+
+| Class | Precision | Recall | F1-Score | Support |
+| :--- | :---: | :---: | :---: | :---: |
+| Positive | 0.521 | 0.120 | 0.196 | 523 |
+| Neutral | 0.480 | 0.933 | 0.634 | 752 |
+| Negative | 0.760 | 0.057 | 0.106 | 333 |
+
+**Confusion Matrix** (Rows: True, Columns: Predicted):
+
+| True \ Pred | Positive | Neutral | Negative |
+| :--- | :---: | :---: | :---: |
+| **Positive** | 63 | 456 | 4 |
+| **Neutral** | 48 | 702 | 2 |
+| **Negative** | 10 | 304 | 19 |
+
+#### Model: `vader` (version: 3.3.2)
+
+| Class | Precision | Recall | F1-Score | Support |
+| :--- | :---: | :---: | :---: | :---: |
+| Positive | 0.487 | 0.597 | 0.536 | 523 |
+| Neutral | 0.629 | 0.600 | 0.614 | 752 |
+| Negative | 0.598 | 0.451 | 0.514 | 333 |
+
+**Confusion Matrix** (Rows: True, Columns: Predicted):
+
+| True \ Pred | Positive | Neutral | Negative |
+| :--- | :---: | :---: | :---: |
+| **Positive** | 312 | 173 | 38 |
+| **Neutral** | 238 | 451 | 63 |
+| **Negative** | 90 | 93 | 150 |
+
+#### Model: `roberta` (version: cardiffnlp/twitter-roberta-base-sentiment-latest@3216a57f2a0d9c45a2e6c20157c20c49fb4bf9c7)
+
+| Class | Precision | Recall | F1-Score | Support |
+| :--- | :---: | :---: | :---: | :---: |
+| Positive | 0.879 | 0.430 | 0.578 | 523 |
+| Neutral | 0.605 | 0.948 | 0.739 | 752 |
+| Negative | 0.885 | 0.463 | 0.608 | 333 |
+
+**Confusion Matrix** (Rows: True, Columns: Predicted):
+
+| True \ Pred | Positive | Neutral | Negative |
+| :--- | :---: | :---: | :---: |
+| **Positive** | 225 | 289 | 9 |
+| **Neutral** | 28 | 713 | 11 |
+| **Negative** | 3 | 176 | 154 |
+
+#### Model: `fine_tuned` (version: fine_tuned@sha256:5da5e3b3b89a4494ff20650100e755ad9d6afca860353c2f3daf2452c1d65ff5)
+
+| Class | Precision | Recall | F1-Score | Support |
+| :--- | :---: | :---: | :---: | :---: |
+| Positive | 0.684 | 0.644 | 0.663 | 523 |
+| Neutral | 0.723 | 0.714 | 0.718 | 752 |
+| Negative | 0.739 | 0.826 | 0.780 | 333 |
+
+**Confusion Matrix** (Rows: True, Columns: Predicted):
+
+| True \ Pred | Positive | Neutral | Negative |
+| :--- | :---: | :---: | :---: |
+| **Positive** | 337 | 167 | 19 |
+| **Neutral** | 137 | 537 | 78 |
+| **Negative** | 19 | 39 | 275 |
+
+#### Model: `finbert` (version: ProsusAI/finbert@0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031)
+
+| Class | Precision | Recall | F1-Score | Support |
+| :--- | :---: | :---: | :---: | :---: |
+| Positive | 0.698 | 0.553 | 0.617 | 523 |
+| Neutral | 0.686 | 0.755 | 0.719 | 752 |
+| Negative | 0.683 | 0.751 | 0.715 | 333 |
+
+**Confusion Matrix** (Rows: True, Columns: Predicted):
+
+| True \ Pred | Positive | Neutral | Negative |
+| :--- | :---: | :---: | :---: |
+| **Positive** | 289 | 196 | 38 |
+| **Neutral** | 106 | 568 | 78 |
+| **Negative** | 19 | 64 | 250 |
+
+#### Model: `tfidf_logreg_sentfin` (version: scikit-learn 1.10.0; train sha256 475089014b2cd680b45181c3150cf1cd4779a79bef95acc83508e55922f78755)
+
+| Class | Precision | Recall | F1-Score | Support |
+| :--- | :---: | :---: | :---: | :---: |
+| Positive | 0.778 | 0.730 | 0.753 | 523 |
+| Neutral | 0.842 | 0.823 | 0.833 | 752 |
+| Negative | 0.689 | 0.790 | 0.736 | 333 |
+
+**Confusion Matrix** (Rows: True, Columns: Predicted):
+
+| True \ Pred | Positive | Neutral | Negative |
+| :--- | :---: | :---: | :---: |
+| **Positive** | 382 | 82 | 59 |
+| **Neutral** | 73 | 619 | 60 |
+| **Negative** | 36 | 34 | 263 |
+
 ---
 
 ## 3. Error Analysis Taxonomy Breakdown
@@ -170,6 +413,30 @@ Misclassifications categorized across 5 linguistic failure modes:
 | `roberta` | 95 | 0 | 1 | 1 | 5 | 0 | 88 |
 | `fine_tuned` | 9 | 0 | 0 | 0 | 0 | 0 | 9 |
 | `finbert` | 9 | 1 | 1 | 0 | 0 | 0 | 7 |
+
+### SEntFiN single (test, N=1190) Error Distribution
+
+| Model | Total Errors | Negation | Domain Terms | Sarcasm | Mixed Sentiment | Neutral Reporting of Negative Events | Other |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `majority` | 784 | 18 | 88 | 5 | 8 | 0 | 665 |
+| `tfidf_logreg` | 625 | 15 | 76 | 5 | 8 | 0 | 521 |
+| `vader` | 574 | 11 | 62 | 6 | 9 | 0 | 486 |
+| `roberta` | 459 | 12 | 49 | 4 | 9 | 0 | 385 |
+| `fine_tuned` | 290 | 17 | 21 | 3 | 8 | 0 | 241 |
+| `finbert` | 305 | 13 | 28 | 3 | 6 | 0 | 255 |
+| `tfidf_logreg_sentfin` | 232 | 12 | 19 | 4 | 4 | 0 | 193 |
+
+### SEntFiN agree (N=1608) Error Distribution
+
+| Model | Total Errors | Negation | Domain Terms | Sarcasm | Mixed Sentiment | Neutral Reporting of Negative Events | Other |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `majority` | 856 | 22 | 87 | 3 | 11 | 0 | 733 |
+| `tfidf_logreg` | 824 | 22 | 83 | 5 | 13 | 0 | 701 |
+| `vader` | 695 | 20 | 78 | 7 | 11 | 4 | 575 |
+| `roberta` | 516 | 15 | 38 | 2 | 10 | 0 | 451 |
+| `fine_tuned` | 459 | 19 | 26 | 9 | 11 | 2 | 392 |
+| `finbert` | 501 | 20 | 19 | 9 | 11 | 2 | 440 |
+| `tfidf_logreg_sentfin` | 344 | 19 | 20 | 5 | 8 | 1 | 291 |
 
 ### Sampled Error Case Examples
 
@@ -334,3 +601,613 @@ Misclassifications categorized across 5 linguistic failure modes:
     True: `neutral` | Predicted: `negative` (score: -0.95)
   - *"Finnish publishing and printing group Ilkka-Yhtym+� will introduced a staff smoking ban as of the beginning of 2007 at the company 's three newspapers ."*
     True: `neutral` | Predicted: `negative` (score: -0.54)
+
+#### Model `majority` on sentfin_single_test
+
+- **Category: Negation**
+  - *"FII exit will not hurt Nifty as retail investors take charge"*
+    True: `positive` | Predicted: `neutral` (score: +0.00)
+  - *"Abbott Labs up 100% in 15 months, still not expensive: Mehraboon Irani"*
+    True: `positive` | Predicted: `neutral` (score: +0.00)
+  - *"Trent Ltd slips nearly 4% despite strong Q1 show"*
+    True: `negative` | Predicted: `neutral` (score: +0.00)
+
+- **Category: Domain Terms**
+  - *"World shares hover near all-time high"*
+    True: `positive` | Predicted: `neutral` (score: +0.00)
+  - *"Short-covering ahead of Q3 results lifts Maruti"*
+    True: `positive` | Predicted: `neutral` (score: +0.00)
+  - *"Kingfisher Airlines flies 20% higher on short unwinding"*
+    True: `positive` | Predicted: `neutral` (score: +0.00)
+
+- **Category: Sarcasm**
+  - *"Angel starts TIL with 'buy', targets 823 rupees"*
+    True: `positive` | Predicted: `neutral` (score: +0.00)
+  - *"IFC raises $250 million 'masala' bonds"*
+    True: `positive` | Predicted: `neutral` (score: +0.00)
+  - *"Apple's momentum 'meltdown' bites investors"*
+    True: `negative` | Predicted: `neutral` (score: +0.00)
+
+- **Category: Mixed Sentiment**
+  - *"Samvat 2071 likely to remain volatile, but Sensex can rally 20% in next 12 months"*
+    True: `positive` | Predicted: `neutral` (score: +0.00)
+  - *"MindTree on course to join $1-bn revenue club in next 5 years, but present valuations fairly rich: Girish Pai"*
+    True: `positive` | Predicted: `neutral` (score: +0.00)
+  - *"Yen plunge hurting, but more still to come"*
+    True: `negative` | Predicted: `neutral` (score: +0.00)
+
+- **Category: Other**
+  - *"SREI Infra is moving sideways: Ashwani Gujral, Market Strategist"*
+    True: `negative` | Predicted: `neutral` (score: +0.00)
+  - *"Markets will move sideways before next upside starts:  Ashwani Gujral"*
+    True: `negative` | Predicted: `neutral` (score: +0.00)
+  - *"Stock markets to see cautious trading amid elections, IIP data: Report"*
+    True: `negative` | Predicted: `neutral` (score: +0.00)
+
+#### Model `tfidf_logreg` on sentfin_single_test
+
+- **Category: Negation**
+  - *"FII exit will not hurt Nifty as retail investors take charge"*
+    True: `positive` | Predicted: `neutral` (score: +0.03)
+  - *"Abbott Labs up 100% in 15 months, still not expensive: Mehraboon Irani"*
+    True: `positive` | Predicted: `neutral` (score: +0.28)
+  - *"Trent Ltd slips nearly 4% despite strong Q1 show"*
+    True: `negative` | Predicted: `neutral` (score: +0.14)
+
+- **Category: Domain Terms**
+  - *"World shares hover near all-time high"*
+    True: `positive` | Predicted: `neutral` (score: +0.05)
+  - *"Short-covering ahead of Q3 results lifts Maruti"*
+    True: `positive` | Predicted: `neutral` (score: +0.06)
+  - *"Kingfisher Airlines flies 20% higher on short unwinding"*
+    True: `positive` | Predicted: `neutral` (score: +0.10)
+
+- **Category: Sarcasm**
+  - *"Angel starts TIL with 'buy', targets 823 rupees"*
+    True: `positive` | Predicted: `neutral` (score: +0.15)
+  - *"IFC raises $250 million 'masala' bonds"*
+    True: `positive` | Predicted: `neutral` (score: +0.07)
+  - *"Apple's momentum 'meltdown' bites investors"*
+    True: `negative` | Predicted: `neutral` (score: +0.07)
+
+- **Category: Mixed Sentiment**
+  - *"Samvat 2071 likely to remain volatile, but Sensex can rally 20% in next 12 months"*
+    True: `positive` | Predicted: `neutral` (score: +0.17)
+  - *"MindTree on course to join $1-bn revenue club in next 5 years, but present valuations fairly rich: Girish Pai"*
+    True: `positive` | Predicted: `neutral` (score: +0.10)
+  - *"Yen plunge hurting, but more still to come"*
+    True: `negative` | Predicted: `neutral` (score: +0.18)
+
+- **Category: Other**
+  - *"MakeMyTrip posts Q4 net profit of $3.7 mn"*
+    True: `neutral` | Predicted: `negative` (score: -0.21)
+  - *"US Generic launches are key to Lupin growth"*
+    True: `neutral` | Predicted: `positive` (score: +0.23)
+  - *"Sridhar Krishnamoorthy to head Gerdau Steel India"*
+    True: `neutral` | Predicted: `positive` (score: +0.39)
+
+#### Model `vader` on sentfin_single_test
+
+- **Category: Negation**
+  - *"Despite discount, CIL staff cool to IPO"*
+    True: `neutral` | Predicted: `positive` (score: +0.32)
+  - *"Sri Lankan rupee forwards steady as central bank prevents fall"*
+    True: `neutral` | Predicted: `positive` (score: +0.08)
+  - *"Abbott Labs up 100% in 15 months, still not expensive: Mehraboon Irani"*
+    True: `positive` | Predicted: `neutral` (score: +0.00)
+
+- **Category: Domain Terms**
+  - *"Religare Securities launches virtual stock trading platform"*
+    True: `neutral` | Predicted: `positive` (score: +0.30)
+  - *"Moser Baer postpones bondholders meet on debt restructuring"*
+    True: `neutral` | Predicted: `negative` (score: -0.56)
+  - *"China slaps restrictions on 7 securities and futures institutions"*
+    True: `neutral` | Predicted: `positive` (score: +0.30)
+
+- **Category: Sarcasm**
+  - *"Angel starts TIL with 'buy', targets 823 rupees"*
+    True: `positive` | Predicted: `neutral` (score: +0.00)
+  - *"IFC raises $250 million 'masala' bonds"*
+    True: `positive` | Predicted: `neutral` (score: +0.00)
+  - *"Apple's momentum 'meltdown' bites investors"*
+    True: `negative` | Predicted: `neutral` (score: +0.00)
+
+- **Category: Mixed Sentiment**
+  - *"NBFCs look good from macro perspective, but stay selective: Amit Khurana"*
+    True: `neutral` | Predicted: `positive` (score: +0.24)
+  - *"Samvat 2071 likely to remain volatile, but Sensex can rally 20% in next 12 months"*
+    True: `positive` | Predicted: `neutral` (score: +0.00)
+  - *"Valuations on the higher side, but India remains an attractive story in the long term: Hans Goetti, BIL"*
+    True: `neutral` | Predicted: `positive` (score: +0.59)
+
+- **Category: Other**
+  - *"Gold trades nearly flat on dull demand"*
+    True: `neutral` | Predicted: `negative` (score: -0.49)
+  - *"Wonderla Holidays IPO subscribed 98% on second day"*
+    True: `neutral` | Predicted: `positive` (score: +0.38)
+  - *"VRL Logistics IPO grey market premium at 38%"*
+    True: `neutral` | Predicted: `positive` (score: +0.05)
+
+#### Model `roberta` on sentfin_single_test
+
+- **Category: Negation**
+  - *"Despite discount, CIL staff cool to IPO"*
+    True: `neutral` | Predicted: `positive` (score: +0.55)
+  - *"Despite early chill,2014 to be hot year for equities: Deutsche"*
+    True: `neutral` | Predicted: `positive` (score: +0.79)
+  - *"FII exit will not hurt Nifty as retail investors take charge"*
+    True: `positive` | Predicted: `neutral` (score: +0.03)
+
+- **Category: Domain Terms**
+  - *"World shares hover near all-time high"*
+    True: `positive` | Predicted: `neutral` (score: +0.47)
+  - *"Short-covering ahead of Q3 results lifts Maruti"*
+    True: `positive` | Predicted: `neutral` (score: +0.07)
+  - *"Ramky Infra ties-up for Rs 1400 cr debt;stk up"*
+    True: `positive` | Predicted: `neutral` (score: -0.15)
+
+- **Category: Sarcasm**
+  - *"What's happening in the oil market right now is 'unprecedented'"*
+    True: `neutral` | Predicted: `negative` (score: -0.46)
+  - *"Angel starts TIL with 'buy', targets 823 rupees"*
+    True: `positive` | Predicted: `neutral` (score: +0.19)
+  - *"IFC raises $250 million 'masala' bonds"*
+    True: `positive` | Predicted: `neutral` (score: +0.15)
+
+- **Category: Mixed Sentiment**
+  - *"NBFCs look good from macro perspective, but stay selective: Amit Khurana"*
+    True: `neutral` | Predicted: `positive` (score: +0.57)
+  - *"Samvat 2071 likely to remain volatile, but Sensex can rally 20% in next 12 months"*
+    True: `positive` | Predicted: `neutral` (score: +0.30)
+  - *"Valuations on the higher side, but India remains an attractive story in the long term: Hans Goetti, BIL"*
+    True: `neutral` | Predicted: `positive` (score: +0.75)
+
+- **Category: Other**
+  - *"Wonderla Holidays IPO subscribed 98% on second day"*
+    True: `neutral` | Predicted: `positive` (score: +0.72)
+  - *"US Generic launches are key to Lupin growth"*
+    True: `neutral` | Predicted: `positive` (score: +0.82)
+  - *"Important support for EUR/USD lies at $1.3588/86"*
+    True: `neutral` | Predicted: `positive` (score: +0.58)
+
+#### Model `fine_tuned` on sentfin_single_test
+
+- **Category: Negation**
+  - *"Despite discount, CIL staff cool to IPO"*
+    True: `neutral` | Predicted: `positive` (score: +0.99)
+  - *"Sri Lankan rupee forwards steady as central bank prevents fall"*
+    True: `neutral` | Predicted: `positive` (score: +0.99)
+  - *"Despite early chill,2014 to be hot year for equities: Deutsche"*
+    True: `neutral` | Predicted: `positive` (score: +0.99)
+
+- **Category: Domain Terms**
+  - *"China slaps restrictions on 7 securities and futures institutions"*
+    True: `neutral` | Predicted: `negative` (score: -0.97)
+  - *"Hong Kong shares close mixed on China bank reform plan"*
+    True: `neutral` | Predicted: `negative` (score: -0.99)
+  - *"Consumption space would be largely favoured with the roll out of GST : Deven Choksey, KR Choksey Securities"*
+    True: `neutral` | Predicted: `positive` (score: +0.97)
+
+- **Category: Sarcasm**
+  - *"Angel starts TIL with 'buy', targets 823 rupees"*
+    True: `positive` | Predicted: `neutral` (score: +0.00)
+  - *"IFC raises $250 million 'masala' bonds"*
+    True: `positive` | Predicted: `neutral` (score: +0.03)
+  - *"Five reasons why markets won't fall for US Fed's taper tantrum"*
+    True: `neutral` | Predicted: `negative` (score: -0.82)
+
+- **Category: Mixed Sentiment**
+  - *"NBFCs look good from macro perspective, but stay selective: Amit Khurana"*
+    True: `neutral` | Predicted: `positive` (score: +0.99)
+  - *"Valuations on the higher side, but India remains an attractive story in the long term: Hans Goetti, BIL"*
+    True: `neutral` | Predicted: `positive` (score: +0.99)
+  - *"MindTree on course to join $1-bn revenue club in next 5 years, but present valuations fairly rich: Girish Pai"*
+    True: `positive` | Predicted: `neutral` (score: +0.45)
+
+- **Category: Other**
+  - *"Gur remains flat in tight movements"*
+    True: `neutral` | Predicted: `negative` (score: -0.85)
+  - *"Gold trades nearly flat on dull demand"*
+    True: `neutral` | Predicted: `negative` (score: -0.99)
+  - *"Sugar closes steady on sporadic buying"*
+    True: `neutral` | Predicted: `positive` (score: +0.99)
+
+#### Model `finbert` on sentfin_single_test
+
+- **Category: Negation**
+  - *"Sri Lankan rupee forwards steady as central bank prevents fall"*
+    True: `neutral` | Predicted: `negative` (score: -0.27)
+  - *"Despite early chill,2014 to be hot year for equities: Deutsche"*
+    True: `neutral` | Predicted: `positive` (score: +0.44)
+  - *"FII exit will not hurt Nifty as retail investors take charge"*
+    True: `positive` | Predicted: `negative` (score: -0.29)
+
+- **Category: Domain Terms**
+  - *"Moser Baer postpones bondholders meet on debt restructuring"*
+    True: `neutral` | Predicted: `negative` (score: -0.64)
+  - *"China slaps restrictions on 7 securities and futures institutions"*
+    True: `neutral` | Predicted: `negative` (score: -0.92)
+  - *"Hong Kong shares close mixed on China bank reform plan"*
+    True: `neutral` | Predicted: `positive` (score: +0.18)
+
+- **Category: Sarcasm**
+  - *"Angel starts TIL with 'buy', targets 823 rupees"*
+    True: `positive` | Predicted: `neutral` (score: +0.11)
+  - *"What happening in the oil market right now is 'unprecedented'"*
+    True: `neutral` | Predicted: `negative` (score: -0.47)
+  - *"It'll again be a buyers' market for gold in '15 as US rate hikes seen"*
+    True: `positive` | Predicted: `neutral` (score: +0.44)
+
+- **Category: Mixed Sentiment**
+  - *"MindTree on course to join $1-bn revenue club in next 5 years, but present valuations fairly rich: Girish Pai"*
+    True: `positive` | Predicted: `neutral` (score: +0.18)
+  - *"Pressure on Nifty may stay for a while: Deepak Mohoni"*
+    True: `negative` | Predicted: `neutral` (score: -0.09)
+  - *"India Inc's second quarter profits flat but silver lining visible"*
+    True: `neutral` | Predicted: `positive` (score: +0.22)
+
+- **Category: Other**
+  - *"Gur remains flat in tight movements"*
+    True: `neutral` | Predicted: `negative` (score: -0.16)
+  - *"Gold trades nearly flat on dull demand"*
+    True: `neutral` | Predicted: `negative` (score: -0.72)
+  - *"Sugar closes steady on sporadic buying"*
+    True: `neutral` | Predicted: `positive` (score: +0.30)
+
+#### Model `tfidf_logreg_sentfin` on sentfin_single_test
+
+- **Category: Negation**
+  - *"Sri Lankan rupee forwards steady as central bank prevents fall"*
+    True: `neutral` | Predicted: `negative` (score: -0.39)
+  - *"FII exit will not hurt Nifty as retail investors take charge"*
+    True: `positive` | Predicted: `negative` (score: -0.40)
+  - *"Outperformance of CNX IT may not continue: Ashwani Gujral"*
+    True: `neutral` | Predicted: `negative` (score: -0.47)
+
+- **Category: Domain Terms**
+  - *"Moser Baer postpones bondholders meet on debt restructuring"*
+    True: `neutral` | Predicted: `positive` (score: +0.25)
+  - *"Hong Kong shares close mixed on China bank reform plan"*
+    True: `neutral` | Predicted: `negative` (score: -0.20)
+  - *"Deutsche Bank shares leap 8% after co-CEOs quit"*
+    True: `positive` | Predicted: `negative` (score: -0.30)
+
+- **Category: Sarcasm**
+  - *"IFC raises $250 million 'masala' bonds"*
+    True: `positive` | Predicted: `neutral` (score: +0.18)
+  - *"When Janet Yellen said: 'Confidence in global financial markets extremely fragile'"*
+    True: `negative` | Predicted: `neutral` (score: -0.12)
+  - *"Five reasons why markets won't fall for US Fed's taper tantrum"*
+    True: `neutral` | Predicted: `negative` (score: -0.50)
+
+- **Category: Mixed Sentiment**
+  - *"Valuations on the higher side, but India remains an attractive story in the long term: Hans Goetti, BIL"*
+    True: `neutral` | Predicted: `positive` (score: +0.59)
+  - *"MindTree on course to join $1-bn revenue club in next 5 years, but present valuations fairly rich: Girish Pai"*
+    True: `positive` | Predicted: `neutral` (score: +0.04)
+  - *"Yen plunge hurting, but more still to come"*
+    True: `negative` | Predicted: `neutral` (score: -0.14)
+
+- **Category: Other**
+  - *"Gold trades nearly flat on dull demand"*
+    True: `neutral` | Predicted: `negative` (score: -0.11)
+  - *"Red-hot sterling cools a touch after PMI numbers"*
+    True: `neutral` | Predicted: `negative` (score: -0.27)
+  - *"5450-5500 is possible on Nifty: Aptart Technical Services"*
+    True: `neutral` | Predicted: `positive` (score: +0.21)
+
+#### Model `majority` on sentfin_agree
+
+- **Category: Negation**
+  - *"Did Coal India offer for sale prevent Nifty from hitting 9,000?"*
+    True: `negative` | Predicted: `neutral` (score: +0.00)
+  - *"Why investors should say no to United Spirits and Maruti Suzuki"*
+    True: `negative` | Predicted: `neutral` (score: +0.00)
+  - *"Many real estate, infra stocks have gone up for no reason; trade cautiously: Mehraboon Irani"*
+    True: `negative` | Predicted: `neutral` (score: +0.00)
+
+- **Category: Domain Terms**
+  - *"Jhunjhunwala's Rare Enterprises buys Rs 11.50-crore Radico shares"*
+    True: `positive` | Predicted: `neutral` (score: +0.00)
+  - *"Stabilising oil lifts European shares and bond yields"*
+    True: `positive` | Predicted: `neutral` (score: +0.00)
+  - *"Financials, energy shares lead gains in Hong Kong stocks"*
+    True: `positive` | Predicted: `neutral` (score: +0.00)
+
+- **Category: Sarcasm**
+  - *"Raghuram Rajan's 'rate-cut' talk cheer markets; Sensex rallies"*
+    True: `positive` | Predicted: `neutral` (score: +0.00)
+  - *"IMF says dollar 'strong'; euro, yen, pound at proper value"*
+    True: `positive` | Predicted: `neutral` (score: +0.00)
+  - *"Bourses to shift Kingfisher Airlines, Jubilant to 'T' group"*
+    True: `negative` | Predicted: `neutral` (score: +0.00)
+
+- **Category: Mixed Sentiment**
+  - *"Airtel, Idea Cellular stocks rise amid market gloom, but spectrum costs weigh heavy"*
+    True: `positive` | Predicted: `neutral` (score: +0.00)
+  - *"Bullish on Century Textiles but Arvind, Raymond are better performers: Ashwani Gujral"*
+    True: `positive` | Predicted: `neutral` (score: +0.00)
+  - *"Like Abbott, Ambelic Pharma, but high valuations a concern: Mehraboon Irani"*
+    True: `positive` | Predicted: `neutral` (score: +0.00)
+
+- **Category: Other**
+  - *"Definance Technologies, now Hinduja Tech, plans to enter new markets"*
+    True: `positive` | Predicted: `neutral` (score: +0.00)
+  - *"IT stocks lead gain in weak market post Infosys results"*
+    True: `positive` | Predicted: `neutral` (score: +0.00)
+  - *"Jim Rogers sees money in wind, solar power"*
+    True: `positive` | Predicted: `neutral` (score: +0.00)
+
+#### Model `tfidf_logreg` on sentfin_agree
+
+- **Category: Negation**
+  - *"Did Coal India offer for sale prevent Nifty from hitting 9,000?"*
+    True: `negative` | Predicted: `neutral` (score: +0.21)
+  - *"Why investors should say no to United Spirits and Maruti Suzuki"*
+    True: `negative` | Predicted: `neutral` (score: +0.07)
+  - *"Many real estate, infra stocks have gone up for no reason; trade cautiously: Mehraboon Irani"*
+    True: `negative` | Predicted: `neutral` (score: +0.13)
+
+- **Category: Domain Terms**
+  - *"Jhunjhunwala's Rare Enterprises buys Rs 11.50-crore Radico shares"*
+    True: `positive` | Predicted: `neutral` (score: -0.04)
+  - *"Stabilising oil lifts European shares and bond yields"*
+    True: `positive` | Predicted: `neutral` (score: +0.06)
+  - *"Financials, energy shares lead gains in Hong Kong stocks"*
+    True: `positive` | Predicted: `neutral` (score: -0.02)
+
+- **Category: Sarcasm**
+  - *"Are Maruti royalty payouts to Suzuki 'extortive'?"*
+    True: `neutral` | Predicted: `positive` (score: +0.27)
+  - *"FTIL to 'highlight correct facts' of MCX-SX buyback to CBI"*
+    True: `neutral` | Predicted: `positive` (score: +0.19)
+  - *"Raghuram Rajan's 'rate-cut' talk cheer markets; Sensex rallies"*
+    True: `positive` | Predicted: `neutral` (score: +0.11)
+
+- **Category: Mixed Sentiment**
+  - *"Citigroup sees Sensex at 35,000 by June 2016, but trims Dec-2015 target to 32,200"*
+    True: `neutral` | Predicted: `positive` (score: +0.09)
+  - *"SC order to affect metal and power sectors; but beneficiary in the long term: Mayuresh Joshi"*
+    True: `neutral` | Predicted: `positive` (score: +0.33)
+  - *"Airtel, Idea Cellular stocks rise amid market gloom, but spectrum costs weigh heavy"*
+    True: `positive` | Predicted: `neutral` (score: +0.13)
+
+- **Category: Other**
+  - *"Nomura sees Sensex at 33,500 by year-end"*
+    True: `neutral` | Predicted: `negative` (score: -0.06)
+  - *"5150-5300 the big base for Nifty this year: IL&FS"*
+    True: `neutral` | Predicted: `positive` (score: +0.24)
+  - *"NSEL ties up with Tanfed to procure vegetables online"*
+    True: `neutral` | Predicted: `positive` (score: +0.49)
+
+#### Model `vader` on sentfin_agree
+
+- **Category: Negation**
+  - *"HSBC 'neutral' on India markets; says time not right to go overweight"*
+    True: `neutral` | Predicted: `negative` (score: -0.36)
+  - *"Did Coal India offer for sale prevent Nifty from hitting 9,000?"*
+    True: `negative` | Predicted: `positive` (score: +0.42)
+  - *"Even luxury goods makers like Apple, BMW , Daimler not immune to yuan swings"*
+    True: `negative` | Predicted: `positive` (score: +0.16)
+
+- **Category: Domain Terms**
+  - *"MCX shares financial details with FTIL financial adviser"*
+    True: `neutral` | Predicted: `positive` (score: +0.30)
+  - *"European shares steady ahead of ECB decision"*
+    True: `neutral` | Predicted: `positive` (score: +0.30)
+  - *"European shares steady; all eyes on ECB"*
+    True: `neutral` | Predicted: `positive` (score: +0.30)
+
+- **Category: Sarcasm**
+  - *"FTIL moves SAT against Sebi order on 'fit and proper' status"*
+    True: `neutral` | Predicted: `positive` (score: +0.36)
+  - *"FTIL moves SAT against Sebi order on 'fit and proper' status"*
+    True: `neutral` | Predicted: `positive` (score: +0.36)
+  - *"Shree Cement's JP Associates' unit purchase to help balance north business"*
+    True: `neutral` | Predicted: `positive` (score: +0.64)
+
+- **Category: Mixed Sentiment**
+  - *"SC order to affect metal and power sectors; but beneficiary in the long term: Mayuresh Joshi"*
+    True: `neutral` | Predicted: `positive` (score: +0.63)
+  - *"Airtel, Idea Cellular stocks rise amid market gloom, but spectrum costs weigh heavy"*
+    True: `positive` | Predicted: `negative` (score: -0.32)
+  - *"Nikkei retreats on China worries, but pares losses"*
+    True: `neutral` | Predicted: `negative` (score: -0.67)
+
+- **Category: Neutral Reporting Of Negative Events**
+  - *"Forward Markets Commision allows  national commodity bourses to impose different deal charges"*
+    True: `neutral` | Predicted: `negative` (score: -0.51)
+  - *"FTIL-NSEL merger dispute: Bombay High Court allows government to pass final order with riders"*
+    True: `neutral` | Predicted: `negative` (score: -0.40)
+  - *"Forex Lawsuit Settlements near $2 billion: WSJ"*
+    True: `neutral` | Predicted: `negative` (score: -0.23)
+
+- **Category: Other**
+  - *"BSE inks strategic partnership with YES Bank"*
+    True: `neutral` | Predicted: `positive` (score: +0.53)
+  - *"How will Shell-BG deal impact global energy market"*
+    True: `neutral` | Predicted: `positive` (score: +0.27)
+  - *"Sebi partially lifts curbs on Shantivijay Jewels"*
+    True: `neutral` | Predicted: `positive` (score: +0.46)
+
+#### Model `roberta` on sentfin_agree
+
+- **Category: Negation**
+  - *"Did Coal India offer for sale prevent Nifty from hitting 9,000?"*
+    True: `negative` | Predicted: `neutral` (score: -0.09)
+  - *"Why investors should say no to United Spirits and Maruti Suzuki"*
+    True: `negative` | Predicted: `neutral` (score: -0.30)
+  - *"Many real estate, infra stocks have gone up for no reason; trade cautiously: Mehraboon Irani"*
+    True: `negative` | Predicted: `neutral` (score: -0.32)
+
+- **Category: Domain Terms**
+  - *"European shares steady ahead of ECB decision"*
+    True: `neutral` | Predicted: `positive` (score: +0.49)
+  - *"Jhunjhunwala's Rare Enterprises buys Rs 11.50-crore Radico shares"*
+    True: `positive` | Predicted: `neutral` (score: +0.04)
+  - *"China shares end at 7-1/2-month high; finance, coal firms rise"*
+    True: `positive` | Predicted: `neutral` (score: +0.29)
+
+- **Category: Sarcasm**
+  - *"IMF says dollar 'strong'; euro, yen, pound at proper value"*
+    True: `positive` | Predicted: `neutral` (score: +0.30)
+  - *"Bourses to shift Kingfisher Airlines, Jubilant to 'T' group"*
+    True: `negative` | Predicted: `neutral` (score: -0.00)
+
+- **Category: Mixed Sentiment**
+  - *"Airtel, Idea Cellular stocks rise amid market gloom, but spectrum costs weigh heavy"*
+    True: `positive` | Predicted: `neutral` (score: -0.10)
+  - *"Bullish on Century Textiles but Arvind, Raymond are better performers: Ashwani Gujral"*
+    True: `positive` | Predicted: `neutral` (score: +0.38)
+  - *"Like Abbott, Ambelic Pharma, but high valuations a concern: Mehraboon Irani"*
+    True: `positive` | Predicted: `neutral` (score: -0.23)
+
+- **Category: Other**
+  - *"ADAG identifies rogue brokers, seeks SEBI action"*
+    True: `neutral` | Predicted: `negative` (score: -0.59)
+  - *"Satisfactory PAT nos from FMCG majors: Networth Stock Broking"*
+    True: `neutral` | Predicted: `positive` (score: +0.55)
+  - *"Soaring milk prices may become India Inc's latest bugbear"*
+    True: `neutral` | Predicted: `negative` (score: -0.70)
+
+#### Model `fine_tuned` on sentfin_agree
+
+- **Category: Negation**
+  - *"Wilmar deal: Not much for Renuka investors"*
+    True: `neutral` | Predicted: `negative` (score: -0.53)
+  - *"HSBC 'neutral' on India markets; says time not right to go overweight"*
+    True: `neutral` | Predicted: `negative` (score: -0.96)
+  - *"Why investors should say no to United Spirits and Maruti Suzuki"*
+    True: `negative` | Predicted: `neutral` (score: -0.04)
+
+- **Category: Domain Terms**
+  - *"European shares steady ahead of ECB decision"*
+    True: `neutral` | Predicted: `positive` (score: +0.99)
+  - *"European shares steady; all eyes on ECB"*
+    True: `neutral` | Predicted: `positive` (score: +0.99)
+  - *"Jhunjhunwala's Rare Enterprises buys Rs 11.50-crore Radico shares"*
+    True: `positive` | Predicted: `neutral` (score: +0.00)
+
+- **Category: Sarcasm**
+  - *"FTIL moves SAT against Sebi order on 'fit and proper' status"*
+    True: `neutral` | Predicted: `negative` (score: -0.92)
+  - *"FTIL moves SAT against Sebi order on 'fit and proper' status"*
+    True: `neutral` | Predicted: `negative` (score: -0.92)
+  - *"Fitch affirms Tata Motors, JLR with 'stable' outlook for both entities"*
+    True: `neutral` | Predicted: `positive` (score: +0.99)
+
+- **Category: Mixed Sentiment**
+  - *"Citigroup sees Sensex at 35,000 by June 2016, but trims Dec-2015 target to 32,200"*
+    True: `neutral` | Predicted: `positive` (score: +0.87)
+  - *"Bullish on Century Textiles but Arvind, Raymond are better performers: Ashwani Gujral"*
+    True: `positive` | Predicted: `neutral` (score: +0.00)
+  - *"Like Abbott, Ambelic Pharma, but high valuations a concern: Mehraboon Irani"*
+    True: `positive` | Predicted: `neutral` (score: -0.00)
+
+- **Category: Neutral Reporting Of Negative Events**
+  - *"NK Proteins diverted Rs 969 crore to entity related to Sebi probe"*
+    True: `neutral` | Predicted: `negative` (score: -0.92)
+  - *"Ravi Ruia steps down as Chairman of Essar Energy amid CBI charges"*
+    True: `neutral` | Predicted: `negative` (score: -0.94)
+
+- **Category: Other**
+  - *"Sebi partially lifts curbs on Shantivijay Jewels"*
+    True: `neutral` | Predicted: `positive` (score: +0.96)
+  - *"Britain FTSE regains traction as oil steadies"*
+    True: `neutral` | Predicted: `positive` (score: +0.99)
+  - *"Nomura sees Sensex at 33,500 by year-end"*
+    True: `neutral` | Predicted: `positive` (score: +0.96)
+
+#### Model `finbert` on sentfin_agree
+
+- **Category: Negation**
+  - *"HSBC 'neutral' on India markets; says time not right to go overweight"*
+    True: `neutral` | Predicted: `negative` (score: -0.41)
+  - *"Did Coal India offer for sale prevent Nifty from hitting 9,000?"*
+    True: `negative` | Predicted: `neutral` (score: +0.11)
+  - *"Why investors should say no to United Spirits and Maruti Suzuki"*
+    True: `negative` | Predicted: `neutral` (score: -0.01)
+
+- **Category: Domain Terms**
+  - *"European shares steady ahead of ECB decision"*
+    True: `neutral` | Predicted: `positive` (score: +0.05)
+  - *"Jhunjhunwala's Rare Enterprises buys Rs 11.50-crore Radico shares"*
+    True: `positive` | Predicted: `neutral` (score: +0.09)
+  - *"Tesco turnaround hits other supermarkets as European shares hold steady"*
+    True: `neutral` | Predicted: `negative` (score: -0.43)
+
+- **Category: Sarcasm**
+  - *"BSE to take 'appropriate action' on Sebi order in NMDC case"*
+    True: `neutral` | Predicted: `positive` (score: +0.56)
+  - *"Shree Cement's JP Associates' unit purchase to help balance north business"*
+    True: `neutral` | Predicted: `positive` (score: +0.77)
+  - *"Fitch affirms Tata Motors, JLR with 'stable' outlook for both entities"*
+    True: `neutral` | Predicted: `positive` (score: +0.54)
+
+- **Category: Mixed Sentiment**
+  - *"Bullish on Century Textiles but Arvind, Raymond are better performers: Ashwani Gujral"*
+    True: `positive` | Predicted: `neutral` (score: +0.27)
+  - *"Like Abbott, Ambelic Pharma, but high valuations a concern: Mehraboon Irani"*
+    True: `positive` | Predicted: `neutral` (score: +0.08)
+  - *"Nikkei retreats on China worries, but pares losses"*
+    True: `neutral` | Predicted: `negative` (score: -0.91)
+
+- **Category: Neutral Reporting Of Negative Events**
+  - *"Ravi Ruia steps down as Chairman of Essar Energy amid CBI charges"*
+    True: `neutral` | Predicted: `negative` (score: -0.77)
+  - *"Forex Lawsuit Settlements near $2 billion: WSJ"*
+    True: `neutral` | Predicted: `negative` (score: -0.85)
+
+- **Category: Other**
+  - *"BSE inks strategic partnership with YES Bank"*
+    True: `neutral` | Predicted: `positive` (score: +0.89)
+  - *"Sebi partially lifts curbs on Shantivijay Jewels"*
+    True: `neutral` | Predicted: `positive` (score: +0.84)
+  - *"Expert's take: Rupee-dollar pair to test 45.30-45.50 levels"*
+    True: `neutral` | Predicted: `positive` (score: +0.70)
+
+#### Model `tfidf_logreg_sentfin` on sentfin_agree
+
+- **Category: Negation**
+  - *"Wilmar deal: Not much for Renuka investors"*
+    True: `neutral` | Predicted: `negative` (score: -0.32)
+  - *"Did Coal India offer for sale prevent Nifty from hitting 9,000?"*
+    True: `negative` | Predicted: `neutral` (score: -0.03)
+  - *"Why investors should say no to United Spirits and Maruti Suzuki"*
+    True: `negative` | Predicted: `neutral` (score: -0.03)
+
+- **Category: Domain Terms**
+  - *"European shares steady; all eyes on ECB"*
+    True: `neutral` | Predicted: `negative` (score: -0.10)
+  - *"Canara Bank issues 4 crore shares to LIC on preferential basis"*
+    True: `neutral` | Predicted: `negative` (score: -0.06)
+  - *"Stabilising oil lifts European shares and bond yields"*
+    True: `positive` | Predicted: `negative` (score: -0.05)
+
+- **Category: Sarcasm**
+  - *"Shree Cement's JP Associates' unit purchase to help balance north business"*
+    True: `neutral` | Predicted: `positive` (score: +0.29)
+  - *"JPMorgan downgrades RIL to 'neutral'; raises target price to Rs 1100"*
+    True: `neutral` | Predicted: `positive` (score: +0.23)
+  - *"JPMorgan downgrades RIL rating  to 'Neutral', raises target price to Rs 1,100"*
+    True: `neutral` | Predicted: `positive` (score: +0.29)
+
+- **Category: Mixed Sentiment**
+  - *"SC order to affect metal and power sectors; but beneficiary in the long term: Mayuresh Joshi"*
+    True: `neutral` | Predicted: `positive` (score: +0.24)
+  - *"Airtel, Idea Cellular stocks rise amid market gloom, but spectrum costs weigh heavy"*
+    True: `positive` | Predicted: `negative` (score: -0.14)
+  - *"Nikkei retreats on China worries, but pares losses"*
+    True: `neutral` | Predicted: `negative` (score: -0.44)
+
+- **Category: Neutral Reporting Of Negative Events**
+  - *"Ravi Ruia steps down as Chairman of Essar Energy amid CBI charges"*
+    True: `neutral` | Predicted: `negative` (score: -0.40)
+
+- **Category: Other**
+  - *"Which is better, real estate or stocks?"*
+    True: `neutral` | Predicted: `positive` (score: +0.08)
+  - *"RBI, bourses weigh dollar delivery in futures trade"*
+    True: `neutral` | Predicted: `negative` (score: -0.42)
+  - *"Britain FTSE regains traction as oil steadies"*
+    True: `neutral` | Predicted: `negative` (score: -0.29)

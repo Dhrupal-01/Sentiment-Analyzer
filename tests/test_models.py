@@ -504,6 +504,69 @@ def test_fine_tuned_model_loader(monkeypatch: pytest.MonkeyPatch, tmp_path: Path
         _load_fine_tuned_model()
 
 
+def test_fine_tuned_sentfin_loads_its_own_weights_never_the_phrasebank_ones(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import hashlib
+
+    from news_sentiment.models.registry import _load_fine_tuned_sentfin_model
+
+    phrasebank, sentfin = tmp_path / "phrasebank", tmp_path / "sentfin"
+    phrasebank.mkdir()
+    sentfin.mkdir()
+    (phrasebank / "model.safetensors").write_bytes(b"phrasebank-weights")
+    monkeypatch.setenv("FINE_TUNED_MODEL_PATH", str(phrasebank))
+    monkeypatch.setenv("FINE_TUNED_SENTFIN_MODEL_PATH", str(sentfin))
+
+    with pytest.raises(RuntimeError, match="FINE_TUNED_SENTFIN_MODEL_PATH"):
+        _load_fine_tuned_sentfin_model()
+
+    (sentfin / "model.safetensors").write_bytes(b"sentfin-weights")
+    model = _load_fine_tuned_sentfin_model()
+    digest = hashlib.sha256(b"sentfin-weights").hexdigest()
+    assert model.name == "fine_tuned_sentfin"
+    assert model.model_id == str(sentfin)
+    assert model.version == f"fine_tuned_sentfin@sha256:{digest}"
+
+
+def test_fine_tuned_sentfin_looks_in_its_own_folder_by_default(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import news_sentiment.models.registry as registry
+
+    monkeypatch.delenv("FINE_TUNED_SENTFIN_MODEL_PATH", raising=False)
+    root = tmp_path / "root"
+    monkeypatch.setattr(
+        registry, "__file__", str(root / "src" / "news_sentiment" / "models" / "registry.py")
+    )
+    phrasebank = root / "models" / "fine_tuned" / "best"
+    phrasebank.mkdir(parents=True)
+    (phrasebank / "model.safetensors").write_bytes(b"phrasebank-weights")
+
+    with pytest.raises(RuntimeError, match="fine_tuned_sentfin"):
+        registry._load_fine_tuned_sentfin_model()
+
+    sentfin = root / "models" / "fine_tuned_sentfin" / "best"
+    sentfin.mkdir(parents=True)
+    (sentfin / "model.safetensors").write_bytes(b"sentfin-weights")
+    assert registry._load_fine_tuned_sentfin_model().model_id == str(sentfin)
+
+
+def test_fine_tuned_sentfin_is_for_evaluation_only() -> None:
+    import json
+
+    from news_sentiment.models.registry import list_serving_models
+
+    meta = Path("data/benchmarks/sentfin/metadata.json")
+    train = json.loads(meta.read_text())["split_counts"]["train"]
+
+    assert "fine_tuned_sentfin" in list_models()
+    assert "fine_tuned_sentfin" not in list_serving_models()
+    domain = get_model_domain("fine_tuned_sentfin")
+    assert f"{train:,} SEntFiN" in domain
+    assert "SEntFiN validation" in domain
+
+
 def test_pinned_model_revisions() -> None:
     """Verify RoBERTa and FinBERT are pinned to full commit hashes on Hugging Face Hub."""
     from news_sentiment.models.registry import FINBERT_REVISION, ROBERTA_REVISION
@@ -624,6 +687,40 @@ def test_tfidf_logreg_is_registered_and_served() -> None:
 
     assert "tfidf_logreg" in list_serving_models()
     assert "train" in get_model_domain("tfidf_logreg").lower()
+
+
+def test_tfidf_logreg_can_be_named_for_another_train_file(tmp_path: Path) -> None:
+    from news_sentiment.models.baselines import TfidfLogRegModel
+
+    model = TfidfLogRegModel(
+        train_path=_write_train_file(tmp_path / "train.jsonl"), name="tfidf_logreg_sentfin"
+    )
+
+    assert model.name == "tfidf_logreg_sentfin"
+
+
+def test_tfidf_logreg_sentfin_is_fitted_on_sentfin_single_train() -> None:
+    """The same pipeline as tfidf_logreg (ADR-041), fitted on SEntFiN "single" train (ADR-049)."""
+    from news_sentiment.models.baselines import TfidfLogRegModel
+    from news_sentiment.models.registry import get_model
+
+    model = get_model("tfidf_logreg_sentfin")
+
+    assert isinstance(model, TfidfLogRegModel)
+    assert model.name == "tfidf_logreg_sentfin"
+    assert model.train_path.resolve() == Path("data/benchmarks/sentfin/train.jsonl").resolve()
+
+
+def test_tfidf_logreg_sentfin_is_for_evaluation_only() -> None:
+    """Scripts evaluate it; the API, the website and the startup preload never offer it."""
+    from news_sentiment.models.registry import get_model_domain, list_models, list_serving_models
+
+    meta = json.loads(Path("data/benchmarks/sentfin/metadata.json").read_text(encoding="utf-8"))
+    train = meta["split_counts"]["train"]
+
+    assert "tfidf_logreg_sentfin" in list_models()
+    assert "tfidf_logreg_sentfin" not in list_serving_models()
+    assert f"{train:,} SEntFiN" in get_model_domain("tfidf_logreg_sentfin")
 
 
 # --------------------------------------------------------------------------------------
