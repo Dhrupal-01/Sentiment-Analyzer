@@ -569,3 +569,43 @@ def test_evaluation_doc_without_a_training_summary_says_nothing_is_pending() -> 
     doc = evaluate.build_evaluation_docs_markdown({"financial_phrasebank": []})
 
     assert "pending" not in doc.lower()
+
+
+# --------------------------------------------------------------------------------------
+# The domain-gap figure: both test sets, for each model whose drop is reported
+# --------------------------------------------------------------------------------------
+
+
+def _figure(data: dict[str, Any]) -> str:
+    from scripts.report_figures import generate_tikz_figures
+
+    return generate_tikz_figures({}, {}, {}, data)["fig_domain_gap.tex"]
+
+
+def test_domain_gap_figure_plots_both_test_sets_for_each_reported_drop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, data = _claims(tmp_path, monkeypatch)
+    figure = _figure(data)
+    plot = figure.split("\\caption")[0]
+
+    for name, display in (("majority", "Majority baseline"), ("fine_tuned", "Fine-tuned")):
+        fpb = next(o for o in data["financial_phrasebank"] if o["model_name"] == name)
+        sentfin = next(o for o in data["sentfin_single_test"] if o["model_name"] == name)
+        assert f"{display}" in plot
+        assert f", {fpb['metrics']['macro_f1']:.3f})" in plot
+        assert f", {sentfin['metrics']['macro_f1']:.3f})" in plot
+    assert "FinBERT" not in plot
+    assert "(SEntFiN)" not in plot
+    assert "SEntFiN single test" in plot
+    assert "pending" not in figure.lower()
+    assert "\\label{fig:domain_gap}" in figure
+
+
+def test_domain_gap_figure_without_sentfin_gives_the_reason() -> None:
+    reason = "not requested in this run (--no-sentfin given)"
+    figure = _figure({"financial_phrasebank": [], "not_run": {"sentfin": reason}})
+
+    assert "Not run: not requested in this run" in figure
+    assert "pending" not in figure.lower()
+    assert "\\label{fig:domain_gap}" in figure

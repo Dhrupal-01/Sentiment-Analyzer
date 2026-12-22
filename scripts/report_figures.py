@@ -18,6 +18,7 @@ from news_sentiment.evaluation.comparisons import (
     render_comparisons_markdown,
 )
 from news_sentiment.evaluation.tables import (
+    DROP_KEY,
     decision_cells,
     decision_notes,
     decision_table,
@@ -682,26 +683,17 @@ def generate_tikz_figures(
         )
     figures["fig_perturbation.tex"] = fig1
 
-    # Figure 2: Domain Performance Drop Bar Chart
-    fpb_models = {item["model_name"]: item for item in bench_data.get("financial_phrasebank", [])}
-    indomain_models = {item["model_name"]: item for item in bench_data.get("in_domain", [])}
-
-    # Only plot if we have real in_domain results to compare against
-    common_models = ordered(set(fpb_models) & set(indomain_models))
-    if common_models:
-        coords_fpb = " ".join(
-            [
-                f"({display_name(m)}, {fpb_models[m]['metrics']['macro_f1']:.3f})"
-                for m in common_models
-            ]
+    # Figure 2: macro-F1 on the PhraseBank test split and on SEntFiN single test, for each model
+    # whose drop from one to the other is reported (ADR-049). FinBERT's is not, and the models
+    # trained on SEntFiN have no PhraseBank score, so neither is plotted.
+    drops = (bench_data.get(DROP_KEY) or {}).get("models", {})
+    shown = [m for m in ordered(drops) if "difference" in drops[m]]
+    if shown:
+        coords_fpb = " ".join(f"({display_name(m)}, {drops[m]['macro_f1_a']:.3f})" for m in shown)
+        coords_sentfin = " ".join(
+            f"({display_name(m)}, {drops[m]['macro_f1_b']:.3f})" for m in shown
         )
-        coords_in = " ".join(
-            [
-                f"({display_name(m)}, {indomain_models[m]['metrics']['macro_f1']:.3f})"
-                for m in common_models
-            ]
-        )
-        x_coords = ", ".join([display_name(m) for m in common_models])
+        x_coords = ", ".join(display_name(m) for m in shown)
 
         fig2 = (
             "\\begin{figure}[t]\n"
@@ -710,41 +702,48 @@ def generate_tikz_figures(
             "\\begin{axis}[\n"
             "    ybar,\n"
             "    width=0.98\\columnwidth,\n"
-            "    height=3.8cm,\n"
-            "    bar width=13pt,\n"
+            "    height=4.2cm,\n"
+            "    bar width=7pt,\n"
             "    ylabel={Macro-F1 Score},\n"
             f"    symbolic x coords={{{x_coords}}},\n"
             "    xtick=data,\n"
-            "    ymin=0.4, ymax=1.0,\n"
-            "    legend pos=north west,\n"
+            "    ymin=0, ymax=1.0,\n"
+            "    legend pos=north east,\n"
             "    legend style={font=\\scriptsize},\n"
             "    label style={font=\\small},\n"
             "    tick label style={font=\\scriptsize},\n"
+            "    x tick label style={rotate=25, anchor=east},\n"
             "    ymajorgrids=true,\n"
             "    grid style=dashed\n"
             "]\n"
             f"\\addplot[fill=blue!60] coordinates {{{coords_fpb}}};\n"
-            "\\addlegendentry{FPB Benchmark}\n"
-            f"\\addplot[fill=red!60] coordinates {{{coords_in}}};\n"
-            "\\addlegendentry{In-domain headlines}\n"
+            "\\addlegendentry{Financial PhraseBank test}\n"
+            f"\\addplot[fill=red!60] coordinates {{{coords_sentfin}}};\n"
+            "\\addlegendentry{SEntFiN single test}\n"
             "\\end{axis}\n"
             "\\end{tikzpicture}\n"
-            "\\caption{Cross-Domain Generalization Gap across Sentiment Models.}\n"
+            "\\caption{Macro-F1 on the Financial PhraseBank test split and on SEntFiN single "
+            "test, for each model whose drop is reported. FinBERT's is not, as it was trained on "
+            "the PhraseBank, and the models trained on SEntFiN have no PhraseBank score. "
+            "Table~\\ref{tab:domain_gap} gives each drop with its 95\\% interval.}\n"
             "\\label{fig:domain_gap}\n"
             "\\end{figure}"
         )
     else:
+        reason = (bench_data.get("not_run") or {}).get(
+            "sentfin", "no model was scored on both test sets in this run"
+        )
         fig2 = (
             "\\begin{figure}[t]\n"
             "\\centering\n"
             "\\begin{tikzpicture}\n"
             "\\node[draw, dashed, text width=0.8\\columnwidth, align=center, inner sep=1em] {\n"
-            "    \\textbf{Cross-Domain Generalization Gap}\\\\[4pt]\n"
-            "    \\textit{Pending real experiments across models and in-domain dataset.}\n"
+            "    \\textbf{Financial PhraseBank to SEntFiN}\\\\[4pt]\n"
+            f"    \\textit{{Not run: {tex_escape(reason)}.}}\n"
             "};\n"
             "\\end{tikzpicture}\n"
-            "\\caption{Cross-Domain Generalization Gap across Sentiment Models "
-            "(Pending real experiments).}\n"
+            "\\caption{Macro-F1 on the Financial PhraseBank test split and on SEntFiN single "
+            "test (not run).}\n"
             "\\label{fig:domain_gap}\n"
             "\\end{figure}"
         )
