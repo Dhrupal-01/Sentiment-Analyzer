@@ -54,6 +54,13 @@ MIXED = [
 ]
 
 
+TRAIN = [
+    {"id": 30, "text": "delta up", "label": "positive", "entities": {"Delta": "positive"}},
+    {"id": 31, "text": "eta down", "label": "negative", "entities": {"Eta": "negative"}},
+]
+VAL = [{"id": 40, "text": "theta flat", "label": "neutral", "entities": {"Theta": "neutral"}}]
+
+
 def _write(path: Path, rows: list[dict[str, Any]]) -> None:
     path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
 
@@ -62,6 +69,8 @@ def _write(path: Path, rows: list[dict[str, Any]]) -> None:
 def sentfin_dir(tmp_path: Path) -> Path:
     directory = tmp_path / "sentfin"
     directory.mkdir()
+    _write(directory / "train.jsonl", TRAIN)
+    _write(directory / "val.jsonl", VAL)
     _write(directory / "test.jsonl", SINGLE_TEST)
     _write(directory / "agree.jsonl", AGREE)
     _write(directory / "mixed.jsonl", MIXED)
@@ -248,3 +257,51 @@ def test_evaluate_main_records_sentfin_as_not_run_when_skipped(
     saved = json.loads((tmp_path / "benchmark_results.json").read_text(encoding="utf-8"))
     assert not set(SENTFIN_KEYS) & set(saved)
     assert saved["not_run"]["sentfin"] == "not requested in this run (--no-sentfin given)"
+
+
+def test_fine_tuned_is_also_run_on_every_single_headline_for_the_adr_045_test(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sentfin_dir: Path
+) -> None:
+    """Its predictions on train, val and test are kept for that test only, not as a result."""
+    runner = _runner(tmp_path, monkeypatch)
+    models = [NamedModel("fine_tuned"), NamedModel("vader")]
+    results = runner.run_all_evaluations(models=models, sentfin_dir=sentfin_dir)
+
+    json_path, _ = runner.save_reports(results)
+
+    assert "sentfin_single_all" not in results
+    saved = json.loads(json_path.read_text(encoding="utf-8"))["sentfin_single_all"]
+    assert saved["model_name"] == "fine_tuned"
+    assert saved["item_ids"] == [30, 31, 40, 1, 2, 3]
+    assert saved["true_labels"] == [
+        "positive",
+        "negative",
+        "neutral",
+        "positive",
+        "neutral",
+        "negative",
+    ]
+    assert saved["predicted_labels"] == ["positive"] * 6
+    assert "metrics" not in saved
+    assert "ADR-045" in saved["used_by"]
+
+
+def test_evaluate_main_needs_every_sentfin_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sentfin_dir: Path
+) -> None:
+    import scripts.evaluate as evaluate
+
+    (sentfin_dir / "train.jsonl").unlink()
+    monkeypatch.setattr(evaluate, "init_db", lambda: None)
+    monkeypatch.setattr(evaluate, "ensure_financial_phrasebank", lambda: {})
+    monkeypatch.setattr(evaluate, "get_model", lambda name: NamedModel(name))
+    monkeypatch.setattr(evaluate, "list_models", lambda: ["fixed"])
+    monkeypatch.setattr(
+        BenchmarkRunner, "load_financial_phrasebank_test", lambda self: _fpb_items()
+    )
+    monkeypatch.setattr(sys, "argv", _evaluate_argv(tmp_path, "--sentfin-dir", str(sentfin_dir)))
+
+    assert evaluate.main() == 0
+
+    saved = json.loads((tmp_path / "benchmark_results.json").read_text(encoding="utf-8"))
+    assert "train.jsonl" in saved["not_run"]["sentfin"]

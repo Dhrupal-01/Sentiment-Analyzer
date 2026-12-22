@@ -9,6 +9,11 @@ ADR-045 test to reports/error_analysis/comparison_patterns.json.
 With --counts-only it reads the headline text of the SEntFiN sets and nothing else (no labels,
 no predictions, no model) and writes each set's groups to
 reports/error_analysis/sentfin_comparison_counts.json.
+
+With --sentfin-single it runs the ADR-045 test as recorded: on the PhraseBank fine-tuned
+model's labels for every SEntFiN "single" headline (train, val and test), which
+scripts/evaluate.py saves under "sentfin_single_all", and writes
+reports/error_analysis/sentfin_comparison_patterns.json.
 """
 
 from __future__ import annotations
@@ -39,6 +44,10 @@ DEFAULT_DATASET = ROOT_DIR / "data" / "benchmarks" / "financial_phrasebank" / "t
 DEFAULT_OUTPUT = ROOT_DIR / "reports" / "error_analysis" / "comparison_patterns.json"
 DEFAULT_SENTFIN_DIR = ROOT_DIR / "data" / "benchmarks" / "sentfin"
 DEFAULT_COUNTS_OUTPUT = ROOT_DIR / "reports" / "error_analysis" / "sentfin_comparison_counts.json"
+DEFAULT_SINGLE_OUTPUT = ROOT_DIR / "reports" / "error_analysis" / "sentfin_comparison_patterns.json"
+SINGLE_ALL_KEY = "sentfin_single_all"
+# The commit at which ADR-045 froze the word lists; recorded with the result, as it asks.
+RULE_FROZEN_AT = "e52d413"
 SINGLE_SPLITS = ("train", "val", "test")
 SENTFIN_SETS = (*SINGLE_SPLITS, "agree", "mixed")
 
@@ -65,6 +74,28 @@ def _display(path: Path) -> str:
         return path.name
 
 
+def _rows(paths: list[Path]) -> dict[int, dict[str, Any]]:
+    return {
+        r["id"]: r
+        for path in paths
+        for r in (json.loads(line) for line in path.read_text(encoding="utf-8").splitlines())
+    }
+
+
+def _analyze_entry(entry: dict[str, Any], rows: dict[int, dict[str, Any]], source: str) -> Any:
+    """The rule's counts and test for one model's predictions, after checking them."""
+    ids = entry["item_ids"]
+    missing = [i for i in ids if i not in rows]
+    if missing:
+        raise SystemExit(f"Item ids not in {source}: {missing[:5]}")
+    differing = [i for i, g in zip(ids, entry["true_labels"], strict=True) if rows[i]["label"] != g]
+    if differing:
+        raise SystemExit(f"Gold labels differ from {source} for ids {differing[:5]}")
+    return analyze(
+        ids, [rows[i]["text"] for i in ids], entry["true_labels"], entry["predicted_labels"]
+    )
+
+
 def build_report(benchmark: Path, dataset: Path, key: str, model: str) -> dict[str, Any]:
     results = json.loads(benchmark.read_text(encoding="utf-8"))
     entries = [e for e in results.get(key) or [] if e.get("model_name") == model]
@@ -72,21 +103,7 @@ def build_report(benchmark: Path, dataset: Path, key: str, model: str) -> dict[s
         raise SystemExit(f"No results for model '{model}' under '{key}' in {_display(benchmark)}")
     entry = entries[0]
 
-    rows = {
-        r["id"]: r
-        for r in (json.loads(line) for line in dataset.read_text(encoding="utf-8").splitlines())
-    }
-    ids = entry["item_ids"]
-    missing = [i for i in ids if i not in rows]
-    if missing:
-        raise SystemExit(f"Item ids not in {_display(dataset)}: {missing[:5]}")
-    differing = [i for i, g in zip(ids, entry["true_labels"], strict=True) if rows[i]["label"] != g]
-    if differing:
-        raise SystemExit(f"Gold labels differ from {_display(dataset)} for ids {differing[:5]}")
-
-    result = analyze(
-        ids, [rows[i]["text"] for i in ids], entry["true_labels"], entry["predicted_labels"]
-    )
+    result = _analyze_entry(entry, _rows([dataset]), _display(dataset))
     return {
         "provenance": {
             "git_commit": _git_commit(),
@@ -101,6 +118,38 @@ def build_report(benchmark: Path, dataset: Path, key: str, model: str) -> dict[s
         },
         "benchmark": key,
         "rule": rule(),
+        **result,
+    }
+
+
+def build_single_report(benchmark: Path, sentfin_dir: Path, model: str) -> dict[str, Any]:
+    """The ADR-045 test on every SEntFiN "single" headline, as the ADR records it."""
+    results = json.loads(benchmark.read_text(encoding="utf-8"))
+    entry = results.get(SINGLE_ALL_KEY)
+    if not entry:
+        raise SystemExit(f"No predictions under '{SINGLE_ALL_KEY}' in {_display(benchmark)}")
+    if entry.get("model_name") != model:
+        raise SystemExit(
+            f"ADR-045 tests '{model}', but the predictions under '{SINGLE_ALL_KEY}' are "
+            f"from '{entry.get('model_name')}'."
+        )
+    files = {split: sentfin_dir / f"{split}.jsonl" for split in SINGLE_SPLITS}
+    result = _analyze_entry(entry, _rows(list(files.values())), _display(sentfin_dir))
+    return {
+        "provenance": {
+            "git_commit": _git_commit(),
+            "run_mode": "real",
+            "model_id": model,
+            "model_revision": entry.get("model_version", "unknown"),
+            "dataset": f"{_display(sentfin_dir)} (single: train, val, test)",
+            "dataset_sha256": {split: _sha256(path) for split, path in files.items()},
+            "predictions": _display(benchmark),
+            "predictions_sha256": _sha256(benchmark),
+            "created_at": datetime.now(UTC).isoformat(),
+        },
+        "benchmark": SINGLE_ALL_KEY,
+        "rule": rule(),
+        "rule_frozen_at": RULE_FROZEN_AT,
         **result,
     }
 
@@ -176,14 +225,23 @@ def main(argv: list[str] | None = None) -> int:
         help="Count the groups in the SEntFiN sets from headline text, without any model.",
     )
     parser.add_argument("--sentfin-dir", type=Path, default=DEFAULT_SENTFIN_DIR)
+    parser.add_argument(
+        "--sentfin-single",
+        action="store_true",
+        help="Run the ADR-045 test on every SEntFiN single headline (train, val and test).",
+    )
     args = parser.parse_args(argv)
 
     if args.counts_only:
         _write_counts(args.sentfin_dir, args.output or DEFAULT_COUNTS_OUTPUT)
         return 0
 
-    output = args.output or DEFAULT_OUTPUT
-    report = build_report(args.benchmark, args.dataset, args.benchmark_key, args.model)
+    if args.sentfin_single:
+        output = args.output or DEFAULT_SINGLE_OUTPUT
+        report = build_single_report(args.benchmark, args.sentfin_dir, args.model)
+    else:
+        output = args.output or DEFAULT_OUTPUT
+        report = build_report(args.benchmark, args.dataset, args.benchmark_key, args.model)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", "utf-8")
 

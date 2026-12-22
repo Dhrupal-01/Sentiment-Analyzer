@@ -301,3 +301,72 @@ def test_the_word_lists_are_the_ones_frozen_at_e52d413() -> None:
     assert report["provenance"]["git_commit"].startswith("e52d413")
     assert cp.rule() == report["rule"]
     assert cp.MIN_NUMBER_ONLY == report["test"]["min_number_only"] == 30
+
+
+# --------------------------------------------------------------------------------------
+# The ADR-045 test on all SEntFiN "single" headlines (Phase 2)
+# --------------------------------------------------------------------------------------
+
+
+def _write_single(tmp_path: Path) -> Path:
+    """SEntFiN "single" split files with labels, as the test reads them."""
+    splits = {
+        "train": [(1, NUMBER_ONLY_TEXT, "positive"), (2, DIRECTION_TEXT, "positive")],
+        "val": [(3, OTHER_TEXT, "neutral")],
+        "test": [(4, NUMBER_ONLY_TEXT, "negative")],
+    }
+    directory = tmp_path / "sentfin"
+    directory.mkdir()
+    for name, rows in splits.items():
+        lines = [json.dumps({"id": i, "text": t, "label": lab}) + "\n" for i, t, lab in rows]
+        (directory / f"{name}.jsonl").write_text("".join(lines), encoding="utf-8")
+    return directory
+
+
+def _write_single_predictions(tmp_path: Path, model: str = "fine_tuned") -> Path:
+    benchmark = tmp_path / "benchmark_results.json"
+    entry = {
+        "model_name": model,
+        "model_version": "fine_tuned@sha256:abc",
+        "item_ids": [1, 2, 3, 4],
+        "true_labels": ["positive", "positive", "neutral", "negative"],
+        "predicted_labels": ["negative", "positive", "neutral", "negative"],
+    }
+    data = {"provenance": {"run_mode": "real"}, "sentfin_single_all": entry}
+    benchmark.write_text(json.dumps(data), encoding="utf-8")
+    return benchmark
+
+
+def test_sentfin_single_test_reads_every_single_split_and_records_the_frozen_rule(
+    tmp_path: Path,
+) -> None:
+    directory = _write_single(tmp_path)
+    benchmark = _write_single_predictions(tmp_path)
+    output = tmp_path / "out" / "sentfin_comparison_patterns.json"
+
+    main(
+        ["--sentfin-single", "--benchmark", str(benchmark), "--sentfin-dir", str(directory)]
+        + ["--output", str(output)]
+    )
+
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["benchmark"] == "sentfin_single_all"
+    assert report["rule_frozen_at"] == "e52d413"
+    assert report["groups"][cp.NUMBER_ONLY]["count"] == 2
+    assert report["groups"][cp.NUMBER_ONLY]["error_ids"] == [1]
+    assert report["test"]["claim_allowed"] is False
+    assert set(report["provenance"]["dataset_sha256"]) == {"train", "val", "test"}
+    assert report["provenance"]["model_revision"] == "fine_tuned@sha256:abc"
+    assert str(tmp_path) not in output.read_text(encoding="utf-8")
+
+
+def test_sentfin_single_test_refuses_predictions_of_another_model(tmp_path: Path) -> None:
+    """ADR-045 tests the model fine-tuned on the PhraseBank, which saw no SEntFiN headline."""
+    directory = _write_single(tmp_path)
+    benchmark = _write_single_predictions(tmp_path, model="fine_tuned_sentfin")
+
+    with pytest.raises(SystemExit, match="fine_tuned_sentfin"):
+        main(
+            ["--sentfin-single", "--benchmark", str(benchmark), "--sentfin-dir", str(directory)]
+            + ["--output", str(tmp_path / "o.json")]
+        )

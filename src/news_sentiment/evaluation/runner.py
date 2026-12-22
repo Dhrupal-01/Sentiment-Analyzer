@@ -78,6 +78,12 @@ SENTFIN_FILES: dict[str, str] = {
 SENTFIN_KEYS: tuple[str, ...] = tuple(SENTFIN_FILES)
 # The set whose headlines have a label per company and none of their own (ADR-046).
 SENTFIN_MIXED = "sentfin_mixed"
+# The ADR-045 test runs on the PhraseBank fine-tuned model's labels for every "single"
+# headline (train, val and test): that model saw none of them. Saved under this key for
+# scripts/comparison_patterns.py only; it is not a result.
+SENTFIN_SINGLE_ALL = "sentfin_single_all"
+SINGLE_SPLITS = ("train", "val", "test")
+ADR045_MODEL = "fine_tuned"
 
 _TITLES = {
     "financial_phrasebank": "Financial PhraseBank (test, N={n})",
@@ -228,6 +234,10 @@ class BenchmarkRunner:
         self.dataset_files: dict[str, Path] = {}
         # The SEntFiN records by key: their company labels score the models per decision.
         self.sentfin_records: dict[str, list[dict[str, Any]]] = {}
+        # Every "single" headline, and the ADR-045 model's labels for them once it has run.
+        self.single_all_records: list[dict[str, Any]] = []
+        self.single_all_hashes: dict[str, str] = {}
+        self.adr045_predictions: dict[str, Any] | None = None
 
     def load_in_domain_dataset(
         self,
@@ -266,7 +276,29 @@ class BenchmarkRunner:
             sets[key] = load_set(path)
             self.dataset_files[key] = path
         self.sentfin_records = sets
+        split_paths = [directory / f"{split}.jsonl" for split in SINGLE_SPLITS]
+        if all(path.is_file() for path in split_paths):
+            self.single_all_records = [r for path in split_paths for r in load_set(path)]
+            self.single_all_hashes = {
+                split: _get_file_sha256(path)
+                for split, path in zip(SINGLE_SPLITS, split_paths, strict=True)
+            }
         return sets
+
+    def predict_single_all(self, model: SentimentModel) -> dict[str, Any]:
+        """The ADR-045 model's labels for every "single" headline, with the gold labels."""
+        records = self.single_all_records
+        predictions = model.predict([r["text"] for r in records])
+        return {
+            "used_by": "the ADR-045 test (scripts/comparison_patterns.py --sentfin-single) only",
+            "model_name": model.name,
+            "model_version": model.version,
+            "splits": list(SINGLE_SPLITS),
+            "dataset_sha256": dict(self.single_all_hashes),
+            "item_ids": [r["id"] for r in records],
+            "true_labels": [r["label"] for r in records],
+            "predicted_labels": [p.label for p in predictions],
+        }
 
     def decision_accuracy_report(
         self, results: dict[str, list[EvaluationOutput]]
@@ -449,6 +481,9 @@ class BenchmarkRunner:
                 )
                 results["in_domain"].append(res_id)
 
+            if model.name == ADR045_MODEL and self.single_all_records:
+                self.adr045_predictions = self.predict_single_all(model)
+
             for key, records in sentfin.items():
                 if key == SENTFIN_MIXED:
                     results[key].append(self.predict_only(model, key, records))
@@ -527,6 +562,8 @@ class BenchmarkRunner:
         decisions = self.decision_accuracy_report(results)
         if decisions is not None:
             serializable["sentfin_decision_accuracy"] = decisions
+        if self.adr045_predictions is not None:
+            serializable[SENTFIN_SINGLE_ALL] = self.adr045_predictions
 
         # The same test rows minus the sentences that are near-duplicates of train sentences
         # (ADR-040): how much of a score could come from sentences close to ones seen in train.

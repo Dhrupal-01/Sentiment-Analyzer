@@ -536,7 +536,8 @@ def main() -> int:
         not_run["sentfin"] = f"{NOT_REQUESTED_REASON} (--no-sentfin given)"
     else:
         sentfin_path = Path(args.sentfin_dir) if args.sentfin_dir else sentfin_dir()
-        missing = [name for name in SENTFIN_FILES.values() if not (sentfin_path / name).is_file()]
+        needed = ["train.jsonl", "val.jsonl", *SENTFIN_FILES.values()]
+        missing = [name for name in needed if not (sentfin_path / name).is_file()]
         if missing:
             not_run["sentfin"] = redact_local_paths(
                 f"SEntFiN set files not found in {sentfin_path}: {', '.join(missing)}"
