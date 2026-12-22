@@ -260,12 +260,9 @@ Invoked and timed all active endpoints on `http://127.0.0.1:8001`:
 
 ## Human Tasks Remaining
 
-1. **Conduct Independent Human Dual-Labeling**:
-   - Have two independent human annotators label real news headlines to create an authentic in-domain benchmark.
-   - Compute empirical Cohen's $\kappa$ from actual human decisions via `newsent label-agreement`.
+1. **Conduct Independent Human Dual-Labeling**: dropped (ADR-047 in `docs/DECISIONS.md`). The project collects no fresh headlines, so it has no headline labels of its own; the SEntFiN labels come from its authors.
 2. **Collect Authentic Human Rationale Spans**:
    - Have human annotators highlight token-level rationales for plausibility evaluation.
-3. **Execute Real GPU Fine-Tuning**:
-   - Run `scripts/train.py` on a GPU without `--dry-run` to generate real PyTorch weights (`model.safetensors`).
+3. **Execute Real GPU Fine-Tuning**: done. Both fine-tunes ran on a GPU with three seeds: the model fine-tuned on the PhraseBank (`notebooks/02_finetune.ipynb`, `reports/training/run_summary.json`) and the model fine-tuned on SEntFiN (`notebooks/04_finetune_sentfin.ipynb`, `reports/training_sentfin/run_summary.json`).
 4. **Deploy Production Cloud Instances**:
    - Deploy backend and frontend when ready for public web access.
