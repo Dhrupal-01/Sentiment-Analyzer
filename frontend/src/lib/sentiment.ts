@@ -64,6 +64,8 @@ export function modelDisplayName(model: string): string {
 const DATASET_DISPLAY: Record<string, string> = {
   financial_phrasebank: 'Financial PhraseBank (test)',
   in_domain: 'In-domain headlines',
+  sentfin_single_test: 'SEntFiN single (test)',
+  sentfin_agree: 'SEntFiN agree',
 };
 
 export function datasetDisplayName(dataset: string): string {
