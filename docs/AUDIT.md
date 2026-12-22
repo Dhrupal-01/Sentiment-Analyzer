@@ -167,7 +167,7 @@ A detailed audit of research metrics revealed that:
 | Percent Faithful (VADER Occlusion) | `README.md`, `docs/EXPLAINABILITY.md`, `docs/report/` | 73.3% | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
 <!-- END:generated:audit_numbers -->
 
-Twitter-RoBERTa, FinBERT and the fine-tuned transformer with its three seeds have been run, and their numbers come from the generated tables above. Every model except the one fine-tuned on SEntFiN has also been scored on SEntFiN, and those numbers come from the generated rows above as well. Faithfulness results for every model except VADER, the model fine-tuned on SEntFiN, and plausibility against human rationales are designated as pending.
+Twitter-RoBERTa, FinBERT, the fine-tuned transformer with its three seeds and the transformer fine-tuned on SEntFiN with its three seeds have been run, and their numbers come from the generated tables above. Every model has also been scored on SEntFiN, and those numbers come from the generated rows above as well. Faithfulness results for every model except VADER, and plausibility against human rationales, are designated as pending.
 
 ---
 
