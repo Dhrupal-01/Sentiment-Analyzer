@@ -672,3 +672,15 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
   - Repeating all three ADR-039 comparisons as main results on SEntFiN: Rejected because more uncorrected intervals invite reading chance differences as findings. They are reported as exploratory.
   - A paired bootstrap for the drop: Rejected because the two test sets hold different sentences, so there is nothing to pair.
   - Reading the drop from whether the two single-set intervals overlap: Rejected because overlap is not a test of a difference.
+
+## ADR-050: The Ceiling and the Owner's Prediction Are Checked in Prose
+- **Date**: 2026-12-23
+- **Decision**:
+  - A sentence that calls a number the ceiling may hold only the Result Table 2 ceilings, read from `sentfin_decision_accuracy` in `reports/eval/benchmark_results.json`, besides the results of any model it names.
+  - A sentence that cites ADR-048 as the prediction may hold only the value ADR-048 records as "about <value>", besides the results of any model it names. The value is accepted in no other sentence. The rule works sentence by sentence.
+  - A test replaces each number in the conclusion of `docs/report/REPORT.md` and `docs/report/main.tex`, one at a time, with an impossible value and expects the check to fail for every one.
+- **Reasoning**: The prose check in `scripts/check_claims.py` reads a sentence's numbers only when the sentence names a metric and a model with results. The conclusion also cites two numbers that are not model results, the ceiling of Result Table 2 and the owner's prediction (ADR-048), and neither was checked.
+- **Left for Phase 5**: The general rule is not widened. Checking every sentence that names a model with results, metric or not, would catch 12 lines today: four VADER compound scores for single example phrases (three in `docs/ERROR_ANALYSIS.md`, one in `docs/EXPLAINABILITY.md`) and eight shares of a model's errors in one category, in "Factual Findings across Failure Modes" (four in `docs/report/REPORT.md`, four in `docs/report/main.tex`).
+- **Alternatives Rejected**:
+  - Widening the general rule now: Rejected at the owner's request; it would fail on the 12 lines above, which are left for Phase 5.
+  - Accepting the prediction anywhere in a paragraph that cites ADR-048: Rejected because a sentence that does not cite ADR-048 could then pass the prediction off as a result.

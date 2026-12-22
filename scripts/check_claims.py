@@ -342,20 +342,61 @@ def _prose_sentences(lines: list[str]) -> list[tuple[int, str]]:
     return sentences
 
 
+# Two numbers in the documents are not model results, and each is checked only in a sentence
+# that says what it is (ADR-050): a Result Table 2 ceiling, and the owner's prediction (ADR-048).
+CEILING_WORD = re.compile(r"\bceiling\b", re.IGNORECASE)
+ADR_048 = re.compile(r"\bADR-048\b")
+PREDICTION_WORD = re.compile(r"predict", re.IGNORECASE)
+_PREDICTION_QUOTE = re.compile(r'"about (\d+(?:\.\d+)?)"')
+
+
+def _ceilings() -> list[float]:
+    """The highest accuracy per company decision one label per headline can reach, per set."""
+    sets = (_benchmark().get("sentfin_decision_accuracy") or {}).get("sets", {})
+    return [entry["ceiling"] for entry in sets.values() if "ceiling" in entry]
+
+
+def _adr_048_prediction() -> list[float]:
+    """The value ADR-048 records as the owner's prediction, quoted as "about <value>"."""
+    path = DOCS_DIR / "DECISIONS.md"
+    if not path.exists():
+        return []
+    text = path.read_text(encoding="utf-8")
+    if "## ADR-048" not in text:
+        return []
+    section = text.split("## ADR-048", 1)[1].split("\n## ", 1)[0]
+    return [float(value) for value in _PREDICTION_QUOTE.findall(section)]
+
+
 def _check_prose_results(rel: Path, lines: list[str], numbers: dict[str, list[float]]) -> list[str]:
-    """A sentence naming a model with results and a metric may only use that model's numbers."""
+    """A sentence naming a model with results and a metric may only use that model's numbers.
+
+    A sentence that calls a number the ceiling may also use the Result Table 2 ceilings, and
+    one that cites ADR-048 as the prediction may also use the value ADR-048 records. Either
+    sentence is checked even when it names no model or metric.
+    """
     errors: list[str] = []
+    ceilings, prediction = _ceilings(), _adr_048_prediction()
     for line_no, sentence in _prose_sentences(lines):
-        if not METRIC_WORDS.search(sentence):
-            continue
         reported = [name for name in _models_named(sentence) if name in numbers]
-        if not reported:
+        cites_ceiling = bool(CEILING_WORD.search(sentence))
+        cites_prediction = bool(ADR_048.search(sentence) and PREDICTION_WORD.search(sentence))
+        is_result = bool(METRIC_WORDS.search(sentence) and reported)
+        if not (is_result or cites_ceiling or cites_prediction):
             continue
         values = [v for m in reported for v in numbers[m]]
+        sources = list(reported)
+        if cites_ceiling:
+            values += ceilings
+            sources.append("the Result Table 2 ceilings")
+        if cites_prediction:
+            values += prediction
+            sources.append("the prediction in ADR-048")
+        where = "reports/ or ADR-048" if cites_prediction else "reports/"
         for token in _numbers_on_line(sentence, row=False):
             if not _matches_a_value(token, values):
                 errors.append(
-                    f"{rel}:{line_no}: a number not in reports/ for {', '.join(reported)} '{token}'"
+                    f"{rel}:{line_no}: a number not in {where} for {', '.join(sources)} '{token}'"
                 )
     return errors
 
@@ -369,6 +410,9 @@ def check_model_numbers() -> list[str]:
       may name an attribution method only if the model has faithfulness results for it.
     - A prose sentence that names a model with results and a metric (accuracy, F1, AOPC,
       faithful) may only use numbers from that model's entries.
+    - A prose sentence that calls a number the ceiling may only use the Result Table 2
+      ceilings, and one that cites ADR-048 as the prediction only the value ADR-048 records,
+      besides the numbers of any model with results it names.
     """
     numbers, methods, not_run = _reported_results()
     errors: list[str] = []
