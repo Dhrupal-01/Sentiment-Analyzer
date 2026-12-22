@@ -25,6 +25,7 @@ from news_sentiment.evaluation.comparisons import (
 )
 from news_sentiment.evaluation.tables import (
     DECISION_SET_TITLES,
+    SEEDED_SENTFIN_MODEL,
     decision_table,
     domain_gap_table,
     domain_gap_tex_sentences,
@@ -272,6 +273,11 @@ def _reported_results() -> tuple[dict[str, list[float]], set[tuple[str, str]], s
         summary = load_json(summary_file)
         if summary.get("provenance", {}).get("run_mode") == "real":
             numbers.setdefault("fine_tuned", []).extend(_numbers_in(summary))
+    sentfin_seeds = _sentfin_seed_stats()
+    if sentfin_seeds:
+        numbers.setdefault(SEEDED_SENTFIN_MODEL, []).extend(
+            [sentfin_seeds["mean"], sentfin_seeds["std"]]
+        )
     for model, scores in _near_duplicate_scores().items():
         values = [scores["accuracy"], scores["macro_f1"], scores["bootstrap_ci_macro_f1"]]
         numbers.setdefault(model, []).extend(_numbers_in(values))
@@ -474,7 +480,7 @@ def generate_readme_results() -> str:
         lines.extend(_comparison_lines())
     if has_sentfin(bench_data):
         lines.extend(["", "### Result Table 1: Financial PhraseBank and SEntFiN Single Test", ""])
-        lines.extend(domain_gap_table(bench_data))
+        lines.extend(domain_gap_table(bench_data, seeds=_sentfin_seed_stats()))
         lines.extend(["", "### Comparisons (SEntFiN Single Test)", ""])
         lines.extend(sentfin_comparison_lines(bench_data))
     table_two = decision_table(bench_data)
@@ -699,18 +705,21 @@ def _is_contaminated(item: dict[str, Any]) -> bool:
     return bool(item.get("contamination", {}).get("is_contaminated"))
 
 
-def _seed_stats() -> dict[str, Any] | None:
-    """The training run's seeds and test Macro-F1 mean and std, if its best weights are the
-    fine_tuned model in benchmark_results.json (same SHA-256); otherwise None, so statistics
-    of one run are never shown next to the score of other weights."""
-    path = REPORTS_DIR / "training" / "run_summary.json"
+def _run_seed_stats(
+    folder: str, test_key: str, model: str, items: list[dict[str, Any]]
+) -> dict[str, Any] | None:
+    """A training run's seeds and test Macro-F1 mean and std, from
+    reports/<folder>/run_summary.json, if its best weights are the model scored in items (same
+    SHA-256); otherwise None, so statistics of one run are never shown next to the score of
+    other weights."""
+    path = REPORTS_DIR / folder / "run_summary.json"
     summary = load_json(path) if path.exists() else {}
-    test = summary.get("financial_phrasebank_test_metrics")
+    test = summary.get(test_key)
     sha = summary.get("best_checkpoint_sha256")
     if summary.get("provenance", {}).get("run_mode") != "real" or not test or not sha:
         return None
-    item = next((i for i in _fpb_results() if i["model_name"] == "fine_tuned"), None)
-    if not item or item.get("model_version") != f"fine_tuned@sha256:{sha}":
+    item = next((i for i in items if i.get("model_name") == model), None)
+    if not item or item.get("model_version") != f"{model}@sha256:{sha}":
         return None
     return {
         "best_seed": summary["best_seed"],
@@ -718,6 +727,24 @@ def _seed_stats() -> dict[str, Any] | None:
         "mean": test["macro_f1_mean"],
         "std": test["macro_f1_std"],
     }
+
+
+def _seed_stats() -> dict[str, Any] | None:
+    """The seed statistics of the model fine-tuned on the PhraseBank (reports/training/)."""
+    return _run_seed_stats(
+        "training", "financial_phrasebank_test_metrics", "fine_tuned", _fpb_results()
+    )
+
+
+def _sentfin_seed_stats() -> dict[str, Any] | None:
+    """The seed statistics of the model fine-tuned on SEntFiN (reports/training_sentfin/),
+    shown in result table 1 next to its best seed's SEntFiN single test score."""
+    return _run_seed_stats(
+        "training_sentfin",
+        "sentfin_single_test_metrics",
+        SEEDED_SENTFIN_MODEL,
+        list(_benchmark().get("sentfin_single_test") or []),
+    )
 
 
 def _near_duplicate_scores() -> dict[str, dict[str, Any]]:
@@ -873,7 +900,7 @@ def generate_report_benchmark() -> str:
         lines.extend(["", *_comparison_lines()])
     if has_sentfin(_benchmark()):
         lines.extend(["", "#### Result Table 1: Domain Gap", ""])
-        lines.extend(domain_gap_table(_benchmark()))
+        lines.extend(domain_gap_table(_benchmark(), seeds=_sentfin_seed_stats()))
         lines.extend(["", "#### Comparisons on SEntFiN Single Test", ""])
         lines.extend(sentfin_comparison_lines(_benchmark()))
     table_two = decision_table(_benchmark())
@@ -1001,7 +1028,7 @@ def generate_tex_benchmark_summary() -> str:
         else:
             reason = c["not_run"].replace("_", "\\_")
             sentences.append(f"The main comparison of {pair} was not run: {reason}.")
-    sentences.extend(domain_gap_tex_sentences(_benchmark()))
+    sentences.extend(domain_gap_tex_sentences(_benchmark(), seeds=_sentfin_seed_stats()))
     # One sentence per line: LaTeX reads a newline as a space, and the number check works
     # per line, so a sentence about a model that was not run never shares a line with numbers.
     return "\n".join(sentences)
