@@ -103,7 +103,7 @@ The model is trained via `scripts/train.py` using Hugging Face `Trainer` driven 
 
 ## Cross-Domain Evaluation & The Domain Gap
 
-Cross-domain generalization benchmarks on authentic journalistic news feeds remain pending real experiments.
+This model has also been scored on SEntFiN single test, Indian financial news headlines from The Economic Times labelled by SEntFiN's authors. Its drop in Macro-F1 from the Financial PhraseBank test split to SEntFiN single test is the main result fixed in ADR-049; it is in Result Table 1, with its 95% interval (`README.md`, `docs/EVALUATION.md` section 5.4). SEntFiN labels a company, not the sentence, and labels regulators neutral by rule, so the drop mixes new headlines with different labelling rules and cannot separate them.
 
 ### Qualitative Hypotheses on the Domain Gap
 1. **Linguistic Framing**: Financial PhraseBank uses explicit quantitative prose
