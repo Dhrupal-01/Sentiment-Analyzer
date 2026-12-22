@@ -9,8 +9,11 @@ from collections.abc import Callable, Sequence
 from dataclasses import asdict
 from typing import TYPE_CHECKING, Any
 
-from news_sentiment.evaluation.metrics import paired_bootstrap_macro_f1_difference
-from news_sentiment.models.catalog import MAIN_COMPARISONS, ordered
+from news_sentiment.evaluation.metrics import (
+    independent_bootstrap_macro_f1_difference,
+    paired_bootstrap_macro_f1_difference,
+)
+from news_sentiment.models.catalog import MAIN_COMPARISONS, MAIN_DROPS, ordered
 
 if TYPE_CHECKING:
     from news_sentiment.evaluation.runner import ModelEvaluationOutput
@@ -108,3 +111,55 @@ def render_comparisons_markdown(
         ]
     )
     return lines
+
+
+DROP_NOT_REPORTED = (
+    "trained on the Financial PhraseBank, so its PhraseBank score was measured on its own "
+    "training data (ADR-049)"
+)
+
+
+def phrasebank_to_sentfin_drops(
+    fpb_outputs: Sequence["ModelEvaluationOutput"],
+    sentfin_outputs: Sequence["ModelEvaluationOutput"],
+    n_resamples: int = 10_000,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Each model's macro-F1 on the PhraseBank test split minus its macro-F1 on SEntFiN
+    single test, with each set resampled on its own (ADR-049).
+
+    A model contaminated on the PhraseBank gets no drop, only the reason. A main drop whose
+    model was not scored on both sets is kept, with the reason under "not_run".
+    """
+    fpb = {o.model_name: o for o in fpb_outputs if o.metrics.sample_size > 0}
+    sentfin = {o.model_name: o for o in sentfin_outputs if o.metrics.sample_size > 0}
+    models: dict[str, dict[str, Any]] = {}
+    for name in set(fpb) & set(sentfin):
+        a, b = fpb[name], sentfin[name]
+        if a.contamination.is_contaminated:
+            models[name] = {"not_reported": DROP_NOT_REPORTED}
+            continue
+        result = independent_bootstrap_macro_f1_difference(
+            a.true_labels,
+            a.predicted_labels,
+            b.true_labels,
+            b.predicted_labels,
+            n_resamples=n_resamples,
+            seed=seed,
+        )
+        models[name] = {"kind": "main" if name in MAIN_DROPS else "exploratory"} | asdict(result)
+    for name in MAIN_DROPS:
+        if name not in models:
+            models[name] = {
+                "kind": "main",
+                "not_run": f"{name} was not evaluated on both sets in this run",
+            }
+    return {
+        "from": "financial_phrasebank",
+        "to": "sentfin_single_test",
+        "method": (
+            "macro-F1 on the PhraseBank test split minus macro-F1 on SEntFiN single test; "
+            "percentile bootstrap that resamples each set on its own"
+        ),
+        "models": {name: models[name] for name in ordered(models)},
+    }

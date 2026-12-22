@@ -18,6 +18,7 @@ from news_sentiment.evaluation.benchmarks import (
 from news_sentiment.evaluation.comparisons import (
     CONTAMINATED_HEADING,
     compare_models,
+    phrasebank_to_sentfin_drops,
     render_comparisons_markdown,
 )
 from news_sentiment.evaluation.contamination import ContaminationStatus, check_contamination
@@ -441,6 +442,12 @@ class BenchmarkRunner:
 
         comparisons = compare_models(scored(results.get("financial_phrasebank", [])))
         serializable["comparisons"] = comparisons
+
+        if "sentfin_single_test" in results:
+            serializable["phrasebank_to_sentfin_drop"] = phrasebank_to_sentfin_drops(
+                scored(results.get("financial_phrasebank", [])),
+                scored(results["sentfin_single_test"]),
+            )
 
         # The same test rows minus the sentences that are near-duplicates of train sentences
         # (ADR-040): how much of a score could come from sentences close to ones seen in train.

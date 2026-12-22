@@ -1,4 +1,5 @@
 import random
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -260,6 +261,91 @@ def paired_bootstrap_macro_f1_difference(
         high = diffs[max(0, min(int((1.0 - alpha) * n_resamples) - 1, n_resamples - 1))]
 
     return PairedBootstrapResult(
+        macro_f1_a=round(f1_a, 4),
+        macro_f1_b=round(f1_b, 4),
+        difference=round(f1_a - f1_b, 4),
+        ci_low=round(low, 4),
+        ci_high=round(high, 4),
+        n_resamples=n_resamples,
+        seed=seed,
+        confidence_level=confidence_level,
+    )
+
+
+@dataclass(frozen=True)
+class IndependentBootstrapResult:
+    """Macro-F1 on set A minus macro-F1 on set B, two sets of different sentences."""
+
+    macro_f1_a: float
+    macro_f1_b: float
+    difference: float  # macro_f1_a - macro_f1_b on the full sets
+    ci_low: float
+    ci_high: float
+    n_resamples: int
+    seed: int
+    confidence_level: float
+
+
+def _row_codes(y_true: Sequence[str], y_pred: Sequence[str], labels: list[str]) -> list[int]:
+    """One integer per row: true class * (k + 1) + predicted class; k for an unknown label."""
+    index = {c: i for i, c in enumerate(labels)}
+    k = len(labels)
+    return [
+        index.get(t, k) * (k + 1) + index.get(p, k) for t, p in zip(y_true, y_pred, strict=True)
+    ]
+
+
+def _macro_f1_of_codes(counts: Counter[int], k: int) -> float:
+    tp, fp, fn = [0] * k, [0] * k, [0] * k
+    for code, n in counts.items():
+        t, p = divmod(code, k + 1)
+        if t == p:
+            if t < k:
+                tp[t] += n
+            continue
+        if p < k:
+            fp[p] += n
+        if t < k:
+            fn[t] += n
+    return _macro_f1_from_counts(tp, fp, fn)
+
+
+def independent_bootstrap_macro_f1_difference(
+    y_true_a: Sequence[str],
+    y_pred_a: Sequence[str],
+    y_true_b: Sequence[str],
+    y_pred_b: Sequence[str],
+    n_resamples: int = 10_000,
+    seed: int = 42,
+    confidence_level: float = 0.95,
+    classes: Sequence[str] | None = None,
+) -> IndependentBootstrapResult:
+    """Percentile bootstrap of macro-F1 on set A minus macro-F1 on set B.
+
+    The two sets hold different sentences, so nothing pairs them: each resample draws set A
+    from itself and then set B from itself, each with replacement and at its own size
+    (ADR-049). A positive difference means the model scored lower on set B.
+    """
+    if not y_true_a or not y_true_b:
+        raise ValueError("Both sets need at least one sentence; one of them is empty.")
+    labels = list(classes or DEFAULT_CLASSES)
+    k = len(labels)
+    codes_a = _row_codes(y_true_a, y_pred_a, labels)
+    codes_b = _row_codes(y_true_b, y_pred_b, labels)
+    f1_a = _macro_f1_of_codes(Counter(codes_a), k)
+    f1_b = _macro_f1_of_codes(Counter(codes_b), k)
+
+    rng = random.Random(seed)
+    diffs = sorted(
+        _macro_f1_of_codes(Counter(rng.choices(codes_a, k=len(codes_a))), k)
+        - _macro_f1_of_codes(Counter(rng.choices(codes_b, k=len(codes_b))), k)
+        for _ in range(n_resamples)
+    )
+    alpha = (1.0 - confidence_level) / 2.0
+    low = diffs[int(alpha * n_resamples)]
+    high = diffs[max(0, min(int((1.0 - alpha) * n_resamples) - 1, n_resamples - 1))]
+
+    return IndependentBootstrapResult(
         macro_f1_a=round(f1_a, 4),
         macro_f1_b=round(f1_b, 4),
         difference=round(f1_a - f1_b, 4),

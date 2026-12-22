@@ -72,3 +72,7 @@ MAIN_COMPARISONS: tuple[tuple[str, str], ...] = (
     ("fine_tuned", "tfidf_logreg"),
     ("vader", "majority"),
 )
+
+# The main drop from the PhraseBank test split to SEntFiN single test, fixed in ADR-049
+# before any SEntFiN run. Every other model's drop is exploratory; FinBERT's is not reported.
+MAIN_DROPS: tuple[str, ...] = ("fine_tuned",)
