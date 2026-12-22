@@ -73,6 +73,13 @@ MAIN_COMPARISONS: tuple[tuple[str, str], ...] = (
     ("vader", "majority"),
 )
 
+# The main comparisons on SEntFiN single test, fixed in ADR-049 before any SEntFiN run.
+SENTFIN_MAIN_COMPARISONS: tuple[tuple[str, str], ...] = (
+    ("fine_tuned", "tfidf_logreg"),
+    ("fine_tuned_sentfin", "fine_tuned"),
+    ("fine_tuned_sentfin", "tfidf_logreg_sentfin"),
+)
+
 # The main drop from the PhraseBank test split to SEntFiN single test, fixed in ADR-049
 # before any SEntFiN run. Every other model's drop is exploratory; FinBERT's is not reported.
 MAIN_DROPS: tuple[str, ...] = ("fine_tuned",)

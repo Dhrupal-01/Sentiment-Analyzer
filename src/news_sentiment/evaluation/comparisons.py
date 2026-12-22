@@ -1,8 +1,10 @@
-"""Model comparisons on the Financial PhraseBank test split (ADR-039).
+"""Model comparisons on the Financial PhraseBank test split (ADR-039) and on SEntFiN single
+test (ADR-049), and the drop from one to the other.
 
 Each comparison is a paired bootstrap of the macro-F1 difference on the same test
 sentences. The main comparisons were fixed before any run; every other pair of
-uncontaminated models is exploratory. A contaminated model (FinBERT) is never compared.
+uncontaminated models is exploratory. A model contaminated on a test set (FinBERT on the
+PhraseBank) is never compared on it.
 """
 
 from collections.abc import Callable, Sequence
@@ -26,9 +28,15 @@ CONTAMINATED_HEADING = (
 
 
 def compare_models(
-    outputs: Sequence["ModelEvaluationOutput"], n_resamples: int = 10_000, seed: int = 42
+    outputs: Sequence["ModelEvaluationOutput"],
+    n_resamples: int = 10_000,
+    seed: int = 42,
+    main: Sequence[tuple[str, str]] = MAIN_COMPARISONS,
 ) -> list[dict[str, Any]]:
     """The main comparisons, then the exploratory ones, for the evaluated models.
+
+    main is the list fixed for this test set: MAIN_COMPARISONS for the PhraseBank (ADR-039),
+    SENTFIN_MAIN_COMPARISONS for SEntFiN single test (ADR-049).
 
     A main comparison whose models were not both evaluated is kept, with the reason under
     "not_run", so a missing result is never mistaken for an omission.
@@ -64,11 +72,11 @@ def compare_models(
         )
         return entry | asdict(result)
 
-    comparisons = [compare(a, b, "main") for a, b in MAIN_COMPARISONS]
+    comparisons = [compare(a, b, "main") for a, b in main]
     names = ordered(usable)
     for i, a in enumerate(names):
         for b in names[:i]:
-            if (a, b) not in MAIN_COMPARISONS:
+            if (a, b) not in main:
                 comparisons.append(compare(a, b, "exploratory"))
     return comparisons
 

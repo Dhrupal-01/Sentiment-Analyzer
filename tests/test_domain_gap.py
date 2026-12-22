@@ -191,3 +191,75 @@ def test_main_drop_is_kept_as_not_run_when_fine_tuned_was_not_evaluated(tmp_path
         "kind": "main",
         "not_run": "fine_tuned was not evaluated on both sets in this run",
     }
+
+
+# --------------------------------------------------------------------------------------
+# The comparisons on SEntFiN single test fixed in ADR-049
+# --------------------------------------------------------------------------------------
+
+SENTFIN_NAMES = ["majority", "tfidf_logreg", "fine_tuned", "finbert", "tfidf_logreg_sentfin"]
+
+
+def _sentfin_comparisons(tmp_path: Path) -> list[dict[str, Any]]:
+    runner, results = _results(tmp_path, SENTFIN_NAMES)
+    json_path, _ = runner.save_reports(results)
+    comparisons: list[dict[str, Any]] = json.loads(json_path.read_text())["sentfin_comparisons"]
+    return comparisons
+
+
+def test_sentfin_main_comparisons_follow_adr_049(tmp_path: Path) -> None:
+    comparisons = _sentfin_comparisons(tmp_path)
+
+    main = [(c["model_a"], c["model_b"]) for c in comparisons if c["kind"] == "main"]
+    assert main == [
+        ("fine_tuned", "tfidf_logreg"),
+        ("fine_tuned_sentfin", "fine_tuned"),
+        ("fine_tuned_sentfin", "tfidf_logreg_sentfin"),
+    ]
+    not_run = {(c["model_a"], c["model_b"]): c.get("not_run") for c in comparisons}
+    assert not_run[("fine_tuned", "tfidf_logreg")] is None
+    assert not_run[("fine_tuned_sentfin", "fine_tuned")] == (
+        "fine_tuned_sentfin was not evaluated in this run"
+    )
+
+
+def test_finbert_takes_part_in_the_sentfin_comparisons(tmp_path: Path) -> None:
+    """It is contaminated on the PhraseBank only (ADR-049), so on SEntFiN it is compared."""
+    comparisons = _sentfin_comparisons(tmp_path)
+
+    exploratory = {(c["model_a"], c["model_b"]) for c in comparisons if c["kind"] == "exploratory"}
+    assert ("finbert", "fine_tuned") in exploratory
+    assert ("tfidf_logreg_sentfin", "finbert") in exploratory
+    assert ("fine_tuned", "tfidf_logreg") not in exploratory
+
+
+def test_a_sentfin_comparison_holds_the_paired_bootstrap_result(tmp_path: Path) -> None:
+    from news_sentiment.evaluation.metrics import paired_bootstrap_macro_f1_difference
+
+    runner, results = _results(tmp_path, SENTFIN_NAMES)
+    by_name = {o.model_name: o for o in results["sentfin_single_test"]}
+    json_path, _ = runner.save_reports(results)
+    saved = json.loads(json_path.read_text())["sentfin_comparisons"]
+
+    entry = next(c for c in saved if (c["model_a"], c["model_b"]) == ("fine_tuned", "tfidf_logreg"))
+    expected = paired_bootstrap_macro_f1_difference(
+        by_name["fine_tuned"].true_labels,
+        by_name["fine_tuned"].predicted_labels,
+        by_name["tfidf_logreg"].predicted_labels,
+    )
+    assert entry["difference"] == expected.difference
+    assert (entry["ci_low"], entry["ci_high"]) == (expected.ci_low, expected.ci_high)
+
+
+def test_phrasebank_comparisons_still_follow_adr_039(tmp_path: Path) -> None:
+    runner, results = _results(tmp_path, SENTFIN_NAMES)
+    json_path, _ = runner.save_reports(results)
+
+    saved = json.loads(json_path.read_text())["comparisons"]
+    main = [(c["model_a"], c["model_b"]) for c in saved if c["kind"] == "main"]
+    assert main == [
+        ("roberta", "tfidf_logreg"),
+        ("fine_tuned", "tfidf_logreg"),
+        ("vader", "majority"),
+    ]
+    assert all("finbert" not in (c["model_a"], c["model_b"]) for c in saved)

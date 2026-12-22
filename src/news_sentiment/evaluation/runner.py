@@ -26,7 +26,12 @@ from news_sentiment.evaluation.error_analysis import ErrorAnalysisResult, analyz
 from news_sentiment.evaluation.metrics import EvaluationReport, compute_classification_metrics
 from news_sentiment.evaluation.sentfin import load_set
 from news_sentiment.models.base import SentimentModel
-from news_sentiment.models.catalog import SENTFIN_TRAINED, ordered, training_label
+from news_sentiment.models.catalog import (
+    SENTFIN_MAIN_COMPARISONS,
+    SENTFIN_TRAINED,
+    ordered,
+    training_label,
+)
 from news_sentiment.storage.database import get_db_session
 from news_sentiment.storage.repository import AnnotationRepository
 
@@ -447,6 +452,9 @@ class BenchmarkRunner:
             serializable["phrasebank_to_sentfin_drop"] = phrasebank_to_sentfin_drops(
                 scored(results.get("financial_phrasebank", [])),
                 scored(results["sentfin_single_test"]),
+            )
+            serializable["sentfin_comparisons"] = compare_models(
+                scored(results["sentfin_single_test"]), main=SENTFIN_MAIN_COMPARISONS
             )
 
         # The same test rows minus the sentences that are near-duplicates of train sentences
