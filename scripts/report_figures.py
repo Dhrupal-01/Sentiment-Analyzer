@@ -211,7 +211,7 @@ def generate_domain_gap_table(data: dict[str, Any]) -> tuple[str, str]:
     body = "\n".join(" & ".join(tex_escape(c) for c in cells) + " \\\\" for _, cells in rows)
     notes = " ".join(tex_escape(n) for n in domain_gap_notes(data))
     latex = (
-        "\\begin{table}[t]\n"
+        "\\begin{table*}[t]\n"
         "\\centering\n"
         "\\footnotesize\n"
         "\\caption{Result table 1: Macro-F1 on the Financial PhraseBank test split and on "
@@ -222,7 +222,7 @@ def generate_domain_gap_table(data: dict[str, Any]) -> tuple[str, str]:
         "\\midrule\n" + body + "\n"
         "\\bottomrule\n"
         "\\end{tabular}\n"
-        "\\end{table}"
+        "\\end{table*}"
     )
     return latex, "\n".join(domain_gap_table(data))
 
@@ -239,7 +239,7 @@ def generate_decision_table(data: dict[str, Any]) -> tuple[str, str]:
     body = "\n".join(" & ".join(tex_escape(c) for c in cells) + " \\\\" for _, cells in rows)
     notes = " ".join(tex_escape(n) for n in decision_notes(data))
     latex = (
-        "\\begin{table}[t]\n"
+        "\\begin{table*}[t]\n"
         "\\centering\n"
         "\\footnotesize\n"
         "\\caption{Result table 2: accuracy per company decision on SEntFiN, next to the "
@@ -250,7 +250,7 @@ def generate_decision_table(data: dict[str, Any]) -> tuple[str, str]:
         "\\midrule\n" + body + "\n"
         "\\bottomrule\n"
         "\\end{tabular}\n"
-        "\\end{table}"
+        "\\end{table*}"
     )
     return latex, "\n".join(decision_table(data))
 

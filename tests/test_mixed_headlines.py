@@ -269,3 +269,16 @@ def test_decision_numbers_in_documents_must_come_from_reports(
     errors = check_claims.check_model_numbers()
 
     assert [e.split(":")[1] for e in errors] == ["2"]
+
+
+def test_result_table_two_spans_both_columns_like_the_benchmark_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sentfin_dir_fixture: Path
+) -> None:
+    """Five columns of scores with intervals do not fit one IEEE column."""
+    from scripts.report_figures import generate_decision_table
+
+    _, data = _saved(tmp_path, monkeypatch, sentfin_dir_fixture)
+    latex = generate_decision_table(data)[0]
+
+    assert latex.startswith("\\begin{table*}[t]")
+    assert latex.endswith("\\end{table*}")

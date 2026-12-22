@@ -625,3 +625,16 @@ def test_tex_sentence_for_a_model_not_run_ends_with_one_full_stop(
     assert "DistilRoBERTa fine-tuned on SEntFiN was not run: Could not load: no weights." in (
         sentences
     )
+
+
+def test_result_table_one_spans_both_columns_like_the_benchmark_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Five columns of scores with intervals do not fit one IEEE column."""
+    from scripts.report_figures import generate_domain_gap_table
+
+    _, data = _claims(tmp_path, monkeypatch)
+    latex = generate_domain_gap_table(data)[0]
+
+    assert latex.startswith("\\begin{table*}[t]")
+    assert latex.endswith("\\end{table*}")
