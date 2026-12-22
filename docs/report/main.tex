@@ -166,6 +166,24 @@ Differences are A minus B, from a paired bootstrap of 10,000 resamples of the sa
 In the main comparison of Twitter-RoBERTa with TF-IDF + logistic regression, the Macro-F1 difference is $-0.238$ [95\% CI: $-0.337, -0.141$].
 In the main comparison of Fine-tuned DistilRoBERTa with TF-IDF + logistic regression, the Macro-F1 difference is $+0.133$ [95\% CI: $+0.075, +0.194$].
 In the main comparison of VADER with Majority baseline, the Macro-F1 difference is $+0.253$ [95\% CI: $+0.189, +0.317$].
+On SEntFiN single test ($N=1190$), Majority baseline achieved 34.1\% accuracy and a Macro-F1 of $0.170$ [95\% CI: $0.158, 0.180$].
+The drop of Majority baseline from the PhraseBank test split to SEntFiN single test (exploratory) is $+0.084$ [95\% CI: $+0.068, +0.100$].
+On SEntFiN single test ($N=1190$), TF-IDF + logistic regression achieved 47.5\% accuracy and a Macro-F1 of $0.420$ [95\% CI: $0.391, 0.450$].
+The drop of TF-IDF + logistic regression from the PhraseBank test split to SEntFiN single test (exploratory) is $+0.406$ [95\% CI: $+0.341, +0.463$].
+On SEntFiN single test ($N=1190$), VADER achieved 51.8\% accuracy and a Macro-F1 of $0.518$ [95\% CI: $0.489, 0.545$].
+The drop of VADER from the PhraseBank test split to SEntFiN single test (exploratory) is $-0.011$ [95\% CI: $-0.078, +0.056$].
+On SEntFiN single test ($N=1190$), Twitter-RoBERTa achieved 61.4\% accuracy and a Macro-F1 of $0.609$ [95\% CI: $0.581, 0.637$].
+The drop of Twitter-RoBERTa from the PhraseBank test split to SEntFiN single test (exploratory) is $-0.021$ [95\% CI: $-0.098, +0.049$].
+On SEntFiN single test ($N=1190$), Fine-tuned DistilRoBERTa achieved 75.6\% accuracy and a Macro-F1 of $0.758$ [95\% CI: $0.734, 0.781$].
+The drop of Fine-tuned DistilRoBERTa from the PhraseBank test split to SEntFiN single test (main) is $+0.201$ [95\% CI: $+0.163, +0.236$].
+On SEntFiN single test ($N=1190$), FinBERT achieved 74.4\% accuracy and a Macro-F1 of $0.746$ [95\% CI: $0.719, 0.769$].
+The drop of FinBERT is not reported: it was trained on the Financial PhraseBank.
+On SEntFiN single test ($N=1190$), TF-IDF + logistic regression (SEntFiN) achieved 80.5\% accuracy and a Macro-F1 of $0.805$ [95\% CI: $0.782, 0.827$].
+Each drop comes from 10,000 resamples that draw each test set on its own.
+DistilRoBERTa fine-tuned on SEntFiN was not run: Could not load: Fine-tuned model checkpoint not found or missing weights in 'models/fine\_tuned\_sentfin/best'. Expected model.safetensors or pytorch\_model.bin. Train the model using 'python scripts/train.py --config configs/train\_sentfin.yaml' or set FINE\_TUNED\_SENTFIN\_MODEL\_PATH.
+In the main comparison on SEntFiN single test of Fine-tuned DistilRoBERTa with TF-IDF + logistic regression, the Macro-F1 difference is $+0.339$ [95\% CI: $+0.304, +0.373$].
+The main comparison on SEntFiN single test of DistilRoBERTa fine-tuned on SEntFiN with Fine-tuned DistilRoBERTa was not run: fine\_tuned\_sentfin was not evaluated in this run.
+The main comparison on SEntFiN single test of DistilRoBERTa fine-tuned on SEntFiN with TF-IDF + logistic regression (SEntFiN) was not run: fine\_tuned\_sentfin was not evaluated in this run.
 % END:generated:tex_benchmark_summary
 Table~\ref{tab:comparisons} gives the paired-bootstrap comparisons, including those of the fine-tuned model.
 

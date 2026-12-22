@@ -88,6 +88,67 @@ A detailed audit of research metrics revealed that:
 | Macro-F1 difference (Fine-tuned DistilRoBERTa vs Majority baseline) | `README.md`, `docs/report/` | +0.705 [+0.671, +0.734] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | Macro-F1 difference (Fine-tuned DistilRoBERTa vs VADER) | `README.md`, `docs/report/` | +0.452 [+0.387, +0.517] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | Macro-F1 difference (Fine-tuned DistilRoBERTa vs Twitter-RoBERTa) | `README.md`, `docs/report/` | +0.371 [+0.302, +0.448] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Single Test Macro-F1 (Majority baseline) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.170 [0.158, 0.180] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Single Test Macro-F1 (TF-IDF + logistic regression) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.420 [0.391, 0.450] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Single Test Macro-F1 (VADER) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.518 [0.489, 0.545] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Single Test Macro-F1 (Twitter-RoBERTa) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.609 [0.581, 0.637] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Single Test Macro-F1 (Fine-tuned DistilRoBERTa) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.758 [0.734, 0.781] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Single Test Macro-F1 (FinBERT) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.746 [0.719, 0.769] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Single Test Macro-F1 (TF-IDF + logistic regression (SEntFiN)) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.805 [0.782, 0.827] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| Drop, PhraseBank to SEntFiN (Majority baseline) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | +0.084 [+0.068, +0.100] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| Drop, PhraseBank to SEntFiN (TF-IDF + logistic regression) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | +0.406 [+0.341, +0.463] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| Drop, PhraseBank to SEntFiN (VADER) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | -0.011 [-0.078, +0.056] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| Drop, PhraseBank to SEntFiN (Twitter-RoBERTa) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | -0.021 [-0.098, +0.049] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| Drop, PhraseBank to SEntFiN (Fine-tuned DistilRoBERTa) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | +0.201 [+0.163, +0.236] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Macro-F1 difference (Fine-tuned DistilRoBERTa vs TF-IDF + logistic regression) | `README.md`, `docs/report/` | +0.339 [+0.304, +0.373] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Macro-F1 difference (TF-IDF + logistic regression vs Majority baseline) | `README.md`, `docs/report/` | +0.250 [+0.222, +0.278] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Macro-F1 difference (VADER vs Majority baseline) | `README.md`, `docs/report/` | +0.348 [+0.318, +0.377] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Macro-F1 difference (VADER vs TF-IDF + logistic regression) | `README.md`, `docs/report/` | +0.098 [+0.058, +0.137] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Macro-F1 difference (Twitter-RoBERTa vs Majority baseline) | `README.md`, `docs/report/` | +0.439 [+0.411, +0.467] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Macro-F1 difference (Twitter-RoBERTa vs TF-IDF + logistic regression) | `README.md`, `docs/report/` | +0.189 [+0.151, +0.226] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Macro-F1 difference (Twitter-RoBERTa vs VADER) | `README.md`, `docs/report/` | +0.091 [+0.058, +0.124] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Macro-F1 difference (Fine-tuned DistilRoBERTa vs Majority baseline) | `README.md`, `docs/report/` | +0.589 [+0.562, +0.615] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Macro-F1 difference (Fine-tuned DistilRoBERTa vs VADER) | `README.md`, `docs/report/` | +0.240 [+0.206, +0.275] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Macro-F1 difference (Fine-tuned DistilRoBERTa vs Twitter-RoBERTa) | `README.md`, `docs/report/` | +0.149 [+0.117, +0.182] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Macro-F1 difference (FinBERT vs Majority baseline) | `README.md`, `docs/report/` | +0.576 [+0.550, +0.603] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Macro-F1 difference (FinBERT vs TF-IDF + logistic regression) | `README.md`, `docs/report/` | +0.326 [+0.292, +0.360] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Macro-F1 difference (FinBERT vs VADER) | `README.md`, `docs/report/` | +0.228 [+0.194, +0.263] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Macro-F1 difference (FinBERT vs Twitter-RoBERTa) | `README.md`, `docs/report/` | +0.137 [+0.105, +0.170] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Macro-F1 difference (FinBERT vs Fine-tuned DistilRoBERTa) | `README.md`, `docs/report/` | -0.012 [-0.034, +0.009] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Macro-F1 difference (TF-IDF + logistic regression (SEntFiN) vs Majority baseline) | `README.md`, `docs/report/` | +0.636 [+0.611, +0.659] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Macro-F1 difference (TF-IDF + logistic regression (SEntFiN) vs TF-IDF + logistic regression) | `README.md`, `docs/report/` | +0.386 [+0.352, +0.418] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Macro-F1 difference (TF-IDF + logistic regression (SEntFiN) vs VADER) | `README.md`, `docs/report/` | +0.287 [+0.252, +0.324] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Macro-F1 difference (TF-IDF + logistic regression (SEntFiN) vs Twitter-RoBERTa) | `README.md`, `docs/report/` | +0.197 [+0.162, +0.232] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Macro-F1 difference (TF-IDF + logistic regression (SEntFiN) vs Fine-tuned DistilRoBERTa) | `README.md`, `docs/report/` | +0.047 [+0.019, +0.075] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Macro-F1 difference (TF-IDF + logistic regression (SEntFiN) vs FinBERT) | `README.md`, `docs/report/` | +0.059 [+0.030, +0.088] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Decision Accuracy, SEntFiN single test (Majority baseline) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.341 [0.312, 0.369] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Decision Accuracy, SEntFiN single test (TF-IDF + logistic regression) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.475 [0.446, 0.504] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Decision Accuracy, SEntFiN single test (VADER) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.518 [0.489, 0.545] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Decision Accuracy, SEntFiN single test (Twitter-RoBERTa) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.614 [0.587, 0.642] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Decision Accuracy, SEntFiN single test (Fine-tuned DistilRoBERTa) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.756 [0.732, 0.780] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Decision Accuracy, SEntFiN single test (FinBERT) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.744 [0.717, 0.767] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Decision Accuracy, SEntFiN single test (TF-IDF + logistic regression (SEntFiN)) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.805 [0.781, 0.827] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Decision Accuracy, Agree (Majority baseline) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.450 [0.425, 0.476] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Decision Accuracy, Agree (TF-IDF + logistic regression) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.472 [0.448, 0.497] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Decision Accuracy, Agree (VADER) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.566 [0.542, 0.590] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Decision Accuracy, Agree (Twitter-RoBERTa) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.670 [0.646, 0.695] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Decision Accuracy, Agree (Fine-tuned DistilRoBERTa) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.709 [0.686, 0.731] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Decision Accuracy, Agree (FinBERT) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.679 [0.653, 0.704] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Decision Accuracy, Agree (TF-IDF + logistic regression (SEntFiN)) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.780 [0.759, 0.800] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Decision Accuracy, Mixed (Majority baseline) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.416 [0.405, 0.427] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Decision Accuracy, Mixed (TF-IDF + logistic regression) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.421 [0.410, 0.432] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Decision Accuracy, Mixed (VADER) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.424 [0.410, 0.437] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Decision Accuracy, Mixed (Twitter-RoBERTa) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.449 [0.437, 0.460] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Decision Accuracy, Mixed (Fine-tuned DistilRoBERTa) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.473 [0.463, 0.482] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Decision Accuracy, Mixed (FinBERT) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.464 [0.453, 0.475] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Decision Accuracy, Mixed (TF-IDF + logistic regression (SEntFiN)) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.472 [0.461, 0.482] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Decision Accuracy, Mixed, positive and negative (Majority baseline) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.032 [0.016, 0.049] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Decision Accuracy, Mixed, positive and negative (TF-IDF + logistic regression) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.081 [0.054, 0.109] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Decision Accuracy, Mixed, positive and negative (VADER) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.364 [0.328, 0.397] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Decision Accuracy, Mixed, positive and negative (Twitter-RoBERTa) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.162 [0.125, 0.200] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Decision Accuracy, Mixed, positive and negative (Fine-tuned DistilRoBERTa) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.429 [0.394, 0.460] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Decision Accuracy, Mixed, positive and negative (FinBERT) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.391 [0.351, 0.428] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| SEntFiN Decision Accuracy, Mixed, positive and negative (TF-IDF + logistic regression (SEntFiN)) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.429 [0.396, 0.459] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | Deletion AOPC (VADER Occlusion) | `README.md`, `docs/EXPLAINABILITY.md`, `docs/report/` | 0.3174 | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
 | Random Deletion Baseline (VADER Occlusion) | `README.md`, `docs/EXPLAINABILITY.md`, `docs/report/` | 0.0448 | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
 | Faithfulness Gain (VADER Occlusion) | `README.md`, `docs/EXPLAINABILITY.md`, `docs/report/` | +0.2725 | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |

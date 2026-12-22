@@ -148,6 +148,82 @@ The following table details benchmark results extracted directly from `reports/e
 | Fine-tuned DistilRoBERTa vs Twitter-RoBERTa | Exploratory | 0.959 | 0.587 | +0.371 [+0.302, +0.448] |
 
 *Paired bootstrap: 10,000 resamples of the same test sentences for both models, seed 42, 95% percentile interval. An interval that excludes zero means A and B differ on this test set. The main comparisons were fixed in ADR-039 before any run; the others are exploratory. The contaminated model is left out of every comparison.*
+
+#### Result Table 1: Domain Gap
+
+| Model | Training | Financial PhraseBank test (N=342) | SEntFiN single test (N=1190) | Drop, PhraseBank − SEntFiN [95% CI] |
+| :--- | :--- | :---: | :---: | :---: |
+| Majority baseline | Constant baseline (always neutral) | 0.254 [0.239, 0.266] | 0.170 [0.158, 0.180] | +0.084 [+0.068, +0.100] |
+| TF-IDF + logistic regression | Trained on PhraseBank train | 0.826 [0.766, 0.875] | 0.420 [0.391, 0.450] | +0.406 [+0.341, +0.463] |
+| VADER | Zero-shot (general-purpose lexicon) | 0.507 [0.446, 0.569] | 0.518 [0.489, 0.545] | -0.011 [-0.078, +0.056] |
+| Twitter-RoBERTa | Zero-shot (trained on tweets) | 0.587 [0.510, 0.655] | 0.609 [0.581, 0.637] | -0.021 [-0.098, +0.049] |
+| Fine-tuned DistilRoBERTa | Trained on PhraseBank train | 0.959 [0.929, 0.984] | 0.758 [0.734, 0.781] | +0.201 [+0.163, +0.236] (main) |
+| FinBERT | Trained on PhraseBank | 0.960 [0.933, 0.983] (contaminated) | 0.746 [0.719, 0.769] | not reported |
+| TF-IDF + logistic regression (SEntFiN) | Trained on SEntFiN single train | — | 0.805 [0.782, 0.827] | — |
+| DistilRoBERTa fine-tuned on SEntFiN | Trained on SEntFiN single train | — | not run | — |
+
+*Macro-F1 with its 95% CI from 1,000 bootstrap resamples (seed 42). The drop is the PhraseBank score minus the SEntFiN score; its 95% CI comes from 10,000 resamples that draw each test set on its own (seed 42), because the two sets hold different sentences (ADR-049).*
+
+*The drop of Fine-tuned DistilRoBERTa is the main result, fixed in ADR-049 before any SEntFiN run; the other drops are exploratory.*
+
+*FinBERT was trained on the Financial PhraseBank, so its PhraseBank score is contaminated and its drop is not reported. Its model card names no SEntFiN data, so on SEntFiN it is compared like the other models (ADR-049).*
+
+*Models trained on SEntFiN are scored on SEntFiN only, so they have no PhraseBank score and no drop.*
+
+*The majority baseline always predicts neutral; the most common label in SEntFiN single train is positive.*
+
+*Models marked not run were not evaluated in this run: `fine_tuned_sentfin` (Could not load: Fine-tuned model checkpoint not found or missing weights in 'models/fine_tuned_sentfin/best'. Expected model.safetensors or pytorch_model.bin. Train the model using 'python scripts/train.py --config configs/train_sentfin.yaml' or set FINE_TUNED_SENTFIN_MODEL_PATH.).*
+
+#### Comparisons on SEntFiN Single Test
+
+| Comparison (A vs B) | Kind | Macro-F1 A | Macro-F1 B | A − B [95% CI] |
+| :--- | :--- | :---: | :---: | :---: |
+| Fine-tuned DistilRoBERTa vs TF-IDF + logistic regression | Main | 0.758 | 0.420 | +0.339 [+0.304, +0.373] |
+| DistilRoBERTa fine-tuned on SEntFiN vs Fine-tuned DistilRoBERTa | Main | not run: fine_tuned_sentfin was not evaluated in this run | — | — |
+| DistilRoBERTa fine-tuned on SEntFiN vs TF-IDF + logistic regression (SEntFiN) | Main | not run: fine_tuned_sentfin was not evaluated in this run | — | — |
+| TF-IDF + logistic regression vs Majority baseline | Exploratory | 0.420 | 0.170 | +0.250 [+0.222, +0.278] |
+| VADER vs Majority baseline | Exploratory | 0.518 | 0.170 | +0.348 [+0.318, +0.377] |
+| VADER vs TF-IDF + logistic regression | Exploratory | 0.518 | 0.420 | +0.098 [+0.058, +0.137] |
+| Twitter-RoBERTa vs Majority baseline | Exploratory | 0.609 | 0.170 | +0.439 [+0.411, +0.467] |
+| Twitter-RoBERTa vs TF-IDF + logistic regression | Exploratory | 0.609 | 0.420 | +0.189 [+0.151, +0.226] |
+| Twitter-RoBERTa vs VADER | Exploratory | 0.609 | 0.518 | +0.091 [+0.058, +0.124] |
+| Fine-tuned DistilRoBERTa vs Majority baseline | Exploratory | 0.758 | 0.170 | +0.589 [+0.562, +0.615] |
+| Fine-tuned DistilRoBERTa vs VADER | Exploratory | 0.758 | 0.518 | +0.240 [+0.206, +0.275] |
+| Fine-tuned DistilRoBERTa vs Twitter-RoBERTa | Exploratory | 0.758 | 0.609 | +0.149 [+0.117, +0.182] |
+| FinBERT vs Majority baseline | Exploratory | 0.746 | 0.170 | +0.576 [+0.550, +0.603] |
+| FinBERT vs TF-IDF + logistic regression | Exploratory | 0.746 | 0.420 | +0.326 [+0.292, +0.360] |
+| FinBERT vs VADER | Exploratory | 0.746 | 0.518 | +0.228 [+0.194, +0.263] |
+| FinBERT vs Twitter-RoBERTa | Exploratory | 0.746 | 0.609 | +0.137 [+0.105, +0.170] |
+| FinBERT vs Fine-tuned DistilRoBERTa | Exploratory | 0.746 | 0.758 | -0.012 [-0.034, +0.009] |
+| TF-IDF + logistic regression (SEntFiN) vs Majority baseline | Exploratory | 0.805 | 0.170 | +0.636 [+0.611, +0.659] |
+| TF-IDF + logistic regression (SEntFiN) vs TF-IDF + logistic regression | Exploratory | 0.805 | 0.420 | +0.386 [+0.352, +0.418] |
+| TF-IDF + logistic regression (SEntFiN) vs VADER | Exploratory | 0.805 | 0.518 | +0.287 [+0.252, +0.324] |
+| TF-IDF + logistic regression (SEntFiN) vs Twitter-RoBERTa | Exploratory | 0.805 | 0.609 | +0.197 [+0.162, +0.232] |
+| TF-IDF + logistic regression (SEntFiN) vs Fine-tuned DistilRoBERTa | Exploratory | 0.805 | 0.758 | +0.047 [+0.019, +0.075] |
+| TF-IDF + logistic regression (SEntFiN) vs FinBERT | Exploratory | 0.805 | 0.746 | +0.059 [+0.030, +0.088] |
+
+*Paired bootstrap: 10,000 resamples of the same test headlines for both models, seed 42, 95% percentile interval. An interval that excludes zero means A and B differ on this test set. The main comparisons were fixed in ADR-049 before any SEntFiN run; the others are exploratory. FinBERT is contaminated on the Financial PhraseBank only, so on SEntFiN it is compared.*
+
+#### Result Table 2: Conflicting Headlines
+
+| Model | SEntFiN single test (1190 headlines, 1190 decisions) | Agree (1608 headlines, 3659 decisions) | Mixed (1226 headlines, 2806 decisions) | Mixed, positive and negative (156 headlines, 371 decisions) |
+| :--- | :---: | :---: | :---: | :---: |
+| Ceiling: best one-label model | 1.000 | 1.000 | 0.554 | 0.534 |
+| Majority baseline | 0.341 [0.312, 0.369] | 0.450 [0.425, 0.476] | 0.416 [0.405, 0.427] | 0.032 [0.016, 0.049] |
+| TF-IDF + logistic regression | 0.475 [0.446, 0.504] | 0.472 [0.448, 0.497] | 0.421 [0.410, 0.432] | 0.081 [0.054, 0.109] |
+| VADER | 0.518 [0.489, 0.545] | 0.566 [0.542, 0.590] | 0.424 [0.410, 0.437] | 0.364 [0.328, 0.397] |
+| Twitter-RoBERTa | 0.614 [0.587, 0.642] | 0.670 [0.646, 0.695] | 0.449 [0.437, 0.460] | 0.162 [0.125, 0.200] |
+| Fine-tuned DistilRoBERTa | 0.756 [0.732, 0.780] | 0.709 [0.686, 0.731] | 0.473 [0.463, 0.482] | 0.429 [0.394, 0.460] |
+| FinBERT | 0.744 [0.717, 0.767] | 0.679 [0.653, 0.704] | 0.464 [0.453, 0.475] | 0.391 [0.351, 0.428] |
+| TF-IDF + logistic regression (SEntFiN) | 0.805 [0.781, 0.827] | 0.780 [0.759, 0.800] | 0.472 [0.461, 0.482] | 0.429 [0.396, 0.459] |
+
+*Accuracy per company decision: each company label is one decision, and a headline's label is right for the companies that have it. The ceiling is the share of decisions that the best single label for each headline gets right; no model that gives one label per headline can score higher.*
+
+*95% CI from 1,000 bootstrap resamples of whole headlines (seed 42), because the decisions of one headline share its label.*
+
+*The last column holds the mixed headlines whose companies include both a positive and a negative label. It is part of the mixed column, so its interval rests on fewer headlines.*
+
+*All results in this table are exploratory (ADR-049).*
 <!-- END:generated:report_benchmark -->
 
 ### 6.2 Multi-Seed Stability and Domain Generalization Gap
