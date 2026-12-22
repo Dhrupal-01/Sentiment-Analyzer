@@ -650,3 +650,24 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
 - **Reasoning**: A prediction written down after the results could be fitted to them. This one is committed on its own, before any model runs on SEntFiN, and is quoted as given, with nothing added.
 - **Alternatives Rejected**:
   - Recording the prediction with the results: Rejected because nothing would then show that it came first.
+
+## ADR-049: Main Comparisons on SEntFiN, Fixed Before Any Run
+- **Date**: 2026-12-22
+- **Status**: Recorded after ADR-048 and before any model has run on SEntFiN.
+- **Decision**: Four results are the main ones. The test set is `sentfin_single_test`, the test split of SEntFiN "single" (ADR-046).
+  1. **Drop of `fine_tuned`**: its macro-F1 on the Financial PhraseBank test split minus its macro-F1 on `sentfin_single_test`. Does the model fine-tuned on the PhraseBank hold up on Indian headlines?
+  2. **`fine_tuned` vs `tfidf_logreg`**: does the transformer still beat the bag-of-words baseline when both were trained on the PhraseBank (ADR-039, comparison 2) and are tested on SEntFiN?
+  3. **`fine_tuned_sentfin` vs `fine_tuned`**: how much of the gap closes when the same base model is fine-tuned on SEntFiN "single" train? (Run after the GPU training.)
+  4. **`fine_tuned_sentfin` vs `tfidf_logreg_sentfin`**: ADR-039's comparison 2, with both models trained on SEntFiN "single" train. (Run after the GPU training.)
+- **Intervals**: Comparisons 2 to 4 are the macro-F1 difference (first model minus second) on the same headlines, with a 95% paired bootstrap interval (10,000 resamples, seed 42), as in ADR-039. The drop compares two different test sets, so no headline pairs exist: each resample draws the PhraseBank test sentences and the SEntFiN test headlines on their own, with replacement (10,000 resamples, seed 42, 95% percentile interval). A single model's score keeps the interval of ADR-016 (1,000 resamples, seed 42).
+- **Exploratory**: Every other pair of models on `sentfin_single_test`, the drop of every other model trained on neither set, and every result on `sentfin_agree` and `sentfin_mixed`.
+- **FinBERT**: Contaminated on the Financial PhraseBank only (ADR-015). Its [model card](https://huggingface.co/ProsusAI/finbert) names the Financial PhraseBank as its fine-tuning data and a subset of the Reuters TRC2 corpus as its further pre-training data, and does not mention SEntFiN. So it takes part in the SEntFiN comparisons, as an exploratory model. Its drop is not reported, because its PhraseBank score was measured on its own training data.
+- **Models trained on SEntFiN**: `tfidf_logreg_sentfin` (ADR-041's pipeline, fitted on SEntFiN "single" train) and `fine_tuned_sentfin` are scored on the SEntFiN sets only, so they have no drop. The seed of `fine_tuned_sentfin` is chosen on SEntFiN validation macro-F1, never on test.
+- **`majority`**: Still always predicts neutral, and the tables say so. In SEntFiN train the most common label is positive (`data/benchmarks/sentfin/metadata.json`), so on SEntFiN it is not the most common class.
+- **Reasoning**:
+  - As in ADR-039, choosing the comparisons after seeing the results would let the most favourable ones be presented as the findings. Four are fixed; no correction for multiple comparisons is applied to them, and the others are labelled exploratory.
+  - The drop answers the project's question for the model the project trained. Comparisons 3 and 4 say whether local data, rather than a different model, closes the gap.
+- **Alternatives Rejected**:
+  - Repeating all three ADR-039 comparisons as main results on SEntFiN: Rejected because more uncorrected intervals invite reading chance differences as findings. They are reported as exploratory.
+  - A paired bootstrap for the drop: Rejected because the two test sets hold different sentences, so there is nothing to pair.
+  - Reading the drop from whether the two single-set intervals overlap: Rejected because overlap is not a test of a difference.
