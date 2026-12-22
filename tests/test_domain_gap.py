@@ -609,3 +609,19 @@ def test_domain_gap_figure_without_sentfin_gives_the_reason() -> None:
     assert "Not run: not requested in this run" in figure
     assert "pending" not in figure.lower()
     assert "\\label{fig:domain_gap}" in figure
+
+
+def test_tex_sentence_for_a_model_not_run_ends_with_one_full_stop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A saved reason that ends with a full stop gets no second one."""
+    from news_sentiment.evaluation.tables import domain_gap_tex_sentences
+
+    _, data = _claims(tmp_path, monkeypatch)
+    data["not_run"] = {"fine_tuned_sentfin": "Could not load: no weights."}
+
+    sentences = domain_gap_tex_sentences(data)
+
+    assert "DistilRoBERTa fine-tuned on SEntFiN was not run: Could not load: no weights." in (
+        sentences
+    )

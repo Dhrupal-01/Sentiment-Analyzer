@@ -251,7 +251,8 @@ def domain_gap_tex_sentences(data: dict[str, Any]) -> list[str]:
             "its own."
         )
     for key, reason in sorted(_not_run_models(data).items()):
-        sentences.append(f"{tex_escape(display_name(key))} was not run: {tex_escape(reason)}.")
+        reason = tex_escape(reason).rstrip(".")
+        sentences.append(f"{tex_escape(display_name(key))} was not run: {reason}.")
     for c in data.get("sentfin_comparisons") or []:
         if c["kind"] != "main":
             continue
@@ -266,7 +267,7 @@ def domain_gap_tex_sentences(data: dict[str, Any]) -> list[str]:
         else:
             sentences.append(
                 f"The main comparison on SEntFiN single test of {pair} was not run: "
-                f"{tex_escape(c['not_run'])}."
+                f"{tex_escape(c['not_run']).rstrip('.')}."
             )
     return sentences
 
