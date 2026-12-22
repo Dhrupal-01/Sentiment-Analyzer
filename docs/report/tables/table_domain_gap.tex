@@ -1,4 +1,4 @@
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \footnotesize
 \caption{Result table 1: Macro-F1 on the Financial PhraseBank test split and on SEntFiN single test, and the drop between them. Macro-F1 with its 95\% CI from 1,000 bootstrap resamples (seed 42). The drop is the PhraseBank score minus the SEntFiN score; its 95\% CI comes from 10,000 resamples that draw each test set on its own (seed 42), because the two sets hold different sentences (ADR-049). The drop of Fine-tuned DistilRoBERTa is the main result, fixed in ADR-049 before any SEntFiN run; the other drops are exploratory. FinBERT was trained on the Financial PhraseBank, so its PhraseBank score is contaminated and its drop is not reported. Its model card names no SEntFiN data, so on SEntFiN it is compared like the other models (ADR-049). Models trained on SEntFiN are scored on SEntFiN only, so they have no PhraseBank score and no drop. The majority baseline always predicts neutral; the most common label in SEntFiN single train is positive. Models marked not run were not evaluated in this run: fine\_tuned\_sentfin (Could not load: Fine-tuned model checkpoint not found or missing weights in 'models/fine\_tuned\_sentfin/best'. Expected model.safetensors or pytorch\_model.bin. Train the model using 'python scripts/train.py --config configs/train\_sentfin.yaml' or set FINE\_TUNED\_SENTFIN\_MODEL\_PATH.).}
@@ -17,4 +17,4 @@ TF-IDF + logistic regression (SEntFiN) & Trained on SEntFiN single train & --- &
 DistilRoBERTa fine-tuned on SEntFiN & Trained on SEntFiN single train & --- & not run & --- \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}

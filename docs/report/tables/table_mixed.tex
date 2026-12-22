@@ -1,4 +1,4 @@
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \footnotesize
 \caption{Result table 2: accuracy per company decision on SEntFiN, next to the best a one-label model could score. Accuracy per company decision: each company label is one decision, and a headline's label is right for the companies that have it. The ceiling is the share of decisions that the best single label for each headline gets right; no model that gives one label per headline can score higher. 95\% CI from 1,000 bootstrap resamples of whole headlines (seed 42), because the decisions of one headline share its label. The last column holds the mixed headlines whose companies include both a positive and a negative label. It is part of the mixed column, so its interval rests on fewer headlines. All results in this table are exploratory (ADR-049).}
@@ -17,4 +17,4 @@ FinBERT & 0.744 [0.717, 0.767] & 0.679 [0.653, 0.704] & 0.464 [0.453, 0.475] & 0
 TF-IDF + logistic regression (SEntFiN) & 0.805 [0.781, 0.827] & 0.780 [0.759, 0.800] & 0.472 [0.461, 0.482] & 0.429 [0.396, 0.459] \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
