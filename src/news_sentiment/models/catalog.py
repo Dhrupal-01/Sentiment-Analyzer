@@ -41,7 +41,9 @@ TRAINING: dict[str, str] = {
     "vader": "Zero-shot (general-purpose lexicon)",
     "roberta": "Zero-shot (trained on tweets)",
     "fine_tuned": "Trained on PhraseBank train",
-    "finbert": "Trained on PhraseBank (contaminated)",
+    # Printed only where FinBERT is not contaminated; on the PhraseBank tables say
+    # "Contaminated" instead (ADR-015, ADR-049).
+    "finbert": "Trained on PhraseBank",
     "tfidf_logreg_sentfin": "Trained on SEntFiN single train",
 }
 

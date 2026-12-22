@@ -23,8 +23,9 @@ from news_sentiment.evaluation.comparisons import (
 from news_sentiment.evaluation.contamination import ContaminationStatus, check_contamination
 from news_sentiment.evaluation.error_analysis import ErrorAnalysisResult, analyze_model_errors
 from news_sentiment.evaluation.metrics import EvaluationReport, compute_classification_metrics
+from news_sentiment.evaluation.sentfin import load_set
 from news_sentiment.models.base import SentimentModel
-from news_sentiment.models.catalog import ordered, training_label
+from news_sentiment.models.catalog import SENTFIN_TRAINED, ordered, training_label
 from news_sentiment.storage.database import get_db_session
 from news_sentiment.storage.repository import AnnotationRepository
 
@@ -54,13 +55,31 @@ def _get_file_sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+FPB_TEST_PATH = Path("data/benchmarks/financial_phrasebank/test.jsonl")
+
+# The SEntFiN sets every model is scored on, each under its own key (ADR-049), and the file
+# of each in data/benchmarks/sentfin/. "single" is scored on its test split only.
+SENTFIN_FILES: dict[str, str] = {
+    "sentfin_single_test": "test.jsonl",
+    "sentfin_agree": "agree.jsonl",
+    "sentfin_mixed": "mixed.jsonl",
+}
+SENTFIN_KEYS: tuple[str, ...] = tuple(SENTFIN_FILES)
+# The set whose headlines have a label per company and none of their own (ADR-046).
+SENTFIN_MIXED = "sentfin_mixed"
+
+_TITLES = {
+    "financial_phrasebank": "Financial PhraseBank (test, N={n})",
+    "in_domain": "In-domain headlines (N={n})",
+    "sentfin_single_test": "SEntFiN single (test, N={n})",
+    "sentfin_agree": "SEntFiN agree (N={n})",
+    "sentfin_mixed": "SEntFiN mixed (N={n})",
+}
+
+
 def dataset_title(ds_name: str, sample_size: int) -> str:
     """Human-readable dataset title; N always comes from the data, never typed by hand."""
-    if ds_name == "financial_phrasebank":
-        return f"Financial PhraseBank (test, N={sample_size})"
-    if ds_name == "in_domain":
-        return f"In-domain headlines (N={sample_size})"
-    return f"{ds_name} (N={sample_size})"
+    return _TITLES.get(ds_name, f"{ds_name} (N={{n}})").format(n=sample_size)
 
 
 def _mean_std_strings(m: dict[str, float]) -> tuple[str, str]:
@@ -149,6 +168,29 @@ class ModelEvaluationOutput:
     predicted_labels: list[str] = field(default_factory=list)
 
 
+@dataclass(frozen=True)
+class PredictionOnlyOutput:
+    """A model's label for each headline of a set that has no headline label.
+
+    In SEntFiN "mixed" every headline has a label per company and none of its own, so there
+    is nothing to score a headline against. These labels are scored per company decision.
+    """
+
+    model_name: str
+    model_version: str
+    dataset_name: str
+    item_ids: list[int]
+    predicted_labels: list[str]
+
+
+EvaluationOutput = ModelEvaluationOutput | PredictionOnlyOutput
+
+
+def scored(outputs: list[EvaluationOutput]) -> list[ModelEvaluationOutput]:
+    """The outputs that were scored against a label per headline."""
+    return [o for o in outputs if isinstance(o, ModelEvaluationOutput)]
+
+
 def scores_without_items(output: ModelEvaluationOutput, excluded_ids: list[int]) -> dict[str, Any]:
     """A model's scores recomputed on its rows minus the excluded sentence ids."""
     drop = set(excluded_ids)
@@ -171,6 +213,8 @@ class BenchmarkRunner:
     def __init__(self, output_dir: Path = Path("reports/eval")) -> None:
         self.output_dir = output_dir
         self.output_dir.mkdir(parents=True, exist_ok=True)
+        # The file each dataset key was read from, so the reports can record its SHA-256.
+        self.dataset_files: dict[str, Path] = {}
 
     def load_in_domain_dataset(
         self,
@@ -200,6 +244,28 @@ class BenchmarkRunner:
                         )
                     )
             return items
+
+    def load_sentfin_sets(self, directory: Path) -> dict[str, list[dict[str, Any]]]:
+        """The records of each SEntFiN set, by key. Only "mixed" records have no label."""
+        sets: dict[str, list[dict[str, Any]]] = {}
+        for key, name in SENTFIN_FILES.items():
+            path = directory / name
+            sets[key] = load_set(path)
+            self.dataset_files[key] = path
+        return sets
+
+    def predict_only(
+        self, model: SentimentModel, dataset_name: str, records: list[dict[str, Any]]
+    ) -> PredictionOnlyOutput:
+        """A model's label for each headline of a set with no headline label."""
+        predictions = model.predict([r["text"] for r in records]) if records else []
+        return PredictionOnlyOutput(
+            model_name=model.name,
+            model_version=model.version,
+            dataset_name=dataset_name,
+            item_ids=[r["id"] for r in records],
+            predicted_labels=[p.label for p in predictions],
+        )
 
     def load_financial_phrasebank_test(self) -> list[BenchmarkItem]:
         """Ensure Financial PhraseBank is initialized and load the deterministic test split."""
@@ -262,15 +328,21 @@ class BenchmarkRunner:
         in_domain_items: list[BenchmarkItem] | None = None,
         annotator_id: str | None = None,
         reference_file: Path | None = None,
-    ) -> dict[str, list[ModelEvaluationOutput]]:
+        sentfin_dir: Path | None = None,
+    ) -> dict[str, list[EvaluationOutput]]:
         """Run all models on Financial PhraseBank and, if a source is given, in-domain data.
 
         In-domain data is evaluated only when the caller names a source: in_domain_items,
         a reference_file, or an annotator_id for database annotations. There is no implicit
         fallback, so nothing is ever reported as in-domain by accident.
+
+        With sentfin_dir, every model is also scored on the SEntFiN sets, each under its own
+        key. Models trained on SEntFiN are scored on those sets only (ADR-049).
         """
         # 1. Financial PhraseBank test split
         fpb_items = self.load_financial_phrasebank_test()
+        self.dataset_files["financial_phrasebank"] = FPB_TEST_PATH
+        sentfin = self.load_sentfin_sets(sentfin_dir) if sentfin_dir is not None else {}
 
         # 2. In-domain dataset, only from an explicit source
         id_items: list[BenchmarkItem] | None = in_domain_items
@@ -280,17 +352,20 @@ class BenchmarkRunner:
                 reference_file=reference_file,
             )
 
-        results: dict[str, list[ModelEvaluationOutput]] = {"financial_phrasebank": []}
+        results: dict[str, list[EvaluationOutput]] = {"financial_phrasebank": []}
         if id_items is not None:
             results["in_domain"] = []
+        for key in sentfin:
+            results[key] = []
 
         for model in models:
-            res_fpb = self.evaluate_model_on_dataset(
-                model=model,
-                dataset_name="financial_phrasebank",
-                items=fpb_items,
-            )
-            results["financial_phrasebank"].append(res_fpb)
+            if model.name not in SENTFIN_TRAINED:
+                res_fpb = self.evaluate_model_on_dataset(
+                    model=model,
+                    dataset_name="financial_phrasebank",
+                    items=fpb_items,
+                )
+                results["financial_phrasebank"].append(res_fpb)
 
             if id_items is not None:
                 res_id = self.evaluate_model_on_dataset(
@@ -300,11 +375,20 @@ class BenchmarkRunner:
                 )
                 results["in_domain"].append(res_id)
 
+            for key, records in sentfin.items():
+                if key == SENTFIN_MIXED:
+                    results[key].append(self.predict_only(model, key, records))
+                    continue
+                items = [
+                    BenchmarkItem(id=r["id"], text=r["text"], label=r["label"]) for r in records
+                ]
+                results[key].append(self.evaluate_model_on_dataset(model, key, items))
+
         return results
 
     def save_reports(
         self,
-        results: dict[str, list[ModelEvaluationOutput]],
+        results: dict[str, list[EvaluationOutput]],
         json_path: Path | None = None,
         md_path: Path | None = None,
         training_summary: dict[str, Any] | None = None,
@@ -318,7 +402,7 @@ class BenchmarkRunner:
         out_json = json_path or (self.output_dir / "benchmark_results.json")
         out_md = md_path or (self.output_dir / "evaluation_report.md")
 
-        fpb_test_path = Path("data/benchmarks/financial_phrasebank/test.jsonl")
+        fpb_test_path = FPB_TEST_PATH
         model_names: list[str] = []
         model_versions: list[str] = []
         for outputs in results.values():
@@ -334,6 +418,12 @@ class BenchmarkRunner:
             "model_revision": ",".join(model_versions) if model_versions else "none",
             "dataset": "financial_phrasebank_test",
             "dataset_sha256": _get_file_sha256(fpb_test_path),
+            # The file behind every dataset key the results hold.
+            "dataset_sha256_by_key": {
+                key: _get_file_sha256(path)
+                for key, path in self.dataset_files.items()
+                if key in results
+            },
             "created_at": datetime.now(UTC).isoformat(),
         }
 
@@ -349,13 +439,13 @@ class BenchmarkRunner:
         ):
             serializable["training_summary"] = training_summary
 
-        comparisons = compare_models(results.get("financial_phrasebank", []))
+        comparisons = compare_models(scored(results.get("financial_phrasebank", [])))
         serializable["comparisons"] = comparisons
 
         # The same test rows minus the sentences that are near-duplicates of train sentences
         # (ADR-040): how much of a score could come from sentences close to ones seen in train.
         excluded = near_duplicate_test_ids()
-        fpb_scored = [o for o in results.get("financial_phrasebank", []) if o.item_ids]
+        fpb_scored = [o for o in scored(results.get("financial_phrasebank", [])) if o.item_ids]
         if excluded and fpb_scored:
             serializable["without_near_duplicates"] = {
                 "rule": "test sentences listed in splits.json under near_duplicates.test_train",
@@ -369,7 +459,7 @@ class BenchmarkRunner:
         out_json.write_text(json.dumps(serializable, indent=2), encoding="utf-8")
 
         # Also write per-model evaluation JSON files for reports/eval/*.json
-        fpb_outputs = results.get("financial_phrasebank", [])
+        fpb_outputs = scored(results.get("financial_phrasebank", []))
         for o in fpb_outputs:
             per_model_path = self.output_dir / f"{o.model_name}.json"
             model_prov = {
@@ -397,7 +487,7 @@ class BenchmarkRunner:
 
     def render_markdown_report(
         self,
-        results: dict[str, list[ModelEvaluationOutput]],
+        results: dict[str, list[EvaluationOutput]],
         training_summary: dict[str, Any] | None = None,
         not_run: dict[str, str] | None = None,
         comparisons: list[dict[str, Any]] | None = None,
@@ -436,7 +526,7 @@ class BenchmarkRunner:
 
         contaminated: list[str] = []
         for ds_name, outputs in results.items():
-            by_name = {o.model_name: o for o in outputs}
+            by_name = {o.model_name: o for o in scored(outputs)}
             for o in (by_name[n] for n in ordered(by_name)):
                 (contaminated if o.contamination.is_contaminated else lines).append(row(ds_name, o))
         if contaminated:
@@ -462,16 +552,19 @@ class BenchmarkRunner:
             ]
         )
 
-        for ds_name, outputs in results.items():
-            sizes = [o.metrics.sample_size for o in outputs]
-            ds_title = dataset_title(ds_name, max(sizes) if sizes else 0)
+        for ds_name, all_outputs in results.items():
+            labelled = scored(all_outputs)
+            if not labelled:
+                continue
+            sizes = [o.metrics.sample_size for o in labelled]
+            ds_title = dataset_title(ds_name, max(sizes))
             lines.extend(
                 [
                     f"### Dataset: {ds_title}",
                     "",
                 ]
             )
-            for o in outputs:
+            for o in labelled:
                 if o.metrics.sample_size == 0:
                     continue
                 lines.extend(
@@ -517,9 +610,12 @@ class BenchmarkRunner:
             ]
         )
 
-        for ds_name, outputs in results.items():
-            sizes = [o.metrics.sample_size for o in outputs]
-            ds_title = dataset_title(ds_name, max(sizes) if sizes else 0)
+        for ds_name, all_outputs in results.items():
+            labelled = scored(all_outputs)
+            if not labelled:
+                continue
+            sizes = [o.metrics.sample_size for o in labelled]
+            ds_title = dataset_title(ds_name, max(sizes))
             hdr_cols = (
                 "| Model | Total Errors | Negation | Domain Terms | Sarcasm | "
                 "Mixed Sentiment | Neutral Reporting of Negative Events | Other |"
@@ -532,7 +628,7 @@ class BenchmarkRunner:
                     "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
                 ]
             )
-            for o in outputs:
+            for o in labelled:
                 if o.metrics.sample_size == 0:
                     continue
                 c = o.error_analysis.category_counts
@@ -552,7 +648,7 @@ class BenchmarkRunner:
             ]
         )
         for ds_name, outputs in results.items():
-            for o in outputs:
+            for o in scored(outputs):
                 has_samples = any(o.error_analysis.samples_by_category.values())
                 if not has_samples:
                     continue

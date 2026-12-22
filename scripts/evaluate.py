@@ -19,11 +19,13 @@ from news_sentiment.evaluation.comparisons import (
     render_comparisons_markdown,
 )
 from news_sentiment.evaluation.runner import (
+    SENTFIN_FILES,
     BenchmarkRunner,
     dataset_title,
     render_not_run_markdown,
     render_training_summary_markdown,
 )
+from news_sentiment.evaluation.sentfin import sentfin_dir
 from news_sentiment.models.base import SentimentModel
 from news_sentiment.models.catalog import ordered, training_label
 from news_sentiment.models.registry import get_model, list_models
@@ -441,6 +443,16 @@ def main() -> int:
         default="docs/EVALUATION.md",
         help="Path to generate/update the evaluation markdown documentation.",
     )
+    parser.add_argument(
+        "--sentfin-dir",
+        default=None,
+        help="Directory of the SEntFiN sets (default: data/benchmarks/sentfin).",
+    )
+    parser.add_argument(
+        "--no-sentfin",
+        action="store_true",
+        help="Score the models on the Financial PhraseBank only, not on the SEntFiN sets.",
+    )
     args = parser.parse_args()
 
     in_domain_path = Path(args.in_domain_path) if args.in_domain_path else None
@@ -488,6 +500,19 @@ def main() -> int:
     if in_domain_path is None:
         not_run["in_domain_benchmark"] = f"{NOT_REQUESTED_REASON} (no --in-domain-path given)"
 
+    # The SEntFiN sets are scored by default, so a rerun never drops their results silently.
+    sentfin_path: Path | None = None
+    if args.no_sentfin:
+        not_run["sentfin"] = f"{NOT_REQUESTED_REASON} (--no-sentfin given)"
+    else:
+        sentfin_path = Path(args.sentfin_dir) if args.sentfin_dir else sentfin_dir()
+        missing = [name for name in SENTFIN_FILES.values() if not (sentfin_path / name).is_file()]
+        if missing:
+            not_run["sentfin"] = redact_local_paths(
+                f"SEntFiN set files not found in {sentfin_path}: {', '.join(missing)}"
+            )
+            sentfin_path = None
+
     for name in model_names:
         try:
             m = get_model(name)
@@ -511,10 +536,12 @@ def main() -> int:
     runner = BenchmarkRunner(output_dir=output_dir)
 
     datasets = "Financial PhraseBank" + (f" and {in_domain_path}" if in_domain_path else "")
+    datasets += " and the SEntFiN sets" if sentfin_path else ""
     print(f"\nRunning model evaluations on {datasets}...")
     results = runner.run_all_evaluations(
         models=available_models,
         reference_file=in_domain_path,
+        sentfin_dir=sentfin_path,
     )
 
     # 5. Save reports

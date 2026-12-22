@@ -41,6 +41,12 @@ def sentfin_dir() -> Path:
     return SENTFIN_DIR
 
 
+def load_set(path: Path) -> list[dict[str, Any]]:
+    """The records of one set file: id, text, entities, and a label except in "mixed"."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return [json.loads(line) for line in lines if line.strip()]
+
+
 def sentfin_split_counts(directory: Path | None = None) -> dict[str, int]:
     """Headlines per split of "single", from metadata.json; empty if it is missing."""
     meta = (directory or sentfin_dir()) / "metadata.json"
