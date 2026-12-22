@@ -22,6 +22,11 @@ from news_sentiment.evaluation.comparisons import (
     render_comparisons_markdown,
 )
 from news_sentiment.evaluation.contamination import ContaminationStatus, check_contamination
+from news_sentiment.evaluation.decisions import (
+    POSITIVE_AND_NEGATIVE,
+    decision_accuracy,
+    has_positive_and_negative,
+)
 from news_sentiment.evaluation.error_analysis import ErrorAnalysisResult, analyze_model_errors
 from news_sentiment.evaluation.metrics import EvaluationReport, compute_classification_metrics
 from news_sentiment.evaluation.sentfin import load_set
@@ -221,6 +226,8 @@ class BenchmarkRunner:
         self.output_dir.mkdir(parents=True, exist_ok=True)
         # The file each dataset key was read from, so the reports can record its SHA-256.
         self.dataset_files: dict[str, Path] = {}
+        # The SEntFiN records by key: their company labels score the models per decision.
+        self.sentfin_records: dict[str, list[dict[str, Any]]] = {}
 
     def load_in_domain_dataset(
         self,
@@ -258,7 +265,68 @@ class BenchmarkRunner:
             path = directory / name
             sets[key] = load_set(path)
             self.dataset_files[key] = path
+        self.sentfin_records = sets
         return sets
+
+    def decision_accuracy_report(
+        self, results: dict[str, list[EvaluationOutput]]
+    ) -> dict[str, Any] | None:
+        """Result table 2: each model's accuracy per company decision on SEntFiN single test,
+        "agree", "mixed" and the "mixed" headlines with a positive and a negative company,
+        each next to the best accuracy a one-label model could reach. None without SEntFiN.
+        """
+        subsets = [(key, key, False) for key in SENTFIN_KEYS]
+        subsets.append((POSITIVE_AND_NEGATIVE, SENTFIN_MIXED, True))
+        sets: dict[str, dict[str, Any]] = {}
+        settings: dict[str, Any] = {}
+        for name, key, both_only in subsets:
+            records = self.sentfin_records.get(key)
+            outputs = {o.model_name: o for o in results.get(key, [])}
+            if not records or not outputs:
+                continue
+            chosen = [
+                r for r in records if not both_only or has_positive_and_negative(r["entities"])
+            ]
+            ids = [r["id"] for r in chosen]
+            entities = [r["entities"] for r in chosen]
+            entry: dict[str, Any] = {"models": {}}
+            for model_name in ordered(outputs):
+                labels = dict(
+                    zip(
+                        outputs[model_name].item_ids,
+                        outputs[model_name].predicted_labels,
+                        strict=True,
+                    )
+                )
+                result = decision_accuracy([labels[i] for i in ids], entities)
+                entry |= {
+                    "headlines": result.headlines,
+                    "decisions": result.decisions,
+                    "ceiling": result.ceiling,
+                }
+                entry["models"][model_name] = {
+                    "correct": result.correct,
+                    "accuracy": result.accuracy,
+                    "ci_low": result.ci_low,
+                    "ci_high": result.ci_high,
+                }
+                settings = {
+                    "n_resamples": result.n_resamples,
+                    "seed": result.seed,
+                    "confidence_level": result.confidence_level,
+                }
+            sets[name] = {k: entry[k] for k in ("headlines", "decisions", "ceiling", "models")}
+        if not sets:
+            return None
+        return {
+            "method": (
+                "accuracy per company decision: a headline's label is right for each company "
+                "that has it; the ceiling is the share of decisions the best single label per "
+                "headline gets right; the bootstrap resamples whole headlines"
+            ),
+            **settings,
+            "sets": sets,
+        }
 
     def predict_only(
         self, model: SentimentModel, dataset_name: str, records: list[dict[str, Any]]
@@ -456,6 +524,9 @@ class BenchmarkRunner:
             serializable["sentfin_comparisons"] = compare_models(
                 scored(results["sentfin_single_test"]), main=SENTFIN_MAIN_COMPARISONS
             )
+        decisions = self.decision_accuracy_report(results)
+        if decisions is not None:
+            serializable["sentfin_decision_accuracy"] = decisions
 
         # The same test rows minus the sentences that are near-duplicates of train sentences
         # (ADR-040): how much of a score could come from sentences close to ones seen in train.
