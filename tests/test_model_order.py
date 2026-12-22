@@ -132,8 +132,16 @@ def test_models_trained_on_sentfin_are_named_and_labelled() -> None:
     """They are scored on the SEntFiN sets only (ADR-049), and their label says so."""
     from news_sentiment.models.catalog import SENTFIN_TRAINED
 
-    assert "tfidf_logreg_sentfin" in SENTFIN_TRAINED
+    assert {"tfidf_logreg_sentfin", "fine_tuned_sentfin"} <= SENTFIN_TRAINED
     assert SENTFIN_TRAINED.issubset(MODEL_ORDER)
     for name in SENTFIN_TRAINED:
         assert "SEntFiN" in TRAINING[name]
         assert "SEntFiN" in DISPLAY_NAMES[name]
+
+
+@pytest.mark.parametrize("name", MODEL_ORDER)
+def test_check_claims_reads_each_display_name_as_its_own_model(name: str) -> None:
+    """A table row is checked against the model it names, and no other."""
+    from scripts.check_claims import _models_named
+
+    assert _models_named(DISPLAY_NAMES[name]) == [name]

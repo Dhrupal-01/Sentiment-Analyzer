@@ -504,6 +504,69 @@ def test_fine_tuned_model_loader(monkeypatch: pytest.MonkeyPatch, tmp_path: Path
         _load_fine_tuned_model()
 
 
+def test_fine_tuned_sentfin_loads_its_own_weights_never_the_phrasebank_ones(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import hashlib
+
+    from news_sentiment.models.registry import _load_fine_tuned_sentfin_model
+
+    phrasebank, sentfin = tmp_path / "phrasebank", tmp_path / "sentfin"
+    phrasebank.mkdir()
+    sentfin.mkdir()
+    (phrasebank / "model.safetensors").write_bytes(b"phrasebank-weights")
+    monkeypatch.setenv("FINE_TUNED_MODEL_PATH", str(phrasebank))
+    monkeypatch.setenv("FINE_TUNED_SENTFIN_MODEL_PATH", str(sentfin))
+
+    with pytest.raises(RuntimeError, match="FINE_TUNED_SENTFIN_MODEL_PATH"):
+        _load_fine_tuned_sentfin_model()
+
+    (sentfin / "model.safetensors").write_bytes(b"sentfin-weights")
+    model = _load_fine_tuned_sentfin_model()
+    digest = hashlib.sha256(b"sentfin-weights").hexdigest()
+    assert model.name == "fine_tuned_sentfin"
+    assert model.model_id == str(sentfin)
+    assert model.version == f"fine_tuned_sentfin@sha256:{digest}"
+
+
+def test_fine_tuned_sentfin_looks_in_its_own_folder_by_default(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import news_sentiment.models.registry as registry
+
+    monkeypatch.delenv("FINE_TUNED_SENTFIN_MODEL_PATH", raising=False)
+    root = tmp_path / "root"
+    monkeypatch.setattr(
+        registry, "__file__", str(root / "src" / "news_sentiment" / "models" / "registry.py")
+    )
+    phrasebank = root / "models" / "fine_tuned" / "best"
+    phrasebank.mkdir(parents=True)
+    (phrasebank / "model.safetensors").write_bytes(b"phrasebank-weights")
+
+    with pytest.raises(RuntimeError, match="fine_tuned_sentfin"):
+        registry._load_fine_tuned_sentfin_model()
+
+    sentfin = root / "models" / "fine_tuned_sentfin" / "best"
+    sentfin.mkdir(parents=True)
+    (sentfin / "model.safetensors").write_bytes(b"sentfin-weights")
+    assert registry._load_fine_tuned_sentfin_model().model_id == str(sentfin)
+
+
+def test_fine_tuned_sentfin_is_for_evaluation_only() -> None:
+    import json
+
+    from news_sentiment.models.registry import list_serving_models
+
+    meta = Path("data/benchmarks/sentfin/metadata.json")
+    train = json.loads(meta.read_text())["split_counts"]["train"]
+
+    assert "fine_tuned_sentfin" in list_models()
+    assert "fine_tuned_sentfin" not in list_serving_models()
+    domain = get_model_domain("fine_tuned_sentfin")
+    assert f"{train:,} SEntFiN" in domain
+    assert "SEntFiN validation" in domain
+
+
 def test_pinned_model_revisions() -> None:
     """Verify RoBERTa and FinBERT are pinned to full commit hashes on Hugging Face Hub."""
     from news_sentiment.models.registry import FINBERT_REVISION, ROBERTA_REVISION

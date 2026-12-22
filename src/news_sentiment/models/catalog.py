@@ -18,11 +18,12 @@ MODEL_ORDER: tuple[str, ...] = (
     "fine_tuned",
     "finbert",
     "tfidf_logreg_sentfin",
+    "fine_tuned_sentfin",
 )
 
 # Trained on SEntFiN "single" train, so scored on the SEntFiN sets only and never given a
 # drop from the PhraseBank (ADR-049).
-SENTFIN_TRAINED: frozenset[str] = frozenset({"tfidf_logreg_sentfin"})
+SENTFIN_TRAINED: frozenset[str] = frozenset({"tfidf_logreg_sentfin", "fine_tuned_sentfin"})
 
 DISPLAY_NAMES: dict[str, str] = {
     "majority": "Majority baseline",
@@ -32,6 +33,7 @@ DISPLAY_NAMES: dict[str, str] = {
     "fine_tuned": "Fine-tuned DistilRoBERTa",
     "finbert": "FinBERT",
     "tfidf_logreg_sentfin": "TF-IDF + logistic regression (SEntFiN)",
+    "fine_tuned_sentfin": "DistilRoBERTa fine-tuned on SEntFiN",
 }
 
 # How each model relates to the PhraseBank test split, as the tables label it.
@@ -45,6 +47,7 @@ TRAINING: dict[str, str] = {
     # "Contaminated" instead (ADR-015, ADR-049).
     "finbert": "Trained on PhraseBank",
     "tfidf_logreg_sentfin": "Trained on SEntFiN single train",
+    "fine_tuned_sentfin": "Trained on SEntFiN single train",
 }
 
 

@@ -32,21 +32,36 @@ def weights_sha256(path: Path) -> str:
 
 
 def _load_fine_tuned_model() -> SentimentModel:
-    """Load the fine-tuned sequence classification model from local disk or hub."""
-    env_path = os.getenv("FINE_TUNED_MODEL_PATH")
+    """Load the model fine-tuned on the PhraseBank (configs/train.yaml)."""
+    return _load_local_model("fine_tuned", "FINE_TUNED_MODEL_PATH", "configs/train.yaml")
+
+
+def _load_fine_tuned_sentfin_model() -> SentimentModel:
+    """Load the model fine-tuned on SEntFiN single train (configs/train_sentfin.yaml)."""
+    return _load_local_model(
+        "fine_tuned_sentfin", "FINE_TUNED_SENTFIN_MODEL_PATH", "configs/train_sentfin.yaml"
+    )
+
+
+def _load_local_model(name: str, env_var: str, config: str) -> SentimentModel:
+    """A model scripts/train.py wrote to models/<name>/best, or to the folder env_var names.
+
+    Each model has its own variable and folder, so one is never loaded in place of another.
+    """
+    env_path = os.getenv(env_var)
     if env_path:
         target_path = Path(env_path)
     else:
         # Resolve path relative to package/repo root, never the current working directory
         pkg_root = Path(__file__).resolve().parents[3]
-        target_path = pkg_root / "models" / "fine_tuned" / "best"
+        target_path = pkg_root / "models" / name / "best"
         if not target_path.exists():
             inner_pkg_root = Path(__file__).resolve().parents[1]
-            alt_path = inner_pkg_root / "models" / "fine_tuned" / "best"
+            alt_path = inner_pkg_root / "models" / name / "best"
             if alt_path.exists():
                 target_path = alt_path
             elif (Path.cwd() / "configs" / "train.yaml").exists():
-                cwd_path = Path.cwd() / "models" / "fine_tuned" / "best"
+                cwd_path = Path.cwd() / "models" / name / "best"
                 if cwd_path.exists():
                     target_path = cwd_path
 
@@ -62,17 +77,17 @@ def _load_fine_tuned_model() -> SentimentModel:
         raise RuntimeError(
             f"Fine-tuned model checkpoint not found or missing weights in '{target_path}'. "
             "Expected model.safetensors or pytorch_model.bin. "
-            "Train the model using 'python scripts/train.py' or set FINE_TUNED_MODEL_PATH."
+            f"Train the model using 'python scripts/train.py --config {config}' or set {env_var}."
         )
 
     # The version is the weights' hash, never their path: the same weights give the same
     # version wherever they are stored. `revision` stays "local"; it means a Hub revision.
     return HFTransformerModel(
         model_id=model_id,
-        name="fine_tuned",
+        name=name,
         revision="local",
         label_mapping=FINE_TUNED_LABEL_MAPPING,  # type: ignore[arg-type]
-        version=f"fine_tuned@sha256:{weights_sha256(weights)}",
+        version=f"{name}@sha256:{weights_sha256(weights)}",
     )
 
 
@@ -101,12 +116,15 @@ _REGISTRY: dict[str, Callable[[], SentimentModel]] = {
     "tfidf_logreg_sentfin": lambda: TfidfLogRegModel(
         train_path=sentfin_dir() / "train.jsonl", name="tfidf_logreg_sentfin"
     ),
+    # DistilRoBERTa fine-tuned on SEntFiN "single" train by configs/train_sentfin.yaml, with the
+    # PhraseBank model's base revision and hyperparameters (ADR-049).
+    "fine_tuned_sentfin": _load_fine_tuned_sentfin_model,
 }
 
 # Models that evaluation scripts use but the API, the website and the startup preload never
 # offer: always predicting "neutral" is no use to a reader, and the models trained on SEntFiN
 # are kept to the evaluation for now.
-EVALUATION_ONLY_MODELS = frozenset({"majority", "tfidf_logreg_sentfin"})
+EVALUATION_ONLY_MODELS = frozenset({"majority", "tfidf_logreg_sentfin", "fine_tuned_sentfin"})
 
 # Cache instantiated model singletons
 _INSTANCES: dict[str, SentimentModel] = {}
@@ -185,6 +203,14 @@ def get_model_domain(name: str) -> str:
         return (
             "Reference baseline: TF-IDF words and bigrams with logistic regression, "
             f'trained on the {size}SEntFiN "single" train headlines.'
+        )
+    if clean_name == "fine_tuned_sentfin":
+        n_train = sentfin_split_counts().get("train")
+        size = f"{n_train:,} " if n_train else ""
+        return (
+            "Fine-tuned DistilRoBERTa sequence classification model trained on the "
+            f'{size}SEntFiN "single" train headlines. Checkpoint and seed selected on the '
+            "SEntFiN validation split."
         )
     if clean_name == "majority":
         return "Reference baseline: always predicts neutral, the most common PhraseBank class."
