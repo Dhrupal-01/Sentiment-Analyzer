@@ -44,7 +44,7 @@ Gandhinagar, Gujarat, India}
 \maketitle
 
 \begin{abstract}
-Automated sentiment analysis of news headlines plays a critical role in media monitoring and economic surveillance. However, operational deployment is frequently impeded by distribution shift across reporting styles and the opacity of deep representations. In this paper, we establish an evaluation and explainability framework for news headline sentiment analysis. On the Financial PhraseBank benchmark test split ($N=342$) we evaluate two reference baselines (majority class, TF-IDF with logistic regression), a rule-based lexicon (VADER), two off-the-shelf transformers (Twitter-RoBERTa, and FinBERT, which is contaminated and reported apart) and a DistilRoBERTa model fine-tuned with three seeds, with paired-bootstrap comparisons between them. Furthermore, we implement axiomatic feature attribution using Leave-One-Out Occlusion, Layer Integrated Gradients, and SHAP, evaluating faithfulness via progressive token perturbation curves (AOPC); faithfulness has so far been measured for VADER only. Evaluation on in-domain news headlines, faithfulness for the other models, and plausibility against human rationales remain pending.
+Automated sentiment analysis of news headlines plays a critical role in media monitoring and economic surveillance. However, operational deployment is frequently impeded by distribution shift across reporting styles and the opacity of deep representations. In this paper, we establish an evaluation and explainability framework for news headline sentiment analysis. On the Financial PhraseBank benchmark test split ($N=342$) we evaluate two reference baselines (majority class, TF-IDF with logistic regression), a rule-based lexicon (VADER), two off-the-shelf transformers (Twitter-RoBERTa, and FinBERT, which is contaminated and reported apart) and a DistilRoBERTa model fine-tuned with three seeds, with paired-bootstrap comparisons between them. Furthermore, we implement axiomatic feature attribution using Leave-One-Out Occlusion, Layer Integrated Gradients, and SHAP, evaluating faithfulness via progressive token perturbation curves (AOPC); faithfulness has so far been measured for VADER only. We then score every model on SEntFiN 1.0, Indian financial news headlines labelled for each company they name by the dataset's authors, and report the drop in Macro-F1 from the PhraseBank test split to SEntFiN single test, and the accuracy per company decision on headlines whose companies have different labels. A DistilRoBERTa model fine-tuned on SEntFiN has not been run yet. Faithfulness for the other models and plausibility against human rationales remain pending.
 \end{abstract}
 
 \section{Introduction}
@@ -103,21 +103,31 @@ Sampling was balanced across five synthetic topic categories:
     \item \textbf{World}: International trade, diplomacy, and global macroeconomic developments (60 headlines).
 \end{enumerate}
 
+\subsection{SEntFiN 1.0: Indian Financial News Headlines}
+We use SEntFiN 1.0~\cite{sinha2022sentfin} as a second test domain. Its authors sampled the headlines from The Economic Times, an Indian business news provider, from 2011 to 2015, and published them with their labels under the MIT licence. The headlines are The Economic Times' text; we rely on the authors' release and collect nothing from the newspaper's site (ADR-047).
+
+Three annotators labelled each company, index, sector or commodity that a headline names as positive, neutral or negative. A label describes that company, not the headline, and a regulator or government body is neutral by rule. A headline that names one company is in the set \texttt{single}, which we split within each label into train, validation and test (seed 42). A headline that names several is in \texttt{agree} when their labels are the same and in \texttt{mixed} when they differ; both are for testing only, and a \texttt{mixed} headline has no headline label (ADR-046). For \texttt{single} and \texttt{agree}, the label the companies share stands in for the headline's label. The counts are in \texttt{docs/DATA\_CARD.md}, generated from \texttt{data/benchmarks/sentfin/metadata.json}.
+
 \subsection{Labeling Protocol and Annotation Status}
-Annotation schemas and Cohen's kappa verification tooling (\texttt{newsent label}, \texttt{newsent label-agreement}) are implemented in the CLI and storage layer. The planned set of fresh headlines, to be labelled independently by two people, was dropped (ADR-047 in \texttt{docs/DECISIONS.md}). Human rationale span collection remains pending human work.
+Annotation schemas and Cohen's kappa verification tooling (\texttt{newsent label}, \texttt{newsent label-agreement}) are implemented in the CLI and storage layer. The planned set of fresh headlines, to be labelled independently by two people, was dropped (ADR-047 in \texttt{docs/DECISIONS.md}), so the project has no headline labels of its own: the SEntFiN labels come from its authors. Human rationale span collection remains pending human work.
 
 \section{Models and Continuous Alignment}
 
-We establish evaluation interfaces for six sentiment models:
+We establish evaluation interfaces for eight sentiment models:
 \begin{enumerate}
     \item \textbf{Majority baseline}: Always predicts neutral, the most common Financial PhraseBank class. It is the floor any model has to clear, and is used in evaluation only.
     \item \textbf{TF-IDF + logistic regression}: Word and bigram TF-IDF features with a class-balanced logistic regression, trained on our Financial PhraseBank train split only.
     \item \textbf{VADER (Rule-Based Baseline)}: A lexicon model evaluating valence intensity and rule-based modifications~\cite{hutto2014vader}. Predictions use standard thresholds: Positive if compound $\ge 0.05$, Negative if compound $\le -0.05$, else Neutral.
     \item \textbf{Twitter-RoBERTa}: \texttt{cardiffnlp/twitter-roberta-base-sentiment-latest}, a RoBERTa-base encoder of about 125M parameters trained on social media text~\cite{barbieri2020tweeteval}, at a pinned revision.
-    \item \textbf{FinBERT}: \texttt{ProsusAI/finbert}, a BERT model fine-tuned for financial sentiment~\cite{araci2019finbert}, at a pinned revision. It was fine-tuned on Financial PhraseBank, so its result there is contaminated: it is reported apart and left out of every comparison.
+    \item \textbf{FinBERT}: \texttt{ProsusAI/finbert}, a BERT model fine-tuned for financial sentiment~\cite{araci2019finbert}, at a pinned revision. It was fine-tuned on Financial PhraseBank, so its result there is contaminated: it is reported apart and left out of every comparison on the PhraseBank. It is contaminated on the PhraseBank only, so on SEntFiN it is compared like the other models, and its drop from the PhraseBank to SEntFiN is not reported (ADR-049).
     \item \textbf{Fine-Tuned DistilRoBERTa}: \texttt{distilbert/distilroberta-base} fine-tuning on our Financial PhraseBank train split across three seeds with validation Macro-F1 checkpoint selection.
+    \item \textbf{TF-IDF + logistic regression (SEntFiN)}: The same pipeline as model 2, trained on SEntFiN \texttt{single} train: the baseline for the models trained on SEntFiN.
+    \item \textbf{DistilRoBERTa fine-tuned on SEntFiN}: The base model, revision and hyperparameters of model 6, fine-tuned on SEntFiN \texttt{single} train with three seeds; each checkpoint and the seed are chosen on SEntFiN validation (\texttt{configs/train\_sentfin.yaml}). It needs a GPU (\texttt{notebooks/04\_finetune\_sentfin.ipynb}) and has not been run yet.
 \end{enumerate}
+Models 7 and 8 are scored on SEntFiN only.
 Models are compared with a paired bootstrap of the Macro-F1 difference on the same test sentences. The main comparisons, fixed before any run (ADR-039), are Twitter-RoBERTa against TF-IDF + logistic regression, the fine-tuned model against TF-IDF + logistic regression, and VADER against the majority baseline; every other pair is exploratory.
+
+On SEntFiN single test, the main comparisons, fixed before any model ran on SEntFiN (ADR-049), are the model fine-tuned on the PhraseBank against TF-IDF + logistic regression, the model fine-tuned on SEntFiN against the one fine-tuned on the PhraseBank, and the model fine-tuned on SEntFiN against TF-IDF + logistic regression (SEntFiN). The drop of the model fine-tuned on the PhraseBank is the main domain-gap result. Every other pair, every other drop and every result on \texttt{agree} and \texttt{mixed} is exploratory.
 
 \subsection{Continuous Score Alignment}
 To enable direct comparison between rule-based compound scores and transformer outputs, we map transformer softmax probabilities to a signed directional continuous score $S(T) \in [-1.0, 1.0]$:
@@ -137,14 +147,14 @@ Because class distributions are imbalanced in Financial PhraseBank (61.4\% neutr
 To evaluate sampling variance without parametric normality assumptions, we compute 95\% confidence intervals via non-parametric empirical percentile bootstrap ($B=1,000$ resamples with replacement, seed 42)~\cite{efron1993bootstrap}.
 
 \subsection{Contamination Protocol}
-Our evaluation runner includes a contamination inspection check to verify training data separation across evaluated architectures.
+Our evaluation runner includes a contamination inspection check to verify training data separation across evaluated architectures. FinBERT is the only model whose model card names a benchmark we test on, the Financial PhraseBank. What each public model's card says about its training data, and whether SEntFiN could be in it, is a limitation (Section~\ref{sec:limitations}), not a result.
 
 \subsection{Domain Generalization Gap}
 Cross-domain degradation is defined as:
 \begin{equation}
-    \Delta_{\text{domain}} = \text{Macro-F1}_{\text{FPB}} - \text{Macro-F1}_{\text{InDomain}}
+    \Delta_{\text{domain}} = \text{Macro-F1}_{\text{FPB}} - \text{Macro-F1}_{\text{SEntFiN}}
 \end{equation}
-Evaluation on genuine in-domain news benchmarks remains pending.
+where the PhraseBank score is on its test split and the SEntFiN score on SEntFiN single test. The two test sets hold different sentences, so the 95\% interval of the drop comes from bootstrap resamples that draw each set on its own (ADR-049). The drop mixes new headlines with different labelling rules (Section~\ref{sec:limitations}).
 
 \input{tables/table_benchmark.tex}
 
@@ -192,9 +202,13 @@ Table~\ref{tab:comparisons} gives the paired-bootstrap comparisons, including th
 \input{tables/table_multiseed.tex}
 
 \subsection{Multi-Seed Stability and Domain Generalization Gap}
-Table~\ref{tab:multiseed} gives the fine-tuned model's validation and test results for each of its three seeds, with their mean and standard deviation; the seed in Table~\ref{tab:benchmark} was chosen on validation Macro-F1. Cross-domain generalization on in-domain news headlines remains pending, and Figure~\ref{fig:domain_gap} reflects this pending status.
+Table~\ref{tab:multiseed} gives the fine-tuned model's validation and test results for each of its three seeds, with their mean and standard deviation; the seed in Table~\ref{tab:benchmark} was chosen on validation Macro-F1. Table~\ref{tab:domain_gap} gives each model's Macro-F1 on both test sets and the drop between them, and Figure~\ref{fig:domain_gap} plots both scores for each model whose drop is reported. Table~\ref{tab:mixed} gives the accuracy per company decision on SEntFiN, next to the best score a model that gives one label per headline could reach.
+
+\input{tables/table_domain_gap.tex}
 
 \input{figures/fig_domain_gap.tex}
+
+\input{tables/table_mixed.tex}
 
 \section{Explainability and Faithfulness}
 
@@ -280,18 +294,30 @@ Table~\ref{tab:error_taxonomy} categorizes misclassifications across linguistic 
 }
 
 \section{Limitations}
+\label{sec:limitations}
 
 We explicitly highlight the following methodological constraints:
 \begin{enumerate}
-    \item \textbf{Synthetic Development Set}: The 300-headline in-domain set is synthetic and author-written for pipeline testing; authentic human benchmarking remains pending.
+    \item \textbf{Synthetic Development Set}: The 300-headline in-domain set is synthetic and author-written for pipeline testing, and appears in no result. The headline labels in our results come from SEntFiN's authors; the project has none of its own.
     \item \textbf{Single-Sentence Isolation}: Headlines were evaluated in isolation without access to full article text, financial statements, or market context.
     \item \textbf{Missing Annotations}: The planned double-labeled set of fresh headlines was dropped (ADR-047), so this project has no human headline labels of its own. Human rationale annotations remain pending real human execution.
+    \item \textbf{Two Changes in One Drop}: The drop from the PhraseBank to SEntFiN mixes two changes: the headlines are new, and SEntFiN labels by different rules. Its labels describe a company, not the sentence, and a regulator or government body is labelled neutral by rule~\cite{sinha2022sentfin}. The drop alone cannot separate the two.
+    \item \textbf{One Outlet, Older Headlines}: SEntFiN's headlines come from one outlet, The Economic Times, from 2011 to 2015. The results say nothing about newer headlines or other outlets (ADR-047).
+    \item \textbf{Training Data of Public Models}: We know the public models' training data only from what their model cards say, and we cannot check it. None of the cards mentions SEntFiN, which does not show that its headlines are absent:
+    \begin{itemize}
+        \item \textbf{FinBERT} (model card: \url{https://huggingface.co/ProsusAI/finbert}): further pre-trained on a subset of the Reuters TRC2 corpus and trained for sentiment on the Financial PhraseBank; the card does not say which PhraseBank subset. Its labelled data, as the card gives it, is the PhraseBank.
+        \item \textbf{Twitter-RoBERTa} (model card: \url{https://huggingface.co/cardiffnlp/twitter-roberta-base-sentiment-latest}): trained on tweets from January 2018 to December 2021 and fine-tuned for sentiment on TweetEval. Its labelled data, as the card gives it, is tweets.
+        \item \textbf{DistilRoBERTa} (model card: \url{https://huggingface.co/distilbert/distilroberta-base}): the base of models 6 and 8, pre-trained on OpenWebTextCorpus, which is unlabelled web text and could hold news headlines. Its only labelled data is what we fine-tune it on.
+        \item \textbf{VADER} (repository: \url{https://github.com/cjhutto/vaderSentiment}): a lexicon whose word scores were rated by people, with no labelled training set of sentences.
+    \end{itemize}
     \item \textbf{Perturbation Syntactic Artifacts}: Progressive token deletion in AOPC tests creates ungrammatical sub-phrases. Although benchmarking against random-token deletion mitigates this effect, syntax corruption remains a confounding factor in token ablation.
 \end{enumerate}
 
 \section{Conclusion}
 
-This paper presented an evaluation and explainability framework for news headline sentiment analysis. We reported Financial PhraseBank results for two reference baselines, a lexicon, two pre-trained transformers and a model fine-tuned with three seeds, with paired-bootstrap comparisons between them (Tables~\ref{tab:benchmark} and~\ref{tab:comparisons}), and established an AOPC perturbation pipeline for measuring feature attribution faithfulness, run so far for VADER. Evaluation on in-domain news headlines, faithfulness for models other than VADER, and plausibility against human rationales remain pending.
+This paper presented an evaluation and explainability framework for news headline sentiment analysis. We reported Financial PhraseBank results for two reference baselines, a lexicon, two pre-trained transformers and a model fine-tuned with three seeds, with paired-bootstrap comparisons between them (Tables~\ref{tab:benchmark} and~\ref{tab:comparisons}), and established an AOPC perturbation pipeline for measuring feature attribution faithfulness, run so far for VADER. We also scored every model except the one fine-tuned on SEntFiN on SEntFiN's Indian financial headlines (Tables~\ref{tab:domain_gap} and~\ref{tab:mixed}). The model fine-tuned on SEntFiN, faithfulness for models other than VADER, and plausibility against human rationales remain pending.
+
+\textbf{[YOUR CONCLUSION]}: \textit{What Tables~\ref{tab:domain_gap} and~\ref{tab:mixed} say about the research question.}
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}
