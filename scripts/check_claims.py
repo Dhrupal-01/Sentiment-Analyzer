@@ -101,6 +101,14 @@ def check_reports_provenance() -> list[str]:
 
 
 MODEL_ALIASES = {
+    # The models trained on SEntFiN come first: their names contain the names of the models
+    # trained on the PhraseBank, and _models_named takes out each name it finds.
+    "tfidf_logreg_sentfin": re.compile(
+        r"\btfidf_logreg_sentfin\b|TF-IDF \+ logistic regression \(SEntFiN\)", re.IGNORECASE
+    ),
+    "fine_tuned_sentfin": re.compile(
+        r"\bfine_tuned_sentfin\b|DistilRoBERTa fine-tuned on SEntFiN", re.IGNORECASE
+    ),
     "vader": re.compile(r"\bvader\b", re.IGNORECASE),
     # Not DistilRoBERTa, the fine-tuned model: no word boundary before its "RoBERTa".
     "roberta": re.compile(r"\broberta\b", re.IGNORECASE),
@@ -124,6 +132,22 @@ RESULT_NUMBER = re.compile(
     r"|[+-]?\d+\.\d+(?![\w/%`]|\.\w)(?!\s?[KMGT]i?B\b)"
     r")"
 )
+
+
+def _models_named(text: str) -> list[str]:
+    """The models a text names, in MODEL_ALIASES order.
+
+    Each name found is taken out before the next is looked for, so "TF-IDF + logistic
+    regression (SEntFiN)" names tfidf_logreg_sentfin only, not tfidf_logreg as well.
+    """
+    found = []
+    for name, alias in MODEL_ALIASES.items():
+        if alias.search(text):
+            found.append(name)
+            text = alias.sub(" ", text)
+    return found
+
+
 _INTEGER_CELL = re.compile(r"[*`\s]*([+-]?\d+)[*`\s]*")
 _HEADING_NUMBER = re.compile(r"^\s*#+\s*[\d.]+\s")
 
@@ -210,11 +234,18 @@ def _reported_results() -> tuple[dict[str, list[float]], set[tuple[str, str]], s
         for item in items:
             if item.get("metrics", {}).get("sample_size", 0) > 0:
                 numbers.setdefault(item["model_name"], []).extend(_result_numbers(item))
-    for comparison in bench.get("comparisons") or []:
+    for comparison in [
+        *(bench.get("comparisons") or []),
+        *(bench.get("sentfin_comparisons") or []),
+    ]:
         if "difference" in comparison:
             values = [comparison[k] for k in COMPARISON_VALUES]
             for model in (comparison["model_a"], comparison["model_b"]):
                 numbers.setdefault(model, []).extend(_numbers_in(values))
+    # A drop has the same five values as a comparison, for one model on two test sets.
+    for model, drop in (bench.get("phrasebank_to_sentfin_drop") or {}).get("models", {}).items():
+        if "difference" in drop:
+            numbers.setdefault(model, []).extend(_numbers_in([drop[k] for k in COMPARISON_VALUES]))
     methods: set[tuple[str, str]] = set()
     for model, by_method in faith.get("models", {}).items():
         for method, values in by_method.items():
@@ -299,11 +330,7 @@ def _check_prose_results(rel: Path, lines: list[str], numbers: dict[str, list[fl
     for line_no, sentence in _prose_sentences(lines):
         if not METRIC_WORDS.search(sentence):
             continue
-        reported = [
-            name
-            for name, alias in MODEL_ALIASES.items()
-            if alias.search(sentence) and name in numbers
-        ]
+        reported = [name for name in _models_named(sentence) if name in numbers]
         if not reported:
             continue
         values = [v for m in reported for v in numbers[m]]
@@ -336,7 +363,7 @@ def check_model_numbers() -> list[str]:
             found = _numbers_on_line(line, row)
             if not found:
                 continue
-            models = [name for name, alias in MODEL_ALIASES.items() if alias.search(line)]
+            models = _models_named(line)
             for model in models:
                 if model not in numbers:
                     where = " (listed under not_run)" if model in not_run else ""

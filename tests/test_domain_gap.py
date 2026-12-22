@@ -263,3 +263,127 @@ def test_phrasebank_comparisons_still_follow_adr_039(tmp_path: Path) -> None:
         ("vader", "majority"),
     ]
     assert all("finbert" not in (c["model_a"], c["model_b"]) for c in saved)
+
+
+# --------------------------------------------------------------------------------------
+# check_claims: SEntFiN numbers in the documents must come from reports/
+# --------------------------------------------------------------------------------------
+
+
+class ScriptedModel(SentimentModel):
+    """Correct on the PhraseBank; on SEntFiN correct if trained on it, else always neutral."""
+
+    def __init__(self, name: str) -> None:
+        self._name = name
+
+    @property
+    def name(self) -> str:
+        return self._name
+
+    @property
+    def version(self) -> str:
+        return "1"
+
+    def predict(self, texts: list[str]) -> list[Prediction]:
+        labels = []
+        for text in texts:
+            gold = text.split(":")[1]
+            correct = text.startswith("fpb:") or self._name.endswith("_sentfin")
+            labels.append(gold if correct else "neutral")
+        return [Prediction(label=lab, score=0.0, probabilities={}) for lab in labels]  # type: ignore[arg-type]
+
+
+def _claims(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Any, dict[str, Any]]:
+    """reports/ from a save_reports run on both sets, with check_claims pointed at it."""
+    import scripts.check_claims as check_claims
+
+    runner = BenchmarkRunner(output_dir=tmp_path / "reports" / "eval")
+    fpb = [
+        BenchmarkItem(id=i, text=f"fpb:{lab}:{i}", label=lab) for i, lab in enumerate(FPB_LABELS)
+    ]
+    sentfin = [
+        BenchmarkItem(id=100 + i, text=f"sf:{lab}:{i}", label=lab)
+        for i, lab in enumerate(SENTFIN_LABELS)
+    ]
+    results: dict[str, list[EvaluationOutput]] = {
+        "financial_phrasebank": [],
+        "sentfin_single_test": [],
+    }
+    for name in ["tfidf_logreg", "fine_tuned", "finbert", "tfidf_logreg_sentfin"]:
+        model = ScriptedModel(name)
+        if not name.endswith("_sentfin"):
+            results["financial_phrasebank"].append(
+                runner.evaluate_model_on_dataset(model, "financial_phrasebank", fpb)
+            )
+        results["sentfin_single_test"].append(
+            runner.evaluate_model_on_dataset(model, "sentfin_single_test", sentfin)
+        )
+    json_path, _ = runner.save_reports(results, not_run={"fine_tuned_sentfin": "no weights"})
+    monkeypatch.setattr(check_claims, "ROOT_DIR", tmp_path)
+    monkeypatch.setattr(check_claims, "REPORTS_DIR", tmp_path / "reports")
+    monkeypatch.setattr(check_claims, "README_FILE", tmp_path / "README.md")
+    monkeypatch.setattr(check_claims, "DOCS_DIR", tmp_path / "docs")
+    (tmp_path / "docs").mkdir()
+    return check_claims, json.loads(json_path.read_text())
+
+
+def _error_lines(check_claims: Any, tmp_path: Path, *lines: str) -> list[str]:
+    (tmp_path / "docs" / "x.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return [e.split(":")[1] for e in check_claims.check_model_numbers()]
+
+
+def test_number_check_tells_the_sentfin_baseline_from_the_phrasebank_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    check_claims, data = _claims(tmp_path, monkeypatch)
+    by_name = {o["model_name"]: o for o in data["sentfin_single_test"]}
+    # The lower end of each model's own interval: comparisons hold their macro-F1 for both.
+    own = by_name["tfidf_logreg_sentfin"]["metrics"]["bootstrap_ci_macro_f1"][0]
+    other = by_name["tfidf_logreg"]["metrics"]["bootstrap_ci_macro_f1"][0]
+    assert f"{own:.3f}" != f"{other:.3f}"
+
+    errors = _error_lines(
+        check_claims,
+        tmp_path,
+        f"| TF-IDF + logistic regression (SEntFiN) | {own:.3f} |",
+        f"| TF-IDF + logistic regression (SEntFiN) | {other:.3f} |",
+        f"| `tfidf_logreg_sentfin` | {own:.3f} |",
+    )
+
+    assert errors == ["2"]
+
+
+def test_drop_numbers_in_documents_must_come_from_reports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    check_claims, data = _claims(tmp_path, monkeypatch)
+    drop = data["phrasebank_to_sentfin_drop"]["models"]["fine_tuned"]
+    real = f"{drop['difference']:+.3f} [{drop['ci_low']:+.3f}, {drop['ci_high']:+.3f}]"
+
+    errors = _error_lines(
+        check_claims,
+        tmp_path,
+        f"| Fine-tuned DistilRoBERTa | {real} |",
+        f"| Fine-tuned DistilRoBERTa | {drop['difference'] - 0.111:+.3f} |",
+    )
+
+    assert errors == ["2"]
+
+
+def test_sentfin_comparison_numbers_count_as_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    check_claims, data = _claims(tmp_path, monkeypatch)
+    entry = next(
+        c
+        for c in data["sentfin_comparisons"]
+        if (c["model_a"], c["model_b"]) == ("tfidf_logreg_sentfin", "finbert")
+    )
+
+    errors = _error_lines(
+        check_claims,
+        tmp_path,
+        f"| `tfidf_logreg_sentfin` vs `finbert` | Exploratory | {entry['difference']:+.3f} |",
+    )
+
+    assert errors == []
