@@ -81,11 +81,23 @@ def compare_models(
     return comparisons
 
 
+PHRASEBANK_COMPARISONS_FOOTER = (
+    "The main comparisons were fixed in ADR-039 before any run; the others are exploratory. "
+    "The contaminated model is left out of every comparison."
+)
+
+
 def render_comparisons_markdown(
     comparisons: Sequence[dict[str, Any]],
     name: Callable[[str], str] = lambda key: f"`{key}`",
+    footer: str = PHRASEBANK_COMPARISONS_FOOTER,
+    sentences: str = "sentences",
 ) -> list[str]:
-    """A Markdown table of the comparisons and the sentence that explains it."""
+    """A Markdown table of the comparisons and the sentences that explain it.
+
+    footer says where the main comparisons were fixed; sentences names what the test set
+    holds ("sentences" for the PhraseBank, "headlines" for SEntFiN).
+    """
     if not comparisons:
         return ["*No comparisons: fewer than two uncontaminated models were evaluated.*"]
     lines = [
@@ -104,18 +116,17 @@ def render_comparisons_markdown(
         )
     run = next((c for c in comparisons if "n_resamples" in c), None)
     method = (
-        f"Paired bootstrap: {run['n_resamples']:,} resamples of the same test sentences "
+        f"Paired bootstrap: {run['n_resamples']:,} resamples of the same test {sentences} "
         f"for both models, seed {run['seed']}, {run['confidence_level']:.0%} percentile "
         "interval."
         if run
-        else "Paired bootstrap of the same test sentences for both models."
+        else f"Paired bootstrap of the same test {sentences} for both models."
     )
     lines.extend(
         [
             "",
             f"*{method} An interval that excludes zero means A and B differ on this test "
-            "set. The main comparisons were fixed in ADR-039 before any run; the others are "
-            "exploratory. The contaminated model is left out of every comparison.*",
+            f"set. {footer}*",
         ]
     )
     return lines

@@ -26,6 +26,7 @@ from news_sentiment.evaluation.runner import (
     render_training_summary_markdown,
 )
 from news_sentiment.evaluation.sentfin import sentfin_dir
+from news_sentiment.evaluation.tables import domain_gap_table, sentfin_comparison_lines
 from news_sentiment.models.base import SentimentModel
 from news_sentiment.models.catalog import ordered, training_label
 from news_sentiment.models.registry import get_model, list_models
@@ -206,7 +207,7 @@ def build_evaluation_docs_markdown(
     )
 
     for ds_key, outputs in results_data.items():
-        if ds_key not in ("financial_phrasebank", "in_domain"):
+        if ds_key not in ("financial_phrasebank", "in_domain", "sentfin_single_test"):
             continue
         sizes = [o["metrics"]["sample_size"] for o in outputs]
         ds_title = dataset_title(ds_key, max(sizes) if sizes else 0)
@@ -283,6 +284,21 @@ def build_evaluation_docs_markdown(
                     "*Multi-seed training and cross-domain generalization benchmarks on "
                     "authentic news remain pending real experiments.*"
                 ),
+                "",
+            ]
+        )
+
+    table_one = domain_gap_table(results_data, name=lambda key: f"`{key}`")
+    if table_one:
+        lines.extend(
+            [
+                "### 5.4 Result Table 1: Financial PhraseBank and SEntFiN Single Test",
+                "",
+                *table_one,
+                "",
+                "#### Comparisons on SEntFiN Single Test",
+                "",
+                *sentfin_comparison_lines(results_data),
                 "",
             ]
         )

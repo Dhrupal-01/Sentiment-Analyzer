@@ -23,6 +23,12 @@ from news_sentiment.evaluation.comparisons import (
     CONTAMINATED_HEADING,
     render_comparisons_markdown,
 )
+from news_sentiment.evaluation.tables import (
+    domain_gap_table,
+    domain_gap_tex_sentences,
+    has_sentfin,
+    sentfin_comparison_lines,
+)
 from news_sentiment.models.catalog import DISPLAY_NAMES, ordered, training_label
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -460,6 +466,11 @@ def generate_readme_results() -> str:
     if fpb_items and "comparisons" in bench_data:
         lines.extend(["", "### Comparisons (Financial PhraseBank Test Split)", ""])
         lines.extend(_comparison_lines())
+    if has_sentfin(bench_data):
+        lines.extend(["", "### Result Table 1: Financial PhraseBank and SEntFiN Single Test", ""])
+        lines.extend(domain_gap_table(bench_data))
+        lines.extend(["", "### Comparisons (SEntFiN Single Test)", ""])
+        lines.extend(sentfin_comparison_lines(bench_data))
 
     lines.append("")
 
@@ -848,6 +859,11 @@ def generate_report_benchmark() -> str:
         lines.extend(line for note in notes for line in ("", note))
     if "comparisons" in _benchmark():
         lines.extend(["", *_comparison_lines()])
+    if has_sentfin(_benchmark()):
+        lines.extend(["", "#### Result Table 1: Domain Gap", ""])
+        lines.extend(domain_gap_table(_benchmark()))
+        lines.extend(["", "#### Comparisons on SEntFiN Single Test", ""])
+        lines.extend(sentfin_comparison_lines(_benchmark()))
     return "\n".join(lines)
 
 
@@ -970,6 +986,7 @@ def generate_tex_benchmark_summary() -> str:
         else:
             reason = c["not_run"].replace("_", "\\_")
             sentences.append(f"The main comparison of {pair} was not run: {reason}.")
+    sentences.extend(domain_gap_tex_sentences(_benchmark()))
     # One sentence per line: LaTeX reads a newline as a space, and the number check works
     # per line, so a sentence about a model that was not run never shares a line with numbers.
     return "\n".join(sentences)
@@ -1038,6 +1055,33 @@ def generate_audit_numbers() -> str:
                 f"| Macro-F1 difference ({pair}) | `README.md`, `docs/report/` | "
                 f"{c['difference']:+.3f} [{c['ci_low']:+.3f}, {c['ci_high']:+.3f}] | {bench_src} |"
             )
+    bench = _benchmark()
+    sentfin = [e for e in bench.get("sentfin_single_test") or [] if e.get("metrics")]
+    for item in sentfin:
+        name = _model_name(item["model_name"])
+        m = item["metrics"]
+        lo, hi = m["bootstrap_ci_macro_f1"]
+        lines.append(
+            f"| SEntFiN Single Test Macro-F1 ({name}) | {docs} | "
+            f"{m['macro_f1']:.3f} [{lo:.3f}, {hi:.3f}] | {bench_src} |"
+        )
+    drops = (bench.get("phrasebank_to_sentfin_drop") or {}).get("models", {})
+    for key in ordered(drops):
+        d = drops[key]
+        if "difference" in d:
+            lines.append(
+                f"| Drop, PhraseBank to SEntFiN ({_model_name(key)}) | {docs} | "
+                f"{d['difference']:+.3f} [{d['ci_low']:+.3f}, {d['ci_high']:+.3f}] | {bench_src} |"
+            )
+    if sentfin:
+        for c in bench.get("sentfin_comparisons") or []:
+            if "difference" in c:
+                pair = f"{_model_name(c['model_a'])} vs {_model_name(c['model_b'])}"
+                lines.append(
+                    f"| SEntFiN Macro-F1 difference ({pair}) | `README.md`, `docs/report/` | "
+                    f"{c['difference']:+.3f} [{c['ci_low']:+.3f}, {c['ci_high']:+.3f}] | "
+                    f"{bench_src} |"
+                )
     fdocs = "`README.md`, `docs/EXPLAINABILITY.md`, `docs/report/`"
     for model_key, method_key, v in _faithfulness_rows():
         label = f"{_model_name(model_key)} {METHOD_NAMES.get(method_key, method_key)}"

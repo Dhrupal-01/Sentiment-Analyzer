@@ -309,7 +309,7 @@ def _claims(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Any, dict[
         "financial_phrasebank": [],
         "sentfin_single_test": [],
     }
-    for name in ["tfidf_logreg", "fine_tuned", "finbert", "tfidf_logreg_sentfin"]:
+    for name in ["majority", "tfidf_logreg", "fine_tuned", "finbert", "tfidf_logreg_sentfin"]:
         model = ScriptedModel(name)
         if not name.endswith("_sentfin"):
             results["financial_phrasebank"].append(
@@ -387,3 +387,109 @@ def test_sentfin_comparison_numbers_count_as_reported(
     )
 
     assert errors == []
+
+
+# --------------------------------------------------------------------------------------
+# Result table 1 in the documents
+# --------------------------------------------------------------------------------------
+
+
+def _row(lines: list[str], name: str) -> str:
+    return next(line for line in lines if line.startswith(f"| {name} |"))
+
+
+def _cell(entry: dict[str, Any]) -> str:
+    m = entry["metrics"]
+    lo, hi = m["bootstrap_ci_macro_f1"]
+    return f"{m['macro_f1']:.3f} [{lo:.3f}, {hi:.3f}]"
+
+
+def test_table_one_gives_both_test_sets_and_the_drop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from news_sentiment.evaluation.tables import domain_gap_table
+
+    _, data = _claims(tmp_path, monkeypatch)
+    fpb = {o["model_name"]: o for o in data["financial_phrasebank"]}
+    sentfin = {o["model_name"]: o for o in data["sentfin_single_test"]}
+    drop = data["phrasebank_to_sentfin_drop"]["models"]["fine_tuned"]
+
+    lines = domain_gap_table(data)
+
+    assert "Financial PhraseBank test (N=12)" in lines[0]
+    assert "SEntFiN single test (N=12)" in lines[0]
+    assert _row(lines, "Fine-tuned DistilRoBERTa") == (
+        f"| Fine-tuned DistilRoBERTa | Trained on PhraseBank train | {_cell(fpb['fine_tuned'])} | "
+        f"{_cell(sentfin['fine_tuned'])} | {drop['difference']:+.3f} "
+        f"[{drop['ci_low']:+.3f}, {drop['ci_high']:+.3f}] (main) |"
+    )
+    assert _row(lines, "FinBERT") == (
+        f"| FinBERT | Trained on PhraseBank | {_cell(fpb['finbert'])} (contaminated) | "
+        f"{_cell(sentfin['finbert'])} | not reported |"
+    )
+    assert _row(lines, "TF-IDF + logistic regression (SEntFiN)") == (
+        "| TF-IDF + logistic regression (SEntFiN) | Trained on SEntFiN single train | — | "
+        f"{_cell(sentfin['tfidf_logreg_sentfin'])} | — |"
+    )
+    from news_sentiment.models.catalog import display_name
+
+    not_run_cells = _row(lines, display_name("fine_tuned_sentfin")).strip("|").split("|")
+    assert not_run_cells[3].strip() == "not run"
+    assert "Constant baseline (always neutral)" in _row(lines, "Majority baseline")
+
+
+def test_table_one_notes_say_how_the_drop_was_resampled_and_who_is_apart(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from news_sentiment.evaluation.tables import domain_gap_table
+
+    _, data = _claims(tmp_path, monkeypatch)
+
+    notes = " ".join(line for line in domain_gap_table(data) if line.startswith("*"))
+
+    assert "draw each test set on its own" in notes
+    assert "ADR-049" in notes
+    assert "its drop is not reported" in notes
+    assert "most common label in SEntFiN single train is positive" in notes
+    assert "not evaluated in this run: fine_tuned_sentfin (no weights)" in notes.replace("`", "")
+
+
+def test_table_one_is_absent_without_sentfin_results() -> None:
+    from news_sentiment.evaluation.tables import domain_gap_table
+
+    assert domain_gap_table({"financial_phrasebank": []}) == []
+
+
+def test_generated_documents_carry_table_one_and_pass_the_number_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import scripts.evaluate as evaluate
+    from scripts.report_figures import generate_domain_gap_table
+
+    check_claims, data = _claims(tmp_path, monkeypatch)
+    drop = data["phrasebank_to_sentfin_drop"]["models"]["fine_tuned"]
+    shown = f"{drop['difference']:+.3f} [{drop['ci_low']:+.3f}, {drop['ci_high']:+.3f}]"
+    tex_shown = f"${drop['difference']:+.3f}$ [95\\% CI: ${drop['ci_low']:+.3f}, "
+    latex, md = generate_domain_gap_table(data)
+    documents = {
+        "readme.md": check_claims.generate_readme_results(),
+        "report.md": check_claims.generate_report_benchmark(),
+        "audit.md": check_claims.generate_audit_numbers(),
+        "evaluation.md": evaluate.build_evaluation_docs_markdown(data),
+        "table.md": md,
+        "table.tex": latex,
+        "summary.tex": check_claims.generate_tex_benchmark_summary(),
+    }
+
+    for name, text in documents.items():
+        assert (tex_shown if name == "summary.tex" else shown) in text, name
+        (tmp_path / "docs" / name).write_text(text + "\n", encoding="utf-8")
+    assert "### Comparisons (SEntFiN Single Test)" in documents["readme.md"]
+    assert "fixed in ADR-049" in documents["readme.md"]
+    assert check_claims.check_model_numbers() == []
+
+
+def test_report_figures_writes_no_domain_gap_table_without_sentfin() -> None:
+    from scripts.report_figures import generate_domain_gap_table
+
+    assert generate_domain_gap_table({"financial_phrasebank": []}) == ("", "")

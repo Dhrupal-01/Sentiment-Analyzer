@@ -17,6 +17,13 @@ from news_sentiment.evaluation.comparisons import (
     CONTAMINATED_HEADING,
     render_comparisons_markdown,
 )
+from news_sentiment.evaluation.tables import (
+    domain_gap_cells,
+    domain_gap_header,
+    domain_gap_notes,
+    domain_gap_table,
+    tex_escape,
+)
 from news_sentiment.models.catalog import display_name, ordered, training_label
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -186,6 +193,34 @@ def generate_comparison_table(data: dict[str, Any]) -> tuple[str, str]:
         else "*Pending real evaluation runs.*"
     )
     return latex, md
+
+
+def generate_domain_gap_table(data: dict[str, Any]) -> tuple[str, str]:
+    """Result table 1: the PhraseBank and SEntFiN scores and the drop (LaTeX & Markdown).
+
+    Two empty strings when no model was scored on SEntFiN: main() then writes no file.
+    """
+    rows = domain_gap_cells(data)
+    if not rows:
+        return "", ""
+    header = " & ".join(f"\\textbf{{{tex_escape(h)}}}" for h in domain_gap_header(data))
+    body = "\n".join(" & ".join(tex_escape(c) for c in cells) + " \\\\" for _, cells in rows)
+    notes = " ".join(tex_escape(n) for n in domain_gap_notes(data))
+    latex = (
+        "\\begin{table}[t]\n"
+        "\\centering\n"
+        "\\footnotesize\n"
+        "\\caption{Result table 1: Macro-F1 on the Financial PhraseBank test split and on "
+        f"SEntFiN single test, and the drop between them. {notes}}}\n"
+        "\\label{tab:domain_gap}\n"
+        "\\begin{tabular}{llccc}\n"
+        "\\toprule\n" + header + " \\\\\n"
+        "\\midrule\n" + body + "\n"
+        "\\bottomrule\n"
+        "\\end{tabular}\n"
+        "\\end{table}"
+    )
+    return latex, "\n".join(domain_gap_table(data))
 
 
 def generate_multiseed_table(data: dict[str, Any]) -> tuple[str, str]:
@@ -783,6 +818,11 @@ def main() -> None:
     tab_bench_tex, tab_bench_md = generate_benchmark_table(bench_data)
     (TABLES_DIR / "table_benchmark.tex").write_text(tab_bench_tex, encoding="utf-8")
     (MARKDOWN_DIR / "table_benchmark.md").write_text(tab_bench_md, encoding="utf-8")
+
+    tab_gap_tex, tab_gap_md = generate_domain_gap_table(bench_data)
+    if tab_gap_tex:
+        (TABLES_DIR / "table_domain_gap.tex").write_text(tab_gap_tex, encoding="utf-8")
+        (MARKDOWN_DIR / "table_domain_gap.md").write_text(tab_gap_md, encoding="utf-8")
 
     tab_multi_tex, tab_multi_md = generate_multiseed_table(train_data)
     tab_comp_tex, tab_comp_md = generate_comparison_table(bench_data)
