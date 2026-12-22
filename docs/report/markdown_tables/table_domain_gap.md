@@ -7,7 +7,7 @@
 | Fine-tuned DistilRoBERTa | Trained on PhraseBank train | 0.959 [0.929, 0.984] | 0.758 [0.734, 0.781] | +0.201 [+0.163, +0.236] (main) |
 | FinBERT | Trained on PhraseBank | 0.960 [0.933, 0.983] (contaminated) | 0.746 [0.719, 0.769] | not reported |
 | TF-IDF + logistic regression (SEntFiN) | Trained on SEntFiN single train | — | 0.805 [0.782, 0.827] | — |
-| DistilRoBERTa fine-tuned on SEntFiN | Trained on SEntFiN single train | — | not run | — |
+| DistilRoBERTa fine-tuned on SEntFiN | Trained on SEntFiN single train | — | 0.897 [0.879, 0.915] | — |
 
 *Macro-F1 with its 95% CI from 1,000 bootstrap resamples (seed 42). The drop is the PhraseBank score minus the SEntFiN score; its 95% CI comes from 10,000 resamples that draw each test set on its own (seed 42), because the two sets hold different sentences (ADR-049).*
 
@@ -18,5 +18,3 @@
 *Models trained on SEntFiN are scored on SEntFiN only, so they have no PhraseBank score and no drop.*
 
 *The majority baseline always predicts neutral; the most common label in SEntFiN single train is positive.*
-
-*Models marked not run were not evaluated in this run: `fine_tuned_sentfin` (Could not load: Fine-tuned model checkpoint not found or missing weights in 'models/fine_tuned_sentfin/best'. Expected model.safetensors or pytorch_model.bin. Train the model using 'python scripts/train.py --config configs/train_sentfin.yaml' or set FINE_TUNED_SENTFIN_MODEL_PATH.).*

@@ -189,11 +189,11 @@ The drop of Fine-tuned DistilRoBERTa from the PhraseBank test split to SEntFiN s
 On SEntFiN single test ($N=1190$), FinBERT achieved 74.4\% accuracy and a Macro-F1 of $0.746$ [95\% CI: $0.719, 0.769$].
 The drop of FinBERT is not reported: it was trained on the Financial PhraseBank.
 On SEntFiN single test ($N=1190$), TF-IDF + logistic regression (SEntFiN) achieved 80.5\% accuracy and a Macro-F1 of $0.805$ [95\% CI: $0.782, 0.827$].
+On SEntFiN single test ($N=1190$), DistilRoBERTa fine-tuned on SEntFiN achieved 89.7\% accuracy and a Macro-F1 of $0.897$ [95\% CI: $0.879, 0.915$].
 Each drop comes from 10,000 resamples that draw each test set on its own.
-DistilRoBERTa fine-tuned on SEntFiN was not run: Could not load: Fine-tuned model checkpoint not found or missing weights in 'models/fine\_tuned\_sentfin/best'. Expected model.safetensors or pytorch\_model.bin. Train the model using 'python scripts/train.py --config configs/train\_sentfin.yaml' or set FINE\_TUNED\_SENTFIN\_MODEL\_PATH.
 In the main comparison on SEntFiN single test of Fine-tuned DistilRoBERTa with TF-IDF + logistic regression, the Macro-F1 difference is $+0.339$ [95\% CI: $+0.304, +0.373$].
-The main comparison on SEntFiN single test of DistilRoBERTa fine-tuned on SEntFiN with Fine-tuned DistilRoBERTa was not run: fine\_tuned\_sentfin was not evaluated in this run.
-The main comparison on SEntFiN single test of DistilRoBERTa fine-tuned on SEntFiN with TF-IDF + logistic regression (SEntFiN) was not run: fine\_tuned\_sentfin was not evaluated in this run.
+In the main comparison on SEntFiN single test of DistilRoBERTa fine-tuned on SEntFiN with Fine-tuned DistilRoBERTa, the Macro-F1 difference is $+0.139$ [95\% CI: $+0.116, +0.162$].
+In the main comparison on SEntFiN single test of DistilRoBERTa fine-tuned on SEntFiN with TF-IDF + logistic regression (SEntFiN), the Macro-F1 difference is $+0.092$ [95\% CI: $+0.068, +0.115$].
 % END:generated:tex_benchmark_summary
 Table~\ref{tab:comparisons} gives the paired-bootstrap comparisons, including those of the fine-tuned model.
 

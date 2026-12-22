@@ -18,6 +18,7 @@
 | SEntFiN single (test, N=1190) | `fine_tuned` | 75.6% | 0.758 [0.734, 0.781] | ✅ Trained on PhraseBank train |
 | SEntFiN single (test, N=1190) | `finbert` | 74.4% | 0.746 [0.719, 0.769] | ✅ Trained on PhraseBank |
 | SEntFiN single (test, N=1190) | `tfidf_logreg_sentfin` | 80.5% | 0.805 [0.782, 0.827] | ✅ Trained on SEntFiN single train |
+| SEntFiN single (test, N=1190) | `fine_tuned_sentfin` | 89.7% | 0.897 [0.879, 0.915] | ✅ Trained on SEntFiN single train |
 | SEntFiN agree (N=1608) | `majority` | 46.8% | 0.212 [0.205, 0.220] | ✅ Constant baseline (always neutral) |
 | SEntFiN agree (N=1608) | `tfidf_logreg` | 48.8% | 0.312 [0.291, 0.334] | ✅ Trained on PhraseBank train |
 | SEntFiN agree (N=1608) | `vader` | 56.8% | 0.555 [0.530, 0.580] | ✅ Zero-shot (general-purpose lexicon) |
@@ -25,6 +26,7 @@
 | SEntFiN agree (N=1608) | `fine_tuned` | 71.5% | 0.721 [0.699, 0.741] | ✅ Trained on PhraseBank train |
 | SEntFiN agree (N=1608) | `finbert` | 68.8% | 0.684 [0.658, 0.706] | ✅ Trained on PhraseBank |
 | SEntFiN agree (N=1608) | `tfidf_logreg_sentfin` | 78.6% | 0.774 [0.753, 0.794] | ✅ Trained on SEntFiN single train |
+| SEntFiN agree (N=1608) | `fine_tuned_sentfin` | 86.8% | 0.865 [0.848, 0.881] | ✅ Trained on SEntFiN single train |
 
 **Contaminated: trained on Financial PhraseBank, so shown apart and left out of every comparison.**
 
@@ -51,7 +53,6 @@
 
 **Not run** (no results in this report):
 
-- `fine_tuned_sentfin`: Could not load: Fine-tuned model checkpoint not found or missing weights in 'models/fine_tuned_sentfin/best'. Expected model.safetensors or pytorch_model.bin. Train the model using 'python scripts/train.py --config configs/train_sentfin.yaml' or set FINE_TUNED_SENTFIN_MODEL_PATH.
 - `in_domain_benchmark`: not requested in this run (no --in-domain-path given)
 
 ---
@@ -89,7 +90,7 @@
 | **Neutral** | 0 | 210 | 0 |
 | **Negative** | 0 | 46 | 0 |
 
-#### Model: `tfidf_logreg` (version: scikit-learn 1.10.0; train sha256 92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417)
+#### Model: `tfidf_logreg` (version: scikit-learn 1.6.1; train sha256 92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417)
 
 | Class | Precision | Recall | F1-Score | Support |
 | :--- | :---: | :---: | :---: | :---: |
@@ -187,7 +188,7 @@
 | **Neutral** | 0 | 406 | 0 |
 | **Negative** | 0 | 357 | 0 |
 
-#### Model: `tfidf_logreg` (version: scikit-learn 1.10.0; train sha256 92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417)
+#### Model: `tfidf_logreg` (version: scikit-learn 1.6.1; train sha256 92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417)
 
 | Class | Precision | Recall | F1-Score | Support |
 | :--- | :---: | :---: | :---: | :---: |
@@ -267,7 +268,7 @@
 | **Neutral** | 44 | 312 | 50 |
 | **Negative** | 12 | 86 | 259 |
 
-#### Model: `tfidf_logreg_sentfin` (version: scikit-learn 1.10.0; train sha256 475089014b2cd680b45181c3150cf1cd4779a79bef95acc83508e55922f78755)
+#### Model: `tfidf_logreg_sentfin` (version: scikit-learn 1.6.1; train sha256 475089014b2cd680b45181c3150cf1cd4779a79bef95acc83508e55922f78755)
 
 | Class | Precision | Recall | F1-Score | Support |
 | :--- | :---: | :---: | :---: | :---: |
@@ -282,6 +283,22 @@
 | **Positive** | 343 | 53 | 31 |
 | **Neutral** | 45 | 330 | 31 |
 | **Negative** | 26 | 46 | 285 |
+
+#### Model: `fine_tuned_sentfin` (version: fine_tuned_sentfin@sha256:9763194f96a8b4b3d59b344cc63583a05a7e6b8bc195c926fc34d1f4349df149)
+
+| Class | Precision | Recall | F1-Score | Support |
+| :--- | :---: | :---: | :---: | :---: |
+| Positive | 0.878 | 0.942 | 0.908 | 427 |
+| Neutral | 0.896 | 0.828 | 0.860 | 406 |
+| Negative | 0.922 | 0.922 | 0.922 | 357 |
+
+**Confusion Matrix** (Rows: True, Columns: Predicted):
+
+| True \ Pred | Positive | Neutral | Negative |
+| :--- | :---: | :---: | :---: |
+| **Positive** | 402 | 21 | 4 |
+| **Neutral** | 46 | 336 | 24 |
+| **Negative** | 10 | 18 | 329 |
 
 ### Dataset: SEntFiN agree (N=1608)
 
@@ -301,7 +318,7 @@
 | **Neutral** | 0 | 752 | 0 |
 | **Negative** | 0 | 333 | 0 |
 
-#### Model: `tfidf_logreg` (version: scikit-learn 1.10.0; train sha256 92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417)
+#### Model: `tfidf_logreg` (version: scikit-learn 1.6.1; train sha256 92f861d6b7274499e95380041a7adbd26e14643d9ea961fcd1c46b17c780d417)
 
 | Class | Precision | Recall | F1-Score | Support |
 | :--- | :---: | :---: | :---: | :---: |
@@ -381,7 +398,7 @@
 | **Neutral** | 106 | 568 | 78 |
 | **Negative** | 19 | 64 | 250 |
 
-#### Model: `tfidf_logreg_sentfin` (version: scikit-learn 1.10.0; train sha256 475089014b2cd680b45181c3150cf1cd4779a79bef95acc83508e55922f78755)
+#### Model: `tfidf_logreg_sentfin` (version: scikit-learn 1.6.1; train sha256 475089014b2cd680b45181c3150cf1cd4779a79bef95acc83508e55922f78755)
 
 | Class | Precision | Recall | F1-Score | Support |
 | :--- | :---: | :---: | :---: | :---: |
@@ -396,6 +413,22 @@
 | **Positive** | 382 | 82 | 59 |
 | **Neutral** | 73 | 619 | 60 |
 | **Negative** | 36 | 34 | 263 |
+
+#### Model: `fine_tuned_sentfin` (version: fine_tuned_sentfin@sha256:9763194f96a8b4b3d59b344cc63583a05a7e6b8bc195c926fc34d1f4349df149)
+
+| Class | Precision | Recall | F1-Score | Support |
+| :--- | :---: | :---: | :---: | :---: |
+| Positive | 0.865 | 0.866 | 0.865 | 523 |
+| Neutral | 0.901 | 0.852 | 0.876 | 752 |
+| Negative | 0.807 | 0.904 | 0.853 | 333 |
+
+**Confusion Matrix** (Rows: True, Columns: Predicted):
+
+| True \ Pred | Positive | Neutral | Negative |
+| :--- | :---: | :---: | :---: |
+| **Positive** | 453 | 48 | 22 |
+| **Neutral** | 61 | 641 | 50 |
+| **Negative** | 10 | 22 | 301 |
 
 ---
 
@@ -425,6 +458,7 @@ Misclassifications categorized across 5 linguistic failure modes:
 | `fine_tuned` | 290 | 17 | 21 | 3 | 8 | 0 | 241 |
 | `finbert` | 305 | 13 | 28 | 3 | 6 | 0 | 255 |
 | `tfidf_logreg_sentfin` | 232 | 12 | 19 | 4 | 4 | 0 | 193 |
+| `fine_tuned_sentfin` | 123 | 7 | 7 | 4 | 6 | 0 | 99 |
 
 ### SEntFiN agree (N=1608) Error Distribution
 
@@ -437,6 +471,7 @@ Misclassifications categorized across 5 linguistic failure modes:
 | `fine_tuned` | 459 | 19 | 26 | 9 | 11 | 2 | 392 |
 | `finbert` | 501 | 20 | 19 | 9 | 11 | 2 | 440 |
 | `tfidf_logreg_sentfin` | 344 | 19 | 20 | 5 | 8 | 1 | 291 |
+| `fine_tuned_sentfin` | 213 | 14 | 14 | 6 | 7 | 0 | 172 |
 
 ### Sampled Error Case Examples
 
@@ -896,6 +931,48 @@ Misclassifications categorized across 5 linguistic failure modes:
   - *"5450-5500 is possible on Nifty: Aptart Technical Services"*
     True: `neutral` | Predicted: `positive` (score: +0.21)
 
+#### Model `fine_tuned_sentfin` on sentfin_single_test
+
+- **Category: Negation**
+  - *"Despite early chill,2014 to be hot year for equities: Deutsche"*
+    True: `neutral` | Predicted: `positive` (score: +0.73)
+  - *"FII exit will not hurt Nifty as retail investors take charge"*
+    True: `positive` | Predicted: `neutral` (score: +0.01)
+  - *"Outperformance of CNX IT may not continue: Ashwani Gujral"*
+    True: `neutral` | Predicted: `negative` (score: -0.99)
+
+- **Category: Domain Terms**
+  - *"European shares steady, near multi-year highs"*
+    True: `positive` | Predicted: `neutral` (score: +0.22)
+  - *"Economic revival for Concor anticipated; limited upside for stock seen in short term"*
+    True: `neutral` | Predicted: `positive` (score: +0.97)
+  - *"GO short on midcap stocks: Ashwani Gujral"*
+    True: `neutral` | Predicted: `negative` (score: -0.99)
+
+- **Category: Sarcasm**
+  - *"What's happening in the oil market right now is 'unprecedented'"*
+    True: `neutral` | Predicted: `negative` (score: -0.85)
+  - *"Angel starts TIL with 'buy', targets 823 rupees"*
+    True: `positive` | Predicted: `neutral` (score: +0.11)
+  - *"What happening in the oil market right now is 'unprecedented'"*
+    True: `neutral` | Predicted: `negative` (score: -0.77)
+
+- **Category: Mixed Sentiment**
+  - *"NBFCs look good from macro perspective, but stay selective: Amit Khurana"*
+    True: `neutral` | Predicted: `positive` (score: +0.90)
+  - *"Valuations on the higher side, but India remains an attractive story in the long term: Hans Goetti, BIL"*
+    True: `neutral` | Predicted: `positive` (score: +0.94)
+  - *"MindTree on course to join $1-bn revenue club in next 5 years, but present valuations fairly rich: Girish Pai"*
+    True: `positive` | Predicted: `neutral` (score: +0.10)
+
+- **Category: Other**
+  - *"Wonderla Holidays IPO subscribed 98% on second day"*
+    True: `neutral` | Predicted: `positive` (score: +0.95)
+  - *"Red-hot sterling cools a touch after PMI numbers"*
+    True: `neutral` | Predicted: `negative` (score: -0.68)
+  - *"Puravankara Projects gives 70% dividend to non-promoters"*
+    True: `neutral` | Predicted: `positive` (score: +0.55)
+
 #### Model `majority` on sentfin_agree
 
 - **Category: Negation**
@@ -1211,3 +1288,45 @@ Misclassifications categorized across 5 linguistic failure modes:
     True: `neutral` | Predicted: `negative` (score: -0.42)
   - *"Britain FTSE regains traction as oil steadies"*
     True: `neutral` | Predicted: `negative` (score: -0.29)
+
+#### Model `fine_tuned_sentfin` on sentfin_agree
+
+- **Category: Negation**
+  - *"Wilmar deal: Not much for Renuka investors"*
+    True: `neutral` | Predicted: `negative` (score: -0.99)
+  - *"Did Coal India offer for sale prevent Nifty from hitting 9,000?"*
+    True: `negative` | Predicted: `neutral` (score: -0.22)
+  - *"Why investors should say no to United Spirits and Maruti Suzuki"*
+    True: `negative` | Predicted: `neutral` (score: -0.17)
+
+- **Category: Domain Terms**
+  - *"Recommend telecom, FMCG and banking stocks for short term trading: Mitesh Thacker"*
+    True: `positive` | Predicted: `neutral` (score: +0.00)
+  - *"NSE, BSE caution against trade in over 1900 securities"*
+    True: `neutral` | Predicted: `negative` (score: -0.83)
+  - *"Now, you can own shares of CCD, InterGlobe Aviation"*
+    True: `neutral` | Predicted: `positive` (score: +0.67)
+
+- **Category: Sarcasm**
+  - *"Billionaire's stake shakes Woolworth's buyout of David Jones"*
+    True: `neutral` | Predicted: `negative` (score: -0.67)
+  - *"Edelweiss maintains 'Hold' on RCom after GTL Infra deal"*
+    True: `neutral` | Predicted: `positive` (score: +0.52)
+  - *"Nomura retains its 'Hold' rating on ONGC"*
+    True: `neutral` | Predicted: `positive` (score: +0.67)
+
+- **Category: Mixed Sentiment**
+  - *"SC order to affect metal and power sectors; but beneficiary in the long term: Mayuresh Joshi"*
+    True: `neutral` | Predicted: `positive` (score: +0.81)
+  - *"Like Abbott, Ambelic Pharma, but high valuations a concern: Mehraboon Irani"*
+    True: `positive` | Predicted: `negative` (score: -0.77)
+  - *"Nikkei retreats on China worries, but pares losses"*
+    True: `neutral` | Predicted: `negative` (score: -0.97)
+
+- **Category: Other**
+  - *"PSU bonds match equity returns in fourth quarter"*
+    True: `neutral` | Predicted: `positive` (score: +0.75)
+  - *"Britain FTSE regains traction as oil steadies"*
+    True: `neutral` | Predicted: `positive` (score: +0.98)
+  - *"MCX-SX is well ring-fenced from NSEL crisis: Sebi"*
+    True: `neutral` | Predicted: `positive` (score: +0.83)
