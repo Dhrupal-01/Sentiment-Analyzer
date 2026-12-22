@@ -642,3 +642,11 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
 | Financial Express | [Terms](https://www.financialexpress.com/terms-and-conditions/) | Listed among prohibited uses: "Use the Content for training or developing artificial intelligence, machine learning models, or other automated systems." |
 | Forbes India | [Disclaimer](https://www.forbesindia.com/disclaimer) | Nothing on feeds or reuse. "Copyright Network18 Media & Investments Limited. All rights reserved." |
 | The New Indian Express | [Terms](https://www.newindianexpress.com/terms-of-use) | Nothing on feeds or reuse. "Copyright - newindianexpress.com 2026. All rights reserved." |
+
+## ADR-048: The Owner's Prediction for SEntFiN, Recorded Before Any Run
+- **Date**: 2026-12-22
+- **Status**: Recorded before any model has run on SEntFiN.
+- **Prediction**: Asked for "your prediction for SEntFiN", the owner answered, verbatim: "about 0.65".
+- **Reasoning**: A prediction written down after the results could be fitted to them. This one is committed on its own, before any model runs on SEntFiN, and is quoted as given, with nothing added.
+- **Alternatives Rejected**:
+  - Recording the prediction with the results: Rejected because nothing would then show that it came first.
