@@ -44,7 +44,7 @@ Gandhinagar, Gujarat, India}
 \maketitle
 
 \begin{abstract}
-Automated sentiment analysis of news headlines plays a critical role in media monitoring and economic surveillance. However, operational deployment is frequently impeded by distribution shift across reporting styles and the opacity of deep representations. In this paper, we establish an evaluation and explainability framework for news headline sentiment analysis. On the Financial PhraseBank benchmark test split ($N=342$) we evaluate two reference baselines (majority class, TF-IDF with logistic regression), a rule-based lexicon (VADER), two off-the-shelf transformers (Twitter-RoBERTa, and FinBERT, which is contaminated and reported apart) and a DistilRoBERTa model fine-tuned with three seeds, with paired-bootstrap comparisons between them. Furthermore, we implement axiomatic feature attribution using Leave-One-Out Occlusion, Layer Integrated Gradients, and SHAP, evaluating faithfulness via progressive token perturbation curves (AOPC); faithfulness has so far been measured for VADER only. We then score every model on SEntFiN 1.0, Indian financial news headlines labelled for each company they name by the dataset's authors, and report the drop in Macro-F1 from the PhraseBank test split to SEntFiN single test, and the accuracy per company decision on headlines whose companies have different labels. A DistilRoBERTa model fine-tuned on SEntFiN with three seeds is scored on SEntFiN only and compared with the model fine-tuned on the PhraseBank and with TF-IDF + logistic regression trained on SEntFiN. Faithfulness for the other models and plausibility against human rationales remain pending.
+Automated sentiment analysis of news headlines plays a critical role in media monitoring and economic surveillance. However, operational deployment is frequently impeded by distribution shift across reporting styles and the opacity of deep representations. In this paper, we establish an evaluation and explainability framework for news headline sentiment analysis. On the Financial PhraseBank benchmark test split ($N=342$) we evaluate two reference baselines (majority class, TF-IDF with logistic regression), a rule-based lexicon (VADER), two off-the-shelf transformers (Twitter-RoBERTa, and FinBERT, which is contaminated and reported apart) and a DistilRoBERTa model fine-tuned with three seeds, with paired-bootstrap comparisons between them. Furthermore, we implement feature attribution using Leave-One-Out Occlusion, Layer Integrated Gradients, and SHAP, and evaluate their faithfulness by normalized AOPC~\cite{edin2025normalized}, deleting a headline's words in the order each method ranks them until none is left; that evaluation, on the PhraseBank and SEntFiN test sets, has not been run yet. We then score every model on SEntFiN 1.0, Indian financial news headlines labelled for each company they name by the dataset's authors, and report the drop in Macro-F1 from the PhraseBank test split to SEntFiN single test, and the accuracy per company decision on headlines whose companies have different labels. A DistilRoBERTa model fine-tuned on SEntFiN with three seeds is scored on SEntFiN only and compared with the model fine-tuned on the PhraseBank and with TF-IDF + logistic regression trained on SEntFiN. Faithfulness for the other models and plausibility against human rationales remain pending.
 \end{abstract}
 
 \section{Introduction}
@@ -63,7 +63,7 @@ In this paper, we investigate two primary research questions:
     \item \textbf{RQ2 (Explanation Faithfulness vs. Plausibility)}: Do gradient-based and game-theoretic feature attribution methods faithfully capture model sensitivity under input perturbation, and do they align with human journalistic rationales?
 \end{itemize}
 
-To address these questions, we construct an end-to-end sentiment analysis framework. We evaluate models using non-parametric percentile bootstrap confidence intervals~\cite{efron1993bootstrap} and multi-seed protocols. We evaluate explainability via progressive token ablation curves (AOPC)~\cite{samek2017evaluating,petsiuk2018rise}.
+To address these questions, we construct an end-to-end sentiment analysis framework. We evaluate models using non-parametric percentile bootstrap confidence intervals~\cite{efron1993bootstrap} and multi-seed protocols. We evaluate explanations by deleting words in the order they rank them (AOPC)~\cite{samek2017evaluating,petsiuk2018rise}, normalized for each headline and model as Edin et al.\ propose~\cite{edin2025normalized}.
 
 \section{Related Work}
 
@@ -228,12 +228,21 @@ Where deep models cannot be loaded, explainers record an explicit approximation 
 
 \input{tables/table_faithfulness.tex}
 
-\subsection{Faithfulness Evaluation via AOPC}
-To evaluate whether attribution weights reflect actual model decision processes, we compute Area Over the Perturbation Curve (AOPC) over $K=5$ deletion steps~\cite{samek2017evaluating}:
+\subsection{Faithfulness by Normalized AOPC}
+\label{sec:faithfulness}
+Each method explains the probability of the label the model predicts (ADR-053). For a headline $x$ of $N$ words, an order deletes the words one at a time until none is left, and $S_k$ is the set gone after $k$ steps. Its AOPC~\cite{samek2017evaluating} is the mean fall in that probability:
 \begin{equation}
-    \text{AOPC}_{\text{del}} = \frac{1}{K} \sum_{k=1}^K |S(T) - S(T^{(k)})|
+    \text{AOPC} = \frac{1}{N} \sum_{k=1}^{N} \big[f(x) - f(x \setminus S_k)\big]
 \end{equation}
-where $T^{(k)}$ is the text after deleting the top-$k$ tokens ranked by $|w_i|$. We benchmark against a 10-permutation random-token deletion baseline.
+The difference is signed, so a deletion that raises the probability counts against the method. Deleting the words with the highest weights first measures \textbf{comprehensiveness}, where higher is better; deleting the lowest first measures \textbf{sufficiency}, where lower is better.
+
+A raw AOPC cannot be compared from one headline or model to another, so each is set between the worst and the best AOPC of any order for that headline and model~\cite{edin2025normalized}:
+\begin{equation}
+    \text{normalized} = \frac{\text{AOPC} - \text{worst}}{\text{best} - \text{worst}}
+\end{equation}
+A beam search finds both bounds (ADR-055). On headlines of 10 words or fewer an exact search checks it, and the beam must come within a hundredth of the exact bounds. A headline whose bounds are equal, such as a one-word headline, has no score and is counted apart. Ten seeded random orders per headline show what a method with no information would score (ADR-056).
+
+The models are Twitter-RoBERTa, FinBERT, the fine-tuned DistilRoBERTa and DistilRoBERTa fine-tuned on SEntFiN. The sets are the PhraseBank test split, its sentences no longer than the longest SEntFiN single test headline, and SEntFiN single test (ADR-057). The six main comparisons and the author's predictions were fixed before any run (ADR-052, ADR-051); every other result is exploratory. Section 4 of \texttt{docs/EXPLAINABILITY.md} explains the metric in plain language, with a worked example. Both limits of Section~\ref{sec:limitations}, items 7 and 8, apply to every faithfulness number.
 
 % BEGIN:generated:tex_faithfulness_summary
 Pending: the faithfulness evaluation fixed in ADR-052 has not been run yet; reports/explainability/faithfulness\_results.json holds no normalized AOPC results.
@@ -246,7 +255,7 @@ Token-level overlap against authentic human headline rationales remains pending 
 \input{tables/table_plausibility.tex}
 
 \subsection{Inter-Method Agreement}
-Explainer comparisons on the transformer models remain pending: faithfulness has so far been run for VADER only.
+Not measured: Section~\ref{sec:faithfulness} compares the methods by faithfulness, not by how far their word weights agree.
 
 \section{Error Analysis}
 
@@ -308,7 +317,8 @@ We explicitly highlight the following methodological constraints:
         \item \textbf{DistilRoBERTa} (model card: \url{https://huggingface.co/distilbert/distilroberta-base}): the base of models 6 and 8, pre-trained on OpenWebTextCorpus, which is unlabelled web text and could hold news headlines. Its only labelled data is what we fine-tune it on.
         \item \textbf{VADER} (repository: \url{https://github.com/cjhutto/vaderSentiment}): a lexicon whose word scores were rated by people, with no labelled training set of sentences.
     \end{itemize}
-    \item \textbf{Perturbation Syntactic Artifacts}: Progressive token deletion in AOPC tests creates ungrammatical sub-phrases. Although benchmarking against random-token deletion mitigates this effect, syntax corruption remains a confounding factor in token ablation.
+    \item \textbf{Deletion Favours Methods That Delete}: Occlusion and SHAP find a word's weight by deleting it, alone or with others, and normalized AOPC deletes words too. They are scored on the kind of change they were built from, while Integrated Gradients works from gradients, which deletion never tests. A higher score for occlusion or SHAP may come partly from this match.
+    \item \textbf{Headlines with Words Deleted Are Not Natural Text}: After a few deletions the model reads word strings unlike anything it was trained on. A fall in probability may come from the broken text rather than from the meaning of the words that went.
 \end{enumerate}
 
 \section{Conclusion}
