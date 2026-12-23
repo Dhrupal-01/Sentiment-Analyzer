@@ -105,8 +105,9 @@ on which words are gone after each step, so the bounds can be searched over sets
   worst order and once for the best (Edin et al., 2025). Its bounds are unverified.
 - **The check**: On headlines of 10 words or fewer the beam runs as well. The results report
   how far it fell from the exact bounds there, and call the check failed if it missed by more
-  than a hundredth. On the validation headlines used to choose the width, no width up to 10
-  passed (ADR-063).
+  than a hundredth. The width was chosen on validation headlines by a rule fixed before that
+  check (ADR-063), and the notebook writes that check to
+  `reports/explainability/beam_check_val.json`.
 - **Orders already scored**: If a method's order or a random order scores outside the
   bounds, the bound moves out to it, so every score lies between 0 and 1 without clipping.
   The results count how often that moved a beam bound.
