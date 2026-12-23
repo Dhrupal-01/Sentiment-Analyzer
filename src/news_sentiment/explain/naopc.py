@@ -50,6 +50,13 @@ class AopcBounds:
         """Whether every order has the same AOPC, up to float rounding."""
         return self.upper - self.lower <= EQUAL_BOUNDS_TOLERANCE
 
+    def including(self, values: Sequence[float]) -> "AopcBounds":
+        """The bounds widened to cover the AOPC of other orders found for the same headline.
+
+        Each such AOPC is the value of a real order, so the true bounds cover it too.
+        """
+        return AopcBounds(lower=min(self.lower, *values), upper=max(self.upper, *values))
+
 
 def comprehensiveness_order(weights: Sequence[float]) -> list[int]:
     """Word indices, most important first: highest signed weight first, ties by position."""

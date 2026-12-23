@@ -775,3 +775,21 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
 - **Alternatives Rejected**:
   - The mask token: Rejected because the owner asked for deletion, and a mask token is itself a word the model has to read.
   - Clipping normalized values to [0, 1]: Rejected because it would hide a wrong bound.
+
+## ADR-055: The Bounds of Normalized AOPC: Beam Search, Checked Against an Exact Search
+- **Date**: 2026-12-23
+- **Decision**: `news_sentiment.explain.naopc_bounds` finds the lowest and highest AOPC of any deletion order for one headline and model.
+  - **Beam search**: Edin et al.'s Algorithm 1, run once per bound, with one batch of model calls per deletion step. Two orders that reach the same set of deleted words have the same future, so the beam keeps only the better of them and holds that many distinct sets. Ties go to the earliest order.
+  - **Exact search**: Dynamic programming over all 2^N sets of words. It is exact because AOPC depends only on the chain of deleted sets. It is limited to 12 words.
+  - **The check**: On every evaluated headline of 10 words or fewer, the beam's bounds are compared with the exact ones for each model. The check passes if every bound is within 0.01, in AOPC units. The largest difference this makes to a normalized score is reported next to it.
+  - **Beam size**: Chosen on validation headlines against the exact search, never on test, and recorded with the runtime estimate.
+  - **Widening**: The bounds that normalize a headline are the beam's bounds widened to cover the AOPC of every order evaluated for that headline and model: the three methods' orders and the random orders. Each of these is a real order, so the true bounds cover it. How often a bound widened, and the largest change, are reported.
+  - **One search everywhere**: Every headline is normalized with these widened beam bounds, short ones included. The exact search is only the check.
+- **Reasoning**:
+  - The exact search needs about 2^N model calls, and a PhraseBank test sentence can be several times longer than the 12-word limit. The beam needs about B·N² calls per bound.
+  - Keeping one entry per set cannot lose the best chain, since a set's future does not depend on how it was reached. It frees beam room that Edin et al.'s version can spend on duplicate sets.
+  - Widening the bounds keeps every normalized score between 0 and 1 without clipping. It also only moves the beam's bounds towards the true ones.
+  - Checking the bounds in AOPC units is what "the beam matches the exact search" means. A normalized score divides by the width of the bounds, so on a headline where every order scores almost alike, a tiny error in a bound becomes a large one in the score. That is why the score difference is reported but not used as the test.
+- **Alternatives Rejected**:
+  - The exact bounds on short headlines and the beam on long ones: Rejected because two searches would then be compared across sets of different lengths.
+  - Choosing the beam size on the test split: Rejected because nothing is tuned on test.
