@@ -59,12 +59,18 @@ def test_table_three_has_a_row_per_model_and_method_and_a_column_per_set(
         for model in ("Twitter-RoBERTa", "Fine-tuned DistilRoBERTa", "Averaged over the two models")
         for method in ("Occlusion", "SHAP", "Random orders")
     ]
-    first = [c.strip() for c in rows[0].strip("|").split("|")]
-    roberta = scores["roberta"]
-    assert first[2:] == [
-        _cell(roberta[s]["occlusion"]["comprehensiveness"])
-        for s in ("financial_phrasebank_test", "financial_phrasebank_short", "sentfin_single_test")
+    sets = ("financial_phrasebank_test", "financial_phrasebank_short", "sentfin_single_test")
+    keys = [
+        (model, method)
+        for model in ("roberta", "fine_tuned", "pooled")
+        for method in ("occlusion", "shap", "random")
     ]
+    for row, (model, method) in zip(rows, keys, strict=True):
+        cells = [c.strip() for c in row.strip("|").split("|")][2:]
+        assert cells == [_cell(scores[model][s][method]["comprehensiveness"]) for s in sets]
+    # The fake models differ, so a row that showed another model's scores would differ too
+    random_rows = [rows[i] for i, (_, method) in enumerate(keys) if method == "random"]
+    assert len({row.split("|", 3)[3] for row in random_rows}) == 3
 
 
 def test_an_undefined_score_is_a_dash(faith: dict[str, Any]) -> None:
@@ -158,8 +164,20 @@ def test_the_latex_table_escapes_names_and_has_its_label(faith: dict[str, Any]) 
     tex = tables.tex_table(faith)
 
     assert "\\label{tab:faithfulness}" in tex
-    assert "Averaged over the two models & Occlusion &" in tex
-    assert "Fine-tuned DistilRoBERTa & SHAP &" in tex
+    scores = faith["results"]["scores"]
+    sets = ("financial_phrasebank_test", "financial_phrasebank_short", "sentfin_single_test")
+    for model, label in (
+        ("roberta", "Twitter-RoBERTa"),
+        ("fine_tuned", "Fine-tuned DistilRoBERTa"),
+        ("pooled", "Averaged over the two models"),
+    ):
+        for method, title in (
+            ("occlusion", "Occlusion"),
+            ("shap", "SHAP"),
+            ("random", "Random orders"),
+        ):
+            cells = [_cell(scores[model][s][method]["comprehensiveness"]) for s in sets]
+            assert f"{label} & {title} & " + " & ".join(cells) + " \\\\" in tex
 
 
 def test_a_value_that_rounds_to_zero_is_never_negative_zero() -> None:

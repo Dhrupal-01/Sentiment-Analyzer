@@ -6,6 +6,8 @@ from typing import Any
 from news_sentiment.models.base import Prediction, SentimentModel
 
 EFFECTS = {"up": 0.3, "gain": 0.2, "firm": 0.1}
+# A second model's effects, ranked differently, so two fake models never score alike
+OTHER_EFFECTS = {"up": 0.2, "gain": 0.35, "firm": 0.25}
 
 
 class AdditiveModel(SentimentModel):
@@ -16,10 +18,11 @@ class AdditiveModel(SentimentModel):
     as a lost Colab runtime would stop a run.
     """
 
-    def __init__(self, fail_on: str | None = None) -> None:
+    def __init__(self, fail_on: str | None = None, effects: dict[str, float] = EFFECTS) -> None:
         self.calls = 0
         self.texts: list[str] = []
         self.fail_on = fail_on
+        self.effects = effects
 
     @property
     def name(self) -> str:
@@ -36,7 +39,7 @@ class AdditiveModel(SentimentModel):
         self.texts.extend(texts)
         out = []
         for t in texts:
-            pos = 0.1 + sum(EFFECTS.get(w, 0.0) for w in t.split())
+            pos = 0.1 + sum(self.effects.get(w, 0.0) for w in t.split())
             probs = {"positive": pos, "neutral": 0.9 - pos, "negative": 0.1}
             label = max(probs, key=lambda k: probs[k])
             out.append(Prediction(label=label, score=pos - 0.1, probabilities=probs))  # type: ignore[arg-type]
@@ -84,6 +87,8 @@ def fake_run(
 ) -> dict[str, Any]:
     """Run scripts/faithfulness.py on additive models under real model names, into
     root/reports/explainability, and return its summary: a results file of the real schema.
+    The models' effects differ, so a table that showed one model's scores on another's rows
+    would be caught.
 
     The headlines are made up for the test and never leave tmp_path.
     """
@@ -103,7 +108,8 @@ def fake_run(
     }
     for name, items in rows.items():
         (data / name).write_text("".join(json.dumps({"id": i, "text": t}) + "\n" for i, t in items))
-    models = {n: AdditiveModel() for n in names}
+    effects = [EFFECTS, OTHER_EFFECTS]
+    models = {n: AdditiveModel(effects=effects[i % 2]) for i, n in enumerate(names)}
     monkeypatch.setattr(faithfulness, "get_model", lambda n: models[n])
     monkeypatch.setattr(faithfulness, "list_models", lambda: [*names, "vader"])
     monkeypatch.setattr(
