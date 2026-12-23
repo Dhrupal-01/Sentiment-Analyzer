@@ -150,3 +150,33 @@ def test_the_sets_can_come_from_other_files(tmp_path: Path) -> None:
     assert [h.id for h in sets["financial_phrasebank_test"].headlines] == [1, 2]
     # Short now means no longer than the 2 words of this SEntFiN file's longest headline
     assert [h.id for h in sets["financial_phrasebank_short"].headlines] == [1]
+
+
+def test_the_worked_example_shows_each_deletion_and_matches_the_record() -> None:
+    """Occlusion ranks up (0.3), gain (0.2), firm (0.1), today (0); deleting them in that
+    order takes P(positive) from 0.7 to 0.4, 0.2, 0.1 and 0.1: drops of 0.3, 0.5, 0.6 and
+    0.6, whose mean is the AOPC. No order does better, so the score is 1."""
+    from news_sentiment.evaluation.faithfulness import worked_example
+
+    example = worked_example("up gain firm today", "s:1", AdditiveModel(), CONFIG, "occlusion")
+    record = evaluate_headline("up gain firm today", "s:1", AdditiveModel(), CONFIG)
+
+    assert example["words"] == ["up", "gain", "firm", "today"]
+    assert example["order"] == ["up", "gain", "firm", "today"]
+    assert [s["deleted"] for s in example["steps"]] == ["up", "gain", "firm", "today"]
+    assert [s["text"] for s in example["steps"]] == ["gain firm today", "firm today", "today", ""]
+    assert [s["probability"] for s in example["steps"]] == pytest.approx([0.4, 0.2, 0.1, 0.1])
+    assert [s["drop"] for s in example["steps"]] == pytest.approx([0.3, 0.5, 0.6, 0.6])
+    assert example["full_value"] == pytest.approx(0.7)
+    assert example["aopc"] == pytest.approx(0.5)
+    assert example["aopc"] == pytest.approx(
+        record["methods"]["occlusion"]["comprehensiveness_aopc"]
+    )
+    assert example["bounds"] == pytest.approx(
+        {"lower": record["bounds"]["lower"], "upper": record["bounds"]["upper"]}
+    )
+    assert example["normalized"] == pytest.approx(
+        record["methods"]["occlusion"]["comprehensiveness"]
+    )
+    assert example["best_order"] == ["up", "gain", "firm", "today"]
+    assert example["worst_order"][0] == "today"

@@ -857,3 +857,18 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
   - Fixing the exploratory comparisons in code, before the run, means none is added after seeing which looks best. They are reported in full and labelled.
 - **Alternatives Rejected**:
   - Drawing (headline, model) pairs on their own for the four-model means: Rejected because the four values of one headline are not independent, so the intervals would be too narrow.
+
+## ADR-060: The Worked Example of Normalized AOPC
+- **Date**: 2026-12-24
+- **Decision**: The run records one worked example for `docs/EXPLAINABILITY.md`.
+  - **What**: It explains `fine_tuned` with occlusion on the shortest SEntFiN single test headline of the run whose bounds differ, ties broken by the lowest id. "Shortest" counts the metric's words.
+  - **What it holds**: Each word and its weight, the deletion order, the text and the probability of the predicted label after each deletion, the AOPC, the bounds, the best and worst orders the beam found, and the normalized score.
+  - **Consistency**: Its bounds are those of the headline's record, so its normalized score equals the one the results use.
+  - **Where**: It is stored under `worked_example` in `faithfulness_results.json`, so every number of the example reaches the documents from `reports/`.
+- **Reasoning**:
+  - A short headline can be followed step by step.
+  - Choosing it by length alone, fixed before the run, means it is not picked for a flattering score.
+  - Occlusion's weights are the easiest to check by hand: each is the change in probability when that word alone is deleted.
+- **Alternatives Rejected**:
+  - A headline chosen by hand after the run: Rejected, for the reason above.
+  - An invented headline: Rejected because the project never invents headlines.

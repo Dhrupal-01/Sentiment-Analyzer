@@ -31,6 +31,8 @@ from typing import Any
 from news_sentiment.evaluation.benchmarks import NOT_REQUESTED_REASON, redact_local_paths
 from news_sentiment.evaluation.faithfulness import (
     EXACT_MAX_WORDS,
+    EXAMPLE_METHOD,
+    EXAMPLE_MODEL,
     PHRASEBANK_KEY,
     PHRASEBANK_TEST,
     PHRASEBANK_VAL,
@@ -47,8 +49,10 @@ from news_sentiment.evaluation.faithfulness import (
     check_methods,
     estimate_seconds,
     evaluate_headline,
+    example_record,
     load_sets,
     short_limit,
+    worked_example,
 )
 from news_sentiment.evaluation.faithfulness_stats import summarize
 from news_sentiment.explain.naopc import RANDOM_ORDERS, RANDOM_SEED
@@ -407,6 +411,18 @@ def run(args: argparse.Namespace) -> int:
         "models": models_out,
         "not_run": not_run,
     }
+    if EXAMPLE_MODEL in finished and EXAMPLE_METHOD in config.methods:
+        chosen = example_record(finished[EXAMPLE_MODEL][SENTFIN_KEY]["records"])
+        if chosen is not None:
+            key = f"{SENTFIN_KEY}:{chosen['id']}"
+            summary["worked_example"] = {
+                "model": EXAMPLE_MODEL,
+                "set": SENTFIN_KEY,
+                "id": chosen["id"],
+                **worked_example(
+                    chosen["text"], key, models[EXAMPLE_MODEL], config, EXAMPLE_METHOD
+                ),
+            }
     records = {
         name: {k: c["records"] for k, c in by_set.items()} for name, by_set in finished.items()
     }

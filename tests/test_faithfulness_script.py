@@ -15,6 +15,7 @@ from tests.faithfulness_fakes import AdditiveModel
 
 PHRASEBANK = [(1, "up gain firm today"), (2, "gain up now"), (3, "firm and up")]
 SENTFIN = [(10, "up gain"), (11, "firm today up")]
+SF_KEY = "sentfin_single_test"
 
 
 def _jsonl(path: Path, rows: list[tuple[int, str]]) -> Path:
@@ -305,3 +306,20 @@ def test_the_summary_holds_the_results_and_they_can_be_recomputed_from_reports(
     again = json.loads(path.read_text())
     assert again["results"] == first["results"]
     assert again["provenance"]["results_git_commit"] == first["provenance"]["git_commit"]
+
+
+def test_the_run_records_the_worked_example_for_the_docs(
+    monkeypatch: pytest.MonkeyPatch, data: dict[str, Path]
+) -> None:
+    """fine_tuned on the shortest SEntFiN headline: its numbers reach the docs from reports/."""
+    _use(monkeypatch, {"fine_tuned": AdditiveModel()})
+
+    assert _run(monkeypatch, data, "--models", "fine_tuned") == 0
+
+    summary = json.loads((data["out"] / "faithfulness_results.json").read_text())
+    example = summary["worked_example"]
+    assert (example["model"], example["set"], example["id"]) == ("fine_tuned", SF_KEY, 10)
+    assert example["text"] == "up gain" and example["method"] == "occlusion"
+    saved = json.loads((data["out"] / "headlines" / f"fine_tuned__{SF_KEY}.json").read_text())
+    record = next(r for r in saved["records"] if r["id"] == 10)
+    assert example["normalized"] == record["methods"]["occlusion"]["comprehensiveness"]

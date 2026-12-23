@@ -363,3 +363,66 @@ def estimate_seconds(timed: Sequence[tuple[int, float]], word_counts: Sequence[i
     """
     per_squared_word = sum(s for _, s in timed) / sum(n * n for n, _ in timed)
     return per_squared_word * sum(n * n for n in word_counts)
+
+
+# The worked example of docs/EXPLAINABILITY.md: the model, set and method it explains.
+EXAMPLE_MODEL = "fine_tuned"
+EXAMPLE_METHOD = "occlusion"
+
+
+def example_record(records: Sequence[dict[str, Any]]) -> dict[str, Any] | None:
+    """The headline the worked example explains: the shortest whose bounds differ, ties by id.
+
+    It is chosen by length alone, never by its scores, so a short headline can be followed
+    step by step.
+    """
+    defined = [r for r in records if not r["bounds"]["equal"]]
+    return min(defined, key=lambda r: (r["n_words"], r["id"]), default=None)
+
+
+def worked_example(
+    text: str, key: str, model: SentimentModel, config: EvalConfig, method: str
+) -> dict[str, Any]:
+    """One headline's comprehensiveness, step by step, for the plain-language explanation.
+
+    The bounds are those of evaluate_headline for the same headline (the beam's, widened by
+    every order scored there), so the normalized score here equals the one in its record.
+    """
+    clean = normalize_whitespace(text)
+    cached = CachedModel(model)
+    scorer = target_scorer(clean, cached, config.target)
+    game = DeletionGame(clean, scorer)
+    full = game.full_value
+    words = [s.token for s in game.spans]
+    weights = _weights(method, clean, cached, config.target)
+    order = comprehensiveness_order(weights)
+    curve = deletion_curve(order, game)
+    value = aopc(full, curve)
+
+    record = evaluate_headline(clean, key, cached, config)
+    bounds = record["bounds"]
+    search = beam_bounds(game.n_words, full, game, config.beam_size)
+    return {
+        "method": method,
+        "label": scorer.label,
+        "text": clean,
+        "words": words,
+        "weights": weights,
+        "order": [words[i] for i in order],
+        "full_value": full,
+        "steps": [
+            {
+                "deleted": words[i],
+                "text": game.text_without(frozenset(order[: k + 1])),
+                "probability": p,
+                "drop": full - p,
+            }
+            for k, (i, p) in enumerate(zip(order, curve, strict=True))
+        ],
+        "aopc": value,
+        "bounds": {"lower": bounds["lower"], "upper": bounds["upper"]},
+        "widened": bounds["widened"],
+        "best_order": [words[i] for i in search.upper_order],
+        "worst_order": [words[i] for i in search.lower_order],
+        "normalized": record["methods"][method]["comprehensiveness"],
+    }
