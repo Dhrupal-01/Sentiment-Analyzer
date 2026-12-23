@@ -342,10 +342,28 @@ def _worked_example_numbers(example: dict[str, Any]) -> list[float]:
     return _numbers_in({k: v for k, v in example.items() if k != "id"})
 
 
+# The notebook's beam check on validation headlines (ADR-063): its settings, and per model
+# the counts and the summary per width. Each headline's own gap is not among them.
+BEAM_CHECK_KEYS = ("tolerance", "max_words", "per_set", "long_per_set", "beam_sizes")
+BEAM_CHECK_MODEL_KEYS = ("headlines", "by_beam_size", "long_headlines", "long_by_beam_size")
+
+
+def _validation_beam_check_values() -> list[float]:
+    path = REPORTS_DIR / "explainability" / "beam_check_val.json"
+    if not path.exists():
+        return []
+    check = load_json(path)
+    values = _numbers_in({k: check.get(k) for k in BEAM_CHECK_KEYS})
+    for summary in (check.get("models") or {}).values():
+        values += _numbers_in({k: summary.get(k) for k in BEAM_CHECK_MODEL_KEYS})
+    return values
+
+
 def _bounds_values() -> list[float]:
     """The numbers a sentence about the exact bounds or the beam may use: the tolerance fixed
-    in ADR-059 and, once the evaluation has run, the results of its checks of the bounds."""
-    values = [BEAM_TOLERANCE]
+    in ADR-059, the summary of the beam check on validation headlines once it is in reports/,
+    and, once the evaluation has run, the results of its checks of the bounds."""
+    values = [BEAM_TOLERANCE, *_validation_beam_check_values()]
     faith = _faithfulness()
     if faithfulness_tables.has_results(faith):
         results = faith["results"]

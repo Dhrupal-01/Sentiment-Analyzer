@@ -611,6 +611,42 @@ def test_the_numbers_of_the_bounds_checks_may_be_cited(
     ]
 
 
+def test_the_summary_of_the_validation_beam_check_may_be_cited_but_not_its_records(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR-063 says the numbers of the notebook's beam check on validation headlines can be
+    cited from reports/: its summary per width, not each headline's gap (ADR-064)."""
+    import scripts.check_claims as cc
+
+    _faith_tree(tmp_path, monkeypatch, "")
+    record = {"set": "sentfin_single_test", "id": 7, "beam": {"10": {"gap": 0.2468}}}
+    check = {
+        "tolerance": 0.01,
+        "beam_sizes": [1, 10],
+        "models": {
+            "roberta": {
+                "headlines": 1,
+                "by_beam_size": {"10": {"max_gap": 0.4321, "over_tolerance": 1}},
+                "records": [record],
+            }
+        },
+    }
+    path = tmp_path / "reports" / "explainability" / "beam_check_val.json"
+    path.write_text(json.dumps(check), encoding="utf-8")
+    doc = "\n".join(
+        [
+            "On validation, the beam of width 10 missed the exact bounds by up to 0.4321.",
+            "",
+            "On one validation headline the beam missed the exact bounds by 0.2468.",
+        ]
+    )
+    (tmp_path / "docs/x.md").write_text(doc, encoding="utf-8")
+
+    errors = [e for e in cc.check_model_numbers() if e.startswith("docs/x.md")]
+
+    assert errors == ["docs/x.md:3: a number not in reports/ for the checks of the bounds '0.2468'"]
+
+
 def test_per_sentence_scores_are_not_results(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -948,6 +948,7 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
   - **Random orders**: They count as a method, so a table row may name them only for a model with random-order scores.
   - **Metric words**: Comprehensiveness and sufficiency are metric words, so a sentence that names one of them and a model with results is checked.
   - **The bounds**: A sentence about the exact bounds or the beam may hold the tolerance fixed in ADR-059 and the numbers of the checks of the bounds: the beam check, the share of exact bounds, the bounds moved out and the worked example. It is checked even when it names no model.
+  - **The beam check on validation**: Such a sentence may also hold the summary of `reports/explainability/beam_check_val.json` (ADR-063) once the notebook's run is there: its settings, and per model the headlines checked and, per width, the largest gap and the count over the tolerance. It may not hold one headline's own gap, which only the file's records give.
   - **The predictions**: A sentence that cites ADR-051 as the prediction, and every line of ADR-051 itself, may hold the values quoted in ADR-051's text block, besides the results of any model it names. As in ADR-050, no other sentence may hold them.
   - **The old run**: The old VADER run of the deletion gain is no longer read, nor its list of models not run (ADR-062).
   - **Section numbers**: The number of a section, as in "Section 7.2", is not read as a result.
