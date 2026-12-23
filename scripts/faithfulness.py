@@ -135,7 +135,8 @@ def resolve_sample_size(
         )
 
     def hours(kind: str) -> float:
-        return sum(estimate["models"][m]["estimated_seconds"][kind]["total"] for m in models) / 3600
+        seconds = sum(estimate["models"][m]["estimated_seconds"][kind]["total"] for m in models)
+        return float(seconds) / 3600
 
     full = hours("full")
     size = 0 if full <= AUTO_LIMIT_HOURS else PLANNED_SAMPLE_SIZE
@@ -584,7 +585,7 @@ def estimate_runtime(args: argparse.Namespace) -> int:
     out: dict[str, Any] = {}
     for name, model in models.items():
         timed = []
-        estimated = {}
+        estimated: dict[str, dict[str, Any]] = {}
         for key, headlines in timed_sets.items():
             for h in headlines:
                 record = evaluate_headline(h.text, h.key, model, config)
@@ -598,7 +599,7 @@ def estimate_runtime(args: argparse.Namespace) -> int:
                     }
                 )
         for target, sets in targets.items():
-            by_set = {}
+            by_set: dict[str, float] = {}
             for key in RUN_SET_KEYS:
                 pairs = [(t["n_words"], t["seconds"]) for t in timed if t["set"] == key]
                 by_set[key] = estimate_seconds(pairs, [h.n_words for h in sets[key].headlines])
