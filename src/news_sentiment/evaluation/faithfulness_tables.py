@@ -199,37 +199,105 @@ def exclusion_table(faith: dict[str, Any]) -> list[str]:
 
 
 def check_lines(faith: dict[str, Any]) -> list[str]:
-    """What the run checked about its own bounds."""
-    beam = faith["results"]["beam_check"]
+    """What the run checked about its own bounds: the beam against the exact search, with
+    its gaps, and how often an order already scored moved a bound."""
+    results = faith["results"]
+    beam = results["beam_check"]
     size = faith["config"]["beam_size"]
+    exact_words = faith["config"]["exact_bounds_words"]
+    tolerance = f"{beam['tolerance']:g}"
+    lines: list[str] = []
     if beam["checked"] == 0:
-        first = "No headline was short enough for the exact search, so the beam was not checked."
-    elif beam["passed"]:
-        first = (
-            f"The beam search (width {size}) found the same bounds as the exact search, within "
-            f"the tolerance of ADR-055, on all {beam['checked']} headlines of 10 words or fewer "
-            "(the check passed)."
+        lines.append(
+            "No headline was short enough for the exact search, so the beam was not checked."
         )
     else:
         first = (
-            f"The beam search (width {size}) missed the exact bounds by more than the tolerance "
-            f"of ADR-055 on {beam['over_tolerance']} of the {beam['checked']} headlines of 10 "
-            "words "
-            "or fewer (the check failed)."
+            f"The beam search (width {size}) also ran on the headlines of 10 words or fewer, "
+            "to be checked against their exact bounds (ADR-055)."
         )
-    if beam["checked"]:
-        first += (
-            " Normalized with the exact bounds instead, no score of those headlines would change "
-            f"by more than {_num(beam['max_score_difference'])} (ADR-055)."
+        if beam["passed"]:
+            first += (
+                f" It came within {tolerance} of them on all {beam['checked']} model-headline "
+                "pairs of 10 words or fewer (the check passed)."
+            )
+        else:
+            first += (
+                f" It missed them by more than {tolerance} on {beam['over_tolerance']} of the "
+                f"{beam['checked']} model-headline pairs of 10 words or fewer: the check failed. "
+                "Those headlines are scored with their exact bounds; beam bounds are used above "
+                f"{exact_words} words only, where nothing checks them."
+            )
+        lines += [first, "", *_gap_table(faith), "", _gap_caption(faith)]
+        shift = (
+            "Normalized with the beam's bounds, moved out to the orders scored, instead of the "
+            "exact ones, a score of those headlines would change by up to "
+            f"{_num(beam['max_score_difference'])} (ADR-063)."
         )
-    widened = sum(v["count"] for m in faith["results"]["widened"].values() for v in m.values())
-    second = (
-        "No deletion order scored outside the beam's bounds."
-        if widened == 0
-        else f"On {widened} headline evaluations an order scored outside the beam's bounds, so "
-        "the bounds were widened to it (ADR-055)."
+        left_out = sum(c["left_out_by_beam"] for m in beam["by_model"].values() for c in m.values())
+        if left_out:
+            shift += (
+                f" On {left_out} of them the beam's bounds were equal, so the beam alone would "
+                "have left the headline out."
+            )
+        lines += ["", shift]
+    lines += ["", _widened_sentence(faith)]
+    return lines
+
+
+def _gap_table(faith: dict[str, Any]) -> list[str]:
+    titles = _set_titles(faith)
+    by_model = faith["results"]["beam_check"]["by_model"]
+    lines = [
+        f"| Model | {titles[PHRASEBANK_KEY]} | {titles[SENTFIN_KEY]} |",
+        "| :--- | :---: | :---: |",
+    ]
+    for model in _models(faith):
+        cells = [
+            f"{c['over_tolerance']} of {c['checked']}, largest {_num(c['max_gap'])}"
+            for c in (by_model[model][PHRASEBANK_KEY], by_model[model][SENTFIN_KEY])
+        ]
+        lines.append(f"| {display_name(model)} | " + " | ".join(cells) + " |")
+    return lines
+
+
+def _gap_caption(faith: dict[str, Any]) -> str:
+    tolerance = f"{faith['results']['beam_check']['tolerance']:g}"
+    return (
+        f"*Headlines of 10 words or fewer on which the beam missed an exact bound by more "
+        f"than {tolerance}, of those checked for the model, and the largest gap, in units of "
+        "the explained probability.*"
     )
-    return [first, second]
+
+
+def _widened_sentence(faith: dict[str, Any]) -> str:
+    cells = [v for m in faith["results"]["widened"].values() for v in m.values()]
+    with_beam = sum(v["beam_headlines"] for v in cells)
+    moved = sum(v["count"] for v in cells)
+    exact_moved = sum(v["exact_widened"] for v in cells)
+    if with_beam == 0:
+        text = (
+            "No headline had beam bounds: every one had "
+            f"{faith['config']['exact_bounds_words']} words or fewer."
+        )
+    elif moved == 0:
+        text = (
+            f"On none of the {with_beam} model-headline pairs with beam bounds did an order "
+            "already scored lie beyond the beam's bounds."
+        )
+    else:
+        text = (
+            f"On {moved} of the {with_beam} model-headline pairs with beam bounds, an order "
+            "already scored (a method's or a random one) lay beyond the beam's bounds, so the "
+            "bound was moved to it (ADR-063)."
+        )
+    if exact_moved:
+        plural = "s" if exact_moved > 1 else ""
+        text += (
+            f" An order also scored beyond the exact bounds on {exact_moved} model-headline "
+            f"pair{plural}, which no order can do: those records need checking."
+        )
+    return text
 
 
 def not_run_lines(faith: dict[str, Any]) -> list[str]:
@@ -250,7 +318,62 @@ def _caption(faith: dict[str, Any], metric: str, number: str = "Table 3") -> str
         f"*{number}: {METRIC_TITLES[metric]} by deletion of words ({meaning}), the mean over "
         f"headlines with a 95% CI from {single:,} bootstrap resamples of headlines. Each "
         "explainer explains the probability of the label predicted for the whole headline. "
-        f"{_sample_note(faith)}*"
+        f"{_sample_note(faith)} {_bounds_note(faith)}*"
+    )
+
+
+def _bounds_note(faith: dict[str, Any]) -> str:
+    config = faith["config"]
+    return (
+        f"Bounds: exact on headlines of {config['exact_bounds_words']} words or fewer; above "
+        f"that, those of a beam search of width {config['beam_size']}, moved out to every "
+        "order scored for the headline, and unverified (ADR-063)."
+    )
+
+
+def exact_share_table(faith: dict[str, Any]) -> list[str]:
+    """How many headlines of each set have exact bounds, shown next to Table 3 (ADR-063)."""
+    titles = _set_titles(faith)
+    share = faith["results"]["exact_bounds"]
+    lines = [
+        "| Set | Headlines with exact bounds | Share of the set |",
+        "| :--- | :---: | :---: |",
+    ]
+    for k in SET_KEYS:
+        v = share[k]
+        pct = DASH if v["share"] is None else f"{v['share']:.1%}"
+        lines.append(f"| {titles[k]} | {v['exact']} of {v['headlines']} | {pct} |")
+    return lines
+
+
+def _exact_share_caption(faith: dict[str, Any]) -> str:
+    return (
+        f"*The headlines whose bounds are exact ({faith['config']['exact_bounds_words']} words "
+        "or fewer); the share weights the PhraseBank strata as Table 3 does (ADR-063).*"
+    )
+
+
+def exact_only_table(faith: dict[str, Any]) -> list[str]:
+    """Comparisons 4 to 6 again, on the headlines with exact bounds only (exploratory)."""
+    titles = _set_titles(faith)
+    lines = [
+        "| Exploratory: main comparison on exact bounds only | Model | Difference [95% CI] "
+        "| CI excludes zero |",
+        "| :--- | :--- | :---: | :---: |",
+    ]
+    for i, method in enumerate(MAIN_SET_METHODS, start=4):
+        c = _comparison(faith, type="sets_exact_bounds", method=method)
+        what = f"{i}. {METHOD_TITLES[method]}: {titles[SHORT_KEY]} − {titles[SENTFIN_KEY]}"
+        lines.append(_main_row(faith, what, MAIN_MODEL, c))
+    return lines
+
+
+def _exact_only_caption(faith: dict[str, Any]) -> str:
+    _, comparisons = _intervals(faith)
+    return (
+        "*Comparisons 4 to 6 of ADR-052 again, on the headlines of both sets whose bounds are "
+        f"exact ({faith['config']['exact_bounds_words']} words or fewer). Exploratory "
+        f"(ADR-063); each set is resampled on its own ({comparisons:,} resamples).*"
     )
 
 
@@ -264,6 +387,10 @@ def report_section(faith: dict[str, Any]) -> str:
         "",
         _caption(faith, "comprehensiveness"),
         "",
+        *exact_share_table(faith),
+        "",
+        _exact_share_caption(faith),
+        "",
         *method_difference_table(faith, "comprehensiveness"),
         "",
         "*Paired differences between methods in normalized comprehensiveness, by headline, "
@@ -274,6 +401,10 @@ def report_section(faith: dict[str, Any]) -> str:
         "",
         "*The six main comparisons fixed in ADR-052 before any run. Comparisons 4 to 6 resample "
         f"the two sets on their own ({comparisons:,} resamples).*",
+        "",
+        *exact_only_table(faith),
+        "",
+        _exact_only_caption(faith),
         "",
         "Headlines left out because all their deletion orders score alike:",
         "",
@@ -297,9 +428,17 @@ def explainability_results(faith: dict[str, Any]) -> str:
         "",
         _caption(faith, "comprehensiveness"),
         "",
+        *exact_share_table(faith),
+        "",
+        _exact_share_caption(faith),
+        "",
         "### The main comparisons (ADR-052)",
         "",
         *main_table(faith),
+        "",
+        *exact_only_table(faith),
+        "",
+        _exact_only_caption(faith),
         "",
         f"### {METRIC_TITLES['sufficiency']} (exploratory)",
         "",
@@ -366,6 +505,13 @@ def _bounds_sentence(example: dict[str, Any]) -> str:
             f"The lowest AOPC of any order scored for this headline is {_num(bounds['lower'])} "
             f"and the highest {_num(bounds['upper'])}."
         )
+    if example.get("source") == "exact":
+        return (
+            "The exact search over every order finds the worst, which deletes "
+            f"{', then '.join(example['worst_order'])} and scores {_num(bounds['lower'])}, and "
+            f"the best, which deletes {', then '.join(example['best_order'])} and scores "
+            f"{_num(bounds['upper'])}."
+        )
     return (
         f"The worst order the beam search found deletes {', '.join(example['worst_order'])} and "
         f"scores {_num(bounds['lower'])}; the best deletes {', '.join(example['best_order'])} and "
@@ -407,7 +553,8 @@ def tex_table(faith: dict[str, Any]) -> str:
         "\\centering\n"
         f"\\caption{{Normalized comprehensiveness by deletion of words (0 is the worst order for "
         f"the headline and model, 1 the best), mean over headlines with a 95\\% CI from "
-        f"{single:,} bootstrap resamples. {tex_escape(_sample_note(faith))}}}\n"
+        f"{single:,} bootstrap resamples. {tex_escape(_sample_note(faith))} "
+        f"{tex_escape(_bounds_note(faith))} {tex_escape(_share_note(faith))}}}\n"
         "\\label{tab:faithfulness}\n"
         "\\small\n"
         "\\begin{tabular}{llccc}\n"
@@ -420,15 +567,21 @@ def tex_table(faith: dict[str, Any]) -> str:
     )
 
 
-def tex_summary(faith: dict[str, Any]) -> str:
-    """main.tex: the six main comparisons in a sentence each."""
-    if not has_results(faith):
-        return tex_escape(PENDING.strip("*"))
-    sentences = [
-        "Table~\\ref{tab:faithfulness} gives normalized comprehensiveness for every model and "
-        "method. The six main comparisons fixed before the run (ADR-052) are as follows."
+def _share_note(faith: dict[str, Any]) -> str:
+    titles = _set_titles(faith)
+    share = faith["results"]["exact_bounds"]
+    parts = [
+        f"{titles[k]}, {share[k]['exact']} of {share[k]['headlines']}"
+        + ("" if share[k]["share"] is None else f" ({share[k]['share']:.1%})")
+        for k in SET_KEYS
     ]
-    for line in main_table(faith)[2:]:
+    return f"Headlines with exact bounds: {'; '.join(parts)}."
+
+
+def _tex_sentences(rows: list[str]) -> list[str]:
+    """One sentence per row of main_table or exact_only_table."""
+    sentences = []
+    for line in rows:
         what, model, value, excludes = (c.strip() for c in line.strip("|").split("|"))
         model = model[0].lower() + model[1:] if model.startswith("Averaged") else model
         if value == "not run":
@@ -439,6 +592,22 @@ def tex_summary(faith: dict[str, Any]) -> str:
                 f"{tex_escape(what)} ({tex_escape(model)}): {tex_escape(value)}; the interval "
                 f"{verdict}."
             )
+    return sentences
+
+
+def tex_summary(faith: dict[str, Any]) -> str:
+    """main.tex: the six main comparisons in a sentence each, then comparisons 4 to 6 on
+    exact bounds only."""
+    if not has_results(faith):
+        return tex_escape(PENDING.strip("*"))
+    sentences = [
+        "Table~\\ref{tab:faithfulness} gives normalized comprehensiveness for every model and "
+        "method. The six main comparisons fixed before the run (ADR-052) are as follows.",
+        *_tex_sentences(main_table(faith)[2:]),
+        "Exploratory, comparisons 4 to 6 again on the headlines with exact bounds only "
+        f"({faith['config']['exact_bounds_words']} words or fewer, ADR-063):",
+        *_tex_sentences(exact_only_table(faith)[2:]),
+    ]
     return " ".join(sentences)
 
 
@@ -454,6 +623,21 @@ def audit_rows(faith: dict[str, Any]) -> list[str]:
         what, model, value, _ = (c.strip() for c in line.strip("|").split("|"))
         if value != "not run":
             rows.append(f"| Main comparison {what} ({model}) | {docs} | {value} | {src} |")
+    report = "`docs/EXPLAINABILITY.md`, `docs/report/`"
+    for line in exact_only_table(faith)[2:]:
+        what, model, value, _ = (c.strip() for c in line.strip("|").split("|"))
+        if value != "not run":
+            rows.append(
+                f"| Exploratory, exact bounds only, {what} ({model}) | {report} | {value} | {src} |"
+            )
+    share = faith["results"]["exact_bounds"]
+    for k in SET_KEYS:
+        v = share[k]
+        if v["share"] is not None:
+            rows.append(
+                f"| Headlines with exact bounds ({titles[k]}) | {report} | "
+                f"{v['exact']} of {v['headlines']} ({v['share']:.1%}) | {src} |"
+            )
     scores = faith["results"]["scores"]
     for model in [*_models(faith), POOLED]:
         for method in _methods(faith):

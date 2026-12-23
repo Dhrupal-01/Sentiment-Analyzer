@@ -123,9 +123,9 @@ def test_the_exclusions_and_the_beam_check_are_reported(faith: dict[str, Any]) -
     check = faith["results"]["beam_check"]
 
     assert "| Twitter-RoBERTa | 1 | 1 | 0 |" in text
-    assert f"on all {check['checked']} headlines of 10 words or fewer" in text
+    assert f"on all {check['checked']} model-headline pairs of 10 words or fewer" in text
     assert "(the check passed)" in text
-    assert f"change by more than {check['max_score_difference']:.3f}" in text
+    assert f"would change by up to {check['max_score_difference']:.3f}" in text
 
 
 def test_the_models_not_run_are_named_with_their_reason(faith: dict[str, Any]) -> None:
@@ -191,3 +191,104 @@ def test_no_figure_plots_the_old_deletion_curves() -> None:
     tex = Path("docs/report/main.tex").read_text(encoding="utf-8")
     assert "fig_perturbation" not in tex and "fig:perturbation" not in tex
     assert not Path("docs/report/figures/fig_perturbation.tex").exists()
+
+
+PB, SF = "financial_phrasebank_test", "sentfin_single_test"
+
+
+def test_the_share_of_exact_bounds_is_shown_next_to_table_three(faith: dict[str, Any]) -> None:
+    """Every made-up headline has 4 words or fewer, so every bound is exact."""
+    share = faith["results"]["exact_bounds"]
+    lines = tables.exact_share_table(faith)
+    text = tables.report_section(faith)
+
+    assert lines[0] == "| Set | Headlines with exact bounds | Share of the set |"
+    pb = share[PB]
+    assert f"| PhraseBank test | {pb['exact']} of {pb['headlines']} | 100.0% |" in lines
+    assert "\n".join(lines) in text
+    assert "\n".join(lines) in tables.explainability_results(faith)
+    caption = tables._caption(faith, "comprehensiveness")
+    differences = tables.method_difference_table(faith, "comprehensiveness")[0]
+    assert text.index(caption) < text.index(lines[0]) < text.index(differences)
+
+
+def test_the_bounds_are_named_in_every_caption_of_table_three(faith: dict[str, Any]) -> None:
+    for text in (tables._caption(faith, "comprehensiveness"), tables.tex_table(faith)):
+        assert "exact on headlines of 12 words or fewer" in text
+        assert "unverified" in text and "ADR-063" in text
+
+
+def test_comparisons_4_to_6_on_exact_bounds_only_are_shown_as_exploratory(
+    faith: dict[str, Any],
+) -> None:
+    """IG did not run on the fake models, so comparison 5 says so."""
+    lines = tables.exact_only_table(faith)
+    only = {
+        c["method"]: c
+        for c in faith["results"]["comparisons"]
+        if c.get("type") == "sets_exact_bounds"
+    }
+    rows = [line for line in lines[2:] if line.startswith("|")]
+
+    assert lines[0].startswith("| Exploratory: main comparison on exact bounds only |")
+    assert [r.split("|")[1].strip().split(".")[0] for r in rows] == ["4", "5", "6"]
+    assert _cell(only["occlusion"], "+") in rows[0]
+    assert "not run" in rows[1]
+    assert _cell(only["shap"], "+") in rows[2]
+    for text in (tables.report_section(faith), tables.explainability_results(faith)):
+        assert "\n".join(lines) in text
+    assert "exact bounds only" in tables.tex_summary(faith)
+    assert _cell(only["shap"], "+") in tables.tex_summary(faith)
+
+
+def test_a_failed_beam_check_is_reported_as_failed_with_its_gaps(faith: dict[str, Any]) -> None:
+    check = faith["results"]["beam_check"]
+    cell = check["by_model"]["roberta"][SF]
+    cell.update({"over_tolerance": 2, "max_gap": 0.0854})
+    check.update({"over_tolerance": 2, "passed": False, "max_gap": 0.0854})
+
+    text = "\n".join(tables.check_lines(faith))
+
+    assert f"on 2 of the {check['checked']} model-headline pairs of 10 words or fewer" in text
+    assert "the check failed" in text and "passed" not in text
+    row = next(line for line in text.splitlines() if line.startswith("| Twitter-RoBERTa |"))
+    assert f"2 of {cell['checked']}, largest 0.085" in row
+
+
+def test_how_often_an_order_scored_moved_a_beam_bound_is_reported(faith: dict[str, Any]) -> None:
+    widened = faith["results"]["widened"]
+    assert "No headline had beam bounds" in "\n".join(tables.check_lines(faith))
+
+    widened["roberta"][SF].update({"count": 3, "beam_headlines": 7})
+    text = "\n".join(tables.check_lines(faith))
+
+    assert "On 3 of the 7 model-headline pairs with beam bounds" in text
+
+
+def test_an_exact_bound_that_moved_is_reported(faith: dict[str, Any]) -> None:
+    faith["results"]["widened"]["fine_tuned"][PB]["exact_widened"] = 1
+
+    text = "\n".join(tables.check_lines(faith))
+
+    assert "beyond the exact bounds on 1 model-headline pair," in text
+
+
+def test_the_worked_example_names_the_exact_search_for_exact_bounds(faith: dict[str, Any]) -> None:
+    assert faith["worked_example"]["source"] == "exact"
+
+    text = tables.worked_example_section(faith)
+
+    assert "exact search" in text
+    assert "beam search found" not in text
+
+
+def test_the_audit_lists_the_exact_only_comparisons_and_the_shares(faith: dict[str, Any]) -> None:
+    rows = "\n".join(tables.audit_rows(faith))
+    shap = next(
+        c
+        for c in faith["results"]["comparisons"]
+        if c.get("type") == "sets_exact_bounds" and c["method"] == "shap"
+    )
+
+    assert "Exploratory, exact bounds only, 6. SHAP" in rows and _cell(shap, "+") in rows
+    assert "| Headlines with exact bounds (SEntFiN single test) |" in rows
