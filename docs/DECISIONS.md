@@ -872,3 +872,22 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
 - **Alternatives Rejected**:
   - A headline chosen by hand after the run: Rejected, for the reason above.
   - An invented headline: Rejected because the project never invents headlines.
+
+## ADR-061: Where the Run Goes, and When It Uses the Sample of 200
+- **Date**: 2026-12-24
+- **Decision**: The evaluation runs in `notebooks/03_faithfulness.ipynb` on a GPU. Whether it uses every headline or the sample of 200 per set is decided on the GPU, by a rule fixed here.
+  - **The Mac timing**: `scripts/faithfulness.py --estimate-runtime` timed 5 validation headlines per set for each of the four models, on this Mac's CPU (Apple M2, 8 GB), at commit 5bd32b4. The 40 timed runs took 552 s.
+  - **The Mac estimate**: Scaled to the test sets by squared word counts, the whole run would take about 12.6 hours here, and the sample of 200 per set about 3.8 hours. Both are far over the hour the owner allowed for a run on this Mac, so the run goes to the notebook.
+  - **What these numbers are**: They are timings, not results. The estimate file is not in the repository; the command above writes it again.
+  - **Why the GPU decides**: The owner's rule is to use the sample "if the full run is over 3h on a T4". A Mac timing cannot say that without guessing how much faster a T4 is. A profile of one 30-word headline showed about 84% of its time in the model's forward pass, so the run speeds up roughly as far as the model does on a GPU. Any plausible factor puts the full run on either side of 3 hours.
+  - **The rule, applied by the script**: The notebook first runs `--estimate-runtime` on the GPU, again on validation headlines, and keeps the file with the checkpoints. The run then passes `--sample-size auto --from-estimate` that file.
+    - The script uses every headline if the estimated full run is at most 3 hours, and the fixed sample of 200 per set (seed 42, ADR-057) otherwise.
+    - It refuses an estimate measured on anything but a T4, made with other settings, or missing a model of the run. The rule is never applied to a guess.
+    - It records the rule, the estimated hours and the device in the run's settings, and copies the estimate to `reports/explainability/runtime_estimate.json` with its provenance.
+  - **Resume**: A rerun after a disconnect reads the same estimate file, so it makes the same choice and its checkpoints still match.
+- **Reasoning**:
+  - The rule is the owner's, unchanged. Measuring it on the T4 it names, with validation headlines and before any test headline runs, keeps it free of guesses and of the test sets.
+  - The estimate scales by squared word counts because the beam search scores about beam size × words² texts per headline. Time grows a little faster than that with long headlines, which also cost more per text, so the estimate is an approximation, and labelled as one.
+- **Alternatives Rejected**:
+  - Deciding now from the Mac timing and an assumed T4 speed-up: Rejected because the assumed factor would decide the outcome.
+  - Always running the sample: Rejected because the owner's rule asks for every headline when a T4 can do it in 3 hours.

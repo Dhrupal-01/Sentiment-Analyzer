@@ -344,3 +344,119 @@ def test_the_run_records_the_worked_example_for_the_docs(
     saved = json.loads((data["out"] / "headlines" / f"fine_tuned__{SF_KEY}.json").read_text())
     record = next(r for r in saved["records"] if r["id"] == 10)
     assert example["normalized"] == record["methods"]["occlusion"]["comprehensiveness"]
+
+
+def _estimate_file(
+    tmp_path: Path, hours: float, device: str = "cuda (Tesla T4)", beam_size: int = 2
+) -> Path:
+    """An estimate as --estimate-runtime writes it; the seconds are set by the test."""
+    path = tmp_path / "estimate.json"
+    seconds = hours * 3600
+    path.write_text(
+        json.dumps(
+            {
+                "provenance": {"run_mode": "real", "git_commit": "x"},
+                "is_estimate": True,
+                "device": device,
+                "config": {
+                    "methods": ["occlusion", "shap"],
+                    "beam_size": beam_size,
+                    "exact_max_words": 10,
+                    "target": "predicted",
+                    "planned_sample_size": 200,
+                },
+                "models": {
+                    "additive": {
+                        "estimated_seconds": {
+                            "full": {"total": seconds},
+                            "sample": {"total": seconds / 4},
+                        }
+                    }
+                },
+            }
+        )
+    )
+    return path
+
+
+@pytest.mark.parametrize(("hours", "sample_size"), [(2.9, 0), (3.0, 0), (3.1, 200)])
+def test_auto_runs_every_headline_unless_a_t4_would_need_over_three_hours(
+    monkeypatch: pytest.MonkeyPatch,
+    data: dict[str, Path],
+    tmp_path: Path,
+    hours: float,
+    sample_size: int,
+) -> None:
+    """The owner's rule: a fixed sample of 200 per set if the full run is over 3 h on a T4."""
+    _use(monkeypatch, {"additive": AdditiveModel()})
+    estimate = _estimate_file(tmp_path, hours)
+
+    assert _run(monkeypatch, data, "--sample-size", "auto", "--from-estimate", str(estimate)) == 0
+
+    summary = json.loads((data["out"] / "faithfulness_results.json").read_text())
+    assert summary["config"]["sample_size"] == sample_size
+    rule = summary["config"]["sample_rule"]
+    assert rule["estimated_hours_full"] == pytest.approx(hours)
+    assert rule["limit_hours"] == 3
+    assert rule["device"] == "cuda (Tesla T4)"
+    copied = json.loads((data["out"] / "runtime_estimate.json").read_text())
+    assert copied == json.loads(estimate.read_text())
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"device": "cuda (NVIDIA L4)"}, "T4"),
+        ({"beam_size": 5}, "beam_size"),
+    ],
+)
+def test_auto_refuses_an_estimate_it_cannot_apply_the_rule_to(
+    monkeypatch: pytest.MonkeyPatch,
+    data: dict[str, Path],
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    change: dict[str, Any],
+    message: str,
+) -> None:
+    """The rule is stated for a T4 and for this run's setup; nothing is guessed otherwise."""
+    _use(monkeypatch, {"additive": AdditiveModel()})
+    estimate = _estimate_file(tmp_path, 1.0, **change)
+
+    assert _run(monkeypatch, data, "--sample-size", "auto", "--from-estimate", str(estimate)) == 1
+
+    assert message in capsys.readouterr().err
+    assert not data["out"].exists()
+
+
+def test_auto_refuses_an_estimate_without_a_model_of_the_run(
+    monkeypatch: pytest.MonkeyPatch,
+    data: dict[str, Path],
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _use(monkeypatch, {"additive": AdditiveModel(), "b": AdditiveModel()})
+    estimate = _estimate_file(tmp_path, 1.0)
+
+    args = ["--models", "additive,b", "--sample-size", "auto", "--from-estimate", str(estimate)]
+    assert _run(monkeypatch, data, *args) == 1
+
+    assert "'b'" in capsys.readouterr().err
+
+
+def test_the_runtime_estimate_carries_provenance(
+    monkeypatch: pytest.MonkeyPatch, data: dict[str, Path], tmp_path: Path
+) -> None:
+    """It is copied into reports/ by an auto run, so it needs provenance like every report."""
+    _use(monkeypatch, {"additive": AdditiveModel()})
+    out = tmp_path / "estimate.json"
+    val = ["--val-phrasebank-path", str(data["fpb"]), "--val-sentfin-path", str(data["sf"])]
+    args = ["--estimate-runtime", str(out), "--limit-per-set", "1", *val]
+
+    assert _run(monkeypatch, data, *args) == 0
+
+    provenance = json.loads(out.read_text())["provenance"]
+    assert provenance["run_mode"] == "real"
+    assert provenance["model_id"] == "additive" and provenance["model_revision"] == "1"
+    assert provenance["dataset"] == "financial_phrasebank_val,sentfin_single_val"
+    for field in ("git_commit", "dataset_sha256", "created_at"):
+        assert provenance[field]

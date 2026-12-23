@@ -71,8 +71,70 @@ BEAM_TOLERANCE = 0.01
 LIBRARIES = ("torch", "transformers", "captum", "shap", "numpy")
 
 
+# The owner's rule: every headline, unless the full run would take over 3 hours on a T4;
+# then a fixed sample of PLANNED_SAMPLE_SIZE per set (ADR-061).
+AUTO_LIMIT_HOURS = 3
+AUTO_DEVICE = "T4"
+AUTO_RULE = (
+    f"every headline if the full run's estimate on a {AUTO_DEVICE} is at most "
+    f"{AUTO_LIMIT_HOURS} hours, else a fixed sample of {PLANNED_SAMPLE_SIZE} per set"
+)
+
+
 class CheckpointMismatch(Exception):
     """A checkpoint was made with another setup, so its results cannot be resumed."""
+
+
+class EstimateMismatch(Exception):
+    """The runtime estimate cannot decide this run's sample size."""
+
+
+def _sample_size(value: str) -> int | str:
+    return value if value == "auto" else int(value)
+
+
+def resolve_sample_size(
+    args: argparse.Namespace, config: EvalConfig, models: list[str]
+) -> tuple[int, dict[str, Any] | None]:
+    """The sample size to run, and with --sample-size auto the rule and estimate behind it.
+
+    Raises:
+        EstimateMismatch: if the estimate was not measured on a T4, for this setup, or for
+            every model of the run: the rule is never applied to a guess.
+    """
+    if args.sample_size != "auto":
+        return int(args.sample_size), None
+    if not args.from_estimate:
+        raise EstimateMismatch("--sample-size auto needs --from-estimate PATH")
+    estimate = _read_json(Path(args.from_estimate))
+    if AUTO_DEVICE not in estimate["device"]:
+        raise EstimateMismatch(
+            f"the estimate was measured on {estimate['device']}, not a {AUTO_DEVICE}; the "
+            f"rule is stated for a {AUTO_DEVICE}, so pass --sample-size yourself and record why"
+        )
+    differ = [k for k, v in config.as_dict().items() if estimate["config"].get(k) != v]
+    if differ:
+        raise EstimateMismatch(f"the estimate was made with another {', '.join(differ)}")
+    missing = [m for m in models if m not in estimate["models"]]
+    if missing:
+        raise EstimateMismatch(
+            f"the estimate has no time for {', '.join(repr(m) for m in missing)}"
+        )
+
+    def hours(kind: str) -> float:
+        return sum(estimate["models"][m]["estimated_seconds"][kind]["total"] for m in models) / 3600
+
+    full = hours("full")
+    size = 0 if full <= AUTO_LIMIT_HOURS else PLANNED_SAMPLE_SIZE
+    return size, {
+        "rule": AUTO_RULE,
+        "limit_hours": AUTO_LIMIT_HOURS,
+        "estimated_hours_full": full,
+        "estimated_hours_sample": hours("sample"),
+        "device": estimate["device"],
+        "estimate_git_commit": estimate["provenance"]["git_commit"],
+        "chosen": "every headline" if size == 0 else f"a sample of {size} per set",
+    }
 
 
 def get_git_commit() -> str:
@@ -316,13 +378,24 @@ def run(args: argparse.Namespace) -> int:
         SENTFIN_KEY: Path(args.sentfin_path),
     }
     shas = {key: get_file_sha256(p) for key, p in paths.items()}
+    models, not_run = _load_models(args)
+    try:
+        sample_size, sample_rule = resolve_sample_size(args, config, list(models))
+    except EstimateMismatch as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    print(
+        f"Sample size: {sample_size or 'every headline'}"
+        + (f" ({sample_rule['chosen']})" if sample_rule else "")
+    )
     sets = _limit(
-        load_sets(args.sample_size, paths[PHRASEBANK_KEY], paths[SENTFIN_KEY]),
+        load_sets(sample_size, paths[PHRASEBANK_KEY], paths[SENTFIN_KEY]),
         args.limit_per_set,
     )
     run_config = {
         **config.as_dict(),
-        "sample_size": args.sample_size,
+        "sample_size": sample_size,
+        "sample_rule": sample_rule,
         "sample_seed": SAMPLE_SEED,
         "random_orders": RANDOM_ORDERS,
         "random_seed": RANDOM_SEED,
@@ -330,8 +403,6 @@ def run(args: argparse.Namespace) -> int:
     }
     checkpoint_dir = Path(args.checkpoint_dir)
     output_dir = Path(args.output_dir)
-
-    models, not_run = _load_models(args)
     finished: dict[str, dict[str, dict[str, Any]]] = {}
     try:
         for name, model in models.items():
@@ -429,6 +500,11 @@ def run(args: argparse.Namespace) -> int:
     }
     summary["results"] = summarize(summary["sets"], records, config.methods)
     write_json_atomic(output_dir / "faithfulness_results.json", summary)
+    estimate_copy = output_dir / "runtime_estimate.json"
+    if sample_rule is not None:  # the estimate that chose the sample size, as it was
+        write_json_atomic(estimate_copy, _read_json(Path(args.from_estimate)))
+    elif estimate_copy.exists():  # from an earlier run, and not part of this one
+        estimate_copy.unlink()
     print(f"Saved {output_dir / 'faithfulness_results.json'}")
     return 0
 
@@ -503,9 +579,25 @@ def estimate_runtime(args: argparse.Namespace) -> int:
         out[name] = {"timed": timed, "estimated_seconds": estimated}
         print(f"{name}: about {estimated['full']['total'] / 3600:.1f} h for the full sets")
 
+    val_paths = {
+        "financial_phrasebank_val": Path(args.val_phrasebank_path),
+        "sentfin_single_val": Path(args.val_sentfin_path),
+    }
+    val_shas = {key: get_file_sha256(p) for key, p in val_paths.items()}
     write_json_atomic(
         Path(args.estimate_runtime),
         {
+            "provenance": {
+                "git_commit": get_git_commit(),
+                "run_mode": "real",
+                "model_id": ",".join(out),
+                "model_revision": ",".join(models[m].version for m in out),
+                "dataset": ",".join(val_paths),
+                "dataset_sha256": ",".join(val_shas.values()),
+                "dataset_sha256_by_key": val_shas,
+                "created_at": datetime.now(UTC).isoformat(),
+                "libraries": library_versions(),
+            },
             "is_estimate": True,
             "method": (
                 "seconds per squared word of the timed validation headlines, times the sum "
@@ -665,9 +757,14 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--methods", default=DEFAULT_METHODS, help="Comma-separated methods.")
     parser.add_argument(
         "--sample-size",
-        type=int,
+        type=_sample_size,
         default=PLANNED_SAMPLE_SIZE,
-        help="Headlines per set (0 for every headline); see load_sets.",
+        help="Headlines per set (0 for every headline), or auto: the rule of ADR-061.",
+    )
+    parser.add_argument(
+        "--from-estimate",
+        metavar="PATH",
+        help="With --sample-size auto: a runtime estimate measured on a T4.",
     )
     parser.add_argument("--beam-size", type=int, default=5, help="Beam width for the bounds.")
     parser.add_argument(
