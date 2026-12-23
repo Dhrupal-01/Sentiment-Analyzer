@@ -45,6 +45,9 @@ headline without word $i$.
   (`get_input_embeddings()`), with a `<pad>` baseline that keeps special tokens
   unchanged. Tokenizer pieces are mapped onto words by character offsets. Under
   `target="predicted"`, $F$ is the predicted label's probability.
+- **An approximation**: Captum computes the integral as a sum over 50 steps, so the
+  attributions approximate it. The error of that sum (Captum's convergence delta) is not
+  recorded.
 - Without Captum, a fast tokenizer or a Hugging Face model, the explainer falls back
   to leave-one-out occlusion and labels the result `is_approximation: true`. The
   evaluation never scores such a fallback as Integrated Gradients: the model is recorded as
@@ -58,6 +61,10 @@ headline without word $i$.
   background, fixed seed); the sum above holds exactly. Under `target="predicted"` the empty
   headline is scored by the model, like any other text. Without shap, the explainer falls back
   to leave-one-out occlusion and labels the result `is_approximation: true`.
+- **An approximation**: the values are estimated from sampled permutations, each run forwards
+  and backwards, within a budget of max(500, 2N + 1) model calls per headline. They are
+  estimates, made from fewer permutations the longer the headline, and only their sum is
+  exact.
 
 ## 4. Faithfulness by Normalized AOPC
 

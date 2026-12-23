@@ -29,14 +29,17 @@ def _run_word_shap(
     spans: list[TokenSpan],
     scorer: TargetScorer,
 ) -> list[float] | None:
-    """Shapley values of the target over the words of text, or None if shap is missing.
+    """Shapley values of the target over the words of text, estimated from sampled
+    permutations (an approximation), or None if shap is missing.
 
     The game: each word of tokenize_with_spans(text) is one player. A coalition is a binary
     vector with one entry per word; its value is scorer.score of
     rebuild_text(text, spans, coalition), the empty coalition included (EMPTY_TEXT_SCORE under
     the "score" target, the model's output for "" under "predicted").
     shap.explainers.Permutation explains the all-ones vector against an all-zero
-    background, so the values sum to f(text) - f(empty) exactly.
+    background, so the values sum to f(text) - f(empty) exactly. Each value is an estimate:
+    within max_evals model calls, shap runs max_evals // (2N + 1) permutations, each forwards
+    and backwards, so a longer headline gets fewer.
     """
     try:
         import numpy as np  # type: ignore[import-not-found,unused-ignore]
@@ -75,7 +78,7 @@ def _run_word_shap(
 
 
 class ShapExplainer(BaseExplainer):
-    """SHAP explainer computing Shapley values over the words of the text.
+    """SHAP explainer estimating Shapley values over the words of the text.
 
     Uses shap's Permutation explainer over a binary word mask when shap is installed (exact
     additivity: values sum to f(text) - f(empty), where f is the target). Without shap it

@@ -217,11 +217,11 @@ Table~\ref{tab:multiseed} gives the fine-tuned model's validation and test resul
 We evaluate three feature attribution algorithms:
 \begin{enumerate}
     \item \textbf{Leave-One-Out Occlusion}: Computes marginal valence delta $w_i = S(T) - S(T \setminus \{t_i\})$.
-    \item \textbf{Layer Integrated Gradients (IG)}: Approximates the path integral of gradients on the word embeddings along the straight line from a baseline $x'$, in which every token except the special tokens is replaced by the padding token, to input $x$~\cite{sundararajan2017axiomatic}. Tokenizer pieces are mapped onto words by character offsets:
+    \item \textbf{Layer Integrated Gradients (IG)}: Approximates the path integral of gradients on the word embeddings along the straight line from a baseline $x'$, in which every token except the special tokens is replaced by the padding token, to input $x$~\cite{sundararajan2017axiomatic}, by a sum over 50 steps. Tokenizer pieces are mapped onto words by character offsets:
     \begin{equation}
         \text{IG}_i(x) = (x_i - x'_i) \int_0^1 \frac{\partial F(x' + \alpha(x - x'))}{\partial x_i} d\alpha
     \end{equation}
-    \item \textbf{SHAP}: Computes Shapley values with one player per word, using shap's Permutation explainer over a binary word mask, so the values sum exactly to the score of the text minus the score of the empty text~\cite{lundberg2017unified}.
+    \item \textbf{SHAP}: Estimates Shapley values with one player per word from sampled permutations, using shap's Permutation explainer over a binary word mask with a fixed seed. The estimates sum exactly to the score of the text minus the score of the empty text~\cite{lundberg2017unified}, but each is an approximation, made from fewer permutations the longer the headline.
 \end{enumerate}
 
 Where deep models cannot be loaded, explainers record an explicit approximation flag (\texttt{is\_approximation: true}, \texttt{approximation\_of: "occlusion"}).
