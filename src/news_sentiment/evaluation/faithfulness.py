@@ -2,9 +2,11 @@
 
 Every explainer explains the probability of the predicted label (target "predicted",
 ADR-053). For each headline and model, evaluate_headline scores each method's deletion
-orders, 10 random orders, and the bounds from a beam search, widened to cover every order
-it scored (ADR-055); on headlines of EXACT_MAX_WORDS words or fewer it also runs the exact
-search, to check the beam.
+orders and 10 random orders, and normalizes them by the worst and best AOPC of any order
+(ADR-063): on headlines of EXACT_BOUNDS_WORDS words or fewer the exact bounds, and above
+that the bounds of a beam search, moved out to every order it scored. On headlines of
+EXACT_MAX_WORDS words or fewer the beam runs as well, to be checked against the exact
+bounds (ADR-055).
 
 The sets (ADR-052): the Financial PhraseBank test split, its sentences no longer than the
 longest SEntFiN single test headline (words counted by spaces), and SEntFiN single test.
@@ -29,7 +31,12 @@ from news_sentiment.explain.naopc import (
     random_orders,
     sufficiency_order,
 )
-from news_sentiment.explain.naopc_bounds import beam_bounds, exact_bounds
+from news_sentiment.explain.naopc_bounds import (
+    MAX_EXACT_WORDS,
+    BoundSearch,
+    beam_bounds,
+    exact_bounds,
+)
 from news_sentiment.explain.service import get_explainer
 from news_sentiment.explain.target import TARGET_PREDICTED, target_scorer
 from news_sentiment.explain.tokenizer import normalize_whitespace, tokenize_with_spans
@@ -51,8 +58,12 @@ RUN_SET_KEYS = (PHRASEBANK_KEY, SENTFIN_KEY)
 METHODS = ("occlusion", "integrated_gradients", "shap")
 RANDOM = "random"
 SAMPLE_SEED = 42
+# The exact bounds normalize every headline of this many words or fewer (ADR-063).
+EXACT_BOUNDS_WORDS = MAX_EXACT_WORDS
 # The check of the beam against the exact search runs on headlines of this many words or fewer.
 EXACT_MAX_WORDS = 10
+# The beam's width: the fallback of the rule fixed before the validation check (ADR-063).
+BEAM_SIZE = 10
 # A bound moved by less than this was only rounded, not widened.
 WIDENED_TOLERANCE = 1e-12
 
@@ -88,15 +99,30 @@ class EvalConfig:
     """What one run computes. Every field is part of a checkpoint's fingerprint."""
 
     methods: tuple[str, ...] = METHODS
-    beam_size: int = 5
+    beam_size: int = BEAM_SIZE
     exact_max_words: int = EXACT_MAX_WORDS
     target: str = TARGET_PREDICTED
+    exact_bounds_words: int = EXACT_BOUNDS_WORDS
+
+    def __post_init__(self) -> None:
+        if self.exact_bounds_words > MAX_EXACT_WORDS:
+            raise ValueError(
+                f"exact bounds on {self.exact_bounds_words} words: the exact search is limited "
+                f"to {MAX_EXACT_WORDS}"
+            )
+        if self.exact_max_words > self.exact_bounds_words:
+            raise ValueError(
+                f"the beam is checked against the exact bounds, so exact_max_words "
+                f"({self.exact_max_words}) cannot exceed exact_bounds_words "
+                f"({self.exact_bounds_words})"
+            )
 
     def as_dict(self) -> dict[str, Any]:
         return {
             "methods": list(self.methods),
             "beam_size": self.beam_size,
             "exact_max_words": self.exact_max_words,
+            "exact_bounds_words": self.exact_bounds_words,
             "target": self.target,
         }
 
@@ -258,8 +284,9 @@ def evaluate_headline(
 
     Returns a JSON-ready record: the predicted label and its probability, per method (and
     "random", the mean of 10 random orders) the raw AOPCs and normalized scores (None when
-    the bounds are equal), the widened bounds next to the beam's own, and on short headlines
-    the exact bounds.
+    the bounds are equal), the bounds used with their source, the lowest and highest AOPC of
+    the orders scored, the beam's own bounds where it ran, and the exact bounds where they
+    were found.
 
     Raises:
         ApproximationError: if an explainer falls back to an approximation (ADR-021): a
@@ -282,9 +309,9 @@ def evaluate_headline(
     orders = random_orders(game.n_words, key)
     random_raw = [(_scores(full, o, game), _scores(full, o[::-1], game)) for o in orders]
 
-    beam = beam_bounds(game.n_words, full, game, config.beam_size)
+    source, search, beam = _bound_search(game, config)
     found = [v for r in raw.values() for v in r.values()] + [v for pair in random_raw for v in pair]
-    bounds = beam.bounds.including(found)
+    bounds = search.bounds.including(found)
 
     methods: dict[str, dict[str, Any]] = {}
     for method, r in raw.items():
@@ -302,32 +329,46 @@ def evaluate_headline(
         "sufficiency": None if bounds.equal else sum(suff) / len(suff),  # type: ignore[arg-type]
     }
 
-    exact = None
-    if game.n_words <= config.exact_max_words:
-        e = exact_bounds(game.n_words, full, game).bounds
-        exact = {"lower": e.lower, "upper": e.upper}
-
+    own = search.bounds
     return {
         "n_words": game.n_words,
         "label": scorer.label,
         "full_value": full,
         "methods": methods,
         "bounds": {
+            "source": source,
             "lower": bounds.lower,
             "upper": bounds.upper,
-            "beam_lower": beam.bounds.lower,
-            "beam_upper": beam.bounds.upper,
-            # How far an order scored here lay beyond the beam's bounds: above 1e-12 it is
-            # more than float rounding (the same AOPC summed in another order).
-            "widened_by": max(beam.bounds.lower - bounds.lower, bounds.upper - beam.bounds.upper),
-            "widened": bounds.lower < beam.bounds.lower - WIDENED_TOLERANCE
-            or bounds.upper > beam.bounds.upper + WIDENED_TOLERANCE,
+            "seen_lower": min(found),
+            "seen_upper": max(found),
+            "beam_lower": None if beam is None else beam.bounds.lower,
+            "beam_upper": None if beam is None else beam.bounds.upper,
+            # How far an order scored here lay beyond the search's own bounds: above 1e-12 it
+            # is more than float rounding (the same AOPC summed in another order).
+            "widened_by": max(own.lower - bounds.lower, bounds.upper - own.upper),
+            "widened": bounds.lower < own.lower - WIDENED_TOLERANCE
+            or bounds.upper > own.upper + WIDENED_TOLERANCE,
             "equal": bounds.equal,
         },
-        "exact": exact,
+        "exact": {"lower": own.lower, "upper": own.upper} if source == "exact" else None,
         "texts_scored": game.texts_scored,
         "seconds": time.perf_counter() - started,
     }
+
+
+def _bound_search(
+    game: DeletionGame, config: EvalConfig
+) -> tuple[str, BoundSearch, BoundSearch | None]:
+    """The search whose bounds normalize a headline ("exact" or "beam"), and the beam's own
+    search wherever it runs: above exact_bounds_words, and for the check on exact_max_words
+    words or fewer. The exact search scores every set first, so a beam after it is cached."""
+    n, full = game.n_words, game.full_value
+    if n > config.exact_bounds_words:
+        beam = beam_bounds(n, full, game, config.beam_size)
+        return "beam", beam, beam
+    exact = exact_bounds(n, full, game)
+    checked = beam_bounds(n, full, game, config.beam_size) if n <= config.exact_max_words else None
+    return "exact", exact, checked
 
 
 def bound_gaps(
@@ -385,8 +426,9 @@ def worked_example(
 ) -> dict[str, Any]:
     """One headline's comprehensiveness, step by step, for the plain-language explanation.
 
-    The bounds are those of evaluate_headline for the same headline (the beam's, widened by
-    every order scored there), so the normalized score here equals the one in its record.
+    The bounds are those of evaluate_headline for the same headline (exact, or the beam's
+    moved out to every order scored there), so the normalized score here equals the one in
+    its record.
     """
     clean = normalize_whitespace(text)
     cached = CachedModel(model)
@@ -401,7 +443,7 @@ def worked_example(
 
     record = evaluate_headline(clean, key, cached, config)
     bounds = record["bounds"]
-    search = beam_bounds(game.n_words, full, game, config.beam_size)
+    _, search, _ = _bound_search(game, config)
     return {
         "method": method,
         "label": scorer.label,
@@ -421,6 +463,7 @@ def worked_example(
         ],
         "aopc": value,
         "bounds": {"lower": bounds["lower"], "upper": bounds["upper"]},
+        "source": bounds["source"],
         "widened": bounds["widened"],
         "best_order": [words[i] for i in search.upper_order],
         "worst_order": [words[i] for i in search.lower_order],

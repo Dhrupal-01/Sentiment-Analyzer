@@ -15,7 +15,8 @@ from news_sentiment.evaluation.faithfulness import (
     load_sets,
     short_limit,
 )
-from tests.faithfulness_fakes import AdditiveModel
+from news_sentiment.explain.naopc_bounds import MAX_EXACT_WORDS
+from tests.faithfulness_fakes import AdditiveModel, GroupModel, group_text
 
 CONFIG = EvalConfig(methods=("occlusion", "shap"), beam_size=2)
 
@@ -43,11 +44,71 @@ def test_the_bounds_are_checked_against_the_exact_search_on_short_headlines() ->
 
 
 def test_long_headlines_get_no_exact_search() -> None:
-    text = " ".join(["up", "gain", "firm"] + [f"w{i}" for i in range(8)])  # 11 words
+    text = " ".join(["up", "gain", "firm"] + [f"w{i}" for i in range(10)])  # 13 words
     record = evaluate_headline(text, "s:2", AdditiveModel(), CONFIG)
 
-    assert record["n_words"] == 11
+    assert record["n_words"] == 13
     assert record["exact"] is None
+    assert record["bounds"]["source"] == "beam"
+
+
+def test_headlines_of_12_words_or_fewer_are_normalized_by_the_exact_bounds() -> None:
+    """A beam of 2, drawn to the small drops of the other words, misses the best order of
+    deleting a, b and c first; the exact bounds are the ones used (ADR-063)."""
+    record = evaluate_headline(group_text(5), "s:4", GroupModel(), CONFIG)
+    bounds, exact = record["bounds"], record["exact"]
+
+    assert record["n_words"] == 8
+    assert bounds["source"] == "exact"
+    assert bounds["beam_upper"] < exact["upper"] - 0.1  # the beam, run for the check, missed
+    assert (bounds["lower"], bounds["upper"]) == pytest.approx((exact["lower"], exact["upper"]))
+    for method in ("occlusion", "shap"):
+        scores = record["methods"][method]
+        for metric in ("comprehensiveness", "sufficiency"):
+            expected = (scores[f"{metric}_aopc"] - exact["lower"]) / (
+                exact["upper"] - exact["lower"]
+            )
+            assert scores[metric] == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("n", [11, 12])
+def test_headlines_of_11_and_12_words_get_exact_bounds_and_no_beam(n: int) -> None:
+    """The beam is checked against the exact bounds on 10 words or fewer only (ADR-055), so
+    above that it is not run where the bounds are exact."""
+    text = " ".join(["up", "gain", "firm"] + [f"w{i}" for i in range(n - 3)])
+
+    record = evaluate_headline(text, "s:5", AdditiveModel(), CONFIG)
+
+    assert record["n_words"] == n
+    assert record["bounds"]["source"] == "exact"
+    assert record["exact"] is not None
+    assert record["bounds"]["beam_lower"] is None and record["bounds"]["beam_upper"] is None
+
+
+def test_beam_bounds_move_out_to_every_order_scored() -> None:
+    """On 13 words the beam of 2 misses again, but SHAP deletes a, b and c first for
+    comprehensiveness: the upper bound becomes the AOPC of that order (ADR-063)."""
+    record = evaluate_headline(group_text(10), "s:6", GroupModel(), CONFIG)
+    b = record["bounds"]
+    aopcs = [v for m in record["methods"].values() for k, v in m.items() if k.endswith("_aopc")]
+
+    assert record["n_words"] == 13 and b["source"] == "beam" and record["exact"] is None
+    # "random" holds the mean of its orders, so every value here lies within the orders seen
+    assert b["seen_lower"] <= min(aopcs) and b["seen_upper"] >= max(aopcs)
+    assert b["lower"] == min(b["beam_lower"], b["seen_lower"])
+    assert b["upper"] == max(b["beam_upper"], b["seen_upper"])
+    assert b["upper"] == pytest.approx(record["methods"]["shap"]["comprehensiveness_aopc"])
+    assert b["upper"] > b["beam_upper"] + 0.1
+    assert b["widened"] is True
+
+
+def test_the_beam_is_checked_only_where_the_bounds_are_exact() -> None:
+    assert EvalConfig().exact_bounds_words == MAX_EXACT_WORDS == 12
+    assert EvalConfig().beam_size == 10  # the fallback of the rule fixed before the check
+    with pytest.raises(ValueError, match="exact"):
+        EvalConfig(exact_max_words=13)
+    with pytest.raises(ValueError, match="exact"):
+        EvalConfig(exact_bounds_words=MAX_EXACT_WORDS + 1)
 
 
 def test_a_headline_whose_orders_all_score_alike_is_left_out() -> None:

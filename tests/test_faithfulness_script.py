@@ -347,24 +347,31 @@ def test_the_run_records_the_worked_example_for_the_docs(
 
 
 def _estimate_file(
-    tmp_path: Path, hours: float, device: str = "cuda (Tesla T4)", beam_size: int = 2
+    tmp_path: Path,
+    hours: float,
+    device: str = "cuda (Tesla T4)",
+    beam_size: int = 2,
+    exact_bounds_words: int | None = 12,
 ) -> Path:
     """An estimate as --estimate-runtime writes it; the seconds are set by the test."""
     path = tmp_path / "estimate.json"
     seconds = hours * 3600
+    config: dict[str, Any] = {
+        "methods": ["occlusion", "shap"],
+        "beam_size": beam_size,
+        "exact_max_words": 10,
+        "target": "predicted",
+        "planned_sample_size": 200,
+    }
+    if exact_bounds_words is not None:
+        config["exact_bounds_words"] = exact_bounds_words
     path.write_text(
         json.dumps(
             {
                 "provenance": {"run_mode": "real", "git_commit": "x"},
                 "is_estimate": True,
                 "device": device,
-                "config": {
-                    "methods": ["occlusion", "shap"],
-                    "beam_size": beam_size,
-                    "exact_max_words": 10,
-                    "target": "predicted",
-                    "planned_sample_size": 200,
-                },
+                "config": config,
                 "models": {
                     "additive": {
                         "estimated_seconds": {
@@ -408,6 +415,8 @@ def test_auto_runs_every_headline_unless_a_t4_would_need_over_three_hours(
     [
         ({"device": "cuda (NVIDIA L4)"}, "T4"),
         ({"beam_size": 5}, "beam_size"),
+        # timed before ADR-063, without the exact search on headlines of 11 and 12 words
+        ({"exact_bounds_words": None}, "exact_bounds_words"),
     ],
 )
 def test_auto_refuses_an_estimate_it_cannot_apply_the_rule_to(
@@ -460,3 +469,31 @@ def test_the_runtime_estimate_carries_provenance(
     assert provenance["dataset"] == "financial_phrasebank_val,sentfin_single_val"
     for field in ("git_commit", "dataset_sha256", "created_at"):
         assert provenance[field]
+
+
+def test_the_default_beam_is_the_one_adr_063_chose(monkeypatch: pytest.MonkeyPatch) -> None:
+    from news_sentiment.evaluation.faithfulness import BEAM_SIZE
+
+    monkeypatch.setattr(sys, "argv", ["faithfulness.py"])
+
+    assert faithfulness.parse_args().beam_size == BEAM_SIZE == 10
+
+
+def test_compare_reruns_with_the_saved_limit_of_exact_bounds(
+    monkeypatch: pytest.MonkeyPatch, data: dict[str, Path], tmp_path: Path
+) -> None:
+    """A run saved with exact bounds on 2 words or fewer is rerun so, not with the default:
+    its headlines of 3 and 4 words then get beam bounds, unlike the records saved here."""
+    _use(monkeypatch, {"additive": AdditiveModel()})
+    assert _run(monkeypatch, data) == 0
+    path = data["out"] / "faithfulness_results.json"
+    summary = json.loads(path.read_text())
+    summary["config"].update({"exact_bounds_words": 2, "exact_max_words": 2})
+    path.write_text(json.dumps(summary))
+    report = tmp_path / "compare.json"
+    args = ["--compare-to", str(data["out"]), "--limit-per-set", "2", "--tolerance", "1e-9"]
+
+    assert _run(monkeypatch, data, *args, "--compare-output", str(report)) == 1
+
+    fields = {m["field"] for m in json.loads(report.read_text())["mismatches"]}
+    assert "bounds.source" in fields

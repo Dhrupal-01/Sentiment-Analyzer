@@ -43,6 +43,42 @@ class AdditiveModel(SentimentModel):
         return out
 
 
+GROUP = ("a", "b", "c")
+
+
+class GroupModel(SentimentModel):
+    """P(positive) is 0.1 once a, b and c are all deleted, and otherwise 0.8 plus 0.01 for
+    each other word left. The words of the group change nothing alone, so a narrow beam,
+    drawn to the small drops of the other words, misses the best order."""
+
+    @property
+    def name(self) -> str:
+        return "group"
+
+    @property
+    def version(self) -> str:
+        return "1"
+
+    def predict(self, texts: list[str]) -> list[Prediction]:
+        out = []
+        for t in texts:
+            words = t.split()
+            others = [w for w in words if w not in GROUP]
+            pos = 0.8 + 0.01 * len(others) if any(w in GROUP for w in words) else 0.1
+            probs = {"positive": pos, "neutral": 0.95 - pos, "negative": 0.05}
+            label = max(probs, key=lambda k: probs[k])
+            out.append(Prediction(label=label, score=pos, probabilities=probs))  # type: ignore[arg-type]
+        return out
+
+
+GROUP_OTHERS = tuple(f"d{i}" for i in range(10))
+
+
+def group_text(others: int) -> str:
+    """The group and the first `others` of the other words."""
+    return " ".join([*GROUP, *GROUP_OTHERS[:others]])
+
+
 def fake_run(
     root: Path, monkeypatch: Any, names: tuple[str, ...] = ("roberta", "fine_tuned")
 ) -> dict[str, Any]:

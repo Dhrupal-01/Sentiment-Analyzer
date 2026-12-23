@@ -30,6 +30,7 @@ from typing import Any
 
 from news_sentiment.evaluation.benchmarks import NOT_REQUESTED_REASON, redact_local_paths
 from news_sentiment.evaluation.faithfulness import (
+    BEAM_SIZE,
     EXACT_MAX_WORDS,
     EXAMPLE_METHOD,
     EXAMPLE_MODEL,
@@ -707,6 +708,7 @@ def compare(args: argparse.Namespace) -> int:
         methods=tuple(saved_config["methods"]),
         beam_size=saved_config["beam_size"],
         exact_max_words=saved_config["exact_max_words"],
+        exact_bounds_words=saved_config["exact_bounds_words"],
         target=saved_config["target"],
     )
     count = args.limit_per_set or ESTIMATE_HEADLINES
@@ -766,7 +768,12 @@ def parse_args() -> argparse.Namespace:
         metavar="PATH",
         help="With --sample-size auto: a runtime estimate measured on a T4.",
     )
-    parser.add_argument("--beam-size", type=int, default=5, help="Beam width for the bounds.")
+    parser.add_argument(
+        "--beam-size",
+        type=int,
+        default=BEAM_SIZE,
+        help="Beam width for the bounds above the exact limit (ADR-063).",
+    )
     parser.add_argument(
         "--batch-size", type=int, default=64, help="Texts per transformer batch (0: one call)."
     )

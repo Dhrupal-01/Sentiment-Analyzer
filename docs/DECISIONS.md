@@ -904,3 +904,27 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
   - The old wording would become false once the new run is stored, because an evaluation would then exist, just not of the website's explanations. The new wording is true before and after.
 - **Alternatives Rejected**:
   - Showing normalized comprehensiveness on the website: Rejected for now, for the reason above. It would need the website to show predicted-label explanations, a change the owner has not asked for.
+
+## ADR-063: Exact Bounds up to 12 Words, a Beam of Width 10 Above
+- **Date**: 2026-12-24
+- **The check on validation**: The rule fixed before the check: take the smallest width of 1, 2, 5 and 10 that, for every model, comes within 0.01 of the exact bounds on validation headlines of 10 words or fewer (50 drawn per set) and within 0.01 of the width-10 beam on 5 longer validation headlines per set; if none does, take 10. `scripts/faithfulness.py --beam-check` ran it on the Mac at commit 9892dad, on the validation splits only.
+  - **No width passed**: Even at width 10 the beam missed an exact bound by more than 0.01 for every model. On the long headlines, widths 5 and 10 disagreed by more than 0.01 for every model. The rule therefore gives width 10.
+  - **Not a bug**: On the headline with the largest gap, a beam of width 100 or more found the exact bound, with the same order as the exact search. On such headlines the probability barely moves for most sets of deleted words and falls only once a particular group is gone, so a narrow beam has nothing to follow in its first steps.
+  - **The check cannot pass at an affordable width**: Rerun on the headlines that width 10 missed, only a width of 200 recovered every exact bound, close to trying every set of 10 words. On the longest PhraseBank sentences such a beam would not fit the T4 budget of ADR-061.
+  - **Where the numbers will be**: The check's output from that run is not in `reports/`, which PR A leaves unchanged. The notebook reruns the same check on the GPU into `reports/explainability/`, and its numbers can be cited from there.
+- **Decision**: The owner chose this after seeing the check.
+  - **Bounds**: Exact bounds normalize every headline of 12 words or fewer (`EXACT_BOUNDS_WORDS`, the limit of the exact search in ADR-055). Above that, the beam of width 10 (`BEAM_SIZE`) finds them, and the outputs and documents call those bounds unverified. Each record says which it used (`bounds.source`).
+  - **The check stays and is reported**: The beam still runs on headlines of 10 words or fewer, only to be checked against the exact bounds. The results give its gaps per model and set, and call the check failed whenever a gap exceeds 0.01.
+  - **Orders already scored move the bounds**: Every bound moves out to the lowest and highest AOPC of the orders scored for that headline and model: both orders of each method, and the 10 random orders in both directions. ADR-055 already did this. Each record now keeps those two values (`seen_lower`, `seen_upper`).
+    - The results count how often this moved a beam bound, per model and set. An exact bound cannot move, so one that did is counted apart.
+    - Every normalized score stays between 0 and 1.
+  - **What the beam would have done**: The score difference of ADR-055 is now taken the other way. On the headlines where both searches ran, it is how far a score would have moved had the beam's bounds, moved out to the orders scored, normalized it instead of the exact ones.
+  - **An exploratory check**: Main comparisons 4 to 6 are run again on the headlines with exact bounds only, in both sets. Each set's share of headlines with exact bounds is shown next to Table 3, weighted by stratum as the scores are.
+  - **The runtime estimate**: The estimate of ADR-061 scales the time with words squared, which does not model the exact search on headlines of 11 and 12 words. It stays an approximation and is labelled as one. `--sample-size auto` refuses an estimate made without this setting.
+- **Limit**: Beam bounds above 12 words are unverified.
+  - **The range can only be too narrow**: A beam bound is reached by a real order, so it lies inside the true range.
+  - **What that does to a score**: Too narrow a range stretches the normalized scores of that headline, but keeps the sign of a difference between two methods on it, since both are divided by the same range.
+  - **What it does to a mean**: A mean over headlines can still move, because a headline whose range is too narrow counts for more in it.
+- **Alternatives Rejected**:
+  - **Width 10 for every headline**: Rejected. Scores on the headlines where the beam misses could be far off, and the check would fail with nothing done about it.
+  - **A much wider beam**: Rejected. It would cost many times the runtime and would still be unverified on long headlines.
