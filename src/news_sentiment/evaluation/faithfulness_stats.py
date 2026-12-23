@@ -22,6 +22,7 @@ from news_sentiment.evaluation.faithfulness import (
     SET_KEYS,
     SHORT_KEY,
 )
+from news_sentiment.explain.naopc import AopcBounds
 
 SINGLE_RESAMPLES = 1_000  # a single mean, as in ADR-016
 COMPARISON_RESAMPLES = 10_000  # a difference, as in ADR-052
@@ -446,7 +447,7 @@ def _score_shift(r: dict[str, Any]) -> float | None:
     b = r["bounds"]
     lower = min(b["beam_lower"], b["seen_lower"])
     upper = max(b["beam_upper"], b["seen_upper"])
-    if upper - lower <= 0:
+    if AopcBounds(lower=lower, upper=upper).equal:  # the same rule as normalized_aopc
         return None
     shifts = [0.0]
     for scores in r["methods"].values():

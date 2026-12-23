@@ -336,6 +336,20 @@ def test_a_headline_the_beam_alone_would_have_left_out_is_counted() -> None:
     assert check["max_score_difference"] == 0.0
 
 
+def test_beam_bounds_equal_up_to_rounding_count_as_equal() -> None:
+    """Bounds 1e-15 apart are equal for normalized_aopc (EQUAL_BOUNDS_TOLERANCE), so the
+    beam alone would have left the headline out, and its rounding noise is no score shift."""
+    r = _record(10, _values(0.5, 0.5, 0.5, 0.5), exact_gap=0.1, upper_gap=0.1)
+    r["bounds"].update({"beam_lower": 0.5, "beam_upper": 0.5 + 1e-15})
+    records = _two_models()
+    records["fine_tuned"][SF][0] = r
+
+    check = _summary(records, short_ids=[1])["beam_check"]["by_model"]["fine_tuned"][SF]
+
+    assert check["left_out_by_beam"] == 1
+    assert check["max_score_difference"] == 0.0
+
+
 def test_the_beam_is_checked_only_where_both_searches_ran() -> None:
     """Headlines of 11 and 12 words have exact bounds and no beam (ADR-063)."""
     records = _two_models()
