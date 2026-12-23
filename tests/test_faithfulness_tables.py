@@ -1,0 +1,180 @@
+"""Result table 3 and the faithfulness sections, generated from faithfulness_results.json."""
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from news_sentiment.evaluation import faithfulness_tables as tables
+from tests.faithfulness_fakes import fake_run
+
+
+@pytest.fixture
+def faith(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    return fake_run(tmp_path, monkeypatch)
+
+
+def _cell(r: dict[str, Any], sign: str = "") -> str:
+    def f(x: float) -> str:
+        return format(0.0 if abs(x) < 0.0005 else x, f"{sign}.3f")
+
+    return f"{f(r['mean'])} [{f(r['ci_low'])}, {f(r['ci_high'])}]"
+
+
+@pytest.mark.parametrize(
+    "old",
+    [{}, {"models": {"vader": {"occlusion": {"deletion_aopc_gain": 0.1, "pct_faithful": 50.0}}}}],
+)
+def test_without_normalized_aopc_results_every_section_says_it_is_pending(
+    old: dict[str, Any],
+) -> None:
+    """In PR A reports/ still hold the old VADER run: none of its numbers is shown."""
+    for text in (
+        tables.report_section(old),
+        tables.explainability_results(old),
+        tables.worked_example_section(old),
+        tables.tex_summary(old),
+        tables.tex_table(old),
+        "\n".join(tables.readme_section(old)),
+    ):
+        assert "has not been run" in text
+        assert "0.1" not in text and "50.0" not in text
+    assert tables.audit_rows(old) == []
+
+
+def test_table_three_has_a_row_per_model_and_method_and_a_column_per_set(
+    faith: dict[str, Any],
+) -> None:
+    lines = tables.score_table(faith, "comprehensiveness")
+    scores = faith["results"]["scores"]
+
+    assert lines[0] == (
+        "| Model | Method | PhraseBank test | PhraseBank, 3 words or fewer | SEntFiN single test |"
+    )
+    rows = [line for line in lines[2:] if line.startswith("|")]
+    labels = [tuple(c.strip() for c in row.strip("|").split("|")[:2]) for row in rows]
+    # MODEL_ORDER puts roberta before fine_tuned; the pooled rows come last
+    assert labels == [
+        (model, method)
+        for model in ("Twitter-RoBERTa", "Fine-tuned DistilRoBERTa", "Averaged over the two models")
+        for method in ("Occlusion", "SHAP", "Random orders")
+    ]
+    first = [c.strip() for c in rows[0].strip("|").split("|")]
+    roberta = scores["roberta"]
+    assert first[2:] == [
+        _cell(roberta[s]["occlusion"]["comprehensiveness"])
+        for s in ("financial_phrasebank_test", "financial_phrasebank_short", "sentfin_single_test")
+    ]
+
+
+def test_an_undefined_score_is_a_dash(faith: dict[str, Any]) -> None:
+    faith["results"]["scores"]["roberta"]["sentfin_single_test"]["shap"]["comprehensiveness"][
+        "mean"
+    ] = None
+
+    rows = tables.score_table(faith, "comprehensiveness")
+
+    shap = next(r for r in rows if r.startswith("| Twitter-RoBERTa | SHAP |"))
+    assert shap.rstrip(" |").endswith("—")
+
+
+def test_the_main_comparisons_are_listed_in_order_with_those_not_run(faith: dict[str, Any]) -> None:
+    """IG did not run on the fake models, so comparisons 1, 2 and 5 say so."""
+    rows = [line for line in tables.main_table(faith)[2:] if line.startswith("|")]
+    comparisons = {c["id"]: c for c in faith["results"]["comparisons"] if c["kind"] == "main"}
+
+    assert [r.split("|")[1].strip().split(".")[0] for r in rows] == ["1", "2", "3", "4", "5", "6"]
+    for i in (1, 2, 5):
+        assert "not run" in rows[i - 1]
+    assert _cell(comparisons["main_3"], "+") in rows[2]
+    assert "Averaged over the two models" in rows[2]
+    assert _cell(comparisons["main_4"], "+") in rows[3]
+    assert "Fine-tuned DistilRoBERTa" in rows[3]
+
+
+def test_every_number_in_the_sections_is_a_value_in_the_results(faith: dict[str, Any]) -> None:
+    """No section may print a number that the results file does not hold."""
+    import scripts.check_claims as check_claims
+
+    values = (
+        check_claims._numbers_in(faith["results"])
+        + check_claims._numbers_in(faith["worked_example"])
+        + check_claims._numbers_in(faith["sets"])
+    )
+    texts = [
+        tables.report_section(faith),
+        tables.explainability_results(faith),
+        tables.worked_example_section(faith),
+        tables.tex_summary(faith),
+        tables.tex_table(faith),
+        "\n".join(tables.readme_section(faith)),
+        "\n".join(tables.audit_rows(faith)),
+    ]
+    for text in texts:
+        for line in text.splitlines():
+            for token in check_claims._numbers_on_line(line, check_claims._is_table_row(line)):
+                assert check_claims._matches_a_value(token, values), (token, line)
+
+
+def test_the_exclusions_and_the_beam_check_are_reported(faith: dict[str, Any]) -> None:
+    """Headline 4 ("up") has one word, so its bounds are equal for both models; it is short
+    enough to be in the short PhraseBank set as well."""
+    text = tables.report_section(faith)
+    check = faith["results"]["beam_check"]
+
+    assert "| Twitter-RoBERTa | 1 | 1 | 0 |" in text
+    assert f"on all {check['checked']} headlines of 10 words or fewer" in text
+    assert "(the check passed)" in text
+
+
+def test_the_models_not_run_are_named_with_their_reason(faith: dict[str, Any]) -> None:
+    text = tables.report_section(faith)
+
+    assert "`vader`: not requested in this run" in text
+
+
+def test_sufficiency_is_in_the_explainability_section(faith: dict[str, Any]) -> None:
+    text = tables.explainability_results(faith)
+    suff = faith["results"]["scores"]["fine_tuned"]["sentfin_single_test"]["shap"]["sufficiency"]
+
+    assert "Normalized sufficiency" in text
+    assert _cell(suff) in text
+
+
+def test_the_worked_example_walks_through_each_deletion(faith: dict[str, Any]) -> None:
+    example = faith["worked_example"]
+    text = tables.worked_example_section(faith)
+
+    assert f'"{example["text"]}"' in text
+    for step in example["steps"]:
+        assert f"| {step['deleted']} |" in text
+        assert f"{step['probability']:.3f}" in text
+    assert f"{example['aopc']:.3f}" in text
+    assert f"{example['normalized']:.3f}" in text
+
+
+def test_the_latex_table_escapes_names_and_has_its_label(faith: dict[str, Any]) -> None:
+    tex = tables.tex_table(faith)
+
+    assert "\\label{tab:faithfulness}" in tex
+    assert "Averaged over the two models & Occlusion &" in tex
+    assert "Fine-tuned DistilRoBERTa & SHAP &" in tex
+
+
+def test_a_value_that_rounds_to_zero_is_never_negative_zero() -> None:
+    r = {"mean": -1e-17, "ci_low": -1e-17, "ci_high": 0.0004}
+
+    assert tables._cell(r, signed=True) == "+0.000 [+0.000, +0.000]"
+    assert tables._cell({"mean": -0.0012, "ci_low": -0.003, "ci_high": 0.002}, signed=True) == (
+        "-0.001 [-0.003, +0.002]"
+    )
+
+
+def test_a_widened_example_does_not_credit_the_beam_with_its_bounds(faith: dict[str, Any]) -> None:
+    """If an order scored outside the beam set a bound, no beam order is said to reach it."""
+    faith["worked_example"]["widened"] = True
+
+    text = tables.worked_example_section(faith)
+
+    assert "lowest AOPC of any order scored" in text
+    assert "beam search found" not in text

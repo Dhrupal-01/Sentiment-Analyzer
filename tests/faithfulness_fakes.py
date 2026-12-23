@@ -1,5 +1,8 @@
 """A fake model for the faithfulness tests, whose true word importances are known."""
 
+from pathlib import Path
+from typing import Any
+
 from news_sentiment.models.base import Prediction, SentimentModel
 
 EFFECTS = {"up": 0.3, "gain": 0.2, "firm": 0.1}
@@ -38,3 +41,43 @@ class AdditiveModel(SentimentModel):
             label = max(probs, key=lambda k: probs[k])
             out.append(Prediction(label=label, score=pos - 0.1, probabilities=probs))  # type: ignore[arg-type]
         return out
+
+
+def fake_run(
+    root: Path, monkeypatch: Any, names: tuple[str, ...] = ("roberta", "fine_tuned")
+) -> dict[str, Any]:
+    """Run scripts/faithfulness.py on additive models under real model names, into
+    root/reports/explainability, and return its summary: a results file of the real schema.
+
+    The headlines are made up for the test and never leave tmp_path.
+    """
+    import json
+    import sys
+    from functools import partial
+
+    import scripts.faithfulness as faithfulness
+
+    from news_sentiment.evaluation.faithfulness_stats import summarize
+
+    data = root / "data"
+    data.mkdir(parents=True, exist_ok=True)
+    rows = {
+        "fpb.jsonl": [(1, "up gain firm today"), (2, "gain up now"), (3, "firm and up"), (4, "up")],
+        "sf.jsonl": [(10, "up gain"), (11, "firm today up"), (12, "gain firm")],
+    }
+    for name, items in rows.items():
+        (data / name).write_text("".join(json.dumps({"id": i, "text": t}) + "\n" for i, t in items))
+    models = {n: AdditiveModel() for n in names}
+    monkeypatch.setattr(faithfulness, "get_model", lambda n: models[n])
+    monkeypatch.setattr(faithfulness, "list_models", lambda: [*names, "vader"])
+    monkeypatch.setattr(
+        faithfulness, "summarize", partial(summarize, single_resamples=50, comparison_resamples=50)
+    )
+    out = root / "reports" / "explainability"
+    argv = ["faithfulness.py", "--models", ",".join(names), "--methods", "occlusion,shap"]
+    argv += ["--sample-size", "0", "--beam-size", "2", "--output-dir", str(out)]
+    argv += ["--phrasebank-path", str(data / "fpb.jsonl"), "--sentfin-path", str(data / "sf.jsonl")]
+    monkeypatch.setattr(sys, "argv", [*argv, "--checkpoint-dir", str(root / "ckpt")])
+    assert faithfulness.main() == 0
+    summary: dict[str, Any] = json.loads((out / "faithfulness_results.json").read_text())
+    return summary
