@@ -163,7 +163,7 @@ A detailed audit of research metrics revealed that:
 | SEntFiN Decision Accuracy, Mixed, positive and negative (DistilRoBERTa fine-tuned on SEntFiN) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.477 [0.452, 0.501] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 <!-- END:generated:audit_numbers -->
 
-Twitter-RoBERTa, FinBERT, the fine-tuned transformer with its three seeds and the transformer fine-tuned on SEntFiN with its three seeds have been run, and their numbers come from the generated tables above. Every model has also been scored on SEntFiN, and those numbers come from the generated rows above as well. Faithfulness results for every model except VADER, and plausibility against human rationales, are designated as pending.
+Twitter-RoBERTa, FinBERT, the fine-tuned transformer with its three seeds and the transformer fine-tuned on SEntFiN with its three seeds have been run, and their numbers come from the generated tables above. Every model has also been scored on SEntFiN, and those numbers come from the generated rows above as well. The faithfulness evaluation of ADR-052, for every model, and plausibility against human rationales are designated as pending; the earlier VADER faithfulness run is no longer reported (ADR-062).
 
 ---
 
