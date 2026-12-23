@@ -546,7 +546,6 @@ def generate_error_taxonomy_table(data: dict[str, Any]) -> tuple[str, str]:
 
 
 def generate_tikz_figures(
-    faith_data: dict[str, Any],
     multiseed_data: dict[str, Any],
     plaus_data: dict[str, Any],
     bench_data: dict[str, Any],
@@ -554,78 +553,9 @@ def generate_tikz_figures(
     """Generate TikZ vector figures sized for single-column width (compact 3.8cm height)."""
     figures = {}
 
-    # Figure 1: Deletion Curve Steps
-    models_faith = faith_data.get("models", {})
-    # Pick fine_tuned if present, else vader, else first available
-    m_target = (
-        "fine_tuned"
-        if "fine_tuned" in models_faith
-        else ("vader" if "vader" in models_faith else None)
-    )
-    if m_target and "occlusion" in models_faith[m_target]:
-        occ = models_faith[m_target]["occlusion"]
-        del_curve = occ.get("avg_deletion_curve", [])
-        rand_del = occ.get("random_deletion_aopc", 0.0)
-        del_coords = " ".join([f"({i + 1}, {val:.4f})" for i, val in enumerate(del_curve)])
-        m_label = display_name(m_target)
-
-        fig1 = (
-            "\\begin{figure}[t]\n"
-            "\\centering\n"
-            "\\begin{tikzpicture}\n"
-            "\\begin{axis}[\n"
-            "    width=0.98\\columnwidth,\n"
-            "    height=3.8cm,\n"
-            "    xlabel={Perturbation Step $k$ (Top-$k$ Deleted)},\n"
-            "    ylabel={Score Drop $|\\Delta_k|$},\n"
-            "    xmin=0.8, xmax=5.2,\n"
-            "    ymin=0, ymax=0.10,\n"
-            "    xtick={1,2,3,4,5},\n"
-            "    legend pos=north east,\n"
-            "    legend style={font=\\scriptsize},\n"
-            "    label style={font=\\small},\n"
-            "    tick label style={font=\\scriptsize},\n"
-            "    ymajorgrids=true,\n"
-            "    grid style=dashed,\n"
-            "    every axis plot/.append style={thick}\n"
-            "]\n"
-            "\\addplot[color=blue,mark=square*] coordinates {\n"
-            f"    {del_coords}\n"
-            "};\n"
-            "\\addlegendentry{Attribution Deletion}\n"
-            "\\addplot[color=red,dashed,mark=*] coordinates {\n"
-            f"    (1, {rand_del:.4f}) (2, {rand_del:.4f}) (3, {rand_del:.4f}) "
-            f"(4, {rand_del:.4f}) (5, {rand_del:.4f})\n"
-            "};\n"
-            "\\addlegendentry{Random Baseline}\n"
-            "\\end{axis}\n"
-            "\\end{tikzpicture}\n"
-            f"\\caption{{Progressive Token Deletion Perturbation Curve for {m_label} on "
-            "Financial PhraseBank. "
-            "Attribution-guided deletion degrades model confidence faster than the "
-            "random baseline.}\n"
-            "\\label{fig:perturbation}\n"
-            "\\end{figure}"
-        )
-    else:
-        fig1 = (
-            "\\begin{figure}[t]\n"
-            "\\centering\n"
-            "\\begin{tikzpicture}\n"
-            "\\node[draw, dashed, text width=0.8\\columnwidth, align=center, inner sep=1em] {\n"
-            "    \\textbf{Perturbation Curve}\\\\[4pt]\n"
-            "    \\textit{Pending real explainability evaluations.}\n"
-            "};\n"
-            "\\end{tikzpicture}\n"
-            "\\caption{Progressive Token Deletion Perturbation Curve (Pending real experiments).}\n"
-            "\\label{fig:perturbation}\n"
-            "\\end{figure}"
-        )
-    figures["fig_perturbation.tex"] = fig1
-
-    # Figure 2: macro-F1 on the PhraseBank test split and on SEntFiN single test, for each model
-    # whose drop from one to the other is reported (ADR-049). FinBERT's is not, and the models
-    # trained on SEntFiN have no PhraseBank score, so neither is plotted.
+    # The domain-gap figure: macro-F1 on the PhraseBank test split and on SEntFiN single test,
+    # for each model whose drop from one to the other is reported (ADR-049). FinBERT's is not,
+    # and the models trained on SEntFiN have no PhraseBank score, so neither is plotted.
     drops = (bench_data.get(DROP_KEY) or {}).get("models", {})
     shown = [m for m in ordered(drops) if "difference" in drops[m]]
     if shown:
@@ -820,7 +750,7 @@ def main() -> None:
     (MARKDOWN_DIR / "table_error_taxonomy.md").write_text(tab_err_md, encoding="utf-8")
 
     print("Generating TikZ figures...")
-    figs = generate_tikz_figures(faith_data, train_data, plaus_data, bench_data)
+    figs = generate_tikz_figures(train_data, plaus_data, bench_data)
     for fname, content in figs.items():
         (FIGURES_DIR / fname).write_text(content, encoding="utf-8")
 

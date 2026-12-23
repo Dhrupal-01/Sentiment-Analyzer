@@ -692,7 +692,7 @@ def test_evaluation_doc_without_a_training_summary_says_nothing_is_pending() -> 
 def _figure(data: dict[str, Any]) -> str:
     from scripts.report_figures import generate_tikz_figures
 
-    return generate_tikz_figures({}, {}, {}, data)["fig_domain_gap.tex"]
+    return generate_tikz_figures({}, {}, data)["fig_domain_gap.tex"]
 
 
 def test_domain_gap_figure_plots_both_test_sets_for_each_reported_drop(

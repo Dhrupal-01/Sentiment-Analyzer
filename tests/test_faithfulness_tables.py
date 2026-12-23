@@ -179,3 +179,15 @@ def test_a_widened_example_does_not_credit_the_beam_with_its_bounds(faith: dict[
 
     assert "lowest AOPC of any order scored" in text
     assert "beam search found" not in text
+
+
+def test_no_figure_plots_the_old_deletion_curves() -> None:
+    """The perturbation figure drew the old VADER run's top-5 deletion curve (ADR-062)."""
+    from scripts.report_figures import generate_tikz_figures
+
+    figures = generate_tikz_figures({}, {}, {})
+
+    assert "fig_perturbation.tex" not in figures
+    tex = Path("docs/report/main.tex").read_text(encoding="utf-8")
+    assert "fig_perturbation" not in tex and "fig:perturbation" not in tex
+    assert not Path("docs/report/figures/fig_perturbation.tex").exists()
