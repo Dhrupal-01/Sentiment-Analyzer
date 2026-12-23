@@ -497,3 +497,26 @@ def test_compare_reruns_with_the_saved_limit_of_exact_bounds(
 
     fields = {m["field"] for m in json.loads(report.read_text())["mismatches"]}
     assert "bounds.source" in fields
+
+
+def test_the_beam_check_carries_provenance_so_reports_can_hold_it(
+    monkeypatch: pytest.MonkeyPatch, data: dict[str, Path], tmp_path: Path
+) -> None:
+    """The notebook writes it to reports/ for ADR-063, whose check needs provenance there."""
+    import scripts.check_claims as check_claims
+
+    _use(monkeypatch, {"additive": AdditiveModel()})
+    reports = tmp_path / "reports_dir"
+    out = reports / "explainability" / "beam_check_val.json"
+    val = ["--val-phrasebank-path", str(data["fpb"]), "--val-sentfin-path", str(data["sf"])]
+
+    assert _run(monkeypatch, data, "--beam-check", str(out), "--beam-sizes", "1,2", *val) == 0
+
+    provenance = json.loads(out.read_text())["provenance"]
+    assert provenance["model_id"] == "additive" and provenance["model_revision"] == "1"
+    assert provenance["dataset"] == "financial_phrasebank_val,sentfin_single_val"
+    assert provenance["dataset_sha256"] == ",".join(
+        faithfulness.get_file_sha256(p) for p in (data["fpb"], data["sf"])
+    )
+    monkeypatch.setattr(check_claims, "REPORTS_DIR", reports)
+    assert check_claims.check_reports_provenance() == []

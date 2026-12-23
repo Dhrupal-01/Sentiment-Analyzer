@@ -580,25 +580,10 @@ def estimate_runtime(args: argparse.Namespace) -> int:
         out[name] = {"timed": timed, "estimated_seconds": estimated}
         print(f"{name}: about {estimated['full']['total'] / 3600:.1f} h for the full sets")
 
-    val_paths = {
-        "financial_phrasebank_val": Path(args.val_phrasebank_path),
-        "sentfin_single_val": Path(args.val_sentfin_path),
-    }
-    val_shas = {key: get_file_sha256(p) for key, p in val_paths.items()}
     write_json_atomic(
         Path(args.estimate_runtime),
         {
-            "provenance": {
-                "git_commit": get_git_commit(),
-                "run_mode": "real",
-                "model_id": ",".join(out),
-                "model_revision": ",".join(models[m].version for m in out),
-                "dataset": ",".join(val_paths),
-                "dataset_sha256": ",".join(val_shas.values()),
-                "dataset_sha256_by_key": val_shas,
-                "created_at": datetime.now(UTC).isoformat(),
-                "libraries": library_versions(),
-            },
+            "provenance": _val_provenance(args, {m: models[m] for m in out}),
             "is_estimate": True,
             "method": (
                 "seconds per squared word of the timed validation headlines, times the sum "
@@ -613,6 +598,26 @@ def estimate_runtime(args: argparse.Namespace) -> int:
         },
     )
     return 0
+
+
+def _val_provenance(args: argparse.Namespace, models: dict[str, SentimentModel]) -> dict[str, Any]:
+    """Provenance of an output measured on the validation splits, as reports/ requires."""
+    val_paths = {
+        "financial_phrasebank_val": Path(args.val_phrasebank_path),
+        "sentfin_single_val": Path(args.val_sentfin_path),
+    }
+    val_shas = {key: get_file_sha256(p) for key, p in val_paths.items()}
+    return {
+        "git_commit": get_git_commit(),
+        "run_mode": "real",
+        "model_id": ",".join(models),
+        "model_revision": ",".join(m.version for m in models.values()),
+        "dataset": ",".join(val_paths),
+        "dataset_sha256": ",".join(val_shas.values()),
+        "dataset_sha256_by_key": val_shas,
+        "created_at": datetime.now(UTC).isoformat(),
+        "libraries": library_versions(),
+    }
 
 
 def beam_check(args: argparse.Namespace) -> int:
@@ -668,6 +673,7 @@ def beam_check(args: argparse.Namespace) -> int:
     write_json_atomic(
         Path(args.beam_check),
         {
+            "provenance": _val_provenance(args, models),
             "tolerance": BEAM_TOLERANCE,
             "max_words": EXACT_MAX_WORDS,
             "per_set": count,
