@@ -264,6 +264,27 @@ def test_the_beam_check_compares_each_beam_size_with_the_exact_search(
     assert not data["out"].exists()
 
 
+def test_the_beam_check_compares_long_headlines_with_the_widest_beam(
+    monkeypatch: pytest.MonkeyPatch, data: dict[str, Path], tmp_path: Path
+) -> None:
+    """The exact search cannot run on long headlines, so there each beam is compared with
+    the widest one, as Edin et al. widen the beam until the bounds stop changing."""
+    long_text = " ".join(["up", "gain", "firm"] + [f"w{i}" for i in range(9)])  # 12 words
+    fpb = _jsonl(tmp_path / "val_fpb.jsonl", [(1, long_text), (2, "up gain")])
+    _use(monkeypatch, {"additive": AdditiveModel()})
+    out = tmp_path / "beam.json"
+    val = ["--val-phrasebank-path", str(fpb), "--val-sentfin-path", str(data["sf"])]
+
+    assert _run(monkeypatch, data, "--beam-check", str(out), "--beam-sizes", "1,2", *val) == 0
+
+    check = json.loads(out.read_text())["models"]["additive"]
+    assert check["headlines"] == 3  # the short ones, checked against the exact search
+    assert check["long_headlines"] == 1
+    assert set(check["long_by_beam_size"]) == {"1"}  # each size below the widest
+    assert check["long_by_beam_size"]["1"]["max_gap"] == pytest.approx(0.0, abs=1e-12)
+    assert check["long_records"][0]["id"] == 1
+
+
 def test_the_estimate_scales_by_the_square_of_the_word_count() -> None:
     from news_sentiment.evaluation.faithfulness import estimate_seconds
 

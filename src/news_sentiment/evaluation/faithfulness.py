@@ -426,3 +426,28 @@ def worked_example(
         "worst_order": [words[i] for i in search.lower_order],
         "normalized": record["methods"][method]["comprehensiveness"],
     }
+
+
+def beam_stability(
+    text: str, model: SentimentModel, beam_sizes: Sequence[int], target: str = TARGET_PREDICTED
+) -> dict[str, Any]:
+    """How far each beam's AOPC bounds fall from the widest beam's, on a headline too long
+    for the exact search: the bounds stop changing once the beam is wide enough."""
+    clean = normalize_whitespace(text)
+    game = DeletionGame(clean, target_scorer(clean, CachedModel(model), target))
+    found = {
+        size: beam_bounds(game.n_words, game.full_value, game, size).bounds for size in beam_sizes
+    }
+    widest = found[max(beam_sizes)]
+    return {
+        "n_words": game.n_words,
+        "widest": max(beam_sizes),
+        "beam": {
+            str(size): {
+                "lower": b.lower,
+                "upper": b.upper,
+                "gap": max(abs(b.lower - widest.lower), abs(b.upper - widest.upper)),
+            }
+            for size, b in found.items()
+        },
+    }

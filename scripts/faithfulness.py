@@ -45,6 +45,7 @@ from news_sentiment.evaluation.faithfulness import (
     EvalConfig,
     Headline,
     HeadlineSet,
+    beam_stability,
     bound_gaps,
     check_methods,
     estimate_seconds,
@@ -522,39 +523,63 @@ def estimate_runtime(args: argparse.Namespace) -> int:
 
 
 def beam_check(args: argparse.Namespace) -> int:
-    """Compare beam sizes with the exact search on validation headlines short enough for it."""
-    sizes = [int(s) for s in args.beam_sizes.split(",")]
+    """Compare beam sizes with the exact search on validation headlines short enough for it,
+    and with the widest beam on a few longer ones."""
+    sizes = sorted(int(s) for s in args.beam_sizes.split(","))
     val = _val_sets(args)
     count = args.limit_per_set or BEAM_CHECK_HEADLINES
-    headlines = [
+    short = [
         h
         for key in RUN_SET_KEYS
         for h in _seeded(
             tuple(h for h in val[key].headlines if h.n_words <= EXACT_MAX_WORDS), count
         )
     ]
+    long = [
+        h
+        for key in RUN_SET_KEYS
+        for h in _seeded(
+            tuple(h for h in val[key].headlines if h.n_words > EXACT_MAX_WORDS), args.long_per_set
+        )
+    ]
     models, not_run = _load_models(args)
     out: dict[str, Any] = {}
-    for name, model in models.items():
-        records = [
-            {"set": h.set_key, "id": h.id, **bound_gaps(h.text, model, sizes, TARGET_PREDICTED)}
-            for h in headlines
-        ]
+
+    def summary(records: list[dict[str, Any]], checked: list[int]) -> dict[str, Any]:
         by_size = {}
-        for size in sizes:
+        for size in checked:
             gaps = [r["beam"][str(size)]["gap"] for r in records]
             by_size[str(size)] = {
                 "max_gap": max(gaps, default=0.0),
                 "over_tolerance": sum(g > BEAM_TOLERANCE for g in gaps),
             }
-        out[name] = {"headlines": len(records), "by_beam_size": by_size, "records": records}
-        print(f"{name}: {by_size}")
+        return by_size
+
+    for name, model in models.items():
+        records = [
+            {"set": h.set_key, "id": h.id, **bound_gaps(h.text, model, sizes, TARGET_PREDICTED)}
+            for h in short
+        ]
+        long_records = [
+            {"set": h.set_key, "id": h.id, **beam_stability(h.text, model, sizes)} for h in long
+        ]
+        out[name] = {
+            "headlines": len(records),
+            "by_beam_size": summary(records, sizes),
+            "long_headlines": len(long_records),
+            "long_by_beam_size": summary(long_records, sizes[:-1]),
+            "records": records,
+            "long_records": long_records,
+        }
+        print(f"{name}: exact {out[name]['by_beam_size']}, widest {out[name]['long_by_beam_size']}")
     write_json_atomic(
         Path(args.beam_check),
         {
             "tolerance": BEAM_TOLERANCE,
             "max_words": EXACT_MAX_WORDS,
             "per_set": count,
+            "long_per_set": args.long_per_set,
+            "beam_sizes": sizes,
             "models": out,
             "not_run": {k: v for k, v in not_run.items() if v != NOT_REQUESTED_REASON},
             "git_commit": get_git_commit(),
@@ -667,6 +692,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--estimate-runtime", metavar="PATH", help="Write a runtime estimate.")
     parser.add_argument("--beam-check", metavar="PATH", help="Write the beam-size check.")
     parser.add_argument("--beam-sizes", default="1,2,5,10")
+    parser.add_argument(
+        "--long-per-set", type=int, default=5, help="Long headlines per set in the beam check."
+    )
     parser.add_argument("--compare-to", metavar="DIR", help="A saved run to compare with.")
     parser.add_argument("--compare-output", metavar="PATH", help="Where to write the comparison.")
     parser.add_argument("--tolerance", type=float, default=1e-6)
