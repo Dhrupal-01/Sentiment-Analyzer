@@ -225,6 +225,18 @@ def test_a_failed_write_keeps_the_old_file(tmp_path: Path) -> None:
     assert [p.name for p in tmp_path.iterdir()] == ["x.json"]
 
 
+def test_compare_that_checks_nothing_fails(
+    monkeypatch: pytest.MonkeyPatch, data: dict[str, Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """No model of the saved run loads, so nothing is compared: that is not a match."""
+    _use(monkeypatch, {"additive": AdditiveModel()})
+    assert _run(monkeypatch, data) == 0
+    _use(monkeypatch, {})
+
+    assert _run(monkeypatch, data, "--compare-to", str(data["out"])) == 1
+    assert "no headline was compared" in capsys.readouterr().err
+
+
 def test_compare_reruns_the_first_headlines_and_finds_a_changed_value(
     monkeypatch: pytest.MonkeyPatch, data: dict[str, Path], tmp_path: Path
 ) -> None:

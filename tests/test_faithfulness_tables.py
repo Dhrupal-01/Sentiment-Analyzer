@@ -110,6 +110,28 @@ def test_the_main_comparisons_are_listed_in_order_with_those_not_run(faith: dict
     assert "Fine-tuned DistilRoBERTa" in rows[3]
 
 
+def test_a_main_comparison_that_ran_without_a_score_is_not_called_not_run(
+    faith: dict[str, Any],
+) -> None:
+    """Comparison 4 ran, but suppose no headline had a score: that is not "not run"."""
+    main_4 = next(c for c in faith["results"]["comparisons"] if c["id"] == "main_4")
+    main_4.update(mean=None, ci_low=None, ci_high=None, ci_excludes_zero=None)
+
+    row = tables.main_table(faith)[2 + 3]
+
+    assert row.startswith("| 4.")
+    assert "not run" not in row and "no headline had a score" in row
+
+
+def test_the_check_names_the_word_limit_of_the_run(faith: dict[str, Any]) -> None:
+    """The limit of the beam check is a setting of the run, read from its config."""
+    faith["config"]["exact_max_words"] = 9
+
+    text = "\n".join(tables.check_lines(faith))
+
+    assert "9 words or fewer" in text and "10 words" not in text
+
+
 def test_every_number_in_the_sections_is_a_value_in_the_results(faith: dict[str, Any]) -> None:
     """No section may print a number that the results file does not hold."""
     import scripts.check_claims as check_claims

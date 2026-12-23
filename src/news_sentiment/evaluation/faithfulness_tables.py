@@ -181,8 +181,12 @@ def main_table(faith: dict[str, Any]) -> list[str]:
 
 
 def _main_row(faith: dict[str, Any], what: str, model: str, c: dict[str, Any] | None) -> str:
-    if c is None or c.get("mean") is None:
+    if c is None or c.get("not_run"):
         return f"| {what} | {_label(faith, model)} | not run | {DASH} |"
+    if c.get("mean") is None:
+        return (
+            f"| {what} | {_label(faith, c['model'])} | {DASH} (no headline had a score) | {DASH} |"
+        )
     excludes = {True: "yes", False: "no", None: DASH}[c["ci_excludes_zero"]]
     return f"| {what} | {_label(faith, c['model'])} | {_cell(c, signed=True)} | {excludes} |"
 
@@ -211,6 +215,7 @@ def check_lines(faith: dict[str, Any]) -> list[str]:
     beam = results["beam_check"]
     size = faith["config"]["beam_size"]
     exact_words = faith["config"]["exact_bounds_words"]
+    checked_words = faith["config"]["exact_max_words"]
     tolerance = f"{beam['tolerance']:g}"
     lines: list[str] = []
     if beam["checked"] == 0:
@@ -219,18 +224,20 @@ def check_lines(faith: dict[str, Any]) -> list[str]:
         )
     else:
         first = (
-            f"The beam search (width {size}) also ran on the headlines of 10 words or fewer, "
+            f"The beam search (width {size}) also ran on the headlines of {checked_words} words "
+            "or fewer, "
             "to be checked against their exact bounds (ADR-055)."
         )
         if beam["passed"]:
             first += (
                 f" It came within {tolerance} of them on all {beam['checked']} model-headline "
-                "pairs of 10 words or fewer (the check passed)."
+                f"pairs of {checked_words} words or fewer (the check passed)."
             )
         else:
             first += (
                 f" It missed them by more than {tolerance} on {beam['over_tolerance']} of the "
-                f"{beam['checked']} model-headline pairs of 10 words or fewer: the check failed. "
+                f"{beam['checked']} model-headline pairs of {checked_words} words or fewer: the "
+                "check failed. "
                 "Those headlines are scored with their exact bounds; beam bounds are used above "
                 f"{exact_words} words only, where nothing checks them."
             )
@@ -269,8 +276,9 @@ def _gap_table(faith: dict[str, Any]) -> list[str]:
 
 def _gap_caption(faith: dict[str, Any]) -> str:
     tolerance = f"{faith['results']['beam_check']['tolerance']:g}"
+    words = faith["config"]["exact_max_words"]
     return (
-        f"*Headlines of 10 words or fewer on which the beam missed an exact bound by more "
+        f"*Headlines of {words} words or fewer on which the beam missed an exact bound by more "
         f"than {tolerance}, of those checked for the model, and the largest gap, in units of "
         "the explained probability.*"
     )

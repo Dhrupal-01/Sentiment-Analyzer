@@ -776,6 +776,9 @@ def compare(args: argparse.Namespace) -> int:
     }
     if args.compare_output:
         write_json_atomic(Path(args.compare_output), report)
+    if checked == 0:
+        print("Error: no headline was compared: no model of the saved run loaded.", file=sys.stderr)
+        return 1
     print(
         f"Checked {checked} headlines: {len(mismatches)} values differ by more than "
         f"{args.tolerance}"
