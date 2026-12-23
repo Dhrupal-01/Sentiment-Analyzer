@@ -123,6 +123,19 @@ def test_a_main_comparison_that_ran_without_a_score_is_not_called_not_run(
     assert "not run" not in row and "no headline had a score" in row
 
 
+def test_main_tex_gives_no_interval_to_a_comparison_without_a_score(
+    faith: dict[str, Any],
+) -> None:
+    """With no score there is no interval, so main.tex must not say it includes zero."""
+    main_4 = next(c for c in faith["results"]["comparisons"] if c["id"] == "main_4")
+    main_4.update(mean=None, ci_low=None, ci_high=None, ci_excludes_zero=None)
+
+    text = tables.tex_summary(faith)
+
+    assert "(no headline had a score)." in text
+    assert "(no headline had a score); the interval" not in text
+
+
 def test_the_check_names_the_word_limit_of_the_run(faith: dict[str, Any]) -> None:
     """The limit of the beam check is a setting of the run, read from its config."""
     faith["config"]["exact_max_words"] = 9

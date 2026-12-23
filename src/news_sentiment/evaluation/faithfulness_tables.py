@@ -602,10 +602,11 @@ def _tex_sentences(rows: list[str]) -> list[str]:
         if value == "not run":
             sentences.append(f"{tex_escape(what)} ({tex_escape(model)}): not run.")
         else:
-            verdict = "excludes zero" if excludes == "yes" else "includes zero"
+            # no interval (the table's dash) gets no verdict
+            verdict = {"yes": "; the interval excludes zero", "no": "; the interval includes zero"}
             sentences.append(
-                f"{tex_escape(what)} ({tex_escape(model)}): {tex_escape(value)}; the interval "
-                f"{verdict}."
+                f"{tex_escape(what)} ({tex_escape(model)}): {tex_escape(value)}"
+                f"{verdict.get(excludes, '')}."
             )
     return sentences
 
