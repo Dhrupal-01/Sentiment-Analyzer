@@ -197,6 +197,10 @@ def test_faithfulness_notebook_stops_at_the_first_failed_command(
     with pytest.raises(RuntimeError, match="exit code 3"):
         namespace["run"]("exit 3")
     assert "!python" not in code and "!zip" not in code and "!pip" not in code
+    assert "!git" not in code and "%cd" not in code  # a failed clone or pull stops the run
+    for git in ("git clone -b main ", "git checkout main", "git pull --ff-only origin main"):
+        line = next(line for line in code.splitlines() if git in line)
+        assert line.lstrip().startswith('run("git ')
     for step in ("--beam-check", "--estimate-runtime", "--sample-size auto"):
         line = next(line for line in code.splitlines() if step in line)
         assert line.lstrip().startswith('run(f"python scripts/faithfulness.py')
