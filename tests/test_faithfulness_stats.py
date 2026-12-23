@@ -26,32 +26,46 @@ def _record(
     exact_gap: float | None = None,
     widened_by: float = 0.0,
     upper_gap: float = 0.0,
+    beam: bool = True,
 ) -> dict[str, Any]:
     """A headline record as evaluate_headline writes it, with comprehensiveness `values`
-    per method and sufficiency 1 - value."""
+    per method and sufficiency 1 - value under the beam's bounds [0.2, 0.8].
+
+    With exact_gap the exact bounds are [0.2 - exact_gap, 0.8 + upper_gap] and normalize the
+    scores (ADR-063); beam=False leaves out the beam, as on headlines of 11 and 12 words.
+    """
     equal = all(v is None for v in values.values())
-    # Raw AOPCs consistent with the normalized values under the bounds [0.2, 0.8]
-    methods = {
-        m: {
-            "comprehensiveness": v,
-            "sufficiency": None if v is None else 1 - v,
-            "comprehensiveness_aopc": 0.5 if v is None else 0.2 + 0.6 * v,
-            "sufficiency_aopc": 0.5 if v is None else 0.2 + 0.6 * (1 - v),
-        }
-        for m, v in values.items()
-    }
     exact = None
     if exact_gap is not None:
         exact = {"lower": 0.2 - exact_gap, "upper": 0.8 + upper_gap}
+    used = exact or {"lower": 0.2, "upper": 0.8}
+
+    def normalized(aopc: float) -> float:
+        return (aopc - used["lower"]) / (used["upper"] - used["lower"])
+
+    methods: dict[str, dict[str, Any]] = {}
+    for m, v in values.items():
+        comp = 0.5 if v is None else 0.2 + 0.6 * v
+        suff = 0.5 if v is None else 0.2 + 0.6 * (1 - v)
+        methods[m] = {
+            "comprehensiveness": None if v is None else normalized(comp),
+            "sufficiency": None if v is None else normalized(suff),
+            "comprehensiveness_aopc": comp,
+            "sufficiency_aopc": suff,
+        }
+    seen = [a for r in methods.values() for k, a in r.items() if k.endswith("_aopc")]
     return {
         "id": i,
         "stratum": stratum,
         "methods": methods,
         "bounds": {
-            "lower": 0.2,
-            "upper": 0.8,
-            "beam_lower": 0.2,
-            "beam_upper": 0.8,
+            "source": "beam" if exact is None else "exact",
+            "lower": used["lower"],
+            "upper": used["upper"],
+            "seen_lower": min(seen),
+            "seen_upper": max(seen),
+            "beam_lower": 0.2 if beam else None,
+            "beam_upper": 0.8 if beam else None,
             "equal": equal,
             "widened": widened_by > 1e-12,
             "widened_by": widened_by,
@@ -264,12 +278,13 @@ def test_the_beam_check_counts_every_gap_above_the_tolerance() -> None:
         "checked": 3,
         "max_gap": pytest.approx(0.02),
         "over_tolerance": 2,  # the lower bound of 10 and the upper bound of 12
+        "left_out_by_beam": 0,
     }
     assert check["checked"] == 3 and check["over_tolerance"] == 2
     assert check["passed"] is False
-    # ADR-055: what the gap does to a normalized score. Every AOPC of headline 10 is 0.5,
-    # which sits at 0.5 of [0.2, 0.8] but at 0.32 / 0.62 of the exact [0.18, 0.8]; headline
-    # 12's moves less.
+    # ADR-063: what the gap would do to a normalized score. Every AOPC of headline 10 is 0.5,
+    # which sits at 0.32 / 0.62 of the exact [0.18, 0.8] it is scored by, but at 0.5 of the
+    # beam's [0.2, 0.8]; headline 12's moves less.
     expected = abs(0.5 - (0.5 - 0.18) / (0.8 - 0.18))
     assert check["by_model"]["fine_tuned"][SF]["max_score_difference"] == pytest.approx(expected)
     assert check["max_score_difference"] == pytest.approx(expected)
@@ -278,11 +293,126 @@ def test_the_beam_check_counts_every_gap_above_the_tolerance() -> None:
 def test_widened_bounds_are_counted() -> None:
     records = _two_models()
     records["roberta"][PB][0] = _record(1, _values(0.5, 0.5, 0.5), widened_by=0.003)
+    records["roberta"][PB][1] = _record(2, _values(0.5, 0.5, 0.5), exact_gap=0.0, beam=False)
 
     widened = _summary(records, short_ids=[1])["widened"]
 
-    assert widened["roberta"][PB] == {"count": 1, "max_by": pytest.approx(0.003)}
-    assert widened["fine_tuned"][PB] == {"count": 0, "max_by": 0.0}
+    # How often an order already scored moved a beam bound, of the headlines with beam bounds
+    assert widened["roberta"][PB] == {
+        "count": 1,
+        "max_by": pytest.approx(0.003),
+        "beam_headlines": 4,
+        "exact_widened": 0,
+    }
+    assert widened["fine_tuned"][PB] == {
+        "count": 0,
+        "max_by": 0.0,
+        "beam_headlines": 5,
+        "exact_widened": 0,
+    }
+
+
+def test_an_exact_bound_that_moved_is_counted_apart() -> None:
+    """No order can score beyond the exact bounds, so one that did is shown, not hidden."""
+    records = _two_models()
+    records["roberta"][PB][0] = _record(1, _values(0.5, 0.5, 0.5), exact_gap=0.0, widened_by=0.01)
+
+    widened = _summary(records, short_ids=[1])["widened"]["roberta"][PB]
+
+    assert (widened["count"], widened["exact_widened"], widened["beam_headlines"]) == (0, 1, 4)
+
+
+def test_a_headline_the_beam_alone_would_have_left_out_is_counted() -> None:
+    """Every order seen and the beam score 0.5, so the beam's bounds are equal; the exact
+    ones are not, and the headline has scores."""
+    r = _record(10, _values(0.5, 0.5, 0.5, 0.5), exact_gap=0.1, upper_gap=0.1)
+    r["bounds"].update({"beam_lower": 0.5, "beam_upper": 0.5})
+    records = _two_models()
+    records["fine_tuned"][SF][0] = r
+
+    check = _summary(records, short_ids=[1])["beam_check"]["by_model"]["fine_tuned"][SF]
+
+    assert check["left_out_by_beam"] == 1
+    assert check["max_score_difference"] == 0.0
+
+
+def test_the_beam_is_checked_only_where_both_searches_ran() -> None:
+    """Headlines of 11 and 12 words have exact bounds and no beam (ADR-063)."""
+    records = _two_models()
+    records["fine_tuned"][SF][0] = _record(10, _values(0.5, 0.5, 0.5, 0.5), exact_gap=0.05)
+    records["fine_tuned"][SF][1] = _record(
+        11, _values(0.5, 0.5, 0.5, 0.5), exact_gap=0.2, beam=False
+    )
+
+    check = _summary(records, short_ids=[1])["beam_check"]["by_model"]["fine_tuned"][SF]
+
+    assert check["checked"] == 1
+    assert check["max_gap"] == pytest.approx(0.05)
+
+
+def test_the_score_difference_moves_the_beam_out_to_the_orders_seen() -> None:
+    """As evaluate_headline would have: the beam's [0.2, 0.8], with an order seen at 0.85,
+    becomes [0.2, 0.85], against the exact [0.2, 0.9] the scores use."""
+    r = _record(10, _values(0.5, 0.5, 0.5, 0.5), exact_gap=0.0, upper_gap=0.1)
+    r["methods"]["random"]["comprehensiveness_aopc"] = 0.85
+    r["methods"]["random"]["comprehensiveness"] = (0.85 - 0.2) / 0.7
+    r["bounds"]["seen_upper"] = 0.85
+    records = _two_models()
+    records["fine_tuned"][SF][0] = r
+
+    check = _summary(records, short_ids=[1])["beam_check"]["by_model"]["fine_tuned"][SF]
+
+    # The largest move is the order seen at 0.85: the top of [0.2, 0.85], 0.65/0.7 of the
+    # exact range. Unmoved, the beam's [0.2, 0.8] would have put it at 0.65/0.6 instead.
+    assert check["max_score_difference"] == pytest.approx(1 - 0.65 / 0.7)
+
+
+def test_the_share_of_exact_bounds_is_weighted_like_every_score() -> None:
+    """PhraseBank: the short stratum (a quarter of the split) has exact bounds, the long one
+    beam bounds, so a quarter of the split has exact bounds."""
+    pb = [
+        _record(1, _values(0.5, 0.5, 0.5), "short", exact_gap=0.0),
+        _record(2, _values(0.5, 0.5, 0.5), "short", exact_gap=0.0, beam=False),
+        _record(3, _values(0.5, 0.5, 0.5), "long"),
+    ]
+    sf = [_record(10, _values(0.5, 0.5, 0.5), exact_gap=0.0), _record(11, _values(0.5, 0.5, 0.5))]
+    sets = {
+        PB: {"shares": {"short": 0.25, "long": 0.75}},
+        SF: {"shares": {"all": 1.0}},
+        SHORT: {"shares": {"all": 1.0}, "ids": [1, 2]},
+    }
+    records = {m: {PB: list(pb), SF: list(sf)} for m in ("fine_tuned", "roberta")}
+
+    share = summarize(sets, records, METHODS, 50, 50)["exact_bounds"]
+
+    assert share[PB] == {"headlines": 3, "exact": 2, "share": pytest.approx(0.25)}
+    assert share[SHORT] == {"headlines": 2, "exact": 2, "share": pytest.approx(1.0)}
+    assert share[SF] == {"headlines": 2, "exact": 1, "share": pytest.approx(0.5)}
+
+
+def test_comparisons_4_to_6_are_rerun_on_headlines_with_exact_bounds_only() -> None:
+    """Exploratory (ADR-063): fine_tuned, short PhraseBank minus SEntFiN, each method, on
+    the headlines whose bounds are exact. Here 0.9 - 0.5, where all headlines give 0.5 - 0.25."""
+    pb = [
+        _record(1, _values(0.9, 0.9, 0.9), exact_gap=0.0),
+        _record(2, _values(0.1, 0.1, 0.1)),
+    ]
+    sf = [_record(10, _values(0.5, 0.5, 0.5), exact_gap=0.0), _record(11, _values(0.0, 0.0, 0.0))]
+    records = {m: {PB: list(pb), SF: list(sf)} for m in ("fine_tuned", "roberta")}
+
+    results = _summary(records, short_ids=[1, 2])
+
+    only = [c for c in results["comparisons"] if c.get("type") == "sets_exact_bounds"]
+    assert [(c["model"], c["method"], c["metric"]) for c in only] == [
+        ("fine_tuned", m, "comprehensiveness") for m in METHODS
+    ]
+    for c in only:
+        assert c["kind"] == "exploratory" and c["id"] is None
+        assert (c["a"], c["b"]) == (SHORT, SF)
+        assert c["mean"] == pytest.approx(0.4)
+    assert next(c for c in results["comparisons"] if c["id"] == "main_4")["mean"] == (
+        pytest.approx(0.25)
+    )
 
 
 def test_a_stratified_sample_is_weighted_in_every_score() -> None:

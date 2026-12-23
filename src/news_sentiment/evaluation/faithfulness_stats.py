@@ -309,6 +309,31 @@ def summarize(
                     main_id,
                 )
 
+    # Comparisons 4 to 6 again, on the headlines whose bounds are exact (ADR-063, exploratory)
+    if MAIN_MODEL in table.models:
+        for method in MAIN_SET_METHODS:
+            if method not in methods:
+                continue
+            value = _exact_only(_score(method, MAIN_METRIC))
+            add(
+                {
+                    "type": "sets_exact_bounds",
+                    "model": MAIN_MODEL,
+                    "method": method,
+                    "metric": MAIN_METRIC,
+                    "a": SHORT_KEY,
+                    "b": SENTFIN_KEY,
+                },
+                difference_interval(
+                    table.values([MAIN_MODEL], SHORT_KEY, value),
+                    table.shares[SHORT_KEY],
+                    table.values([MAIN_MODEL], SENTFIN_KEY, value),
+                    table.shares[SENTFIN_KEY],
+                    comparison_resamples,
+                ),
+                None,
+            )
+
     # The model trained on SEntFiN minus the one trained on the PhraseBank, paired by headline
     a_model, b_model = MODEL_PAIR
     if a_model in table.models and b_model in table.models:
@@ -367,61 +392,98 @@ def summarize(
         "excluded": excluded,
         "comparisons": comparisons,
         "beam_check": _beam_check(table),
+        "exact_bounds": {key: _exact_share(table, key) for key in SET_KEYS},
         "widened": {
-            m: {
-                s: {
-                    "count": sum(bool(r["bounds"]["widened"]) for r in table.records[m][s]),
-                    "max_by": max(
-                        (float(r["bounds"]["widened_by"]) for r in table.records[m][s]), default=0.0
-                    ),
-                }
-                for s in (PHRASEBANK_KEY, SENTFIN_KEY)
-            }
+            m: {s: _widened(table.records[m][s]) for s in (PHRASEBANK_KEY, SENTFIN_KEY)}
             for m in table.models
         },
     }
 
 
-def _score_shift(r: dict[str, Any]) -> float:
-    """The largest change in any normalized score of a headline if its exact bounds had
-    normalized it instead (ADR-055). Every order's AOPC lies within the exact bounds."""
-    lower, upper = r["exact"]["lower"], r["exact"]["upper"]
+def _is_exact(r: dict[str, Any]) -> bool:
+    return bool(r["bounds"]["source"] == "exact")
+
+
+def _exact_only(
+    value: Callable[[dict[str, Any]], float | None],
+) -> Callable[[dict[str, Any]], float | None]:
+    def only(r: dict[str, Any]) -> float | None:
+        return value(r) if _is_exact(r) else None
+
+    return only
+
+
+def _exact_share(table: _Table, set_key: str) -> dict[str, Any]:
+    """How many headlines of a set have exact bounds, and their share of the set, weighted
+    by stratum like every score. A headline's length, not the model, decides it."""
+    units = table.values(table.models, set_key, lambda r: 1.0 if _is_exact(r) else 0.0)
+    headlines = [u for found in units.values() for u in found]
+    return {
+        "headlines": len(headlines),
+        "exact": sum(total > 0 for total, _ in headlines),
+        "share": estimate(units, table.shares[set_key]),
+    }
+
+
+def _widened(records: Sequence[dict[str, Any]]) -> dict[str, Any]:
+    """How often an order already scored lay beyond the search's own bounds and moved one.
+
+    Only a beam bound can move; an exact one that did would be counted apart, not hidden."""
+    beam = [r for r in records if not _is_exact(r)]
+    return {
+        "count": sum(bool(r["bounds"]["widened"]) for r in beam),
+        "max_by": max((float(r["bounds"]["widened_by"]) for r in beam), default=0.0),
+        "beam_headlines": len(beam),
+        "exact_widened": sum(bool(r["bounds"]["widened"]) for r in records if _is_exact(r)),
+    }
+
+
+def _score_shift(r: dict[str, Any]) -> float | None:
+    """The largest change in any normalized score of a headline had the beam's bounds,
+    moved out to the orders scored, normalized it instead of the exact ones (ADR-063).
+
+    None if those bounds are equal: the beam alone would have left the headline out."""
+    b = r["bounds"]
+    lower = min(b["beam_lower"], b["seen_lower"])
+    upper = max(b["beam_upper"], b["seen_upper"])
     if upper - lower <= 0:
-        return 0.0
+        return None
     shifts = [0.0]
     for scores in r["methods"].values():
         for metric in METRICS:
             used = scores[metric]
             if used is not None:
-                exact = (scores[f"{metric}_aopc"] - lower) / (upper - lower)
-                shifts.append(abs(used - exact))
+                with_beam = (scores[f"{metric}_aopc"] - lower) / (upper - lower)
+                shifts.append(abs(with_beam - used))
     return max(shifts)
 
 
 def _beam_check(table: _Table) -> dict[str, Any]:
-    """How far the beam's bounds fell from the exact ones, on every headline that has both."""
+    """How far the beam's own bounds fell from the exact ones, on every headline where both
+    searches ran (10 words or fewer)."""
     by_model: dict[str, dict[str, dict[str, Any]]] = {}
     for model in table.models:
         by_model[model] = {}
         for set_key in (PHRASEBANK_KEY, SENTFIN_KEY):
+            both = [
+                r
+                for r in table.records[model][set_key]
+                if r["exact"] is not None and r["bounds"]["beam_lower"] is not None
+            ]
             gaps = [
                 max(
                     abs(r["bounds"]["beam_lower"] - r["exact"]["lower"]),
                     abs(r["bounds"]["beam_upper"] - r["exact"]["upper"]),
                 )
-                for r in table.records[model][set_key]
-                if r["exact"] is not None
+                for r in both
             ]
-            shifts = [
-                _score_shift(r)
-                for r in table.records[model][set_key]
-                if r["exact"] is not None and not r["bounds"]["equal"]
-            ]
+            shifts = [_score_shift(r) for r in both if not r["bounds"]["equal"]]
             by_model[model][set_key] = {
                 "checked": len(gaps),
                 "max_gap": max(gaps, default=0.0),
                 "over_tolerance": sum(g > BEAM_TOLERANCE for g in gaps),
-                "max_score_difference": max(shifts, default=0.0),
+                "max_score_difference": max((x for x in shifts if x is not None), default=0.0),
+                "left_out_by_beam": sum(x is None for x in shifts),
             }
     cells = [c for m in by_model.values() for c in m.values()]
     over = sum(c["over_tolerance"] for c in cells)
