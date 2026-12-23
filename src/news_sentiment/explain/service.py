@@ -6,6 +6,7 @@ from news_sentiment.explain.base import BaseExplainer, Explanation, TokenAttribu
 from news_sentiment.explain.integrated_gradients import IntegratedGradientsExplainer
 from news_sentiment.explain.occlusion import OcclusionExplainer
 from news_sentiment.explain.shap_explainer import ShapExplainer
+from news_sentiment.explain.target import TARGET_SCORE, check_target
 from news_sentiment.models.base import SentimentModel
 from news_sentiment.storage.database import get_db_session
 from news_sentiment.storage.repository import ExplanationRepository
@@ -40,6 +41,7 @@ def explain_detailed(
     article_id: int | None = None,
     session: Session | None = None,
     use_cache: bool = True,
+    target: str = TARGET_SCORE,
 ) -> Explanation:
     """Generate and optionally cache a detailed explanation for an article headline.
 
@@ -50,12 +52,24 @@ def explain_detailed(
         article_id: Optional database article ID for caching.
         session: Optional active SQLAlchemy session.
         use_cache: Whether to query and write to the database explanation cache.
+        target: "score" (the default, what the website shows) or "predicted" (the
+            probability of the predicted label; news_sentiment.explain.target).
 
     Returns:
         Explanation containing metadata, predicted score, and list[TokenAttribution].
+
+    Raises:
+        ValueError: for an unknown method or target, or for a "predicted" explanation with
+            the cache on: the cache is keyed without the target and holds score explanations.
     """
     clean_method = method.lower().strip()
     explainer = get_explainer(clean_method)
+    check_target(target)
+    if target != TARGET_SCORE and article_id is not None and use_cache:
+        raise ValueError(
+            "The explanation cache holds score explanations only; pass use_cache=False "
+            f"to explain the {target!r} target"
+        )
 
     # 1. Try reading from database cache if article_id is provided
     if article_id is not None and use_cache:
@@ -97,7 +111,7 @@ def explain_detailed(
                     return cached_exp
 
     # 2. Compute explanation using the requested method
-    explanation = explainer.explain(text=text, model=model)
+    explanation = explainer.explain(text=text, model=model, target=target)
 
     # 3. Cache computed explanation in the database if article_id is provided
     if article_id is not None and use_cache:

@@ -5,8 +5,15 @@ from dataclasses import dataclass
 
 from news_sentiment.explain.alignment import align_to_words
 from news_sentiment.explain.base import BaseExplainer, Explanation, TokenAttribution
+from news_sentiment.explain.target import (
+    TARGET_SCORE,
+    as_weight,
+    check_target,
+    class_indices,
+    target_scorer,
+)
 from news_sentiment.explain.tokenizer import normalize_whitespace, rebuild_text, tokenize_with_spans
-from news_sentiment.models.base import SentimentModel
+from news_sentiment.models.base import SentimentLabel, SentimentModel
 
 logger = logging.getLogger(__name__)
 
@@ -25,8 +32,12 @@ def _captum_piece_attributions(
     text: str,
     model: SentimentModel,
     n_steps: int = 50,
+    target_label: SentimentLabel | None = None,
 ) -> IGPieceAttributions | None:
     """Layer Integrated Gradients with Captum, one weight per tokenizer piece.
+
+    The output integrated is P(positive) - P(negative) when target_label is None, else the
+    probability of target_label: the sum over the classes class_indices maps to it.
 
     Returns None, and logs why, if Captum, torch or transformers is missing, the model has no
     Hugging Face pipeline (e.g. VADER; logged at DEBUG, as this is expected), the tokenizer is
@@ -103,11 +114,20 @@ def _captum_piece_attributions(
             except Exception:
                 device = None
 
-        # Forward function outputting P(positive) - P(negative)
+        target_idx: list[int] | None = None
+        if target_label is not None:
+            id2label = getattr(config, "id2label", None) or {}
+            target_idx = class_indices(
+                id2label, getattr(model, "label_mapping", None) or {}, target_label
+            )
+
+        # Forward function outputting P(positive) - P(negative), or P(target_label)
         def forward_func(inputs: torch.Tensor, attention_mask: torch.Tensor) -> torch.Tensor:
             outputs = hf_model(inputs, attention_mask=attention_mask)
             logits = outputs.logits
             probs = torch.softmax(logits, dim=-1)
+            if target_idx is not None:
+                return probs[:, target_idx].sum(dim=-1)
             num_classes = probs.shape[-1]
             if pos_idx < num_classes and neg_idx < num_classes:
                 return probs[:, pos_idx] - probs[:, neg_idx]
@@ -171,14 +191,16 @@ def _run_captum_ig(
     text: str,
     model: SentimentModel,
     n_steps: int = 50,
+    target: str = TARGET_SCORE,
+    target_label: SentimentLabel | None = None,
 ) -> list[TokenAttribution] | None:
     """Layer Integrated Gradients with Captum, one weight per word of tokenize_with_spans(text).
 
     Piece attributions are mapped onto words by character offsets: special tokens (found
     with return_special_tokens_mask) and zero-width pieces are skipped, and the rest go
-    through align_to_words.
+    through align_to_words. target_label is the label explained under the "predicted" target.
     """
-    ig = _captum_piece_attributions(text, model, n_steps=n_steps)
+    ig = _captum_piece_attributions(text, model, n_steps=n_steps, target_label=target_label)
     if ig is None:
         return None
 
@@ -193,7 +215,7 @@ def _run_captum_ig(
     spans = tokenize_with_spans(text)
     word_weights = align_to_words(spans, pieces)
     return [
-        TokenAttribution(token=span.token, weight=round(w, 4))
+        TokenAttribution(token=span.token, weight=as_weight(target, w))
         for span, w in zip(spans, word_weights, strict=True)
     ]
 
@@ -201,17 +223,18 @@ def _run_captum_ig(
 class IntegratedGradientsExplainer(BaseExplainer):
     """Integrated Gradients explainer for sequence classification models.
 
-    Computes Integrated Gradients of the model score with respect to the word embeddings
-    using Captum. When Captum, torch, a Hugging Face pipeline or a fast tokenizer is not
-    available, it falls back to leave-one-out occlusion and labels the result
-    is_approximation=True, approximation_of="occlusion".
+    Computes Integrated Gradients of the target (the model score, or the probability of the
+    predicted label) with respect to the word embeddings using Captum. When Captum, torch, a
+    Hugging Face pipeline or a fast tokenizer is not available, it falls back to leave-one-out
+    occlusion and labels the result is_approximation=True, approximation_of="occlusion".
     """
 
     def __init__(self, n_steps: int = 50) -> None:
         self.n_steps = n_steps
 
-    def explain(self, text: str, model: SentimentModel) -> Explanation:
+    def explain(self, text: str, model: SentimentModel, target: str = TARGET_SCORE) -> Explanation:
         """Generate Integrated Gradients token attributions."""
+        check_target(target)
         clean_text = normalize_whitespace(text)
         if not clean_text:
             return Explanation(
@@ -222,56 +245,49 @@ class IntegratedGradientsExplainer(BaseExplainer):
                 prediction_label="neutral",
                 prediction_score=0.0,
                 attributions=[],
+                target=target,
             )
 
-        full_pred = model.predict_one(clean_text)
-        full_score = full_pred.score
+        scorer = target_scorer(clean_text, model, target)
+        label = scorer.label if target != TARGET_SCORE else None
 
         # Try real Captum LayerIntegratedGradients first
-        captum_attrs = _run_captum_ig(clean_text, model, n_steps=self.n_steps)
+        captum_attrs = _run_captum_ig(
+            clean_text, model, n_steps=self.n_steps, target=target, target_label=label
+        )
         if captum_attrs is not None and len(captum_attrs) > 0:
             return Explanation(
                 text=text,
                 model_name=model.name,
                 model_version=model.version,
                 method="integrated_gradients",
-                prediction_label=full_pred.label,
-                prediction_score=full_score,
+                prediction_label=scorer.label,
+                prediction_score=scorer.prediction.score,
                 attributions=captum_attrs,
+                target=target,
             )
 
         # Fallback: leave-one-out occlusion, not a gradient method. Each word's weight is
-        # score(text) - score(text without that word), and the result is labelled as such.
+        # f(text) - f(text without that word), and the result is labelled as such.
         spans = tokenize_with_spans(clean_text)
-        if not spans:
-            return Explanation(
-                text=text,
-                model_name=model.name,
-                model_version=model.version,
-                method="integrated_gradients",
-                prediction_label=full_pred.label,
-                prediction_score=full_score,
-                attributions=[],
-                is_approximation=True,
-                approximation_of="occlusion",
-            )
-
-        attributions: list[TokenAttribution] = []
         every_word = set(range(len(spans)))
-        for i, span in enumerate(spans):
-            sub = rebuild_text(clean_text, spans, every_word - {i})
-            sub_score = model.predict_one(sub).score if sub else 0.0
-            diff = round(full_score - sub_score, 4)
-            attributions.append(TokenAttribution(token=span.token, weight=diff))
+        sub_values = scorer.score(
+            [rebuild_text(clean_text, spans, every_word - {i}) for i in every_word]
+        )
+        attributions = [
+            TokenAttribution(token=span.token, weight=as_weight(target, scorer.full_value - sub))
+            for span, sub in zip(spans, sub_values, strict=True)
+        ]
 
         return Explanation(
             text=text,
             model_name=model.name,
             model_version=model.version,
             method="integrated_gradients",
-            prediction_label=full_pred.label,
-            prediction_score=full_score,
+            prediction_label=scorer.label,
+            prediction_score=scorer.prediction.score,
             attributions=attributions,
             is_approximation=True,
             approximation_of="occlusion",
+            target=target,
         )

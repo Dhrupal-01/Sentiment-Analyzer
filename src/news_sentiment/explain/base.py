@@ -4,6 +4,7 @@ from abc import ABC, abstractmethod
 from dataclasses import asdict, dataclass
 from typing import Any
 
+from news_sentiment.explain.target import TARGET_SCORE
 from news_sentiment.models.base import SentimentModel
 
 
@@ -32,6 +33,9 @@ class Explanation:
     attributions: list[TokenAttribution]
     is_approximation: bool = False
     approximation_of: str | None = None
+    # What the weights explain (news_sentiment.explain.target): the model's score, or the
+    # probability of prediction_label. Not part of to_dict: the API serves score explanations.
+    target: str = TARGET_SCORE
 
     def top_k(self, k: int = 3, absolute: bool = True) -> list[TokenAttribution]:
         """Extract top-k most influential tokens by weight magnitude."""
@@ -63,6 +67,10 @@ class BaseExplainer(ABC):
     """Abstract explainer interface generating token attributions for sentiment models."""
 
     @abstractmethod
-    def explain(self, text: str, model: SentimentModel) -> Explanation:
-        """Generate token attributions explaining the model's continuous prediction score."""
+    def explain(self, text: str, model: SentimentModel, target: str = TARGET_SCORE) -> Explanation:
+        """Generate token attributions explaining the target ("score" or "predicted").
+
+        Raises:
+            ValueError: if target is not one of news_sentiment.explain.target.TARGETS.
+        """
         raise NotImplementedError

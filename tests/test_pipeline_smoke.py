@@ -2,7 +2,8 @@
 
 A tiny random RoBERTa (byte-level BPE trained on the PhraseBank train split, hidden size
 64, 2 layers, 4 heads) is trained for one epoch through scripts/train.py, loaded with
-get_model("fine_tuned"), and explained with occlusion, Integrated Gradients and SHAP.
+get_model("fine_tuned"), and explained with occlusion, Integrated Gradients and SHAP, for both
+targets (the score, and the probability of the predicted label).
 The model's predictions mean nothing; the test checks that the pipeline runs and that
 every explainer follows the word-alignment rule without falling back to an approximation.
 
@@ -18,6 +19,7 @@ import pytest
 import yaml
 
 from news_sentiment.explain import compute_faithfulness_curves, get_explainer, tokenize_with_spans
+from news_sentiment.explain.target import TARGETS
 from news_sentiment.models.base import SentimentModel
 from tests.explain_cases import TRICKY_SENTENCES
 from tests.tiny_roberta import (
@@ -86,13 +88,15 @@ def test_fine_tuned_loads_the_trained_checkpoint(fine_tuned: SentimentModel) -> 
     assert -1.0 <= pred.score <= 1.0
 
 
+@pytest.mark.parametrize("target", TARGETS)
 @pytest.mark.parametrize("method", METHODS)
 @pytest.mark.parametrize("text", TRICKY_SENTENCES)
 def test_explainers_follow_the_alignment_rule(
-    fine_tuned: SentimentModel, method: str, text: str
+    fine_tuned: SentimentModel, method: str, text: str, target: str
 ) -> None:
-    expl = get_explainer(method).explain(text, fine_tuned)
+    expl = get_explainer(method).explain(text, fine_tuned, target=target)
 
+    assert expl.target == target
     assert [a.token for a in expl.attributions] == [s.token for s in tokenize_with_spans(text)]
     assert expl.is_approximation is False
     assert expl.approximation_of is None

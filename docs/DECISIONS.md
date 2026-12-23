@@ -738,3 +738,21 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
 - **Alternatives Rejected**:
   - The three method differences on both sets as main results (six in all), as first proposed: Rejected by the owner. The differences on the PhraseBank test split are exploratory.
   - Using every PhraseBank test sentence in comparisons 4 to 6: Rejected because the PhraseBank sentences are about twice as long, so a difference could come from length alone.
+
+## ADR-053: Explanations of the Predicted Label
+- **Date**: 2026-12-23
+- **Decision**: Every explainer takes `target`, `"score"` (the default) or `"predicted"`, from `news_sentiment.explain.target`.
+  - `"score"` is unchanged: P(positive) − P(negative), the empty text 0.0, weights rounded to 4 decimals. The API, the cache and the website use only this target.
+  - `"predicted"` explains the probability of the label the model predicts for the whole text. The label stays fixed while words are deleted, even where the shorter text would be given another label.
+  - Under `"predicted"`, the empty text left by deleting every word is scored by the model itself, which reads only its special tokens. Its weights are signed and not rounded.
+  - Integrated Gradients integrates the sum of the probabilities of every output class that `HFTransformerModel.predict` counts as that label (`class_indices`), so the explained number is the one the model reports.
+  - `explain_detailed` refuses `"predicted"` with the cache on.
+- **Reasoning**:
+  - Most Financial PhraseBank test sentences are neutral, and for a neutral prediction P(positive) − P(negative) is close to 0, so its weights say little about why the model chose neutral.
+  - Scoring the empty text with the model, rather than a constant, keeps every deletion curve on one function: the last step of a curve, and the empty coalition of SHAP, is what the model really outputs.
+  - The weights become probabilities, often below 1e-4. Rounding them would tie words that a faithfulness metric has to put in order.
+  - The cache is keyed by article, model, version and method, not target. A predicted-label explanation stored there would be served to the website as a score explanation.
+- **Alternatives Rejected**:
+  - Replacing the score target: Rejected because the website shows score explanations, and the owner asked to keep them.
+  - Re-predicting the label for each shortened text: Rejected because each step would then explain a different number.
+  - A fixed value for the empty text, such as 1/3: Rejected for the reason above; the deletion metric compares against what the model outputs.
