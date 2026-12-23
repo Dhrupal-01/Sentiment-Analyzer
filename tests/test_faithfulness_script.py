@@ -189,6 +189,31 @@ def test_a_model_that_fails_to_load_is_recorded_not_run(
     assert summary["not_run"]["missing"] == "Could not load: no weights"
 
 
+def test_a_model_the_caller_rules_out_is_not_loaded_and_keeps_its_reason(
+    monkeypatch: pytest.MonkeyPatch, data: dict[str, Path], tmp_path: Path
+) -> None:
+    """The notebook removes weights that are not the ones a model's results came from; the
+    run records why, instead of the registry's "checkpoint not found"."""
+    loaded: list[str] = []
+    _use(monkeypatch, {"additive": AdditiveModel(), "b": AdditiveModel()})
+    real_get = faithfulness.get_model
+
+    def get_model(name: str) -> SentimentModel:
+        loaded.append(name)
+        return real_get(name)
+
+    monkeypatch.setattr(faithfulness, "get_model", get_model)
+    reasons = tmp_path / "not_run.json"
+    reasons.write_text(json.dumps({"b": "its weights are not the ones its results came from"}))
+
+    assert _run(monkeypatch, data, "--models", "additive,b", "--not-run", str(reasons)) == 0
+
+    summary = json.loads((data["out"] / "faithfulness_results.json").read_text())
+    assert list(summary["models"]) == ["additive"]
+    assert summary["not_run"]["b"] == "its weights are not the ones its results came from"
+    assert "b" not in loaded
+
+
 def test_a_failed_write_keeps_the_old_file(tmp_path: Path) -> None:
     path = tmp_path / "x.json"
     faithfulness.write_json_atomic(path, {"a": 1})

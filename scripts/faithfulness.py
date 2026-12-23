@@ -376,7 +376,18 @@ def _requested(text: str) -> list[str]:
 
 
 def _load_models(args: argparse.Namespace) -> tuple[dict[str, SentimentModel], dict[str, str]]:
-    models, not_run = ensure_models_available(_requested(args.models))
+    """The requested models that load, and why each other one does not run.
+
+    A model in the --not-run file is not loaded at all and keeps the reason given there: the
+    notebook rules out weights that are not the ones a model's results came from.
+    """
+    ruled_out: dict[str, str] = _read_json(Path(args.not_run)) if args.not_run else {}
+    requested = _requested(args.models)
+    models, not_run = ensure_models_available([m for m in requested if m not in ruled_out])
+    for name in requested:
+        if name in ruled_out:
+            not_run[name] = redact_local_paths(str(ruled_out[name]))
+            print(f"Skipping model '{name}': {not_run[name]} (not run)")
     for model in models.values():
         if hasattr(model, "batch_size") and args.batch_size > 0:
             model.batch_size = args.batch_size
@@ -775,6 +786,11 @@ def compare(args: argparse.Namespace) -> int:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Faithfulness by normalized AOPC.")
     parser.add_argument("--models", default=DEFAULT_MODELS, help="Comma-separated model names.")
+    parser.add_argument(
+        "--not-run",
+        metavar="PATH",
+        help="A JSON file of models not to load, each with the reason it does not run.",
+    )
     parser.add_argument("--methods", default=DEFAULT_METHODS, help="Comma-separated methods.")
     parser.add_argument(
         "--sample-size",
