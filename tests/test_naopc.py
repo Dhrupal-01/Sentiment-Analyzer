@@ -95,6 +95,14 @@ def test_equal_bounds_give_no_value() -> None:
     assert normalized_aopc(0.3, AopcBounds(lower=0.3, upper=0.3 + 1e-15)) is None
 
 
+@pytest.mark.parametrize("value", [0.1, 0.6])
+def test_a_value_outside_its_bounds_is_refused_not_clipped(value: float) -> None:
+    """Every order's AOPC lies within the bounds, so a value outside them means the bounds
+    are wrong; a score outside [0, 1] is never returned."""
+    with pytest.raises(ValueError, match="outside its bounds"):
+        normalized_aopc(value, AopcBounds(lower=0.2, upper=0.5))
+
+
 def test_bounds_must_be_ordered() -> None:
     with pytest.raises(ValueError, match="lower"):
         AopcBounds(lower=0.5, upper=0.4)

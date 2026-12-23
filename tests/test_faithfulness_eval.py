@@ -82,6 +82,19 @@ def test_headlines_of_12_words_or_fewer_are_normalized_by_the_exact_bounds() -> 
             assert scores[metric] == pytest.approx(expected)
 
 
+@pytest.mark.parametrize("n", [9, 10])
+def test_headlines_of_10_words_or_fewer_get_the_beam_check(n: int) -> None:
+    """The check runs on 10 words or fewer: both searches run, and the exact one is used."""
+    text = " ".join(["up", "gain", "firm"] + [f"w{i}" for i in range(n - 3)])
+
+    record = evaluate_headline(text, "s:5", AdditiveModel(), CONFIG)
+
+    assert record["n_words"] == n
+    assert record["bounds"]["source"] == "exact" and record["exact"] is not None
+    assert record["bounds"]["beam_lower"] is not None
+    assert record["bounds"]["beam_upper"] is not None
+
+
 @pytest.mark.parametrize("n", [11, 12])
 def test_headlines_of_11_and_12_words_get_exact_bounds_and_no_beam(n: int) -> None:
     """The beam is checked against the exact bounds on 10 words or fewer only (ADR-055), so
@@ -111,6 +124,35 @@ def test_beam_bounds_move_out_to_every_order_scored() -> None:
     assert b["upper"] == pytest.approx(record["methods"]["shap"]["comprehensiveness_aopc"])
     assert b["upper"] > b["beam_upper"] + 0.1
     assert b["widened"] is True
+
+
+def test_a_random_order_beyond_every_other_moves_the_bound_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """On 13 words the beam of 2 misses deleting a, b and c first, and here no method's order
+    does it either: occlusion's weights put the group in the middle. A random order that
+    deletes the group first scores above every other order, so the upper bound moves out to
+    it and every normalized score stays between 0 and 1 (ADR-063)."""
+    import news_sentiment.evaluation.faithfulness as faithfulness
+
+    text = group_text(10)  # a b c d0 ... d9
+    middle = [0.5, 0.5, 0.5] + [1.0] * 5 + [0.0] * 5
+    monkeypatch.setattr(faithfulness, "_weights", lambda *args: middle)
+    group_first = list(range(13))
+    monkeypatch.setattr(faithfulness, "random_orders", lambda n, key: [group_first] * 10)
+    config = EvalConfig(methods=("occlusion",), beam_size=2)
+
+    record = evaluate_headline(text, "s:7", GroupModel(), config)
+
+    b, scores = record["bounds"], record["methods"]
+    assert b["source"] == "beam"
+    assert b["upper"] == pytest.approx(scores["random"]["comprehensiveness_aopc"])
+    assert b["upper"] > max(b["beam_upper"], *scores["occlusion"].values()) + 0.1
+    assert b["widened"] is True
+    assert scores["random"]["comprehensiveness"] == pytest.approx(1.0)
+    for method in scores.values():
+        assert 0.0 <= method["comprehensiveness"] <= 1.0
+        assert 0.0 <= method["sufficiency"] <= 1.0
 
 
 def test_the_beam_is_checked_only_where_the_bounds_are_exact() -> None:
