@@ -1,0 +1,305 @@
+"""Faithfulness of explanations by normalized AOPC: the sets, and one headline at a time.
+
+Every explainer explains the probability of the predicted label (target "predicted",
+ADR-053). For each headline and model, evaluate_headline scores each method's deletion
+orders, 10 random orders, and the bounds from a beam search, widened to cover every order
+it scored (ADR-055); on headlines of EXACT_MAX_WORDS words or fewer it also runs the exact
+search, to check the beam.
+
+The sets (ADR-052): the Financial PhraseBank test split, its sentences no longer than the
+longest SEntFiN single test headline (words counted by spaces), and SEntFiN single test.
+A sample keeps every short PhraseBank sentence and draws the rest at random with seed 42,
+so the long PhraseBank sentences are weighted by their share of the whole split.
+"""
+
+import json
+import random
+import time
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from news_sentiment.explain.naopc import (
+    DeletionGame,
+    aopc,
+    comprehensiveness_order,
+    deletion_curve,
+    normalized_aopc,
+    random_orders,
+    sufficiency_order,
+)
+from news_sentiment.explain.naopc_bounds import beam_bounds, exact_bounds
+from news_sentiment.explain.service import get_explainer
+from news_sentiment.explain.target import TARGET_PREDICTED, target_scorer
+from news_sentiment.explain.tokenizer import normalize_whitespace, tokenize_with_spans
+from news_sentiment.models.base import Prediction, SentimentModel
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+PHRASEBANK_TEST = REPO_ROOT / "data" / "benchmarks" / "financial_phrasebank" / "test.jsonl"
+SENTFIN_TEST = REPO_ROOT / "data" / "benchmarks" / "sentfin" / "test.jsonl"
+PHRASEBANK_VAL = REPO_ROOT / "data" / "benchmarks" / "financial_phrasebank" / "val.jsonl"
+SENTFIN_VAL = REPO_ROOT / "data" / "benchmarks" / "sentfin" / "val.jsonl"
+
+PHRASEBANK_KEY = "financial_phrasebank_test"
+SHORT_KEY = "financial_phrasebank_short"
+SENTFIN_KEY = "sentfin_single_test"
+SET_KEYS = (PHRASEBANK_KEY, SHORT_KEY, SENTFIN_KEY)
+# The sets the models run on; the short set is part of the PhraseBank one.
+RUN_SET_KEYS = (PHRASEBANK_KEY, SENTFIN_KEY)
+
+METHODS = ("occlusion", "integrated_gradients", "shap")
+RANDOM = "random"
+SAMPLE_SEED = 42
+# The check of the beam against the exact search runs on headlines of this many words or fewer.
+EXACT_MAX_WORDS = 10
+# A bound moved by less than this was only rounded, not widened.
+WIDENED_TOLERANCE = 1e-12
+
+
+@dataclass(frozen=True)
+class Headline:
+    """One headline as the evaluation sees it: whitespace normalized, with its word counts."""
+
+    set_key: str
+    id: int
+    text: str
+    n_words: int  # words of tokenize_with_spans, punctuation included: the metric's players
+    n_space_words: int  # words separated by spaces: the length rule of ADR-052
+    stratum: str = "all"
+
+    @property
+    def key(self) -> str:
+        """Names the headline in random-order seeds: its set and id."""
+        return f"{self.set_key}:{self.id}"
+
+
+@dataclass(frozen=True)
+class HeadlineSet:
+    """A set's headlines and, for a stratified sample, each stratum's share of the full set."""
+
+    key: str
+    headlines: tuple[Headline, ...]
+    shares: dict[str, float] = field(default_factory=lambda: {"all": 1.0})
+
+
+@dataclass(frozen=True)
+class EvalConfig:
+    """What one run computes. Every field is part of a checkpoint's fingerprint."""
+
+    methods: tuple[str, ...] = METHODS
+    beam_size: int = 5
+    exact_max_words: int = EXACT_MAX_WORDS
+    target: str = TARGET_PREDICTED
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "methods": list(self.methods),
+            "beam_size": self.beam_size,
+            "exact_max_words": self.exact_max_words,
+            "target": self.target,
+        }
+
+
+def _read(path: Path) -> list[dict[str, Any]]:
+    with path.open(encoding="utf-8") as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
+def _headline(set_key: str, row: dict[str, Any], stratum: str = "all") -> Headline:
+    text = normalize_whitespace(row["text"])
+    return Headline(
+        set_key=set_key,
+        id=int(row["id"]),
+        text=text,
+        n_words=len(tokenize_with_spans(text)),
+        n_space_words=len(text.split()),
+        stratum=stratum,
+    )
+
+
+def short_limit(sentfin_path: Path = SENTFIN_TEST) -> int:
+    """The longest SEntFiN headline in words separated by spaces (ADR-052)."""
+    return max(len(row["text"].split()) for row in _read(sentfin_path))
+
+
+def load_sets(
+    sample_size: int,
+    phrasebank_path: Path = PHRASEBANK_TEST,
+    sentfin_path: Path = SENTFIN_TEST,
+) -> dict[str, HeadlineSet]:
+    """The three sets, whole (sample_size 0) or as the seeded sample of sample_size per set.
+
+    The sample keeps every short PhraseBank sentence and draws the long ones with
+    random.Random(SAMPLE_SEED).sample; their strata get their share of the full split, so a
+    mean over the sample estimates the mean over the split. SEntFiN is drawn the same way.
+    In the full run every set is one stratum.
+
+    Raises:
+        ValueError: if sample_size cannot hold every short PhraseBank sentence.
+    """
+    limit = short_limit(sentfin_path)
+    fpb_rows = _read(phrasebank_path)
+    sf_rows = _read(sentfin_path)
+    short_rows = [r for r in fpb_rows if len(r["text"].split()) <= limit]
+    long_rows = [r for r in fpb_rows if len(r["text"].split()) > limit]
+
+    if sample_size <= 0:
+        phrasebank = HeadlineSet(
+            PHRASEBANK_KEY, tuple(_headline(PHRASEBANK_KEY, r) for r in fpb_rows)
+        )
+        sentfin = HeadlineSet(SENTFIN_KEY, tuple(_headline(SENTFIN_KEY, r) for r in sf_rows))
+    else:
+        if sample_size < len(short_rows):
+            raise ValueError(
+                f"A sample of {sample_size} cannot keep all {len(short_rows)} short PhraseBank "
+                "sentences"
+            )
+        picked = random.Random(SAMPLE_SEED).sample(long_rows, sample_size - len(short_rows))
+        rows = [(r, "short") for r in short_rows] + [(r, "long") for r in picked]
+        rows.sort(key=lambda item: int(item[0]["id"]))
+        phrasebank = HeadlineSet(
+            PHRASEBANK_KEY,
+            tuple(_headline(PHRASEBANK_KEY, r, stratum) for r, stratum in rows),
+            shares={
+                "short": len(short_rows) / len(fpb_rows),
+                "long": len(long_rows) / len(fpb_rows),
+            },
+        )
+        drawn = random.Random(SAMPLE_SEED).sample(sf_rows, min(sample_size, len(sf_rows)))
+        drawn.sort(key=lambda r: int(r["id"]))
+        sentfin = HeadlineSet(SENTFIN_KEY, tuple(_headline(SENTFIN_KEY, r) for r in drawn))
+
+    short_ids = {int(r["id"]) for r in short_rows}
+    short = HeadlineSet(
+        SHORT_KEY,
+        tuple(
+            Headline(SHORT_KEY, h.id, h.text, h.n_words, h.n_space_words)
+            for h in phrasebank.headlines
+            if h.id in short_ids
+        ),
+    )
+    return {PHRASEBANK_KEY: phrasebank, SHORT_KEY: short, SENTFIN_KEY: sentfin}
+
+
+class CachedModel(SentimentModel):
+    """A model that scores each distinct text once, for one headline's evaluation.
+
+    The explainers, the deletion orders, the random orders and the beam search all ask for
+    the same shortened texts; this keeps one prediction per text. Every other attribute
+    (the Hugging Face pipeline Integrated Gradients needs, the label mapping) comes from the
+    wrapped model.
+    """
+
+    def __init__(self, model: SentimentModel) -> None:
+        self._model = model
+        self._cache: dict[str, Prediction] = {}
+
+    @property
+    def name(self) -> str:
+        return self._model.name
+
+    @property
+    def version(self) -> str:
+        return self._model.version
+
+    def predict(self, texts: list[str]) -> list[Prediction]:
+        unseen = [t for t in dict.fromkeys(texts) if t not in self._cache]
+        if unseen:
+            for t, pred in zip(unseen, self._model.predict(unseen), strict=True):
+                self._cache[t] = pred
+        return [self._cache[t] for t in texts]
+
+    def __getattr__(self, attr: str) -> Any:
+        if attr == "_model":  # not set yet: never recurse
+            raise AttributeError(attr)
+        return getattr(self._model, attr)
+
+
+def _scores(full: float, order: Sequence[int], game: DeletionGame) -> float:
+    return aopc(full, deletion_curve(order, game))
+
+
+def evaluate_headline(
+    text: str, key: str, model: SentimentModel, config: EvalConfig
+) -> dict[str, Any]:
+    """Normalized comprehensiveness and sufficiency of each method on one headline.
+
+    Returns a JSON-ready record: the predicted label and its probability, per method (and
+    "random", the mean of 10 random orders) the raw AOPCs and normalized scores (None when
+    the bounds are equal), the widened bounds next to the beam's own, and on short headlines
+    the exact bounds.
+
+    Raises:
+        RuntimeError: if an explainer falls back to an approximation (ADR-021): a fallback
+            must never be scored under the method's name.
+    """
+    started = time.perf_counter()
+    clean = normalize_whitespace(text)
+    cached = CachedModel(model)
+    scorer = target_scorer(clean, cached, config.target)
+    game = DeletionGame(clean, scorer)
+    full = game.full_value
+
+    raw: dict[str, dict[str, float]] = {}
+    for method in config.methods:
+        expl = get_explainer(method).explain(clean, cached, target=config.target)
+        if expl.is_approximation:
+            raise RuntimeError(
+                f"{method} on {model.name} returned an approximation "
+                f"({expl.approximation_of}); it cannot be scored as {method}"
+            )
+        weights = [a.weight for a in expl.attributions]
+        raw[method] = {
+            "comprehensiveness_aopc": _scores(full, comprehensiveness_order(weights), game),
+            "sufficiency_aopc": _scores(full, sufficiency_order(weights), game),
+        }
+    orders = random_orders(game.n_words, key)
+    random_raw = [(_scores(full, o, game), _scores(full, o[::-1], game)) for o in orders]
+
+    beam = beam_bounds(game.n_words, full, game, config.beam_size)
+    found = [v for r in raw.values() for v in r.values()] + [v for pair in random_raw for v in pair]
+    bounds = beam.bounds.including(found)
+
+    methods: dict[str, dict[str, Any]] = {}
+    for method, r in raw.items():
+        methods[method] = {
+            **r,
+            "comprehensiveness": normalized_aopc(r["comprehensiveness_aopc"], bounds),
+            "sufficiency": normalized_aopc(r["sufficiency_aopc"], bounds),
+        }
+    comp = [normalized_aopc(c, bounds) for c, _ in random_raw]
+    suff = [normalized_aopc(s, bounds) for _, s in random_raw]
+    methods[RANDOM] = {
+        "comprehensiveness_aopc": sum(c for c, _ in random_raw) / len(random_raw),
+        "sufficiency_aopc": sum(s for _, s in random_raw) / len(random_raw),
+        "comprehensiveness": None if bounds.equal else sum(comp) / len(comp),  # type: ignore[arg-type]
+        "sufficiency": None if bounds.equal else sum(suff) / len(suff),  # type: ignore[arg-type]
+    }
+
+    exact = None
+    if game.n_words <= config.exact_max_words:
+        e = exact_bounds(game.n_words, full, game).bounds
+        exact = {"lower": e.lower, "upper": e.upper}
+
+    return {
+        "n_words": game.n_words,
+        "label": scorer.label,
+        "full_value": full,
+        "methods": methods,
+        "bounds": {
+            "lower": bounds.lower,
+            "upper": bounds.upper,
+            "beam_lower": beam.bounds.lower,
+            "beam_upper": beam.bounds.upper,
+            # How far an order scored here lay beyond the beam's bounds: above 1e-12 it is
+            # more than float rounding (the same AOPC summed in another order).
+            "widened_by": max(beam.bounds.lower - bounds.lower, bounds.upper - beam.bounds.upper),
+            "widened": bounds.lower < beam.bounds.lower - WIDENED_TOLERANCE
+            or bounds.upper > beam.bounds.upper + WIDENED_TOLERANCE,
+            "equal": bounds.equal,
+        },
+        "exact": exact,
+        "texts_scored": game.texts_scored,
+        "seconds": time.perf_counter() - started,
+    }

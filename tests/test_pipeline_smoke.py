@@ -106,3 +106,23 @@ def test_explainers_follow_the_alignment_rule(
     )
     assert len(result.deletion_curve.step_scores) == 3
     assert len(result.insertion_curve.step_scores) == 3
+
+
+def test_the_faithfulness_evaluation_runs_on_the_trained_model(fine_tuned: SentimentModel) -> None:
+    """All three explainers, the deletion orders, the random orders, the beam and, on the
+    short sentence, the exact search, on a real (tiny) transformer."""
+    from news_sentiment.evaluation.faithfulness import EvalConfig, evaluate_headline
+
+    config = EvalConfig(beam_size=2)
+    for text in (TRICKY_SENTENCES[3], "Operating profit rose ."):
+        record = evaluate_headline(text, "smoke:1", fine_tuned, config)
+
+        assert set(record["methods"]) == {"occlusion", "integrated_gradients", "shap", "random"}
+        for scores in record["methods"].values():
+            for metric in ("comprehensiveness", "sufficiency"):
+                assert scores[metric] is None or 0.0 <= scores[metric] <= 1.0
+        bounds = record["bounds"]
+        assert bounds["lower"] <= bounds["beam_lower"] <= bounds["beam_upper"] <= bounds["upper"]
+    assert record["exact"] is not None
+    assert record["exact"]["lower"] <= bounds["beam_lower"] + 1e-9
+    assert bounds["beam_upper"] <= record["exact"]["upper"] + 1e-9

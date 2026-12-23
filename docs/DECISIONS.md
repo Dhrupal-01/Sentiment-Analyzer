@@ -802,3 +802,18 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
   - A seed per order, rather than one generator shared by every headline, means that adding, removing or reordering headlines leaves every other headline's orders unchanged. `random.Random` hashes a string seed with SHA-512, so the orders are the same on every machine.
 - **Alternatives Rejected**:
   - One seed for the whole run: Rejected for the reason above, since the 200-headline sample and a full run would then give the same headline different orders.
+
+## ADR-057: The Faithfulness Sets, the Sample and Its Weights
+- **Date**: 2026-12-23
+- **Decision**: `news_sentiment.evaluation.faithfulness` evaluates the four models on two sets and reports three.
+  - **The sets**: The Financial PhraseBank test split and SEntFiN single test, plus the PhraseBank sentences no longer than the longest SEntFiN single test headline. Words are counted by spaces, and the limit is computed from the SEntFiN file, not typed in. The third set is part of the first and costs no extra model calls.
+  - **The sample**: If ADR-052's sample is used, it keeps every short PhraseBank sentence and draws the rest of its PhraseBank headlines from the longer sentences with `random.Random(42).sample`. SEntFiN's headlines are drawn the same way from SEntFiN single test.
+  - **Weights**: In the sample, a PhraseBank mean is the mean over the short sentences and the mean over the long ones, weighted by each group's share of the whole test split. Bootstrap resamples are drawn within each group. The short set and SEntFiN are unweighted. A full run has one group per set.
+  - **One cache per headline**: `CachedModel` keeps one prediction per text while a headline is evaluated, so the explainers, the orders and the beam never score the same text twice. It holds nothing between headlines.
+  - **No approximation**: An explainer that falls back to occlusion stops the run, as before (ADR-021).
+- **Reasoning**:
+  - The sample has every short sentence and only some of the long ones, so an unweighted mean over it would describe a split made mostly of short sentences. Weighting each group by its real share makes the PhraseBank column an estimate for the whole split. The owner approved this.
+  - Computing the length limit from the data means a changed SEntFiN file cannot leave a stale 19 behind.
+- **Alternatives Rejected**:
+  - An unweighted PhraseBank mean over the sample: Rejected for the reason above.
+  - Counting length in the metric's own words, which also count punctuation: Rejected because ADR-052 fixed the rule in words separated by spaces before any run.
