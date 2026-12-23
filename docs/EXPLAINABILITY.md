@@ -15,11 +15,14 @@ still holds on Indian financial headlines.
 ## 2. The Explanation Interface
 
 ```python
-explain(text: str, model: SentimentModel, method: str, target: str = "score") -> Explanation
+explain_detailed(text: str, model: SentimentModel, method: str = "occlusion", ...,
+                 target: str = "score") -> Explanation
+explain(text: str, model: SentimentModel, method: str = "occlusion", ...) -> list[TokenAttribution]
 ```
 
-Each word gets one `TokenAttribution(token, weight)`. What the weight explains depends on the
-target (ADR-053):
+Both live in `news_sentiment.explain.service`. In `Explanation.attributions`, each word gets one
+`TokenAttribution(token, weight)`; `explain` returns that list alone, for `target="score"`.
+What the weight explains depends on the target (ADR-053):
 
 - **`target="score"`** (the website): the model's signed score, positive minus negative. A
   positive weight pushes the headline towards positive.
