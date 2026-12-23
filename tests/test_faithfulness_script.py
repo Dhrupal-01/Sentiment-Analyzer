@@ -226,9 +226,13 @@ def test_compare_reruns_the_first_headlines_and_finds_a_changed_value(
 def test_the_runtime_estimate_times_validation_headlines_and_writes_nothing_to_reports(
     monkeypatch: pytest.MonkeyPatch, data: dict[str, Path], tmp_path: Path
 ) -> None:
+    """The test headlines are never timed (ADR-061): the validation files have ids of their
+    own, and only those may appear among the timed headlines."""
     _use(monkeypatch, {"additive": AdditiveModel()})
     out = tmp_path / "estimate.json"
-    val = ["--val-phrasebank-path", str(data["fpb"]), "--val-sentfin-path", str(data["sf"])]
+    fpb_val = _jsonl(tmp_path / "fpb_val.jsonl", [(101, "up gain"), (102, "firm up now")])
+    sf_val = _jsonl(tmp_path / "sf_val.jsonl", [(110, "gain firm"), (111, "up today")])
+    val = ["--val-phrasebank-path", str(fpb_val), "--val-sentfin-path", str(sf_val)]
 
     assert (
         _run(monkeypatch, data, "--estimate-runtime", str(out), "--limit-per-set", "2", *val) == 0
@@ -237,6 +241,7 @@ def test_the_runtime_estimate_times_validation_headlines_and_writes_nothing_to_r
     estimate = json.loads(out.read_text())
     timed = estimate["models"]["additive"]["timed"]
     assert len(timed) == 4  # 2 per set
+    assert sorted(t["id"] for t in timed) == [101, 102, 110, 111]
     assert estimate["is_estimate"] is True
     assert set(estimate["models"]["additive"]["estimated_seconds"]) == {
         "full",
