@@ -161,10 +161,6 @@ A detailed audit of research metrics revealed that:
 | SEntFiN Decision Accuracy, Mixed, positive and negative (FinBERT) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.391 [0.351, 0.428] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | SEntFiN Decision Accuracy, Mixed, positive and negative (TF-IDF + logistic regression (SEntFiN)) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.429 [0.396, 0.459] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | SEntFiN Decision Accuracy, Mixed, positive and negative (DistilRoBERTa fine-tuned on SEntFiN) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.477 [0.452, 0.501] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
-| Deletion AOPC (VADER Occlusion) | `README.md`, `docs/EXPLAINABILITY.md`, `docs/report/` | 0.3174 | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
-| Random Deletion Baseline (VADER Occlusion) | `README.md`, `docs/EXPLAINABILITY.md`, `docs/report/` | 0.0448 | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
-| Faithfulness Gain (VADER Occlusion) | `README.md`, `docs/EXPLAINABILITY.md`, `docs/report/` | +0.2725 | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
-| Percent Faithful (VADER Occlusion) | `README.md`, `docs/EXPLAINABILITY.md`, `docs/report/` | 73.3% | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
 <!-- END:generated:audit_numbers -->
 
 Twitter-RoBERTa, FinBERT, the fine-tuned transformer with its three seeds and the transformer fine-tuned on SEntFiN with its three seeds have been run, and their numbers come from the generated tables above. Every model has also been scored on SEntFiN, and those numbers come from the generated rows above as well. Faithfulness results for every model except VADER, and plausibility against human rationales, are designated as pending.

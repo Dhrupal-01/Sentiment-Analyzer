@@ -6,6 +6,9 @@ from pathlib import Path
 
 import pytest
 
+from news_sentiment.evaluation import faithfulness_tables as tables
+from tests.faithfulness_fakes import fake_run
+
 GENERATED_DOCS = (
     "README.md",
     "docs/MODEL_CARD.md",
@@ -120,25 +123,59 @@ def test_report_audit_and_latex_numbers_are_generated_from_reports(
     vader["metrics"]["accuracy"] = 0.6123
     vader["error_analysis"]["total_errors"] = 133
     bench_path.write_text(json.dumps(bench), encoding="utf-8")
-    faith_path = tmp_path / "reports" / "explainability" / "faithfulness_results.json"
-    faith = json.loads(faith_path.read_text(encoding="utf-8"))
-    faith["models"]["vader"]["occlusion"]["deletion_aopc_gain"] = 0.1234
-    faith_path.write_text(json.dumps(faith), encoding="utf-8")
+    # A normalized AOPC results file, written by the real script on made-up headlines
+    faith = fake_run(tmp_path, monkeypatch)
 
     stale = "\n".join(check_claims.check_marker_sections(update=False))
-    for name in ("docs/report/REPORT.md", "docs/report/main.tex", "docs/AUDIT.md"):
+    for name in ("README.md", "docs/report/REPORT.md", "docs/report/main.tex", "docs/AUDIT.md"):
         assert name in stale
 
     check_claims.check_marker_sections(update=True)
 
     assert check_claims.check_marker_sections(update=False) == []
+    readme = (tmp_path / "README.md").read_text(encoding="utf-8")
     report = (tmp_path / "docs/report/REPORT.md").read_text(encoding="utf-8")
     tex = (tmp_path / "docs/report/main.tex").read_text(encoding="utf-8")
     audit = (tmp_path / "docs/AUDIT.md").read_text(encoding="utf-8")
     for text, accuracy in ((report, "61.2%"), (tex, "61.2\\%"), (audit, "61.2%")):
         assert accuracy in text
-        assert "+0.1234" in text
         assert "133" in text
+    assert "\n".join(tables.readme_section(faith)) in readme
+    assert tables.report_section(faith) in report
+    assert tables.tex_summary(faith) in tex
+    assert tables.audit_rows(faith) and all(row in audit for row in tables.audit_rows(faith))
+    for text in (readme, report, tex, audit):
+        assert tables.PENDING not in text and "% Faithful" not in text
+
+
+def test_the_old_faithfulness_run_is_shown_nowhere(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A results file without normalized AOPC results gives the pending line, and none of its
+    numbers or models not run (ADR-062)."""
+    import scripts.check_claims as check_claims
+
+    old = {
+        "models": {"vader": {"occlusion": {"deletion_aopc_gain": 0.2725, "pct_faithful": 73.3}}},
+        "not_run": {"finbert": "not requested in this run"},
+    }
+    path = tmp_path / "reports" / "explainability" / "faithfulness_results.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(old), encoding="utf-8")
+    _use_tree(monkeypatch, check_claims, tmp_path)
+
+    readme = check_claims.generate_readme_results()
+
+    assert tables.PENDING in readme
+    for text in (
+        readme,
+        check_claims.generate_report_faithfulness(),
+        check_claims.generate_tex_faithfulness_summary(),
+        check_claims.generate_audit_numbers(),
+    ):
+        assert "0.2725" not in text and "73.3" not in text
+        assert "% Faithful" not in text and "Percent Faithful" not in text
+    assert "- `finbert`" not in readme  # the old run's models not run
 
 
 def test_readme_lists_the_models_reports_record_as_not_run(

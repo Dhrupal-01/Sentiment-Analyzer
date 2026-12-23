@@ -266,11 +266,7 @@ where $T^{(k)}$ is the text after deleting the top-$k$ tokens ranked by $|w_i|$,
 The following table details real faithfulness metrics extracted from `reports/explainability/faithfulness_results.json`:
 
 <!-- BEGIN:generated:report_faithfulness -->
-| Model | Method | Deletion AOPC | Random Baseline | Gain (Δ_AOPC) | Insertion AOPC | Faithful (%) |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| VADER | Occlusion | 0.3174 | 0.0448 | **+0.2725** | 0.3164 | 73.3% |
-
-*Table 3: Explanation Faithfulness on the first $N=60$ sentences of the Financial PhraseBank test split, $K=5$. Models not listed were not run.*
+*Pending: the faithfulness evaluation fixed in ADR-052 has not been run yet; `reports/explainability/faithfulness_results.json` holds no normalized AOPC results.*
 <!-- END:generated:report_faithfulness -->
 
 ### 7.3 Plausibility against Human Rationales

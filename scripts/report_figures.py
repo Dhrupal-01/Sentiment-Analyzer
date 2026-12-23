@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from news_sentiment.evaluation import faithfulness_tables
 from news_sentiment.evaluation.benchmarks import phrasebank_split_counts
 from news_sentiment.evaluation.comparisons import (
     CONTAMINATED_HEADING,
@@ -380,70 +381,9 @@ def generate_multiseed_table(data: dict[str, Any]) -> tuple[str, str]:
 
 
 def generate_faithfulness_table(data: dict[str, Any]) -> tuple[str, str]:
-    """Generate Table 3: Explainability Faithfulness Evaluation (AOPC). Fits single column."""
-    models = data.get("models", {})
-    rows_latex = []
-    rows_md = []
-
-    model_display = [(key, display_name(key)) for key in ordered(models)]
-    method_display = [
-        ("occlusion", "Occlusion"),
-        ("integrated_gradients", "IG"),
-        ("shap", "SHAP"),
-    ]
-
-    for m_key, m_name in model_display:
-        m_dict = models.get(m_key, {})
-        for meth_key, meth_name in method_display:
-            search_key = "integrated_gradients" if meth_key == "integrated_gradients" else meth_key
-            res = m_dict.get(search_key)
-            if not res:
-                continue
-            del_aopc = f"{res['deletion_aopc']:.4f}"
-            rand_aopc = f"{res['random_deletion_aopc']:.4f}"
-            gain = f"{res['deletion_aopc_gain']:+.4f}"
-            ins_aopc = f"{res['insertion_aopc']:.4f}"
-            pct = f"{res['pct_faithful']:.1f}\\%"
-            pct_md = f"{res['pct_faithful']:.1f}%"
-            rows_latex.append(
-                f"{m_name} & {meth_name} & {del_aopc} & {rand_aopc} & "
-                f"{gain} & {ins_aopc} & {pct} \\\\"
-            )
-            rows_md.append(
-                f"| {m_name} | {meth_name} | {del_aopc} | {rand_aopc} | "
-                f"**{gain}** | {ins_aopc} | {pct_md} |"
-            )
-
-    if not rows_latex:
-        rows_latex.append("\\multicolumn{7}{c}{\\textit{Pending real experiments}} \\\\")
-        rows_md.append("| *Pending real experiments* | --- | --- | --- | --- | --- | --- |")
-
-    latex = (
-        "\\begin{table}[t]\n"
-        "\\centering\n"
-        "\\footnotesize\n"
-        "\\setlength{\\tabcolsep}{1.8pt}\n"
-        "\\caption{Explanation Faithfulness on Financial PhraseBank Test Split ($K=5$). "
-        "Del: Deletion AOPC, Rand: Random Baseline, Gain: $\\Delta_{\\text{AOPC}}$, "
-        "Ins: Insertion AOPC.}\n"
-        "\\label{tab:faithfulness}\n"
-        "\\begin{tabular}{llccccr}\n"
-        "\\toprule\n"
-        "\\textbf{Model} & \\textbf{Method} & \\textbf{Del.} & \\textbf{Rand.} & "
-        "\\textbf{Gain} & \\textbf{Ins.} & \\textbf{Faithful} \\\\\n"
-        "\\midrule\n" + "\n".join(rows_latex) + "\n"
-        "\\bottomrule\n"
-        "\\end{tabular}\n"
-        "\\end{table}"
-    )
-
-    md = (
-        "| Model | Method | Deletion AOPC | Random Baseline | Gain (Δ_AOPC) | "
-        "Insertion AOPC | Faithful (%) |\n"
-        "| :--- | :--- | :---: | :---: | :---: | :---: | :---: |\n" + "\n".join(rows_md)
-    )
-
-    return latex, md
+    """Table 3: normalized comprehensiveness, in LaTeX across both columns, and the Markdown
+    of REPORT.md's Table 3. Both say the run is pending until faithfulness results exist."""
+    return faithfulness_tables.tex_table(data), faithfulness_tables.report_section(data) + "\n"
 
 
 def generate_plausibility_table(data: dict[str, Any]) -> tuple[str, str]:

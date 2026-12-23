@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from news_sentiment.evaluation import faithfulness_tables
 from news_sentiment.evaluation.comparisons import (
     CONTAMINATED_HEADING,
     render_comparisons_markdown,
@@ -536,39 +537,21 @@ def generate_readme_results() -> str:
 
     lines.append("")
 
-    # 2. Explainability Faithfulness
-    lines.append("### Explainability Faithfulness (Financial PhraseBank Test Split)")
+    # 2. Explanation faithfulness: the six main comparisons, or the pending line
+    lines.append("### Explanation Faithfulness: The Six Main Comparisons (ADR-052)")
     lines.append("")
-    lines.append(
-        "| Model | Method | Deletion AOPC | Random Baseline | Faithfulness Gain | % Faithful |"
-    )
-    lines.append("| :--- | :--- | :---: | :---: | :---: | :---: |")
-
-    faith_models = faith_data.get("models", {})
-    for m_key in ordered(faith_models):
-        m_dict = faith_models[m_key]
-        m_name = _model_name(m_key)
-        for meth_key, res in m_dict.items():
-            meth_name = "Leave-One-Out Occlusion" if meth_key == "occlusion" else meth_key.title()
-            del_aopc = f"{res.get('deletion_aopc', 0.0):.4f}"
-            rand_aopc = f"{res.get('random_deletion_aopc', 0.0):.4f}"
-            gain = f"{res.get('deletion_aopc_gain', 0.0):+.4f}"
-            pct = f"{res.get('pct_faithful', 0.0):.1f}%"
-            lines.append(
-                f"| **{m_name}** | {meth_name} | {del_aopc} | {rand_aopc} | {gain} | {pct} |"
-            )
-
-    if not faith_models:
-        lines.append("| *Pending real faithfulness runs* | --- | --- | --- | --- | --- |")
-
+    lines.extend(faithfulness_tables.readme_section(faith_data))
     lines.append("")
 
     # 3. Not run, as the reports record it
     lines.append("### Not Run")
-    for label, data, rel in (
-        ("Evaluation", bench_data, "reports/eval/benchmark_results.json"),
-        ("Faithfulness", faith_data, "reports/explainability/faithfulness_results.json"),
-    ):
+    sources = [("Evaluation", bench_data, "reports/eval/benchmark_results.json")]
+    # A file without normalized AOPC results holds the old run, whose list is not shown (ADR-062)
+    if faithfulness_tables.has_results(faith_data):
+        sources.append(
+            ("Faithfulness", faith_data, "reports/explainability/faithfulness_results.json")
+        )
+    for label, data, rel in sources:
         not_run = data.get("not_run") or {}
         if not_run:
             lines.extend(["", f"{label} (`{rel}`):"])
@@ -716,11 +699,6 @@ def generate_training_results() -> str:
 
 
 MODEL_NAMES = DISPLAY_NAMES
-METHOD_NAMES = {
-    "occlusion": "Occlusion",
-    "integrated_gradients": "Integrated Gradients",
-    "shap": "SHAP",
-}
 ERRORS_PENDING = "*Pending real evaluation runs.*"
 
 
@@ -862,21 +840,6 @@ def _comparison_lines() -> list[str]:
     return render_comparisons_markdown(_comparisons(), name=_model_name)
 
 
-def _faithfulness_rows() -> list[tuple[str, str, dict[str, Any]]]:
-    rows = []
-    for model_key, methods in _faithfulness().get("models", {}).items():
-        for method_key, values in methods.items():
-            rows.append((model_key, method_key, values))
-    return rows
-
-
-def _faithfulness_scope() -> str:
-    """What the faithfulness run covered: N sentences, K deletion steps (same in LaTeX)."""
-    meta = _faithfulness().get("metadata", {})
-    n, k = meta.get("num_samples"), meta.get("max_steps")
-    return f"first $N={n}$ sentences of the Financial PhraseBank test split, $K={k}$"
-
-
 def _error_findings(item: dict[str, Any], latex: bool = False) -> list[str]:
     """The four factual error findings for one model, as list items without numbering."""
     ea = item["error_analysis"]
@@ -954,30 +917,8 @@ def generate_report_benchmark() -> str:
 
 
 def generate_report_faithfulness() -> str:
-    """REPORT.md Table 3: explanation faithfulness."""
-    rows = _faithfulness_rows()
-    if not rows:
-        return "*Pending real faithfulness runs.*"
-    lines = [
-        "| Model | Method | Deletion AOPC | Random Baseline | Gain (Δ_AOPC) | Insertion AOPC "
-        "| Faithful (%) |",
-        "| :--- | :--- | :---: | :---: | :---: | :---: | :---: |",
-    ]
-    for model_key, method_key, v in rows:
-        lines.append(
-            f"| {_model_name(model_key)} | {METHOD_NAMES.get(method_key, method_key)} | "
-            f"{v['deletion_aopc']:.4f} | {v['random_deletion_aopc']:.4f} | "
-            f"**{v['deletion_aopc_gain']:+.4f}** | {v['insertion_aopc']:.4f} | "
-            f"{v['pct_faithful']:.1f}% |"
-        )
-    lines.extend(
-        [
-            "",
-            f"*Table 3: Explanation Faithfulness on the {_faithfulness_scope()}. "
-            "Models not listed were not run.*",
-        ]
-    )
-    return "\n".join(lines)
+    """REPORT.md Table 3: normalized comprehensiveness and the main comparisons."""
+    return faithfulness_tables.report_section(_faithfulness())
 
 
 def generate_report_errors() -> str:
@@ -1079,21 +1020,8 @@ def generate_tex_benchmark_summary() -> str:
 
 
 def generate_tex_faithfulness_summary() -> str:
-    """main.tex: the sentence giving each faithfulness result."""
-    rows = _faithfulness_rows()
-    if not rows:
-        return "Faithfulness evaluations remain pending real runs."
-    sentences = [f"Faithfulness is measured on the {_faithfulness_scope()}."]
-    for model_key, method_key, v in rows:
-        sentences.append(
-            f"{_model_name(model_key)} {METHOD_NAMES.get(method_key, method_key)} achieved a "
-            f"Deletion AOPC of ${v['deletion_aopc']:.4f}$ compared to a random baseline of "
-            f"${v['random_deletion_aopc']:.4f}$, yielding a Faithfulness Gain of "
-            f"$\\Delta_{{\\text{{AOPC}}}} = {v['deletion_aopc_gain']:+.4f}$ with "
-            f"{v['pct_faithful']:.1f}\\% of sentences showing a greater degradation than "
-            "random deletion."
-        )
-    return " ".join(sentences)
+    """main.tex: the six main faithfulness comparisons, a sentence each."""
+    return faithfulness_tables.tex_summary(_faithfulness())
 
 
 def generate_tex_error_findings() -> str:
@@ -1111,7 +1039,6 @@ def generate_tex_error_findings() -> str:
 def generate_audit_numbers() -> str:
     """AUDIT.md: every result number the documents cite, with the file it comes from."""
     bench_src = "`reports/eval/benchmark_results.json` | `scripts/evaluate.py`"
-    faith_src = "`reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py`"
     docs = "`README.md`, `docs/EVALUATION.md`, `docs/report/`"
     lines = [
         "| Claimed Metric | Source Document | Value | Traceable Artifact Source "
@@ -1176,20 +1103,7 @@ def generate_audit_numbers() -> str:
                 f"| SEntFiN Decision Accuracy, {title} ({_model_name(model_key)}) | {docs} | "
                 f"{v['accuracy']:.3f} [{v['ci_low']:.3f}, {v['ci_high']:.3f}] | {bench_src} |"
             )
-    fdocs = "`README.md`, `docs/EXPLAINABILITY.md`, `docs/report/`"
-    for model_key, method_key, v in _faithfulness_rows():
-        label = f"{_model_name(model_key)} {METHOD_NAMES.get(method_key, method_key)}"
-        lines.extend(
-            [
-                f"| Deletion AOPC ({label}) | {fdocs} | {v['deletion_aopc']:.4f} | {faith_src} |",
-                f"| Random Deletion Baseline ({label}) | {fdocs} | "
-                f"{v['random_deletion_aopc']:.4f} | {faith_src} |",
-                f"| Faithfulness Gain ({label}) | {fdocs} | {v['deletion_aopc_gain']:+.4f} | "
-                f"{faith_src} |",
-                f"| Percent Faithful ({label}) | {fdocs} | {v['pct_faithful']:.1f}% | "
-                f"{faith_src} |",
-            ]
-        )
+    lines.extend(faithfulness_tables.audit_rows(_faithfulness()))
     return "\n".join(lines)
 
 

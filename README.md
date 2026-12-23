@@ -272,21 +272,14 @@ Every metric reported in this project is reproducible via `make eval` and `scrip
 
 *All results in this table are exploratory (ADR-049).*
 
-### Explainability Faithfulness (Financial PhraseBank Test Split)
+### Explanation Faithfulness: The Six Main Comparisons (ADR-052)
 
-| Model | Method | Deletion AOPC | Random Baseline | Faithfulness Gain | % Faithful |
-| :--- | :--- | :---: | :---: | :---: | :---: |
-| **VADER** | Leave-One-Out Occlusion | 0.3174 | 0.0448 | +0.2725 | 73.3% |
+*Pending: the faithfulness evaluation fixed in ADR-052 has not been run yet; `reports/explainability/faithfulness_results.json` holds no normalized AOPC results.*
 
 ### Not Run
 
 Evaluation (`reports/eval/benchmark_results.json`):
 - `in_domain_benchmark`: not requested in this run (no --in-domain-path given)
-
-Faithfulness (`reports/explainability/faithfulness_results.json`):
-- `finbert`: not requested in this run
-- `fine_tuned`: not requested in this run
-- `roberta`: not requested in this run
 <!-- END:generated:results -->
 
 ---
