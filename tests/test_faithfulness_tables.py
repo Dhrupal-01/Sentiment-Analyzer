@@ -292,3 +292,12 @@ def test_the_audit_lists_the_exact_only_comparisons_and_the_shares(faith: dict[s
 
     assert "Exploratory, exact bounds only, 6. SHAP" in rows and _cell(shap, "+") in rows
     assert "| Headlines with exact bounds (SEntFiN single test) |" in rows
+
+
+def test_the_latex_table_is_set_small_enough_for_the_page(faith: dict[str, Any]) -> None:
+    """Compiled with four models, \\small overflowed the page width; \\footnotesize with
+    narrower columns fits, as a tectonic build of main.tex showed."""
+    tex = tables.tex_table(faith)
+
+    assert "\\footnotesize\n\\setlength{\\tabcolsep}{4pt}\n" in tex
+    assert "\\small" not in tex
