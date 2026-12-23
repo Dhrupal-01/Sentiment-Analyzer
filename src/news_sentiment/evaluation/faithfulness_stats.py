@@ -382,6 +382,22 @@ def summarize(
     }
 
 
+def _score_shift(r: dict[str, Any]) -> float:
+    """The largest change in any normalized score of a headline if its exact bounds had
+    normalized it instead (ADR-055). Every order's AOPC lies within the exact bounds."""
+    lower, upper = r["exact"]["lower"], r["exact"]["upper"]
+    if upper - lower <= 0:
+        return 0.0
+    shifts = [0.0]
+    for scores in r["methods"].values():
+        for metric in METRICS:
+            used = scores[metric]
+            if used is not None:
+                exact = (scores[f"{metric}_aopc"] - lower) / (upper - lower)
+                shifts.append(abs(used - exact))
+    return max(shifts)
+
+
 def _beam_check(table: _Table) -> dict[str, Any]:
     """How far the beam's bounds fell from the exact ones, on every headline that has both."""
     by_model: dict[str, dict[str, dict[str, Any]]] = {}
@@ -396,10 +412,16 @@ def _beam_check(table: _Table) -> dict[str, Any]:
                 for r in table.records[model][set_key]
                 if r["exact"] is not None
             ]
+            shifts = [
+                _score_shift(r)
+                for r in table.records[model][set_key]
+                if r["exact"] is not None and not r["bounds"]["equal"]
+            ]
             by_model[model][set_key] = {
                 "checked": len(gaps),
                 "max_gap": max(gaps, default=0.0),
                 "over_tolerance": sum(g > BEAM_TOLERANCE for g in gaps),
+                "max_score_difference": max(shifts, default=0.0),
             }
     cells = [c for m in by_model.values() for c in m.values()]
     over = sum(c["over_tolerance"] for c in cells)
@@ -408,6 +430,7 @@ def _beam_check(table: _Table) -> dict[str, Any]:
         "by_model": by_model,
         "checked": sum(c["checked"] for c in cells),
         "max_gap": max((c["max_gap"] for c in cells), default=0.0),
+        "max_score_difference": max((c["max_score_difference"] for c in cells), default=0.0),
         "over_tolerance": over,
         "passed": over == 0,
     }

@@ -30,10 +30,13 @@ def _record(
     """A headline record as evaluate_headline writes it, with comprehensiveness `values`
     per method and sufficiency 1 - value."""
     equal = all(v is None for v in values.values())
+    # Raw AOPCs consistent with the normalized values under the bounds [0.2, 0.8]
     methods = {
         m: {
             "comprehensiveness": v,
             "sufficiency": None if v is None else 1 - v,
+            "comprehensiveness_aopc": 0.5 if v is None else 0.2 + 0.6 * v,
+            "sufficiency_aopc": 0.5 if v is None else 0.2 + 0.6 * (1 - v),
         }
         for m, v in values.items()
     }
@@ -246,22 +249,30 @@ def test_the_pooled_scores_name_the_models_they_pool() -> None:
 
 def test_the_beam_check_counts_every_gap_above_the_tolerance() -> None:
     records = _two_models()
-    records["fine_tuned"][SF][0] = _record(10, _values(0.5, 0.5, 0.5), exact_gap=0.02)
-    records["fine_tuned"][SF][1] = _record(11, _values(0.5, 0.5, 0.5), exact_gap=0.001)
+    records["fine_tuned"][SF][0] = _record(10, _values(0.5, 0.5, 0.5, 0.5), exact_gap=0.02)
+    records["fine_tuned"][SF][1] = _record(11, _values(0.5, 0.5, 0.5, 0.5), exact_gap=0.001)
     records["fine_tuned"][SF][2] = _record(
-        12, _values(0.5, 0.5, 0.5), exact_gap=0.0, upper_gap=0.015
+        12, _values(0.5, 0.5, 0.5, 0.5), exact_gap=0.0, upper_gap=0.015
     )
 
     check = _summary(records, short_ids=[1])["beam_check"]
 
     assert check["tolerance"] == 0.01
-    assert check["by_model"]["fine_tuned"][SF] == {
+    assert {
+        k: v for k, v in check["by_model"]["fine_tuned"][SF].items() if k != "max_score_difference"
+    } == {
         "checked": 3,
         "max_gap": pytest.approx(0.02),
         "over_tolerance": 2,  # the lower bound of 10 and the upper bound of 12
     }
     assert check["checked"] == 3 and check["over_tolerance"] == 2
     assert check["passed"] is False
+    # ADR-055: what the gap does to a normalized score. Every AOPC of headline 10 is 0.5,
+    # which sits at 0.5 of [0.2, 0.8] but at 0.32 / 0.62 of the exact [0.18, 0.8]; headline
+    # 12's moves less.
+    expected = abs(0.5 - (0.5 - 0.18) / (0.8 - 0.18))
+    assert check["by_model"]["fine_tuned"][SF]["max_score_difference"] == pytest.approx(expected)
+    assert check["max_score_difference"] == pytest.approx(expected)
 
 
 def test_widened_bounds_are_counted() -> None:

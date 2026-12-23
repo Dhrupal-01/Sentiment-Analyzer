@@ -217,6 +217,11 @@ def check_lines(faith: dict[str, Any]) -> list[str]:
             "words "
             "or fewer (the check failed)."
         )
+    if beam["checked"]:
+        first += (
+            " Normalized with the exact bounds instead, no score of those headlines would change "
+            f"by more than {_num(beam['max_score_difference'])} (ADR-055)."
+        )
     widened = sum(v["count"] for m in faith["results"]["widened"].values() for v in m.values())
     second = (
         "No deletion order scored outside the beam's bounds."

@@ -125,6 +125,7 @@ def test_the_exclusions_and_the_beam_check_are_reported(faith: dict[str, Any]) -
     assert "| Twitter-RoBERTa | 1 | 1 | 0 |" in text
     assert f"on all {check['checked']} headlines of 10 words or fewer" in text
     assert "(the check passed)" in text
+    assert f"change by more than {check['max_score_difference']:.3f}" in text
 
 
 def test_the_models_not_run_are_named_with_their_reason(faith: dict[str, Any]) -> None:
