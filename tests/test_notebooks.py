@@ -183,6 +183,41 @@ def test_faithfulness_notebook_keeps_its_progress_in_drive_and_skips_finished_st
     assert "--restart" not in code
 
 
+def test_faithfulness_notebook_stops_at_the_first_failed_command(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Every script runs through run(), which raises on a failure, so a failed step never
+    leaves an old or partial file to be read, checked and zipped as the result."""
+    code = _code(FAITHFULNESS)
+    namespace: dict[str, Any] = {}
+    exec(_cell(FAITHFULNESS, "def run("), namespace)
+
+    namespace["run"]("echo the output is shown")
+    assert "the output is shown" in capsys.readouterr().out
+    with pytest.raises(RuntimeError, match="exit code 3"):
+        namespace["run"]("exit 3")
+    assert "!python" not in code and "!zip" not in code and "!pip" not in code
+    for step in ("--beam-check", "--estimate-runtime", "--sample-size auto"):
+        line = next(line for line in code.splitlines() if step in line)
+        assert line.lstrip().startswith('run(f"python scripts/faithfulness.py')
+        assert "--not-run {ruled_out}" in line
+
+
+def test_faithfulness_notebook_resumes_on_the_commit_and_libraries_it_started_with() -> None:
+    """A new session after a disconnect clones main again and installs again; the run's
+    checkpoints match only the commit and library versions they were made with."""
+    code = _code(FAITHFULNESS)
+
+    assert code.index("drive.mount") < code.index("git clone -b main ")
+    assert 'pin = work / "commit.txt"' in code
+    assert 'run(f"git checkout -q {commit}")' in code
+    assert code.index("git checkout main") < code.index('run(f"git checkout -q {commit}")')
+    assert 'libraries = work / "libraries.json"' in code
+    assert "from scripts.faithfulness import library_versions" in code
+    assert "if saved and found != saved:" in code
+    assert 'provenance["git_commit"] == pin.read_text().strip()' in code
+
+
 def test_faithfulness_notebook_uploads_nothing() -> None:
     code = _code(FAITHFULNESS)
 
@@ -241,6 +276,23 @@ def test_faithfulness_notebook_keeps_a_model_only_with_the_weights_its_results_c
     assert reason is not None and "reports/training_sentfin/run_summary.json" in reason
     assert not bad.exists()  # nothing unverified is left where the registry would load it
     assert "FINE_TUNED_SENTFIN_MODEL_PATH" not in os.environ
+
+
+def test_faithfulness_notebook_passes_on_why_a_model_is_ruled_out(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The reason reaches --not-run, so the results record it rather than "not found"."""
+    loop = _cell(FAITHFULNESS, "reasons = {}")
+    cell = _fetch_cell(tmp_path, monkeypatch, download=None)
+    _weights("fine_tuned", "weights of reports/training/run_summary.json")
+    _weights("fine_tuned_sentfin", "other weights")
+    cell["work"] = tmp_path
+
+    exec(loop, cell)
+
+    reasons = json.loads((tmp_path / "not_run.json").read_text(encoding="utf-8"))
+    assert list(reasons) == ["fine_tuned_sentfin"]
+    assert "reports/training_sentfin/run_summary.json" in reasons["fine_tuned_sentfin"]
 
 
 def test_faithfulness_notebook_downloads_each_model_from_its_own_repository(
