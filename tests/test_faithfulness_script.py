@@ -130,7 +130,7 @@ def test_a_finished_run_rerun_scores_nothing(
 def test_a_checkpoint_from_another_setup_is_refused_unless_restarted(
     monkeypatch: pytest.MonkeyPatch, data: dict[str, Path], capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Results computed with another beam, commit or model are never mixed with new ones."""
+    """Results computed with another beam are never mixed with new ones, unless restarted."""
     _use(monkeypatch, {"additive": AdditiveModel()})
     assert _run(monkeypatch, data) == 0
 
@@ -140,6 +140,41 @@ def test_a_checkpoint_from_another_setup_is_refused_unless_restarted(
     assert _run(monkeypatch, data, "--beam-size", "3", "--restart") == 0
     summary = json.loads((data["out"] / "faithfulness_results.json").read_text())
     assert summary["config"]["beam_size"] == 3
+
+
+class _RetrainedModel(AdditiveModel):
+    @property
+    def version(self) -> str:
+        return "retrained"
+
+
+@pytest.mark.parametrize("change", ["git_commit", "libraries.torch", "dataset_sha256", "model"])
+def test_a_checkpoint_from_another_commit_library_dataset_or_model_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+    data: dict[str, Path],
+    capsys: pytest.CaptureFixture[str],
+    change: str,
+) -> None:
+    """The notebook resumes from Drive: a checkpoint made by other code, libraries, data or
+    weights must be refused, each of them on its own."""
+    _use(monkeypatch, {"additive": AdditiveModel()})
+    assert _run(monkeypatch, data) == 0
+    capsys.readouterr()
+
+    if change == "git_commit":
+        monkeypatch.setattr(faithfulness, "get_git_commit", lambda: "0" * 40)
+    elif change == "libraries.torch":
+        versions = faithfulness.library_versions()
+        monkeypatch.setattr(faithfulness, "library_versions", lambda: {**versions, "torch": "0"})
+    elif change == "dataset_sha256":
+        _jsonl(data["sf"], [*SENTFIN[:-1], (SENTFIN[-1][0], "firm today down")])
+    else:
+        _use(monkeypatch, {"additive": _RetrainedModel()})
+
+    assert _run(monkeypatch, data) == 1
+    err = capsys.readouterr().err
+    assert "was made with another setup" in err
+    assert ("model_version" if change == "model" else change) in err
 
 
 def test_a_model_that_can_only_approximate_a_method_is_not_run(
