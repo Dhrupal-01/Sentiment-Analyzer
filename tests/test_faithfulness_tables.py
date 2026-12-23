@@ -136,6 +136,34 @@ def test_main_tex_gives_no_interval_to_a_comparison_without_a_score(
     assert "(no headline had a score); the interval" not in text
 
 
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        ("not_run", "its SHA-256 does not match run_summary.json"),
+        ("not_requested", "which this run did not include"),
+        ("no_occlusion", "occlusion, which this run did not include"),
+        ("equal_bounds", "has equal bounds"),
+    ],
+)
+def test_results_without_a_worked_example_say_why_not_that_nothing_ran(
+    faith: dict[str, Any], change: str, reason: str
+) -> None:
+    """The run has results, but no worked example: the section says why, not "pending"."""
+    del faith["worked_example"]
+    if change == "not_run":
+        del faith["models"]["fine_tuned"]
+        faith["not_run"] = {"fine_tuned": "its SHA-256 does not match run_summary.json"}
+    elif change == "not_requested":
+        del faith["models"]["fine_tuned"]
+    elif change == "no_occlusion":
+        faith["config"]["methods"] = ["shap"]
+
+    text = tables.worked_example_section(faith)
+
+    assert "has not been run" not in text
+    assert "Fine-tuned DistilRoBERTa" in text and reason in text
+
+
 def test_the_check_names_the_word_limit_of_the_run(faith: dict[str, Any]) -> None:
     """The limit of the beam check is a setting of the run, read from its config."""
     faith["config"]["exact_max_words"] = 9

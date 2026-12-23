@@ -8,6 +8,8 @@ metric does not), every section says that the evaluation has not been run.
 from typing import Any
 
 from news_sentiment.evaluation.faithfulness import (
+    EXAMPLE_METHOD,
+    EXAMPLE_MODEL,
     PHRASEBANK_KEY,
     RANDOM,
     SENTFIN_KEY,
@@ -478,11 +480,29 @@ def explainability_results(faith: dict[str, Any]) -> str:
     return "\n".join([*lines, *([""] + extra if extra else [])])
 
 
+def _no_example(faith: dict[str, Any]) -> str:
+    """Why a run with results has no worked example."""
+    model = display_name(EXAMPLE_MODEL)
+    reason = (faith.get("not_run") or {}).get(EXAMPLE_MODEL)
+    if reason:
+        why = f"it follows {model}, which was not run: {reason}"
+    elif EXAMPLE_MODEL not in faith["models"]:
+        why = f"it follows {model}, which this run did not include"
+    elif EXAMPLE_METHOD not in faith["config"]["methods"]:
+        method = METHOD_TITLES[EXAMPLE_METHOD].lower()
+        why = f"it follows {model}'s ranking by {method}, which this run did not include"
+    else:
+        why = f"every {_set_titles(faith)[SENTFIN_KEY]} headline of {model} has equal bounds"
+    return f"*No worked example: {why}.*"
+
+
 def worked_example_section(faith: dict[str, Any]) -> str:
     """docs/EXPLAINABILITY.md: one headline's normalized comprehensiveness, step by step."""
-    example = faith.get("worked_example")
-    if not has_results(faith) or not example:
+    if not has_results(faith):
         return PENDING
+    example = faith.get("worked_example")
+    if not example:
+        return _no_example(faith)
     words = example["words"]
     weights = ", ".join(f"{w} {v:+.3f}" for w, v in zip(words, example["weights"], strict=True))
     bounds = example["bounds"]
