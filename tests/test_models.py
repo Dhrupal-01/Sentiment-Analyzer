@@ -819,7 +819,8 @@ def test_evaluation_and_faithfulness_record_the_weights_hash(
     )
     out = tmp_path / "explain"
     argv = ["faithfulness.py", "--models", "fine_tuned", "--methods", "occlusion"]
-    argv += ["--limit-per-set", "1", "--beam-size", "1", "--output-dir", str(out)]
+    argv += ["--sample-size", "200", "--limit-per-set", "1", "--beam-size", "1"]
+    argv += ["--output-dir", str(out)]
     monkeypatch.setattr(sys, "argv", [*argv, "--checkpoint-dir", str(tmp_path / "ckpt")])
     assert faithfulness.main() == 0
     faith = json.loads((out / "faithfulness_results.json").read_text())

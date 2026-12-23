@@ -494,6 +494,38 @@ def test_the_runtime_estimate_carries_provenance(
         assert provenance[field]
 
 
+def test_a_run_uses_the_rule_of_adr_061_unless_told_otherwise(
+    monkeypatch: pytest.MonkeyPatch, data: dict[str, Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Without --sample-size the run applies the rule, so with no estimate it refuses, rather
+    than quietly run the sample of 200."""
+    _use(monkeypatch, {"additive": AdditiveModel()})
+    argv = ["faithfulness.py", "--models", "additive", "--methods", "occlusion,shap"]
+    argv += ["--phrasebank-path", str(data["fpb"]), "--sentfin-path", str(data["sf"])]
+    argv += ["--output-dir", str(data["out"]), "--checkpoint-dir", str(data["ckpt"])]
+    monkeypatch.setattr(sys, "argv", argv)
+
+    assert faithfulness.parse_args().sample_size == "auto"
+    assert faithfulness.main() == 1
+    assert "--from-estimate" in capsys.readouterr().err
+    assert not data["out"].exists()
+
+
+def test_auto_refuses_a_missing_estimate_with_a_message(
+    monkeypatch: pytest.MonkeyPatch,
+    data: dict[str, Path],
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _use(monkeypatch, {"additive": AdditiveModel()})
+    missing = tmp_path / "no_estimate.json"
+
+    assert _run(monkeypatch, data, "--sample-size", "auto", "--from-estimate", str(missing)) == 1
+
+    assert "--estimate-runtime" in capsys.readouterr().err
+    assert not data["out"].exists()
+
+
 def test_the_default_beam_is_the_one_adr_063_chose(monkeypatch: pytest.MonkeyPatch) -> None:
     from news_sentiment.evaluation.faithfulness import BEAM_SIZE
 

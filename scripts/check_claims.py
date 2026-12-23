@@ -48,6 +48,9 @@ def load_json(path: Path) -> dict[str, Any]:
         return json.load(f)
 
 
+FAITH_NAME = "faithfulness_results.json"
+
+
 def check_reports_provenance() -> list[str]:
     """Verify that every JSON and CSV file under reports/ has run_mode == 'real'."""
     errors: list[str] = []
@@ -93,6 +96,13 @@ def check_reports_provenance() -> list[str]:
         for rf in required_fields:
             if rf not in prov:
                 errors.append(f"Missing provenance field '{rf}' in {jf.relative_to(ROOT_DIR)}")
+
+        # A faithfulness run of only the first headlines of each set tests the code
+        limit = (data.get("config") or {}).get("limit_per_set") if jf.name == FAITH_NAME else 0
+        if limit:
+            errors.append(
+                f"{jf.relative_to(ROOT_DIR)} is a partial run (limit_per_set {limit}), not a result"
+            )
 
     csv_files = list(REPORTS_DIR.glob("**/*.csv"))
     for cf in csv_files:

@@ -73,6 +73,18 @@ def test_table_three_has_a_row_per_model_and_method_and_a_column_per_set(
     assert len({row.split("|", 3)[3] for row in random_rows}) == 3
 
 
+def test_a_partial_run_says_so_in_every_caption(faith: dict[str, Any]) -> None:
+    """A run of only the first headlines of each set (--limit-per-set) is a test of the
+    code, and its captions must not describe it as the sample or the full sets."""
+    faith["config"]["limit_per_set"] = 2
+
+    note = tables._sample_note(faith)
+
+    assert "partial run" in note and "first 2 headlines" in note
+    assert "partial run" in tables.tex_table(faith)
+    assert "partial run" in tables.report_section(faith)
+
+
 def test_an_undefined_score_is_a_dash(faith: dict[str, Any]) -> None:
     faith["results"]["scores"]["roberta"]["sentfin_single_test"]["shap"]["comprehensiveness"][
         "mean"

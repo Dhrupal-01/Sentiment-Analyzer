@@ -462,6 +462,27 @@ def test_a_faithfulness_result_in_prose_must_be_in_reports(
     ]
 
 
+def test_a_partial_faithfulness_run_in_reports_fails_the_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A run of only the first headlines of each set is a test of the code, not a result."""
+    import scripts.check_claims as cc
+
+    _faith_tree(tmp_path, monkeypatch, "")
+    path = tmp_path / "reports/explainability/faithfulness_results.json"
+    assert cc.check_reports_provenance() == []
+    faith = json.loads(path.read_text(encoding="utf-8"))
+    faith["config"]["limit_per_set"] = 2
+    path.write_text(json.dumps(faith), encoding="utf-8")
+
+    errors = cc.check_reports_provenance()
+
+    assert errors == [
+        "reports/explainability/faithfulness_results.json is a partial run "
+        "(limit_per_set 2), not a result"
+    ]
+
+
 def test_each_part_of_the_faithfulness_results_may_be_cited(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

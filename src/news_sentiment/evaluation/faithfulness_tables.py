@@ -99,6 +99,12 @@ def _sample_note(faith: dict[str, Any]) -> str:
         else f"a fixed sample of {size} headlines per set (seed {faith['config']['sample_seed']})"
     )
     note = f"Headlines: {sizes}, from {how}."
+    limit = faith["config"].get("limit_per_set", 0)
+    if limit:
+        note += (
+            f" Only the first {limit} headlines of each set were run: a partial run, which "
+            "tests the code and is not the evaluation of ADR-052."
+        )
     if size and len(sets[PHRASEBANK_KEY].get("shares", {})) > 1:
         note += (
             " The PhraseBank test column weights the short and the long sentences by their "

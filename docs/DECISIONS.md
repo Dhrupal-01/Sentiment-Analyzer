@@ -885,6 +885,8 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
     - It refuses an estimate measured on anything but a T4, made with other settings, or missing a model of the run. The rule is never applied to a guess.
     - It records the rule, the estimated hours and the device in the run's settings, and copies the estimate to `reports/explainability/runtime_estimate.json` with its provenance.
   - **Resume**: A rerun after a disconnect reads the same estimate file, so it makes the same choice and its checkpoints still match.
+  - **The default**: `--sample-size auto` is the script's default and `make explain`'s, so no run uses the sample of 200, or every headline, without the rule unless it is told to. Without an estimate, the run stops and says so.
+  - **A partial run**: A run of only the first headlines of each set (`--limit-per-set`) tests the code. Its captions say so, and `scripts/check_claims.py` refuses it in `reports/`.
 - **Reasoning**:
   - The rule is the owner's, unchanged. Measuring it on the T4 it names, with validation headlines and before any test headline runs, keeps it free of guesses and of the test sets.
   - The estimate scales by squared word counts because the beam search scores about beam size × words² texts per headline. Time grows a little faster than that with long headlines, which also cost more per text, so the estimate is an approximation, and labelled as one.

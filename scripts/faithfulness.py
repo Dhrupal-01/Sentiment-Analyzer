@@ -109,7 +109,15 @@ def resolve_sample_size(
     if args.sample_size != "auto":
         return int(args.sample_size), None
     if not args.from_estimate:
-        raise EstimateMismatch("--sample-size auto needs --from-estimate PATH")
+        raise EstimateMismatch(
+            "--sample-size auto needs --from-estimate PATH, a runtime estimate measured on a "
+            f"{AUTO_DEVICE}; or pass --sample-size yourself and record why"
+        )
+    if not Path(args.from_estimate).exists():
+        raise EstimateMismatch(
+            f"no runtime estimate at {args.from_estimate}: write one on a {AUTO_DEVICE} with "
+            "--estimate-runtime first"
+        )
     estimate = _read_json(Path(args.from_estimate))
     if AUTO_DEVICE not in estimate["device"]:
         raise EstimateMismatch(
@@ -771,8 +779,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--sample-size",
         type=_sample_size,
-        default=PLANNED_SAMPLE_SIZE,
-        help="Headlines per set (0 for every headline), or auto: the rule of ADR-061.",
+        default="auto",
+        help="auto (the default): the rule of ADR-061; or headlines per set, 0 for every one.",
     )
     parser.add_argument(
         "--from-estimate",
