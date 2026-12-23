@@ -896,6 +896,7 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
 - **Date**: 2026-12-24
 - **Decision**: The "% Faithful" figure is removed: from the API's `ModelExplainabilityMetrics` (`pct_faithful`), from the frontend's types and test data, and from every document.
   - **The old run stays until it is replaced**: `reports/` is not edited by hand, so the old VADER run stays in `reports/explainability/faithfulness_results.json` until the new run replaces it. Until then the documents say that the evaluation of ADR-052 has not been run, and none of that file's numbers is shown in them.
+  - **The old report goes with it**: The old script also wrote `reports/explainability/explainability_report.md`, with the "Faithful (%)" column. Nothing writes that file now, so `scripts/faithfulness.py` removes it at the end of a run, rather than leave the old figures in `reports/`.
   - **The website's gain line**: The results page shows "Faithfulness gain" from `deletion_aopc_gain` while that file holds the old run. The new file has no such entry, so the line will then be empty for every model.
   - **The website's wording**: A model with no entry now reads "The score explanations shown on this site have not been evaluated." instead of "No explanation evaluation stored.".
 - **Reasoning**:

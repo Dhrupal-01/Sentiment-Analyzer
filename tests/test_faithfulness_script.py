@@ -309,6 +309,24 @@ def test_a_new_run_leaves_no_file_of_an_earlier_run_in_reports(
     ]
 
 
+def test_a_run_removes_the_report_of_the_old_deletion_gain_run(
+    monkeypatch: pytest.MonkeyPatch, data: dict[str, Path]
+) -> None:
+    """The old script's report, with its "Faithful (%)" column, is no longer written, so the
+    run removes it rather than leave its numbers in reports/ (ADR-062). Other files stay."""
+    data["out"].mkdir(parents=True)
+    old_report = data["out"] / "explainability_report.md"
+    old_report.write_text("| `vader` | `occlusion` | Faithful (%) |\n", encoding="utf-8")
+    kept = data["out"] / "beam_check_val.json"
+    kept.write_text("{}", encoding="utf-8")
+    _use(monkeypatch, {"additive": AdditiveModel()})
+
+    assert _run(monkeypatch, data) == 0
+
+    assert not old_report.exists()
+    assert kept.exists()
+
+
 def test_the_summary_holds_the_results_and_they_can_be_recomputed_from_reports(
     monkeypatch: pytest.MonkeyPatch, data: dict[str, Path]
 ) -> None:

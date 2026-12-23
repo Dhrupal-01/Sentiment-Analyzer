@@ -70,6 +70,9 @@ ESTIMATE_HEADLINES = 5
 BEAM_CHECK_HEADLINES = 50
 BEAM_TOLERANCE = 0.01
 LIBRARIES = ("torch", "transformers", "captum", "shap", "numpy")
+# Written by the old script, for the deletion-gain run with its "Faithful (%)" column; nothing
+# writes it now, so a run removes it from the output folder (ADR-062).
+OLD_RUN_FILES = ("explainability_report.md",)
 
 
 # The owner's rule: every headline, unless the full run would take over 3 hours on a T4;
@@ -458,6 +461,8 @@ def run(args: argparse.Namespace) -> int:
     for old in headlines_dir.glob("*__*.json"):
         if old.name not in written:  # from an earlier run, and not part of this one
             old.unlink()
+    for name in OLD_RUN_FILES:
+        (output_dir / name).unlink(missing_ok=True)
 
     summary = {
         "provenance": {
