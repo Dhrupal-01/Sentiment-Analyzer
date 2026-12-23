@@ -756,3 +756,22 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
   - Replacing the score target: Rejected because the website shows score explanations, and the owner asked to keep them.
   - Re-predicting the label for each shortened text: Rejected because each step would then explain a different number.
   - A fixed value for the empty text, such as 1/3: Rejected for the reason above; the deletion metric compares against what the model outputs.
+
+## ADR-054: Normalized AOPC at Word Level, by Deletion
+- **Date**: 2026-12-23
+- **Decision**: `news_sentiment.explain.naopc` implements normalized AOPC (Edin et al., ACL 2025, arXiv:2408.08137), written for this project rather than taken from the authors' `aopc` package.
+  - **Words**: The players are the words of `tokenize_with_spans`, which counts each punctuation mark as a word, as every explainer does. Every word is deleted, not only the top five.
+  - **Deletion**: A deleted word is removed with `rebuild_text` (ADR-033), and deleting every word leaves the empty text, which the model scores (ADR-053). Edin et al. replace words with the mask token instead.
+  - **AOPC**: Edin et al.'s eq. 1, the mean over the N deletion steps of the signed drop f(headline) − f(headline without the first k words), with no absolute value.
+  - **Orders**: Comprehensiveness deletes the highest signed weight first, and sufficiency the lowest first (rank(−e), eq. 3). Ties go by word position.
+  - **Normalization**: (AOPC − lower) / (upper − lower), with the lowest and highest AOPC of any order for that headline and model. The same bounds serve both metrics, as in the paper.
+  - **Equal bounds**: Bounds closer than 1e-9 are equal up to float rounding. The headline is then left out for that model, and counted.
+  - **Out of bounds**: An AOPC outside its bounds raises an error instead of being clipped, because it can only mean the bounds are wrong.
+  - **Caching**: `DeletionGame` scores each distinct text once per headline and model, so the orders of the three methods, the random orders and the bound search share their model calls.
+- **Reasoning**:
+  - The owner asked for deletion. Every explainer here already deletes words with one rule, so the metric tests the explanations on the same kind of input they were built from. Limit 1 of the write-up says what that means for occlusion and SHAP.
+  - The signed drop is the paper's definition. With an absolute value, an order that pushed the model towards its predicted label would score as if it pulled it away.
+  - The authors' package needs older versions of `torch` and `transformers` than this project uses, so it is not added (owner's instruction).
+- **Alternatives Rejected**:
+  - The mask token: Rejected because the owner asked for deletion, and a mask token is itself a word the model has to read.
+  - Clipping normalized values to [0, 1]: Rejected because it would hide a wrong bound.
