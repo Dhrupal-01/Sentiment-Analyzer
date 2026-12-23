@@ -963,3 +963,22 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
 - **Alternatives Rejected**:
   - **Accepting the numbers of the checks of the bounds in any sentence**: Rejected for the reason ADR-050 gave for the prediction: a sentence could pass them off as a model's score.
   - **Accepting the predictions in all of DECISIONS.md**: Rejected because a later ADR could then state a prediction as a result.
+
+## ADR-065: SHAP and Integrated Gradients Are Labelled as Approximations
+- **Date**: 2026-12-24
+- **Decision**:
+  - **What is approximated**:
+    - SHAP's values are estimated from sampled permutations (shap's Permutation explainer, fixed seed, within max(500, 2N + 1) model calls for N words). Only their sum is exact.
+    - Integrated Gradients' integral is a sum over 50 steps. Captum's convergence delta is not kept.
+  - **Where the label is**:
+    - the explainers' docstrings;
+    - `docs/EXPLAINABILITY.md` Section 3, `docs/report/REPORT.md` Section 7.1 and `docs/report/main.tex`;
+    - the results file, under `approximations`, for each method of the run;
+    - every caption of Table 3, which reads that field.
+  - **Not `is_approximation`**: That flag marks a fallback to occlusion (ADR-023), and a model whose explainer falls back is not run (ADR-058). Setting it for SHAP and Integrated Gradients would rule out every model.
+  - **The website**: Its explanations come from the same explainers, and its API responses do not carry this label. This evaluation leaves the API unchanged.
+- **Reasoning**:
+  - AGENT.md rule 3 asks that an approximation be labelled in code, outputs and docs. The earlier text called SHAP's values Shapley values, as if exact.
+  - A label stored in the results file goes with the numbers wherever they are shown, so no caption can omit it.
+- **Alternatives Rejected**:
+  - **More SHAP permutations or IG steps instead of a label**: Rejected. Both would still be estimates, and either would change the runtime that ADR-061 measures.

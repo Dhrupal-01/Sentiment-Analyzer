@@ -334,7 +334,16 @@ def _caption(faith: dict[str, Any], metric: str, number: str = "Table 3") -> str
         f"*{number}: {METRIC_TITLES[metric]} by deletion of words ({meaning}), the mean over "
         f"headlines with a 95% CI from {single:,} bootstrap resamples of headlines. Each "
         "explainer explains the probability of the label predicted for the whole headline. "
-        f"{_sample_note(faith)} {_bounds_note(faith)}*"
+        f"{_sample_note(faith)} {_bounds_note(faith)}{_approximation_note(faith)}*"
+    )
+
+
+def _approximation_note(faith: dict[str, Any]) -> str:
+    """The methods of the run whose weights are an approximation, each with the reason."""
+    approximations = faith.get("approximations") or {}
+    return "".join(
+        f" {METHOD_TITLES.get(m, m)} is an approximation: {why}."
+        for m, why in approximations.items()
     )
 
 
@@ -588,7 +597,8 @@ def tex_table(faith: dict[str, Any]) -> str:
         f"\\caption{{Normalized comprehensiveness by deletion of words (0 is the worst order for "
         f"the headline and model, 1 the best), mean over headlines with a 95\\% CI from "
         f"{single:,} bootstrap resamples. {tex_escape(_sample_note(faith))} "
-        f"{tex_escape(_bounds_note(faith))} {tex_escape(_share_note(faith))}}}\n"
+        f"{tex_escape(_bounds_note(faith))} {tex_escape(_share_note(faith))}"
+        f"{tex_escape(_approximation_note(faith))}}}\n"
         "\\label{tab:faithfulness}\n"
         "\\footnotesize\n"
         "\\setlength{\\tabcolsep}{4pt}\n"

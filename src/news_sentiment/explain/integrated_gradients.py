@@ -224,7 +224,9 @@ class IntegratedGradientsExplainer(BaseExplainer):
     """Integrated Gradients explainer for sequence classification models.
 
     Computes Integrated Gradients of the target (the model score, or the probability of the
-    predicted label) with respect to the word embeddings using Captum. When Captum, torch, a
+    predicted label) with respect to the word embeddings using Captum. Captum sums the
+    gradients at n_steps points along the path, so the weights approximate the integral, and
+    its convergence delta is not kept. When Captum, torch, a
     Hugging Face pipeline or a fast tokenizer is not available, it falls back to leave-one-out
     occlusion and labels the result is_approximation=True, approximation_of="occlusion".
     """

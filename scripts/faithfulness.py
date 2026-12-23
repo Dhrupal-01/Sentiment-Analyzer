@@ -30,6 +30,7 @@ from typing import Any
 
 from news_sentiment.evaluation.benchmarks import NOT_REQUESTED_REASON, redact_local_paths
 from news_sentiment.evaluation.faithfulness import (
+    APPROXIMATIONS,
     BEAM_SIZE,
     EXACT_MAX_WORDS,
     EXAMPLE_METHOD,
@@ -507,6 +508,7 @@ def run(args: argparse.Namespace) -> int:
         },
         "models": models_out,
         "not_run": not_run,
+        "approximations": {m: APPROXIMATIONS[m] for m in config.methods if m in APPROXIMATIONS},
     }
     if EXAMPLE_MODEL in finished and EXAMPLE_METHOD in config.methods:
         chosen = example_record(finished[EXAMPLE_MODEL][SENTFIN_KEY]["records"])

@@ -65,6 +65,14 @@ EXACT_BOUNDS_WORDS = MAX_EXACT_WORDS
 EXACT_MAX_WORDS = 10
 # The beam's width: the fallback of the rule fixed before the validation check (ADR-063).
 BEAM_SIZE = 10
+
+# Methods whose weights are an approximation even when the explainer does not fall back to
+# occlusion (is_approximation, ADR-023, marks only that fallback). The results file and the
+# captions of Table 3 label them (AGENT.md rule 3).
+APPROXIMATIONS = {
+    "integrated_gradients": "its integral along the path is a sum over a fixed number of steps",
+    "shap": "its Shapley values are estimated from sampled permutations",
+}
 # A bound moved by less than this was only rounded, not widened.
 WIDENED_TOLERANCE = 1e-12
 

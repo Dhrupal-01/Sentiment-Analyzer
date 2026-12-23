@@ -164,6 +164,22 @@ def test_results_without_a_worked_example_say_why_not_that_nothing_ran(
     assert "Fine-tuned DistilRoBERTa" in text and reason in text
 
 
+def test_the_results_and_every_caption_of_table_3_label_the_approximations(
+    faith: dict[str, Any],
+) -> None:
+    """SHAP samples permutations, so its weights are an approximation, and the results file
+    and each caption of Table 3 say so (AGENT.md rule 3). Occlusion is exact."""
+    from news_sentiment.evaluation.faithfulness import APPROXIMATIONS
+    from news_sentiment.evaluation.tables import tex_escape
+
+    assert faith["approximations"] == {"shap": APPROXIMATIONS["shap"]}
+    note = f"SHAP is an approximation: {APPROXIMATIONS['shap']}."
+    assert note in tables.report_section(faith)
+    assert tables.explainability_results(faith).count(note) == 2  # with sufficiency
+    assert tex_escape(note) in tables.tex_table(faith)
+    assert "Occlusion is an approximation" not in tables.report_section(faith)
+
+
 def test_the_check_names_the_word_limit_of_the_run(faith: dict[str, Any]) -> None:
     """The limit of the beam check is a setting of the run, read from its config."""
     faith["config"]["exact_max_words"] = 9
