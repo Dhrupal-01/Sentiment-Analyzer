@@ -186,7 +186,7 @@ Explainability answers *why* a model made a specific prediction. The evaluation 
    - **Integrated Gradients**: Captum Layer Integrated Gradients on the word embeddings, mapped onto words by character offsets.
    - **SHAP**: Shapley values with one player per word, estimated from sampled permutations by shap's Permutation explainer over a binary word mask (an approximation).
 2. **Faithfulness Benchmarking**:
-   - **Normalized AOPC** (Edin et al., 2025): A headline's words are deleted in the order a method ranks them until none is left, and the probability of the predicted label is asked again after each deletion. Deleting the highest weights first measures comprehensiveness, the lowest first sufficiency. Each AOPC is normalized between the worst and the best order for that headline and model, found by beam search, and ten seeded random orders give a baseline. `docs/EXPLAINABILITY.md`, Section 4, explains it in plain language.
+   - **Normalized AOPC** (Edin et al., 2025): A headline's words are deleted in the order a method ranks them until none is left, and the probability of the predicted label is asked again after each deletion. Deleting the highest weights first measures comprehensiveness, the lowest first sufficiency. Each AOPC is normalized between the worst and the best order for that headline and model, found by an exact search on headlines of 12 words or fewer and by beam search above, and ten seeded random orders give a baseline. `docs/EXPLAINABILITY.md`, Section 4, explains it in plain language.
    - **Plausibility Agreement**: Token-level F1 comparing model attributions with human rationale annotations.
 
 ---

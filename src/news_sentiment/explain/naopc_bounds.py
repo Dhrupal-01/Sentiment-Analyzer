@@ -18,8 +18,8 @@ from dataclasses import dataclass
 
 from news_sentiment.explain.naopc import AopcBounds, SubsetScores
 
-# 2^12 = 4,096 texts per headline and model: the exact search is for the check against the
-# beam on headlines of 10 words or fewer, not for the evaluation.
+# 2^12 = 4,096 texts per headline and model: the exact search gives the bounds of headlines of
+# 12 words or fewer, and the check of the beam on 10 words or fewer (ADR-063).
 MAX_EXACT_WORDS = 12
 
 

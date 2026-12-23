@@ -397,10 +397,10 @@ def bound_gaps(
 def estimate_seconds(timed: Sequence[tuple[int, float]], word_counts: Sequence[int]) -> float:
     """An estimate of the seconds a set takes, from headlines timed on the same machine.
 
-    The beam search dominates and scores on the order of beam size x words squared texts per
-    headline, so the time per squared word of the timed headlines is scaled to the set's
-    squared word counts. It is an approximation: the explainers and the model's cost per
-    text do not grow exactly with words squared.
+    Above the exact limit the beam search dominates and scores on the order of beam size x
+    words squared texts per headline, so the time per squared word of the timed headlines is
+    scaled to the set's squared word counts. It is an approximation: the exact search on short
+    headlines, the explainers and the model's cost per text do not grow with words squared.
     """
     per_squared_word = sum(s for _, s in timed) / sum(n * n for n, _ in timed)
     return per_squared_word * sum(n * n for n in word_counts)

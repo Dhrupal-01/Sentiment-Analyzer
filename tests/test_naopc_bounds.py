@@ -120,7 +120,7 @@ def test_the_beam_asks_for_one_batch_per_deletion_step_and_bound() -> None:
 
 
 def test_the_exact_search_refuses_long_headlines() -> None:
-    """2^N sets: the exact search is for the check on short headlines only."""
+    """2^N sets: the exact search is limited to 12 words (ADR-063)."""
     full, scores = random_game(3, seed=0)
     with pytest.raises(ValueError, match="exact"):
         exact_bounds(MAX_EXACT_WORDS + 1, full, scores)

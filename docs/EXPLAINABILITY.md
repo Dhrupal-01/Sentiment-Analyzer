@@ -105,8 +105,7 @@ A headline of $N$ words has $N!$ deletion orders, too many to try. But an AOPC d
 on which words are gone after each step, so the bounds can be searched over sets of words.
 
 - **Exact bounds up to 12 words**: On headlines of 12 words or fewer, an exact search over
-  all sets of words finds both bounds, and those bounds normalize the scores (ADR-055,
-  ADR-063).
+  all sets of words finds both bounds, and those bounds normalize the scores (ADR-063).
 - **A beam above 12 words**: On longer headlines, a beam search of width 10 builds the order
   one deletion at a time and keeps the 10 best partial orders at each step, once for the
   worst order and once for the best (Edin et al., 2025). Its bounds are unverified.

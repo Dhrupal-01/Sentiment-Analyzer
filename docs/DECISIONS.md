@@ -778,6 +778,7 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
 
 ## ADR-055: The Bounds of Normalized AOPC: Beam Search, Checked Against an Exact Search
 - **Date**: 2026-12-23
+- **Status**: Partly superseded by ADR-063. The exact bounds now normalize every headline of 12 words or fewer, and the beam is used above that, so "One search everywhere" no longer holds and ADR-063 takes the first alternative rejected below. The beam size is 10, the fallback of the rule ADR-063 records. The searches, the check on 10 words or fewer and the widening stay; the score difference is taken the other way (ADR-063).
 - **Decision**: `news_sentiment.explain.naopc_bounds` finds the lowest and highest AOPC of any deletion order for one headline and model.
   - **Beam search**: Edin et al.'s Algorithm 1, run once per bound, with one batch of model calls per deletion step. Two orders that reach the same set of deleted words have the same future, so the beam keeps only the better of them and holds that many distinct sets. Ties go to the earliest order.
   - **Exact search**: Dynamic programming over all 2^N sets of words. It is exact because AOPC depends only on the chain of deleted sets. It is limited to 12 words.
