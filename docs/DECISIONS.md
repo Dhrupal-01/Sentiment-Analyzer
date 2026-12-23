@@ -891,3 +891,16 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
 - **Alternatives Rejected**:
   - Deciding now from the Mac timing and an assumed T4 speed-up: Rejected because the assumed factor would decide the outcome.
   - Always running the sample: Rejected because the owner's rule asks for every headline when a T4 can do it in 3 hours.
+
+## ADR-062: The Website and the Old Faithfulness Figures
+- **Date**: 2026-12-24
+- **Decision**: The "% Faithful" figure is removed: from the API's `ModelExplainabilityMetrics` (`pct_faithful`), from the frontend's types and test data, and from every document.
+  - **The old run stays until it is replaced**: `reports/` is not edited by hand, so the old VADER run stays in `reports/explainability/faithfulness_results.json` until the new run replaces it. Until then the documents say that the evaluation of ADR-052 has not been run, and none of that file's numbers is shown in them.
+  - **The website's gain line**: The results page shows "Faithfulness gain" from `deletion_aopc_gain` while that file holds the old run. The new file has no such entry, so the line will then be empty for every model.
+  - **The website's wording**: A model with no entry now reads "The score explanations shown on this site have not been evaluated." instead of "No explanation evaluation stored.".
+- **Reasoning**:
+  - The owner asked for the figure to go everywhere. It was the share of the 60 PhraseBank test sentences on which VADER's deletion gain was positive, a figure the new metric replaces.
+  - The new results explain the probability of the predicted label (ADR-053), while the website explains the signed score. Showing a normalized AOPC next to a score explanation would describe something the page does not show.
+  - The old wording would become false once the new run is stored, because an evaluation would then exist, just not of the website's explanations. The new wording is true before and after.
+- **Alternatives Rejected**:
+  - Showing normalized comprehensiveness on the website: Rejected for now, for the reason above. It would need the website to show predicted-label explanations, a change the owner has not asked for.

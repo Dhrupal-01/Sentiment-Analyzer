@@ -597,7 +597,6 @@ def get_models_registry_service() -> ModelsRegistryResponse:
             # Faithfulness stands on its own; plausibility is null until it has been run.
             explain_metrics = ModelExplainabilityMetrics(
                 deletion_aopc_gain=m_faith["deletion_aopc_gain"],
-                pct_faithful=m_faith["pct_faithful"],
                 plausibility_top3_f1=m_plaus["f1"] if m_plaus else None,
             )
 

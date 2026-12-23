@@ -153,7 +153,7 @@ function ModelCard({ model }: { model: ModelMetadataItem }) {
         ) : (
           <dd className="stats__empty">
             {hasEvaluation
-              ? 'No explanation evaluation stored.'
+              ? 'The score explanations shown on this site have not been evaluated.'
               : 'Hidden until the model itself is benchmarked.'}
           </dd>
         )}

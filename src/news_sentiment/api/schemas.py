@@ -319,9 +319,6 @@ class ModelExplainabilityMetrics(BaseModel):
     deletion_aopc_gain: float = Field(
         ..., description="Faithfulness gain over random deletion baseline"
     )
-    pct_faithful: float = Field(
-        ..., description="Percentage of samples with positive faithfulness gain"
-    )
     plausibility_top3_f1: float | None = Field(
         None,
         description="Token-level F1 against human rationale annotations; null if not run",

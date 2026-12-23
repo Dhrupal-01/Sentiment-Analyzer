@@ -764,11 +764,6 @@ export interface components {
              */
             deletion_aopc_gain: number;
             /**
-             * Pct Faithful
-             * @description Percentage of samples with positive faithfulness gain
-             */
-            pct_faithful: number;
-            /**
              * Plausibility Top3 F1
              * @description Token-level F1 against human rationale annotations; null if not run
              */

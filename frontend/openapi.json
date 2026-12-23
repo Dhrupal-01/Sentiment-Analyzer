@@ -1708,11 +1708,6 @@
             "title": "Deletion Aopc Gain",
             "description": "Faithfulness gain over random deletion baseline"
           },
-          "pct_faithful": {
-            "type": "number",
-            "title": "Pct Faithful",
-            "description": "Percentage of samples with positive faithfulness gain"
-          },
           "plausibility_top3_f1": {
             "anyOf": [
               {
@@ -1728,8 +1723,7 @@
         },
         "type": "object",
         "required": [
-          "deletion_aopc_gain",
-          "pct_faithful"
+          "deletion_aopc_gain"
         ],
         "title": "ModelExplainabilityMetrics",
         "description": "Faithfulness and plausibility evaluation metrics from Phase 5."
