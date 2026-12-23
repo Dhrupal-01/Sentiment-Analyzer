@@ -921,6 +921,16 @@ def generate_report_faithfulness() -> str:
     return faithfulness_tables.report_section(_faithfulness())
 
 
+def generate_explainability_worked_example() -> str:
+    """docs/EXPLAINABILITY.md: one headline's normalized comprehensiveness, step by step."""
+    return faithfulness_tables.worked_example_section(_faithfulness())
+
+
+def generate_explainability_results() -> str:
+    """docs/EXPLAINABILITY.md: Table 3, sufficiency, the method differences and the checks."""
+    return faithfulness_tables.explainability_results(_faithfulness())
+
+
 def generate_report_errors() -> str:
     """REPORT.md Table 5 and the factual findings that follow it."""
     items = [i for i in _fpb_results() if i.get("error_analysis")]
@@ -1285,6 +1295,12 @@ def check_marker_sections(update: bool = False) -> list[str]:
         (DOCS_DIR / "MODEL_CARD.md", "model_card_results", generate_model_card_results),
         (DOCS_DIR / "TRAINING.md", "training_results", generate_training_results),
         (DOCS_DIR / "AUDIT.md", "audit_numbers", generate_audit_numbers),
+        (
+            DOCS_DIR / "EXPLAINABILITY.md",
+            "explainability_worked_example",
+            generate_explainability_worked_example,
+        ),
+        (DOCS_DIR / "EXPLAINABILITY.md", "explainability_results", generate_explainability_results),
         (report, "report_benchmark", generate_report_benchmark),
         (report, "report_faithfulness", generate_report_faithfulness),
         (report, "report_errors", generate_report_errors),

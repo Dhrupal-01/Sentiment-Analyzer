@@ -17,6 +17,7 @@ GENERATED_DOCS = (
     "docs/DATA_CARD.md",
     "docs/report/REPORT.md",
     "docs/report/main.tex",
+    "docs/EXPLAINABILITY.md",
 )
 PHRASEBANK = "data/benchmarks/financial_phrasebank"
 SENTFIN = "data/benchmarks/sentfin"
@@ -127,7 +128,13 @@ def test_report_audit_and_latex_numbers_are_generated_from_reports(
     faith = fake_run(tmp_path, monkeypatch)
 
     stale = "\n".join(check_claims.check_marker_sections(update=False))
-    for name in ("README.md", "docs/report/REPORT.md", "docs/report/main.tex", "docs/AUDIT.md"):
+    for name in (
+        "README.md",
+        "docs/report/REPORT.md",
+        "docs/report/main.tex",
+        "docs/AUDIT.md",
+        "docs/EXPLAINABILITY.md",
+    ):
         assert name in stale
 
     check_claims.check_marker_sections(update=True)
@@ -137,14 +144,17 @@ def test_report_audit_and_latex_numbers_are_generated_from_reports(
     report = (tmp_path / "docs/report/REPORT.md").read_text(encoding="utf-8")
     tex = (tmp_path / "docs/report/main.tex").read_text(encoding="utf-8")
     audit = (tmp_path / "docs/AUDIT.md").read_text(encoding="utf-8")
+    explain = (tmp_path / "docs/EXPLAINABILITY.md").read_text(encoding="utf-8")
     for text, accuracy in ((report, "61.2%"), (tex, "61.2\\%"), (audit, "61.2%")):
         assert accuracy in text
         assert "133" in text
+    assert tables.explainability_results(faith) in explain
+    assert tables.worked_example_section(faith) in explain
     assert "\n".join(tables.readme_section(faith)) in readme
     assert tables.report_section(faith) in report
     assert tables.tex_summary(faith) in tex
     assert tables.audit_rows(faith) and all(row in audit for row in tables.audit_rows(faith))
-    for text in (readme, report, tex, audit):
+    for text in (readme, report, tex, audit, explain):
         assert tables.PENDING not in text and "% Faithful" not in text
 
 
