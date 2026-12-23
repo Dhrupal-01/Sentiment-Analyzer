@@ -11,7 +11,7 @@ help:
 	@echo "  make format          Format code with ruff"
 	@echo "  make test            Run unit and integration tests with coverage"
 	@echo "  make eval            Run benchmark evaluations and update documentation"
-	@echo "  make explain         Run explainability faithfulness evaluation"
+	@echo "  make explain         Run the faithfulness evaluation (normalized AOPC)"
 	@echo "  make report          Generate report figures/tables and compile LaTeX PDF"
 	@echo "  make run-api         Start FastAPI development server with reload"
 	@echo "  make frontend-test   Run frontend Vitest component tests"

@@ -585,29 +585,15 @@ def test_not_run_reasons_contain_no_local_paths(
 
 def test_explainability_docs_describe_the_methods_as_implemented() -> None:
     """SHAP is a Permutation explainer over words and IG maps pieces by offsets (ADR-034/035)."""
-    from scripts.faithfulness import build_explainability_docs_markdown
+    from pathlib import Path
 
-    doc = build_explainability_docs_markdown(faith_data={"models": {}}, not_run={}, case_studies=[])
+    doc = Path("docs/EXPLAINABILITY.md").read_text(encoding="utf-8")
 
     assert "Partition" not in doc
     assert "shap.explainers.Permutation" in doc
     assert "one player per word" in doc
     assert "character offsets" in doc
     assert "path-integral approximation fallback" not in doc
-
-
-def test_case_study_headlines_come_from_the_benchmark_test_split() -> None:
-    """Case studies are published as real headlines, so each must be a real benchmark sentence."""
-    import json
-    from pathlib import Path
-
-    from scripts.faithfulness import CASE_STUDIES
-
-    split = Path("data/benchmarks/financial_phrasebank/test.jsonl")
-    real = {json.loads(line)["text"] for line in split.read_text().splitlines() if line.strip()}
-
-    assert CASE_STUDIES
-    assert [c["text"] for c in CASE_STUDIES if c["text"] not in real] == []
 
 
 def test_evaluation_markdown_lists_every_model_that_did_not_run(tmp_path: Path) -> None:
@@ -646,34 +632,6 @@ def test_no_synthetic_sentence_appears_in_the_docs() -> None:
 
     assert sentences
     assert found == []
-
-
-def test_case_study_numbers_are_saved_in_the_faithfulness_report(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Every number in the docs comes from reports/, the case-study scores included."""
-    import json
-
-    import scripts.faithfulness as faithfulness
-
-    monkeypatch.setattr(faithfulness, "run_database_caching_exercise", lambda models: 0)
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        ["faithfulness.py", "--models", "vader", "--sample-size", "3", "--random-samples", "2"]
-        + ["--output-dir", str(tmp_path), "--docs-path", str(tmp_path / "EXPLAINABILITY.md")],
-    )
-
-    assert faithfulness.main() == 0
-
-    saved = json.loads((tmp_path / "faithfulness_results.json").read_text())["case_studies"]
-    doc = (tmp_path / "EXPLAINABILITY.md").read_text()
-    assert [c["text"] for c in saved] == [c["text"] for c in faithfulness.CASE_STUDIES]
-    for study in saved:
-        for row in study["rows"]:
-            assert row["model"] == "vader"
-            attrs = ", ".join(f"`{t}`: {w:+.3f}" for t, w in row["top_attrs"])
-            assert f"| {row['score']:+.3f} | {attrs} |" in doc
 
 
 def test_evaluation_docs_give_the_split_counts_from_metadata() -> None:

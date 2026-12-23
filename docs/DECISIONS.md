@@ -817,3 +817,23 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
 - **Alternatives Rejected**:
   - An unweighted PhraseBank mean over the sample: Rejected for the reason above.
   - Counting length in the metric's own words, which also count punctuation: Rejected because ADR-052 fixed the rule in words separated by spaces before any run.
+
+## ADR-058: The Faithfulness Run Saves Each Headline and Resumes
+- **Date**: 2026-12-23
+- **Decision**: `scripts/faithfulness.py` is rewritten for the normalized AOPC evaluation.
+  - **Checkpoints**: One file per model and set, written again after every headline. A temporary file is written in full and then renamed over the old one, so a crash mid-write leaves the old file whole. The checkpoints live outside `reports/` (by default in `.checkpoints/faithfulness/`, which git ignores); the notebook can put them on Google Drive.
+  - **Resume**: A rerun keeps every saved headline and evaluates only the rest. A checkpoint is resumed only if its fingerprint matches: the git commit, the model and its version, the set, its file's SHA-256, the headline ids, the settings and the library versions. Any other checkpoint stops the run with the fields that differ, unless `--restart` is given.
+  - **Reports**: Only a finished model and set is copied to `reports/explainability/headlines/`. `faithfulness_results.json` lists those files with the run's provenance, its settings, the sets and every model that did not run, with its reason. A run that evaluates no model writes nothing, so an empty summary never replaces a real one. Files of an earlier run that are not part of this one are removed from `reports/explainability/headlines/`.
+  - **Not run**: Before a model starts, each method explains one of its headlines. If any falls back to an approximation, the model is recorded as not run with that reason (ADR-021). A model that fails during the run stops the run, and its checkpoints keep what was done.
+  - **Three checks**: They run instead of the evaluation and write only to the path they are given, never to `reports/`.
+    - `--estimate-runtime` times a seeded draw of validation headlines and scales the time by squared word counts to the test sets. Its output says it is an estimate.
+    - `--beam-check` compares beam sizes with the exact search on validation headlines short enough for it.
+    - `--compare-to` reruns the first headlines of a saved run with the saved settings and lists every value that differs by more than `--tolerance`.
+  - **Removed**: The old VADER evaluation, its case study and its database caching exercise are removed. The script no longer writes `docs/EXPLAINABILITY.md`; that file is given generated sections instead (a later ADR).
+- **Reasoning**:
+  - The owner asked that a Colab disconnect lose nothing. Saving after every headline loses at most the one being evaluated, and the fingerprint means resumed results always come from the same code, weights and data.
+  - Timing and choosing the beam on validation headlines keeps the test sets for the results only.
+  - The caching exercise wrote to the database as a side effect of an evaluation script. Caching has its own tests.
+- **Alternatives Rejected**:
+  - Saving only when a model and set is finished: Rejected because a disconnect late in a long set would lose all of that set's headlines.
+  - Resuming any checkpoint with the same name: Rejected because results from two commits or two models could be mixed without anyone knowing.

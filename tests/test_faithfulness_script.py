@@ -1,0 +1,281 @@
+"""scripts/faithfulness.py: checkpoints per model and set, resume, and its three checks."""
+
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+import scripts.faithfulness as faithfulness
+
+from news_sentiment.models.base import SentimentModel
+from tests.faithfulness_fakes import AdditiveModel
+
+PHRASEBANK = [(1, "up gain firm today"), (2, "gain up now"), (3, "firm and up")]
+SENTFIN = [(10, "up gain"), (11, "firm today up")]
+
+
+def _jsonl(path: Path, rows: list[tuple[int, str]]) -> Path:
+    path.write_text("".join(json.dumps({"id": i, "text": t}) + "\n" for i, t in rows))
+    return path
+
+
+@pytest.fixture
+def data(tmp_path: Path) -> dict[str, Path]:
+    return {
+        "fpb": _jsonl(tmp_path / "fpb.jsonl", PHRASEBANK),
+        "sf": _jsonl(tmp_path / "sf.jsonl", SENTFIN),
+        "out": tmp_path / "reports",
+        "ckpt": tmp_path / "ckpt",
+    }
+
+
+def _use(monkeypatch: pytest.MonkeyPatch, models: dict[str, SentimentModel]) -> None:
+    def get_model(name: str) -> SentimentModel:
+        if name not in models:
+            raise RuntimeError("no weights")
+        return models[name]
+
+    monkeypatch.setattr(faithfulness, "get_model", get_model)
+    monkeypatch.setattr(faithfulness, "list_models", lambda: [*models, "other"])
+
+
+def _run(monkeypatch: pytest.MonkeyPatch, data: dict[str, Path], *extra: str) -> int:
+    argv = ["faithfulness.py", "--models", "additive", "--methods", "occlusion,shap"]
+    argv += ["--sample-size", "0", "--beam-size", "2"]
+    argv += ["--phrasebank-path", str(data["fpb"]), "--sentfin-path", str(data["sf"])]
+    argv += ["--output-dir", str(data["out"]), "--checkpoint-dir", str(data["ckpt"])]
+    monkeypatch.setattr(sys, "argv", [*argv, *extra])
+    return faithfulness.main()
+
+
+def _records(data: dict[str, Path], set_key: str) -> list[dict[str, Any]]:
+    path = data["out"] / "headlines" / f"additive__{set_key}.json"
+    records: list[dict[str, Any]] = json.loads(path.read_text())["records"]
+    for r in records:
+        r.pop("seconds")
+    return records
+
+
+def test_a_run_writes_one_file_per_model_and_set_and_a_summary(
+    monkeypatch: pytest.MonkeyPatch, data: dict[str, Path]
+) -> None:
+    _use(monkeypatch, {"additive": AdditiveModel()})
+
+    assert _run(monkeypatch, data) == 0
+
+    for set_key, rows in (
+        ("financial_phrasebank_test", PHRASEBANK),
+        ("sentfin_single_test", SENTFIN),
+    ):
+        saved = json.loads((data["out"] / "headlines" / f"additive__{set_key}.json").read_text())
+        assert saved["provenance"]["run_mode"] == "real"
+        assert saved["provenance"]["model_revision"] == "1"
+        assert saved["complete"] is True
+        assert [(r["id"], r["text"]) for r in saved["records"]] == rows
+    summary = json.loads((data["out"] / "faithfulness_results.json").read_text())
+    assert summary["provenance"]["run_mode"] == "real"
+    assert summary["config"]["beam_size"] == 2
+    assert summary["sets"]["financial_phrasebank_short"]["ids"] == [2, 3]
+    assert summary["models"]["additive"]["sets"]["sentfin_single_test"]["n"] == 2
+    assert summary["not_run"] == {"other": "not requested in this run"}
+
+
+def test_a_lost_runtime_loses_only_the_headline_it_was_on(
+    monkeypatch: pytest.MonkeyPatch, data: dict[str, Path]
+) -> None:
+    """A Colab disconnect stops the run mid-set; the rerun starts where it stopped."""
+    model = AdditiveModel(fail_on="gain up now")
+    _use(monkeypatch, {"additive": model})
+
+    with pytest.raises(RuntimeError, match="disconnected"):
+        _run(monkeypatch, data)
+
+    partial = json.loads((data["ckpt"] / "additive__financial_phrasebank_test.json").read_text())
+    assert [r["id"] for r in partial["records"]] == [1]
+    assert partial["complete"] is False
+    assert not (data["out"] / "headlines").exists()  # nothing partial reaches reports/
+
+    model.fail_on = None
+    model.texts.clear()
+    assert _run(monkeypatch, data) == 0
+    assert "up gain firm today" not in model.texts  # headline 1 was not scored again
+    resumed = _records(data, "financial_phrasebank_test")
+
+    _use(monkeypatch, {"additive": AdditiveModel()})
+    assert _run(monkeypatch, data, "--restart") == 0
+    assert _records(data, "financial_phrasebank_test") == resumed
+
+
+def test_a_finished_run_rerun_scores_nothing(
+    monkeypatch: pytest.MonkeyPatch, data: dict[str, Path]
+) -> None:
+    model = AdditiveModel()
+    _use(monkeypatch, {"additive": model})
+    assert _run(monkeypatch, data) == 0
+
+    model.texts.clear()
+    assert _run(monkeypatch, data) == 0
+
+    assert model.texts == ["test"]  # only the load check
+
+
+def test_a_checkpoint_from_another_setup_is_refused_unless_restarted(
+    monkeypatch: pytest.MonkeyPatch, data: dict[str, Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Results computed with another beam, commit or model are never mixed with new ones."""
+    _use(monkeypatch, {"additive": AdditiveModel()})
+    assert _run(monkeypatch, data) == 0
+
+    assert _run(monkeypatch, data, "--beam-size", "3") == 1
+    assert "config.beam_size" in capsys.readouterr().err
+
+    assert _run(monkeypatch, data, "--beam-size", "3", "--restart") == 0
+    summary = json.loads((data["out"] / "faithfulness_results.json").read_text())
+    assert summary["config"]["beam_size"] == 3
+
+
+def test_a_model_that_can_only_approximate_a_method_is_not_run(
+    monkeypatch: pytest.MonkeyPatch, data: dict[str, Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Integrated Gradients needs a Hugging Face model; on the fake it would fall back to an
+    approximation, so the model is not run. With no model left, nothing is written: an empty
+    summary must never replace a real one."""
+    _use(monkeypatch, {"additive": AdditiveModel()})
+
+    assert _run(monkeypatch, data, "--methods", "occlusion,integrated_gradients") == 1
+
+    assert "approximation" in capsys.readouterr().err
+    assert not data["out"].exists()
+
+
+def test_the_reason_a_model_was_not_run_is_recorded(
+    monkeypatch: pytest.MonkeyPatch, data: dict[str, Path]
+) -> None:
+    _use(monkeypatch, {"additive": AdditiveModel(), "b": AdditiveModel()})
+    real_check = faithfulness.check_methods
+
+    def check(text: str, model: SentimentModel, *args: Any) -> str | None:
+        return (
+            "shap is only an approximation here" if model is b else real_check(text, model, *args)
+        )
+
+    b = faithfulness.get_model("b")
+    monkeypatch.setattr(faithfulness, "check_methods", check)
+
+    assert _run(monkeypatch, data, "--models", "additive,b") == 0
+
+    summary = json.loads((data["out"] / "faithfulness_results.json").read_text())
+    assert list(summary["models"]) == ["additive"]
+    assert summary["not_run"]["b"] == "shap is only an approximation here"
+
+
+def test_a_model_that_fails_to_load_is_recorded_not_run(
+    monkeypatch: pytest.MonkeyPatch, data: dict[str, Path]
+) -> None:
+    _use(monkeypatch, {"additive": AdditiveModel()})
+
+    assert _run(monkeypatch, data, "--models", "additive,missing") == 0
+
+    summary = json.loads((data["out"] / "faithfulness_results.json").read_text())
+    assert list(summary["models"]) == ["additive"]
+    assert summary["not_run"]["missing"] == "Could not load: no weights"
+
+
+def test_a_failed_write_keeps_the_old_file(tmp_path: Path) -> None:
+    path = tmp_path / "x.json"
+    faithfulness.write_json_atomic(path, {"a": 1})
+
+    with pytest.raises(TypeError):
+        faithfulness.write_json_atomic(path, {"a": {1, 2}})  # a set is not JSON
+
+    assert json.loads(path.read_text()) == {"a": 1}
+    assert [p.name for p in tmp_path.iterdir()] == ["x.json"]
+
+
+def test_compare_reruns_the_first_headlines_and_finds_a_changed_value(
+    monkeypatch: pytest.MonkeyPatch, data: dict[str, Path], tmp_path: Path
+) -> None:
+    _use(monkeypatch, {"additive": AdditiveModel()})
+    assert _run(monkeypatch, data) == 0
+    report = tmp_path / "compare.json"
+    args = ["--compare-to", str(data["out"]), "--limit-per-set", "2", "--tolerance", "1e-9"]
+
+    assert _run(monkeypatch, data, *args, "--compare-output", str(report)) == 0
+    assert json.loads(report.read_text())["mismatches"] == []
+
+    path = data["out"] / "headlines" / "additive__sentfin_single_test.json"
+    saved = json.loads(path.read_text())
+    saved["records"][1]["methods"]["shap"]["comprehensiveness_aopc"] += 0.5
+    path.write_text(json.dumps(saved))
+
+    assert _run(monkeypatch, data, *args, "--compare-output", str(report)) == 1
+    mismatches = json.loads(report.read_text())["mismatches"]
+    assert [(m["set"], m["id"], m["field"]) for m in mismatches] == [
+        ("sentfin_single_test", 11, "methods.shap.comprehensiveness_aopc")
+    ]
+
+
+def test_the_runtime_estimate_times_validation_headlines_and_writes_nothing_to_reports(
+    monkeypatch: pytest.MonkeyPatch, data: dict[str, Path], tmp_path: Path
+) -> None:
+    _use(monkeypatch, {"additive": AdditiveModel()})
+    out = tmp_path / "estimate.json"
+    val = ["--val-phrasebank-path", str(data["fpb"]), "--val-sentfin-path", str(data["sf"])]
+
+    assert (
+        _run(monkeypatch, data, "--estimate-runtime", str(out), "--limit-per-set", "2", *val) == 0
+    )
+
+    estimate = json.loads(out.read_text())
+    timed = estimate["models"]["additive"]["timed"]
+    assert len(timed) == 4  # 2 per set
+    assert estimate["is_estimate"] is True
+    assert set(estimate["models"]["additive"]["estimated_seconds"]) == {
+        "full",
+        "sample",
+    }
+    assert not data["out"].exists()
+    assert not data["ckpt"].exists()
+
+
+def test_the_beam_check_compares_each_beam_size_with_the_exact_search(
+    monkeypatch: pytest.MonkeyPatch, data: dict[str, Path], tmp_path: Path
+) -> None:
+    _use(monkeypatch, {"additive": AdditiveModel()})
+    out = tmp_path / "beam.json"
+    val = ["--val-phrasebank-path", str(data["fpb"]), "--val-sentfin-path", str(data["sf"])]
+
+    args = ["--beam-check", str(out), "--beam-sizes", "1,2", *val]
+    assert _run(monkeypatch, data, *args) == 0
+
+    check = json.loads(out.read_text())["models"]["additive"]
+    assert set(check["by_beam_size"]) == {"1", "2"}
+    assert check["headlines"] == 5
+    # An additive game's bounds are found by any beam: greedy is optimal when words act alone
+    assert check["by_beam_size"]["1"]["max_gap"] == pytest.approx(0.0, abs=1e-12)
+    assert not data["out"].exists()
+
+
+def test_the_estimate_scales_by_the_square_of_the_word_count() -> None:
+    from news_sentiment.evaluation.faithfulness import estimate_seconds
+
+    # 4 s for a headline of 2 words is 1 s per squared word: 1 + 9 for words of 1 and 3
+    assert estimate_seconds([(2, 4.0)], [1, 3]) == pytest.approx(10.0)
+
+
+def test_a_new_run_leaves_no_file_of_an_earlier_run_in_reports(
+    monkeypatch: pytest.MonkeyPatch, data: dict[str, Path]
+) -> None:
+    """reports/ holds one run: a model that did not run this time keeps no old files there."""
+    _use(monkeypatch, {"additive": AdditiveModel(), "b": AdditiveModel()})
+    assert _run(monkeypatch, data, "--models", "additive,b") == 0
+    assert len(list((data["out"] / "headlines").iterdir())) == 4
+
+    assert _run(monkeypatch, data, "--models", "additive") == 0
+
+    names = sorted(p.name for p in (data["out"] / "headlines").iterdir())
+    assert names == [
+        "additive__financial_phrasebank_test.json",
+        "additive__sentfin_single_test.json",
+    ]

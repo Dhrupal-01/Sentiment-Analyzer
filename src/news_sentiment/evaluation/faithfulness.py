@@ -155,7 +155,8 @@ def load_sets(
                 f"A sample of {sample_size} cannot keep all {len(short_rows)} short PhraseBank "
                 "sentences"
             )
-        picked = random.Random(SAMPLE_SEED).sample(long_rows, sample_size - len(short_rows))
+        n_long = min(sample_size - len(short_rows), len(long_rows))
+        picked = random.Random(SAMPLE_SEED).sample(long_rows, n_long)
         rows = [(r, "short") for r in short_rows] + [(r, "long") for r in picked]
         rows.sort(key=lambda item: int(item[0]["id"]))
         phrasebank = HeadlineSet(
@@ -216,6 +217,36 @@ class CachedModel(SentimentModel):
         return getattr(self._model, attr)
 
 
+class ApproximationError(RuntimeError):
+    """An explainer fell back to an approximation, which is never scored as the method."""
+
+
+def _weights(method: str, text: str, model: SentimentModel, target: str) -> list[float]:
+    expl = get_explainer(method).explain(text, model, target=target)
+    if expl.is_approximation:
+        raise ApproximationError(
+            f"{method} is only available as an approximation for {model.name} "
+            f"({expl.approximation_of})"
+        )
+    return [a.weight for a in expl.attributions]
+
+
+def check_methods(
+    text: str, model: SentimentModel, methods: Sequence[str], target: str
+) -> str | None:
+    """Why the model cannot be evaluated with these methods, or None if it can.
+
+    Each method explains the text once; one that falls back to an approximation names the
+    reason, which the run records as the model's reason for "not run" (ADR-021).
+    """
+    try:
+        for method in methods:
+            _weights(method, text, model, target)
+    except ApproximationError as exc:
+        return str(exc)
+    return None
+
+
 def _scores(full: float, order: Sequence[int], game: DeletionGame) -> float:
     return aopc(full, deletion_curve(order, game))
 
@@ -231,8 +262,8 @@ def evaluate_headline(
     the exact bounds.
 
     Raises:
-        RuntimeError: if an explainer falls back to an approximation (ADR-021): a fallback
-            must never be scored under the method's name.
+        ApproximationError: if an explainer falls back to an approximation (ADR-021): a
+            fallback must never be scored under the method's name.
     """
     started = time.perf_counter()
     clean = normalize_whitespace(text)
@@ -243,13 +274,7 @@ def evaluate_headline(
 
     raw: dict[str, dict[str, float]] = {}
     for method in config.methods:
-        expl = get_explainer(method).explain(clean, cached, target=config.target)
-        if expl.is_approximation:
-            raise RuntimeError(
-                f"{method} on {model.name} returned an approximation "
-                f"({expl.approximation_of}); it cannot be scored as {method}"
-            )
-        weights = [a.weight for a in expl.attributions]
+        weights = _weights(method, clean, cached, config.target)
         raw[method] = {
             "comprehensiveness_aopc": _scores(full, comprehensiveness_order(weights), game),
             "sufficiency_aopc": _scores(full, sufficiency_order(weights), game),
@@ -303,3 +328,38 @@ def evaluate_headline(
         "texts_scored": game.texts_scored,
         "seconds": time.perf_counter() - started,
     }
+
+
+def bound_gaps(
+    text: str, model: SentimentModel, beam_sizes: Sequence[int], target: str = TARGET_PREDICTED
+) -> dict[str, Any]:
+    """The exact AOPC bounds of a short headline and how far each beam size falls from them.
+
+    A gap is the larger distance of the two bounds from the exact ones, in the units of the
+    explained probability; it is what ADR-052's 0.01 check measures.
+    """
+    clean = normalize_whitespace(text)
+    game = DeletionGame(clean, target_scorer(clean, CachedModel(model), target))
+    exact = exact_bounds(game.n_words, game.full_value, game).bounds
+    beams: dict[str, dict[str, float]] = {}
+    for size in beam_sizes:
+        found = beam_bounds(game.n_words, game.full_value, game, size).bounds
+        gap = max(abs(found.lower - exact.lower), abs(found.upper - exact.upper))
+        beams[str(size)] = {"lower": found.lower, "upper": found.upper, "gap": gap}
+    return {
+        "n_words": game.n_words,
+        "exact": {"lower": exact.lower, "upper": exact.upper},
+        "beam": beams,
+    }
+
+
+def estimate_seconds(timed: Sequence[tuple[int, float]], word_counts: Sequence[int]) -> float:
+    """An estimate of the seconds a set takes, from headlines timed on the same machine.
+
+    The beam search dominates and scores on the order of beam size x words squared texts per
+    headline, so the time per squared word of the timed headlines is scaled to the set's
+    squared word counts. It is an approximation: the explainers and the model's cost per
+    text do not grow exactly with words squared.
+    """
+    per_squared_word = sum(s for _, s in timed) / sum(n * n for n, _ in timed)
+    return per_squared_word * sum(n * n for n in word_counts)

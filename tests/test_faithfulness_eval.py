@@ -15,36 +15,7 @@ from news_sentiment.evaluation.faithfulness import (
     load_sets,
     short_limit,
 )
-from news_sentiment.models.base import Prediction, SentimentModel
-
-EFFECTS = {"up": 0.3, "gain": 0.2, "firm": 0.1}
-
-
-class _AdditiveModel(SentimentModel):
-    """P(positive) = 0.1 + the sum of each word's effect: every word acts on its own, so the
-    true importance of a word is its effect and nothing else."""
-
-    def __init__(self) -> None:
-        self.calls = 0
-
-    @property
-    def name(self) -> str:
-        return "additive"
-
-    @property
-    def version(self) -> str:
-        return "1"
-
-    def predict(self, texts: list[str]) -> list[Prediction]:
-        self.calls += 1
-        out = []
-        for t in texts:
-            pos = 0.1 + sum(EFFECTS.get(w, 0.0) for w in t.split())
-            probs = {"positive": pos, "neutral": 0.9 - pos, "negative": 0.1}
-            label = max(probs, key=lambda k: probs[k])
-            out.append(Prediction(label=label, score=pos - 0.1, probabilities=probs))  # type: ignore[arg-type]
-        return out
-
+from tests.faithfulness_fakes import AdditiveModel
 
 CONFIG = EvalConfig(methods=("occlusion", "shap"), beam_size=2)
 
@@ -52,7 +23,7 @@ CONFIG = EvalConfig(methods=("occlusion", "shap"), beam_size=2)
 def test_a_method_that_finds_the_true_effects_scores_1_and_0() -> None:
     """On an additive model, occlusion and SHAP give each word its effect, so deleting by
     their weights is the best order for comprehensiveness and the worst for sufficiency."""
-    record = evaluate_headline("up gain firm today", "s:1", _AdditiveModel(), CONFIG)
+    record = evaluate_headline("up gain firm today", "s:1", AdditiveModel(), CONFIG)
 
     assert record["label"] == "positive"
     assert record["n_words"] == 4
@@ -64,7 +35,7 @@ def test_a_method_that_finds_the_true_effects_scores_1_and_0() -> None:
 
 
 def test_the_bounds_are_checked_against_the_exact_search_on_short_headlines() -> None:
-    record = evaluate_headline("up gain firm today", "s:1", _AdditiveModel(), CONFIG)
+    record = evaluate_headline("up gain firm today", "s:1", AdditiveModel(), CONFIG)
 
     assert record["exact"]["lower"] == pytest.approx(record["bounds"]["beam_lower"])
     assert record["exact"]["upper"] == pytest.approx(record["bounds"]["beam_upper"])
@@ -73,7 +44,7 @@ def test_the_bounds_are_checked_against_the_exact_search_on_short_headlines() ->
 
 def test_long_headlines_get_no_exact_search() -> None:
     text = " ".join(["up", "gain", "firm"] + [f"w{i}" for i in range(8)])  # 11 words
-    record = evaluate_headline(text, "s:2", _AdditiveModel(), CONFIG)
+    record = evaluate_headline(text, "s:2", AdditiveModel(), CONFIG)
 
     assert record["n_words"] == 11
     assert record["exact"] is None
@@ -81,7 +52,7 @@ def test_long_headlines_get_no_exact_search() -> None:
 
 def test_a_headline_whose_orders_all_score_alike_is_left_out() -> None:
     """One word has one order, so its bounds are equal and no score is defined."""
-    record = evaluate_headline("up", "s:3", _AdditiveModel(), CONFIG)
+    record = evaluate_headline("up", "s:3", AdditiveModel(), CONFIG)
 
     assert record["bounds"]["equal"] is True
     assert record["methods"]["occlusion"]["comprehensiveness"] is None
@@ -94,11 +65,11 @@ def test_an_explainer_that_falls_back_to_an_approximation_stops_the_run() -> Non
     config = EvalConfig(methods=("integrated_gradients",), beam_size=2)
 
     with pytest.raises(RuntimeError, match="approximation"):
-        evaluate_headline("up gain", "s:4", _AdditiveModel(), config)
+        evaluate_headline("up gain", "s:4", AdditiveModel(), config)
 
 
 def test_the_cached_model_scores_each_text_once_and_passes_everything_else_through() -> None:
-    inner = _AdditiveModel()
+    inner = AdditiveModel()
     cached = CachedModel(inner)
 
     first = cached.predict(["up", "gain", "up"])

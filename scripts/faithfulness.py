@@ -1,51 +1,111 @@
 #!/usr/bin/env python3
-"""Execute explainability evaluations: Faithfulness (AOPC) on benchmark datasets."""
+"""Faithfulness of explanations by normalized AOPC, per model and set (ADR-052 to ADR-058).
+
+Every headline of every model and set is evaluated by news_sentiment.evaluation.faithfulness
+and saved to a checkpoint as soon as it is done, so a lost runtime loses at most the
+headline it was on. A rerun resumes from the checkpoints; one made with another setup (code,
+model, data, beam) is refused, never mixed in, unless --restart is given. A finished model
+and set is copied to reports/explainability/headlines/, and faithfulness_results.json lists
+them with the run's provenance and every model that did not run, with its reason.
+
+Three checks run instead of the evaluation and write only to the path they are given:
+  --estimate-runtime PATH  times validation headlines and extrapolates: an estimate
+  --beam-check PATH        compares beam sizes with the exact search on validation headlines
+  --compare-to DIR         reruns the first headlines of a saved run and compares every value
+"""
 
 import argparse
 import hashlib
 import json
+import os
+import random
 import subprocess
 import sys
+import time
+from collections.abc import Iterator
 from datetime import UTC, datetime
+from importlib import metadata
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select
-
 from news_sentiment.evaluation.benchmarks import NOT_REQUESTED_REASON, redact_local_paths
-from news_sentiment.explain import (
-    compute_faithfulness_curves,
-    explain_detailed,
+from news_sentiment.evaluation.faithfulness import (
+    EXACT_MAX_WORDS,
+    PHRASEBANK_KEY,
+    PHRASEBANK_TEST,
+    PHRASEBANK_VAL,
+    RUN_SET_KEYS,
+    SAMPLE_SEED,
+    SENTFIN_TEST,
+    SENTFIN_VAL,
+    SHORT_KEY,
+    EvalConfig,
+    Headline,
+    HeadlineSet,
+    bound_gaps,
+    check_methods,
+    estimate_seconds,
+    evaluate_headline,
+    load_sets,
+    short_limit,
 )
+from news_sentiment.explain.naopc import RANDOM_ORDERS, RANDOM_SEED
+from news_sentiment.explain.target import TARGET_PREDICTED
 from news_sentiment.models.base import SentimentModel
 from news_sentiment.models.registry import get_model, list_models
-from news_sentiment.storage.database import get_db_session, init_db
-from news_sentiment.storage.models import Article
+
+DEFAULT_MODELS = "roberta,finbert,fine_tuned,fine_tuned_sentfin"
+DEFAULT_METHODS = "occlusion,integrated_gradients,shap"
+# The sample the prompt names for a run too long for a T4; the runtime estimate prices it.
+PLANNED_SAMPLE_SIZE = 200
+ESTIMATE_HEADLINES = 5
+BEAM_CHECK_HEADLINES = 50
+BEAM_TOLERANCE = 0.01
+LIBRARIES = ("torch", "transformers", "captum", "shap", "numpy")
+
+
+class CheckpointMismatch(Exception):
+    """A checkpoint was made with another setup, so its results cannot be resumed."""
 
 
 def get_git_commit() -> str:
-    """Retrieve current Git commit SHA."""
+    """The current commit, or "unknown" outside a git checkout."""
     try:
         res = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            capture_output=True,
-            text=True,
-            check=True,
+            ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True
         )
         return res.stdout.strip()
-    except Exception:
+    except (OSError, subprocess.CalledProcessError):
         return "unknown"
 
 
 def get_file_sha256(path: Path) -> str:
-    """Compute SHA-256 hash of a file."""
-    if not path.exists():
-        return "unknown"
     h = hashlib.sha256()
     with path.open("rb") as f:
         for chunk in iter(lambda: f.read(65536), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+def library_versions() -> dict[str, str]:
+    versions = {}
+    for name in LIBRARIES:
+        try:
+            versions[name] = metadata.version(name)
+        except metadata.PackageNotFoundError:
+            versions[name] = "not installed"
+    return versions
+
+
+def device_name() -> str:
+    """Where the Hugging Face models run: the first GPU if there is one (as in transformer.py)."""
+    try:
+        import torch
+    except ImportError:
+        return "cpu"
+    if torch.cuda.is_available():
+        return f"cuda ({torch.cuda.get_device_name(0)})"
+    return "cpu"
 
 
 def ensure_models_available(
@@ -74,510 +134,515 @@ def ensure_models_available(
     return models, skipped
 
 
-def load_jsonl(path: Path) -> list[dict[str, Any]]:
-    """Read jsonl file into memory."""
-    if not path.exists():
-        raise FileNotFoundError(f"File not found: {path}")
-    items: list[dict[str, Any]] = []
-    with path.open("r", encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if line:
-                items.append(json.loads(line))
-    return items
+def write_json_atomic(path: Path, data: Any) -> None:
+    """Write JSON so that a crash mid-write leaves the old file whole: a temporary file is
+    written in full, then renamed over it."""
+    text = json.dumps(data, indent=2)  # fails here, before anything is touched
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
 
 
-def check_method_real_support(
-    model_name: str, model: SentimentModel, method: str
-) -> tuple[bool, str]:
-    """Verify that a model x method combination can run real explainability."""
-    if method == "occlusion":
-        return True, "Supported"
-
-    if method == "integrated_gradients":
-        get_pipe = getattr(model, "_get_pipeline", None)
-        pipe = get_pipe() if get_pipe is not None else getattr(model, "_pipeline", None)
-        if pipe is None:
-            return (
-                False,
-                f"Model '{model_name}' has no PyTorch pipeline/embeddings for Captum",
-            )
-        try:
-            import captum  # noqa: F401
-            import torch  # noqa: F401
-        except ImportError:
-            return (
-                False,
-                "Captum and PyTorch are required (pip install 'news-sentiment[ml,explain]')",
-            )
-        return True, "Supported"
-
-    if method == "shap":
-        get_pipe = getattr(model, "_get_pipeline", None)
-        pipe = get_pipe() if get_pipe is not None else getattr(model, "_pipeline", None)
-        if pipe is None:
-            return (
-                False,
-                f"Model '{model_name}' has no transformer pipeline for SHAP Text Explainer",
-            )
-        try:
-            import shap  # noqa: F401
-        except ImportError:
-            return (
-                False,
-                "shap library is required (pip install 'news-sentiment[explain]')",
-            )
-        return True, "Supported"
-
-    return False, f"Unknown method '{method}'"
+def _read_json(path: Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
-def run_faithfulness_benchmarks(
-    models: dict[str, SentimentModel],
-    methods: list[str],
-    benchmark_samples: list[dict[str, Any]],
-    max_steps: int = 5,
-    random_samples: int = 10,
-    seed: int = 42,
+def _file_name(model_name: str, set_key: str) -> str:
+    return f"{model_name}__{set_key}.json"
+
+
+def _flatten(value: Any, prefix: str = "") -> Iterator[tuple[str, Any]]:
+    if isinstance(value, dict):
+        for k, v in value.items():
+            yield from _flatten(v, f"{prefix}.{k}" if prefix else k)
+    elif isinstance(value, list):
+        yield prefix, value
+    else:
+        yield prefix, value
+
+
+def fingerprint(
+    model: SentimentModel, hset: HeadlineSet, config: dict[str, Any], dataset_sha256: str
 ) -> dict[str, Any]:
-    """Execute deletion/insertion curve evaluation across all model x method pairs."""
-    results: dict[str, Any] = {
-        "metadata": {
-            "num_samples": len(benchmark_samples),
-            "max_steps": max_steps,
-            "random_samples": random_samples,
-            "seed": seed,
-        },
-        "models": {},
-        "not_run": {},
+    """Everything a checkpoint's results depend on. A checkpoint is resumed only if every
+    field is equal, so results made by other code, weights, data or settings never mix."""
+    return {
+        "git_commit": get_git_commit(),
+        "model": model.name,
+        "model_version": model.version,
+        "set": hset.key,
+        "dataset_sha256": dataset_sha256,
+        "headline_ids": [h.id for h in hset.headlines],
+        "config": config,
+        "libraries": library_versions(),
     }
 
-    total_evals = len(models) * len(methods) * len(benchmark_samples)
-    print(f"\n[Faithfulness] Running up to {total_evals} evaluations...")
 
-    for model_name, model in models.items():
-        results["models"][model_name] = {}
-        for method in methods:
-            is_supported, reason = check_method_real_support(model_name, model, method)
-            if not is_supported:
-                print(f"  -> Skipping {model_name} with method '{method}': {reason}")
-                results["not_run"][f"{model_name}:{method}"] = reason
-                continue
+def load_checkpoint(path: Path, fp: dict[str, Any], restart: bool) -> dict[str, Any] | None:
+    """The checkpoint to resume, None to start afresh.
 
-            print(f"  -> Evaluating {model_name} with real method: {method}...")
-            attr_type = "exact" if method == "occlusion" else "approximation"
-            is_exact = method == "occlusion"
-            if method == "occlusion":
-                approx_details = "Exact leave-one-out sequence perturbation"
-            elif method == "integrated_gradients":
-                approx_details = "Captum Layer Integrated Gradients, 50 steps, word embeddings"
-            else:
-                approx_details = "Permutation Shapley values, one player per word"
+    Raises:
+        CheckpointMismatch: if the checkpoint was made with another setup and restart is off.
+    """
+    if not path.exists() or restart:
+        return None
+    saved: dict[str, Any] = _read_json(path)
+    if saved.get("fingerprint") != fp:
+        old = dict(_flatten(saved.get("fingerprint", {})))
+        new = dict(_flatten(fp))
+        differ = sorted(k for k in old.keys() | new.keys() if old.get(k) != new.get(k))
+        raise CheckpointMismatch(
+            f"{path} was made with another setup (it differs in {', '.join(differ)}). "
+            "Delete it or pass --restart to evaluate that model and set again."
+        )
+    return saved
 
-            del_aopcs: list[float] = []
-            rand_del_aopcs: list[float] = []
-            gains: list[float] = []
-            ins_aopcs: list[float] = []
-            rand_ins_aopcs: list[float] = []
-            del_curves_acc: list[list[float]] = [[] for _ in range(max_steps)]
-            ins_curves_acc: list[list[float]] = [[] for _ in range(max_steps)]
 
-            for sample in benchmark_samples:
-                text = sample["text"]
-                exp = explain_detailed(text=text, model=model, method=method, use_cache=False)
-                if exp.is_approximation and method != "occlusion":
-                    raise RuntimeError(
-                        f"Explanation for {model_name} ({method}) returned surrogate fallback."
-                    )
+def _provenance(
+    model: SentimentModel, hset: HeadlineSet, dataset_sha256: str, devices: list[str]
+) -> dict[str, Any]:
+    return {
+        "git_commit": get_git_commit(),
+        "run_mode": "real",
+        "model_id": model.name,
+        "model_revision": model.version,
+        "dataset": hset.key,
+        "dataset_sha256": dataset_sha256,
+        "created_at": datetime.now(UTC).isoformat(),
+        "devices": devices,
+        "libraries": library_versions(),
+    }
 
-                res = compute_faithfulness_curves(
-                    text=text,
-                    attributions=exp.attributions,
-                    model=model,
-                    max_steps=max_steps,
-                    random_samples=random_samples,
-                    seed=seed,
-                )
 
-                del_aopcs.append(res.deletion_curve.aopc)
-                rand_del_aopcs.append(res.random_deletion_aopc)
-                gains.append(res.deletion_aopc_gain)
-                ins_aopcs.append(res.insertion_curve.aopc)
-                rand_ins_aopcs.append(res.random_insertion_aopc)
+def evaluate_set(
+    model: SentimentModel,
+    hset: HeadlineSet,
+    config: EvalConfig,
+    path: Path,
+    fp: dict[str, Any],
+    dataset_sha256: str,
+    saved: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Evaluate the headlines of a set that the checkpoint does not hold yet, saving the
+    checkpoint after each one. Returns the finished checkpoint."""
+    records: list[dict[str, Any]] = list(saved["records"]) if saved else []
+    devices: list[str] = list(saved["provenance"]["devices"]) if saved else []
+    if device_name() not in devices:
+        devices.append(device_name())
+    done = {r["id"] for r in records}
+    todo = [h for h in hset.headlines if h.id not in done]
+    print(f"  {model.name} on {hset.key}: {len(done)} saved, {len(todo)} to go")
 
-                for step_idx, score in enumerate(res.deletion_curve.step_scores):
-                    if step_idx < max_steps:
-                        del_curves_acc[step_idx].append(score)
-                for step_idx, score in enumerate(res.insertion_curve.step_scores):
-                    if step_idx < max_steps:
-                        ins_curves_acc[step_idx].append(score)
+    def save(complete: bool) -> dict[str, Any]:
+        checkpoint = {
+            "provenance": _provenance(model, hset, dataset_sha256, devices),
+            "fingerprint": fp,
+            "complete": complete,
+            "records": records,
+        }
+        write_json_atomic(path, checkpoint)
+        return checkpoint
 
-            num_s = len(benchmark_samples)
-            mean_del_aopc = round(sum(del_aopcs) / num_s, 4) if num_s else 0.0
-            mean_rand_del = round(sum(rand_del_aopcs) / num_s, 4) if num_s else 0.0
-            mean_gain = round(sum(gains) / num_s, 4) if num_s else 0.0
-            mean_ins_aopc = round(sum(ins_aopcs) / num_s, 4) if num_s else 0.0
-            mean_rand_ins = round(sum(rand_ins_aopcs) / num_s, 4) if num_s else 0.0
-            pos_gains = sum(1 for g in gains if g > 0.0)
-            pct_faithful = round((pos_gains / num_s) * 100, 1) if num_s else 0.0
-
-            avg_del_curve = [
-                round(sum(steps) / len(steps), 4) if steps else 0.0 for steps in del_curves_acc
-            ]
-            avg_ins_curve = [
-                round(sum(steps) / len(steps), 4) if steps else 0.0 for steps in ins_curves_acc
-            ]
-
-            results["models"][model_name][method] = {
-                "attribution_type": attr_type,
-                "is_exact": is_exact,
-                "is_approximation": not is_exact,
-                "approximation_details": approx_details,
-                "deletion_aopc": mean_del_aopc,
-                "random_deletion_aopc": mean_rand_del,
-                "deletion_aopc_gain": mean_gain,
-                "insertion_aopc": mean_ins_aopc,
-                "random_insertion_aopc": mean_rand_ins,
-                "pct_faithful": pct_faithful,
-                "avg_deletion_curve": avg_del_curve,
-                "avg_insertion_curve": avg_ins_curve,
+    for i, h in enumerate(todo, start=1):
+        record = evaluate_headline(h.text, h.key, model, config)
+        records.append(
+            {
+                "id": h.id,
+                "text": h.text,
+                "n_space_words": h.n_space_words,
+                "stratum": h.stratum,
+                **record,
             }
+        )
+        save(complete=False)
+        if i % 10 == 0 or i == len(todo):
+            print(f"    {len(records)}/{len(hset.headlines)}")
+    order = {h.id: i for i, h in enumerate(hset.headlines)}
+    records.sort(key=lambda r: order[r["id"]])
+    return save(complete=True)
 
-    return results
+
+def _limit(sets: dict[str, HeadlineSet], limit: int) -> dict[str, HeadlineSet]:
+    """The first `limit` headlines of each set the models run on, for quick runs."""
+    if limit <= 0:
+        return sets
+    out = {
+        key: HeadlineSet(key, sets[key].headlines[:limit], sets[key].shares) for key in RUN_SET_KEYS
+    }
+    kept = {h.id for h in out[PHRASEBANK_KEY].headlines}
+    short = sets[SHORT_KEY]
+    out[SHORT_KEY] = HeadlineSet(
+        SHORT_KEY, tuple(h for h in short.headlines if h.id in kept), short.shares
+    )
+    return out
 
 
-def run_database_caching_exercise(models: dict[str, SentimentModel]) -> int:
-    """Exercise database caching of explanations on ingested articles."""
-    init_db()
-    with get_db_session() as session:
-        articles = list(session.scalars(select(Article).limit(10)).all())
-        if not articles:
-            return 0
-        cached_count = 0
-        for art in articles:
-            for _m_name, model in models.items():
-                for method in ["occlusion", "integrated_gradients", "shap"]:
-                    explain_detailed(
-                        text=art.title,
-                        model=model,
-                        method=method,
-                        article_id=art.id,
-                        session=session,
-                        use_cache=True,
+def _set_info(hset: HeadlineSet) -> dict[str, Any]:
+    strata: dict[str, int] = {}
+    for h in hset.headlines:
+        strata[h.stratum] = strata.get(h.stratum, 0) + 1
+    return {
+        "n": len(hset.headlines),
+        "ids": [h.id for h in hset.headlines],
+        "strata": strata,
+        "shares": hset.shares,
+    }
+
+
+def _requested(text: str) -> list[str]:
+    return [m.strip().lower() for m in text.split(",") if m.strip()]
+
+
+def _load_models(args: argparse.Namespace) -> tuple[dict[str, SentimentModel], dict[str, str]]:
+    models, not_run = ensure_models_available(_requested(args.models))
+    for model in models.values():
+        if hasattr(model, "batch_size") and args.batch_size > 0:
+            model.batch_size = args.batch_size
+    return models, not_run
+
+
+def run(args: argparse.Namespace) -> int:
+    config = EvalConfig(methods=tuple(_requested(args.methods)), beam_size=args.beam_size)
+    paths = {
+        PHRASEBANK_KEY: Path(args.phrasebank_path),
+        "sentfin_single_test": Path(args.sentfin_path),
+    }
+    shas = {key: get_file_sha256(p) for key, p in paths.items()}
+    sets = _limit(
+        load_sets(args.sample_size, paths[PHRASEBANK_KEY], paths["sentfin_single_test"]),
+        args.limit_per_set,
+    )
+    run_config = {
+        **config.as_dict(),
+        "sample_size": args.sample_size,
+        "sample_seed": SAMPLE_SEED,
+        "random_orders": RANDOM_ORDERS,
+        "random_seed": RANDOM_SEED,
+        "limit_per_set": args.limit_per_set,
+    }
+    checkpoint_dir = Path(args.checkpoint_dir)
+    output_dir = Path(args.output_dir)
+
+    models, not_run = _load_models(args)
+    finished: dict[str, dict[str, dict[str, Any]]] = {}
+    try:
+        for name, model in models.items():
+            plans = []
+            for key in RUN_SET_KEYS:
+                fp = fingerprint(model, sets[key], run_config, shas[key])
+                path = checkpoint_dir / _file_name(name, key)
+                plans.append((key, fp, path, load_checkpoint(path, fp, args.restart)))
+            pending = []
+            for key, _, _, saved in plans:
+                done = {r["id"] for r in saved["records"]} if saved else set()
+                pending += [h for h in sets[key].headlines if h.id not in done]
+            if pending:
+                reason = check_methods(pending[0].text, model, config.methods, config.target)
+                if reason is not None:
+                    not_run[name] = reason
+                    print(f"Skipping model '{name}': {reason} (not run)", file=sys.stderr)
+                    continue
+            finished[name] = {}
+            for key, fp, path, saved in plans:
+                if saved and saved["complete"]:
+                    print(f"  {name} on {key}: finished before, resumed from {path}")
+                    finished[name][key] = saved
+                else:
+                    finished[name][key] = evaluate_set(
+                        model, sets[key], config, path, fp, shas[key], saved
                     )
-                    cached_count += 1
-        return cached_count
+    except CheckpointMismatch as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if not finished:
+        print("Error: no requested model could be evaluated; nothing written.", file=sys.stderr)
+        return 1
+
+    headlines_dir = output_dir / "headlines"
+    written = set()
+    models_out: dict[str, Any] = {}
+    devices: list[str] = []
+    for name, by_set in finished.items():
+        models_out[name] = {"version": models[name].version, "sets": {}}
+        for key, checkpoint in by_set.items():
+            file_name = _file_name(name, key)
+            write_json_atomic(headlines_dir / file_name, checkpoint)
+            written.add(file_name)
+            devices += [d for d in checkpoint["provenance"]["devices"] if d not in devices]
+            models_out[name]["sets"][key] = {
+                "file": f"headlines/{file_name}",
+                "n": len(checkpoint["records"]),
+                "seconds": sum(r["seconds"] for r in checkpoint["records"]),
+            }
+    for old in headlines_dir.glob("*__*.json"):
+        if old.name not in written:  # from an earlier run, and not part of this one
+            old.unlink()
+
+    summary = {
+        "provenance": {
+            "git_commit": get_git_commit(),
+            "run_mode": "real",
+            "model_id": ",".join(finished),
+            "model_revision": ",".join(models[n].version for n in finished),
+            "dataset": ",".join(RUN_SET_KEYS),
+            "dataset_sha256": ",".join(shas[k] for k in RUN_SET_KEYS),
+            "dataset_sha256_by_key": shas,
+            "created_at": datetime.now(UTC).isoformat(),
+            "devices": devices,
+            "libraries": library_versions(),
+        },
+        "config": run_config,
+        "sets": {
+            **{key: _set_info(sets[key]) for key in RUN_SET_KEYS},
+            SHORT_KEY: {
+                **_set_info(sets[SHORT_KEY]),
+                "part_of": PHRASEBANK_KEY,
+                "max_space_words": short_limit(paths["sentfin_single_test"]),
+            },
+        },
+        "models": models_out,
+        "not_run": not_run,
+    }
+    write_json_atomic(output_dir / "faithfulness_results.json", summary)
+    print(f"Saved {output_dir / 'faithfulness_results.json'}")
+    return 0
 
 
-# Published under "Case Study" as a real sentence, so it is copied verbatim from the Financial
-# PhraseBank test split (id 3). Never add a headline that is not in a real dataset.
-CASE_STUDIES: list[dict[str, str]] = [
-    {
-        "title": "Financial Earnings Growth (Financial PhraseBank test id 3)",
-        "text": (
-            "Operating profit rose to EUR 13.1 mn from EUR 8.7 mn in the corresponding period "
-            "in 2007 representing 7.7 % of net sales ."
-        ),
-    },
-]
+def _val_sets(args: argparse.Namespace) -> dict[str, HeadlineSet]:
+    return load_sets(0, Path(args.val_phrasebank_path), Path(args.val_sentfin_path))
 
 
-def run_case_studies(models: dict[str, SentimentModel]) -> list[dict[str, Any]]:
-    """Explain each case-study sentence with every model that ran."""
-    studies: list[dict[str, Any]] = []
-    for c in CASE_STUDIES:
-        text = c["text"]
-        study_rows: list[dict[str, Any]] = []
-        for m_name, model in models.items():
-            for method in ["occlusion"]:
-                exp = explain_detailed(text=text, model=model, method=method, use_cache=False)
-                sorted_attrs = sorted(exp.attributions, key=lambda a: abs(a.weight), reverse=True)
-                top_3 = [(a.token, round(a.weight, 3)) for a in sorted_attrs[:3]]
-                study_rows.append(
+def _seeded(headlines: tuple[Headline, ...], count: int) -> list[Headline]:
+    return random.Random(SAMPLE_SEED).sample(list(headlines), min(count, len(headlines)))
+
+
+def estimate_runtime(args: argparse.Namespace) -> int:
+    """Time a seeded draw of validation headlines per set and scale to the test sets.
+
+    Test headlines are never timed: the run must not be planned on what it measures.
+    """
+    config = EvalConfig(methods=tuple(_requested(args.methods)), beam_size=args.beam_size)
+    val = _val_sets(args)
+    count = args.limit_per_set or ESTIMATE_HEADLINES
+    timed_sets = {key: _seeded(val[key].headlines, count) for key in RUN_SET_KEYS}
+    test_paths = (Path(args.phrasebank_path), Path(args.sentfin_path))
+    targets = {
+        "full": load_sets(0, *test_paths),
+        "sample": load_sets(PLANNED_SAMPLE_SIZE, *test_paths),
+    }
+
+    models, not_run = _load_models(args)
+    out: dict[str, Any] = {}
+    for name, model in models.items():
+        timed = []
+        estimated = {}
+        for key, headlines in timed_sets.items():
+            for h in headlines:
+                record = evaluate_headline(h.text, h.key, model, config)
+                timed.append(
                     {
-                        "model": m_name,
-                        "method": method,
-                        "score": round(exp.prediction_score, 3),
-                        "top_attrs": top_3,
+                        "set": key,
+                        "id": h.id,
+                        "n_words": h.n_words,
+                        "seconds": record["seconds"],
+                        "texts_scored": record["texts_scored"],
                     }
                 )
-        studies.append({"title": c["title"], "text": text, "rows": study_rows})
+        for target, sets in targets.items():
+            by_set = {}
+            for key in RUN_SET_KEYS:
+                pairs = [(t["n_words"], t["seconds"]) for t in timed if t["set"] == key]
+                by_set[key] = estimate_seconds(pairs, [h.n_words for h in sets[key].headlines])
+            estimated[target] = {"total": sum(by_set.values()), "by_set": by_set}
+        out[name] = {"timed": timed, "estimated_seconds": estimated}
+        print(f"{name}: about {estimated['full']['total'] / 3600:.1f} h for the full sets")
 
-    return studies
+    write_json_atomic(
+        Path(args.estimate_runtime),
+        {
+            "is_estimate": True,
+            "method": (
+                "seconds per squared word of the timed validation headlines, times the sum "
+                "of squared word counts of each test set (estimate_seconds)"
+            ),
+            "device": device_name(),
+            "config": {**config.as_dict(), "planned_sample_size": PLANNED_SAMPLE_SIZE},
+            "timed_per_set": count,
+            "models": out,
+            "not_run": {k: v for k, v in not_run.items() if v != NOT_REQUESTED_REASON},
+            "git_commit": get_git_commit(),
+        },
+    )
+    return 0
 
 
-def build_explainability_docs_markdown(
-    faith_data: dict[str, Any],
-    not_run: dict[str, str],
-    case_studies: list[dict[str, Any]],
-) -> str:
-    """Generate docs/EXPLAINABILITY.md with strictly verified results tables and case studies."""
-    lines: list[str] = [
-        "# Explainability and Faithfulness Evaluation",
-        "",
-        "> **Empirical Integrity Mandate**: All numerical tables in this document are",
-        "> automatically generated from `reports/explainability/` artifacts by",
-        "> `scripts/faithfulness.py`. No metrics are manually entered.",
-        "",
-        "---",
-        "",
-        "## 1. Executive Summary & Research Question",
-        "",
-        "In sentiment analysis of financial and general news headlines, black-box predictions are",
-        "insufficient for high-stakes operational workflows. Understanding **why** a model",
-        "assigned a specific score requires feature attribution methods that are **faithful**",
-        "(accurately reflecting the model's internal decision logic).",
-        "",
-        "This evaluation framework addresses the central research question:",
-        "**Faithfulness**: Do attribution weights reflect what genuinely drives predictions,",
-        "or do they fail perturbation tests when tokens are deleted or inserted?",
-        "",
-        "---",
-        "",
-        "## 2. Unified Explanation Interface",
-        "",
-        "All models and methods adhere to the unified explainability interface:",
-        "",
-        "```python",
-        "explain(text: str, model: SentimentModel, method: str) -> list[TokenAttribution]",
-        "```",
-        "",
-        "Where each `TokenAttribution(token: str, weight: float)` provides a continuous signed",
-        "weight in `[-1.0, 1.0]`:",
-        "- **Positive weight ($w_i > 0$)**: The token drives the model toward a positive score.",
-        "- **Negative weight ($w_i < 0$)**: The token drives the model toward a negative score.",
-        "- **Zero weight ($w_i = 0$)**: The token has negligible impact on the model's output.",
-        "",
-        "---",
-        "",
-        "## 3. Implemented Explainers & Mathematical Formulations",
-        "",
-        "### 3.1 Leave-One-Out Occlusion Explainer",
-        "- **Formula**: For a text sequence $T = (t_1, \\dots, t_N)$, the occlusion weight is:",
-        "  $$w_i = S(T) - S(T \\setminus \\{t_i\\})$$",
-        "  where $S(\\cdot) \\in [-1.0, 1.0]$ is the model's continuous prediction score.",
-        "- **Negation Dynamics**: Under leave-one-out occlusion, negation contexts are handled",
-        '  correctly. For example, in the phrase `"not good"` ($S = -0.3412$ in VADER):',
-        '  - Without `"not"`, the text becomes `"good"` ($S = +0.4404$), yielding',
-        "    $w_{\\text{not}} = -0.3412 - (+0.4404) = -0.7816$.",
-        '  - Without `"good"`, the text becomes `"not"` ($S = 0.0$), yielding',
-        "    $w_{\\text{good}} = -0.3412 - 0.0 = -0.3412$.",
-        '  - The negative score is correctly attributed to `"not"` as the inversion operator,',
-        '    and `"good"` is **not** presented as positive.',
-        "",
-        "### 3.2 Integrated Gradients (`captum`)",
-        "- **Formula**: Approximates the path integral of gradients along the straight line from a",
-        "  baseline embedding $x'$ to input $x$:",
-        "  $$\\text{IG}_i(x) = (x_i - x'_i) \\times \\int_{0}^{1} "
-        "\\frac{\\partial F(x' + \\alpha (x - x'))}{\\partial x_i} d\\alpha$$",
-        "- Implemented via Captum's `LayerIntegratedGradients` on the word embeddings",
-        "  (`get_input_embeddings()`), with a `<pad>` baseline that keeps special tokens",
-        "  unchanged. Tokenizer pieces are mapped onto words by character offsets.",
-        "- Without Captum, a fast tokenizer or a Hugging Face model, the explainer falls back",
-        "  to leave-one-out occlusion and labels the result `is_approximation: true`.",
-        "",
-        "### 3.3 SHAP (`shap`)",
-        "- **Formula**: Shapley values with one player per word, so that",
-        "  $$\\sum_{i=1}^{N} \\phi_i = S(T) - S(\\emptyset)$$",
-        "- Implemented with `shap.explainers.Permutation` over a binary word mask (all-zero",
-        "  background, fixed seed); the sum above holds exactly. Without shap, the explainer",
-        "  falls back to leave-one-out occlusion and labels the result `is_approximation: true`.",
-        "",
-        "---",
-        "",
-        "## 4. Faithfulness Evaluation: Deletion and Insertion Curves (AOPC)",
-        "",
-        "### 4.1 Methodology & Metric Definition",
-        "To test whether attribution weights reflect actual model mechanisms:",
-        "- **Deletion Curve**: Progressively delete top-$k$ tokens ($k=1..5$) ranked by $|w_i|$;",
-        "  record the score degradation $\\Delta_k = |S_{\\text{full}} - S_{-k}|$.",
-        "- **Area Over the Perturbation Curve (AOPC)**:",
-        "  $$\\text{AOPC} = \\frac{1}{K} \\sum_{k=1}^{K} |S(T) - S(T^{(k)})|$$",
-        "- **Random-Token Baseline**: Average deletion AOPC across 10 random permutations.",
-        "- **Faithfulness Gain ($\\Delta_{\\text{AOPC}}$)**: $\\text{AOPC}_{\\text{method}} - "
-        "\\text{AOPC}_{\\text{random}}$. Positive gain confirms faithfulness.",
-        "",
-        "### 4.2 Benchmark Results Table (Financial PhraseBank Test Split)",
-        "",
-        "| Model | Method | Nature | Del AOPC | Rand AOPC | Gain | Ins AOPC | Faithful (%) |",
-        "| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: |",
+def beam_check(args: argparse.Namespace) -> int:
+    """Compare beam sizes with the exact search on validation headlines short enough for it."""
+    sizes = [int(s) for s in args.beam_sizes.split(",")]
+    val = _val_sets(args)
+    count = args.limit_per_set or BEAM_CHECK_HEADLINES
+    headlines = [
+        h
+        for key in RUN_SET_KEYS
+        for h in _seeded(
+            tuple(h for h in val[key].headlines if h.n_words <= EXACT_MAX_WORDS), count
+        )
     ]
-
-    for m_name, methods_dict in faith_data.get("models", {}).items():
-        for method_name, m_vals in methods_dict.items():
-            nature = m_vals.get("attribution_type", "exact").title()
-            del_aopc = f"{m_vals['deletion_aopc']:.4f}"
-            rand_del = f"{m_vals['random_deletion_aopc']:.4f}"
-            gain = f"{m_vals['deletion_aopc_gain']:+.4f}"
-            ins_aopc = f"{m_vals['insertion_aopc']:.4f}"
-            pct = f"{m_vals['pct_faithful']:.1f}%"
-            lines.append(
-                f"| `{m_name}` | `{method_name}` | {nature} | {del_aopc} | {rand_del} | "
-                f"**{gain}** | {ins_aopc} | {pct} |"
-            )
-
-    if not_run:
-        lines.extend(
-            [
-                "",
-                "---",
-                "",
-                "## 5. Planned Evaluations (Not Yet Run)",
-                "",
-            ]
-        )
-        for m_name, reason in not_run.items():
-            lines.append(f"- **`{m_name}`**: Planned, not yet run ({reason}).")
-
-    lines.extend(
-        [
-            "",
-            "---",
-            "",
-            "## 6. Case Study with Token Attributions",
-            "",
-            "Explained by every model in this run. The sentence is copied verbatim from the",
-            "Financial PhraseBank test split.",
-            "",
+    models, not_run = _load_models(args)
+    out: dict[str, Any] = {}
+    for name, model in models.items():
+        records = [
+            {"set": h.set_key, "id": h.id, **bound_gaps(h.text, model, sizes, TARGET_PREDICTED)}
+            for h in headlines
         ]
+        by_size = {}
+        for size in sizes:
+            gaps = [r["beam"][str(size)]["gap"] for r in records]
+            by_size[str(size)] = {
+                "max_gap": max(gaps, default=0.0),
+                "over_tolerance": sum(g > BEAM_TOLERANCE for g in gaps),
+            }
+        out[name] = {"headlines": len(records), "by_beam_size": by_size, "records": records}
+        print(f"{name}: {by_size}")
+    write_json_atomic(
+        Path(args.beam_check),
+        {
+            "tolerance": BEAM_TOLERANCE,
+            "max_words": EXACT_MAX_WORDS,
+            "per_set": count,
+            "models": out,
+            "not_run": {k: v for k, v in not_run.items() if v != NOT_REQUESTED_REASON},
+            "git_commit": get_git_commit(),
+        },
     )
+    return 0
 
-    for cs in case_studies:
-        lines.extend(
-            [
-                f"### Case Study: {cs['title']}",
-                f'> Headline: *"{cs["text"]}"*',
-                "",
-                "| Model | Method | Predicted Score | Top Attributions (Token: Weight) |",
-                "| :--- | :--- | :---: | :--- |",
-            ]
+
+def _differences(
+    saved: dict[str, Any], fresh: dict[str, Any], tolerance: float
+) -> Iterator[tuple[str, Any, Any]]:
+    old = dict(_flatten(saved))
+    for field, value in _flatten(fresh):
+        if field == "seconds":
+            continue
+        before = old.get(field)
+        both_numbers = all(
+            isinstance(v, int | float) and not isinstance(v, bool) for v in (before, value)
         )
-        for row in cs["rows"]:
-            attrs_str = ", ".join(f"`{t}`: {w:+.3f}" for t, w in row["top_attrs"])
-            lines.append(
-                f"| `{row['model']}` | `{row['method']}` | {row['score']:+.3f} | {attrs_str} |"
-            )
-        lines.append("")
-
-    lines.extend(
-        [
-            "---",
-            "",
-            "## 7. Database Explanation Caching",
-            "",
-            "Explanations are cached in SQLite / PostgreSQL via `article_explanations`:",
-            "- **Unique Constraint**: `(article_id, model_name, model_version, method)`",
-            "- **Stored Data**: Token attributions serialized with exact float weights.",
-            "- **Cache Invalidation**: Immutable by default; version changes store new rows.",
-        ]
-    )
-
-    return "\n".join(lines)
+        if both_numbers:
+            if abs(before - value) > tolerance:
+                yield field, before, value
+        elif before != value:
+            yield field, before, value
 
 
-def main() -> int:
-    """CLI execution entrypoint for faithfulness evaluations."""
-    parser = argparse.ArgumentParser(description="Evaluate explainability faithfulness.")
-    parser.add_argument(
-        "--models",
-        default="vader",
-        help="Comma-separated model names (default: vader).",
+def compare(args: argparse.Namespace) -> int:
+    """Rerun the first headlines of each model and set of a saved run, with its settings."""
+    root = Path(args.compare_to)
+    summary = _read_json(root / "faithfulness_results.json")
+    saved_config = summary["config"]
+    config = EvalConfig(
+        methods=tuple(saved_config["methods"]),
+        beam_size=saved_config["beam_size"],
+        exact_max_words=saved_config["exact_max_words"],
+        target=saved_config["target"],
     )
-    parser.add_argument(
-        "--methods",
-        default="occlusion",
-        help="Attribution methods to evaluate (default: occlusion).",
+    count = args.limit_per_set or ESTIMATE_HEADLINES
+    models, not_run = _load_models(args)
+    mismatches = []
+    checked = 0
+    for name, model in models.items():
+        if name not in summary["models"]:
+            not_run[name] = "not in the saved run"
+            continue
+        for key, info in summary["models"][name]["sets"].items():
+            for rec in _read_json(root / info["file"])["records"][:count]:
+                fresh = evaluate_headline(rec["text"], f"{key}:{rec['id']}", model, config)
+                checked += 1
+                for field, before, after in _differences(rec, fresh, args.tolerance):
+                    mismatches.append(
+                        {
+                            "model": name,
+                            "set": key,
+                            "id": rec["id"],
+                            "field": field,
+                            "saved": before,
+                            "fresh": after,
+                        }
+                    )
+    report = {
+        "compared_to": str(root),
+        "saved_git_commit": summary["provenance"]["git_commit"],
+        "git_commit": get_git_commit(),
+        "device": device_name(),
+        "tolerance": args.tolerance,
+        "headlines_checked": checked,
+        "mismatches": mismatches,
+        "not_run": {k: v for k, v in not_run.items() if v != NOT_REQUESTED_REASON},
+    }
+    if args.compare_output:
+        write_json_atomic(Path(args.compare_output), report)
+    print(
+        f"Checked {checked} headlines: {len(mismatches)} values differ by more than "
+        f"{args.tolerance}"
     )
-    parser.add_argument(
-        "--fpb-test",
-        default="data/benchmarks/financial_phrasebank/test.jsonl",
-        help="Path to FPB test split.",
-    )
+    return 0 if not mismatches else 1
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Faithfulness by normalized AOPC.")
+    parser.add_argument("--models", default=DEFAULT_MODELS, help="Comma-separated model names.")
+    parser.add_argument("--methods", default=DEFAULT_METHODS, help="Comma-separated methods.")
     parser.add_argument(
         "--sample-size",
         type=int,
-        default=60,
-        help="Number of benchmark samples (0 for all).",
+        default=PLANNED_SAMPLE_SIZE,
+        help="Headlines per set (0 for every headline); see load_sets.",
     )
-    parser.add_argument("--max-steps", type=int, default=5, help="Max perturbation steps.")
-    parser.add_argument("--random-samples", type=int, default=10, help="Random permutations.")
-    parser.add_argument("--seed", type=int, default=42, help="Random seed.")
-    parser.add_argument("--output-dir", default="reports/explainability", help="Output directory.")
-    parser.add_argument("--docs-path", default="docs/EXPLAINABILITY.md", help="Docs file path.")
-    args = parser.parse_args()
-
-    output_dir = Path(args.output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
-    docs_path = Path(args.docs_path)
-
-    # 1. Initialize models
-    print("Initializing sentiment models for explainability...")
-    req_models = [m.strip().lower() for m in args.models.split(",") if m.strip()]
-    eval_models, skipped_models = ensure_models_available(req_models)
-    if not eval_models:
-        print("Error: No requested models available for evaluation.", file=sys.stderr)
-        return 1
-
-    methods = [m.strip().lower() for m in args.methods.split(",") if m.strip()]
-
-    # 2. Load dataset
-    fpb_path = Path(args.fpb_test)
-    fpb_samples = load_jsonl(fpb_path)
-    if args.sample_size > 0 and len(fpb_samples) > args.sample_size:
-        fpb_samples = fpb_samples[: args.sample_size]
-
-    # 3. Faithfulness (AOPC)
-    faith_results = run_faithfulness_benchmarks(
-        models=eval_models,
-        methods=methods,
-        benchmark_samples=fpb_samples,
-        max_steps=args.max_steps,
-        random_samples=args.random_samples,
-        seed=args.seed,
+    parser.add_argument("--beam-size", type=int, default=5, help="Beam width for the bounds.")
+    parser.add_argument(
+        "--batch-size", type=int, default=64, help="Texts per transformer batch (0: one call)."
     )
-
-    # Provenance block
-    faith_results["provenance"] = {
-        "git_commit": get_git_commit(),
-        "run_mode": "real",
-        "model_id": ",".join(eval_models.keys()),
-        "model_revision": ",".join(m.version for m in eval_models.values()),
-        "dataset": "financial_phrasebank_test",
-        "dataset_sha256": get_file_sha256(fpb_path),
-        "created_at": datetime.now(UTC).isoformat(),
-    }
-    # Merge skipped models and methods into not_run
-    not_run_all = dict(skipped_models)
-    not_run_all.update(faith_results.get("not_run", {}))
-    faith_results["not_run"] = not_run_all
-
-    # 4. Case study. Saved with the results, so its numbers in the docs come from reports/.
-    case_studies = run_case_studies(eval_models)
-    faith_results["case_studies"] = case_studies
-
-    faith_path = output_dir / "faithfulness_results.json"
-    faith_path.write_text(json.dumps(faith_results, indent=2), encoding="utf-8")
-    print(f"Saved faithfulness results to: {faith_path}")
-
-    # 5. Database Caching Exercise
-    cached_n = run_database_caching_exercise(eval_models)
-    print(f"Exercised database explanation caching ({cached_n} entries saved/verified).")
-
-    # 6. Generate Documentation
-    doc_markdown = build_explainability_docs_markdown(
-        faith_data=faith_results,
-        not_run=skipped_models,
-        case_studies=case_studies,
+    parser.add_argument("--phrasebank-path", default=str(PHRASEBANK_TEST))
+    parser.add_argument("--sentfin-path", default=str(SENTFIN_TEST))
+    parser.add_argument("--val-phrasebank-path", default=str(PHRASEBANK_VAL))
+    parser.add_argument("--val-sentfin-path", default=str(SENTFIN_VAL))
+    parser.add_argument("--output-dir", default="reports/explainability")
+    parser.add_argument(
+        "--checkpoint-dir",
+        default=".checkpoints/faithfulness",
+        help="One file per model and set, saved after each headline (never in reports/).",
     )
-    docs_path.parent.mkdir(parents=True, exist_ok=True)
-    docs_path.write_text(doc_markdown, encoding="utf-8")
-    print(f"Generated explainability documentation in: {docs_path}")
+    parser.add_argument(
+        "--restart", action="store_true", help="Discard checkpoints made with another setup."
+    )
+    parser.add_argument(
+        "--limit-per-set", type=int, default=0, help="Only the first N headlines per set."
+    )
+    parser.add_argument("--estimate-runtime", metavar="PATH", help="Write a runtime estimate.")
+    parser.add_argument("--beam-check", metavar="PATH", help="Write the beam-size check.")
+    parser.add_argument("--beam-sizes", default="1,2,5,10")
+    parser.add_argument("--compare-to", metavar="DIR", help="A saved run to compare with.")
+    parser.add_argument("--compare-output", metavar="PATH", help="Where to write the comparison.")
+    parser.add_argument("--tolerance", type=float, default=1e-6)
+    return parser.parse_args()
 
-    report_md_path = output_dir / "explainability_report.md"
-    report_md_path.write_text(doc_markdown, encoding="utf-8")
-    print(f"Saved explainability report to: {report_md_path}")
 
-    return 0
+def main() -> int:
+    args = parse_args()
+    started = time.perf_counter()
+    if args.estimate_runtime:
+        code = estimate_runtime(args)
+    elif args.beam_check:
+        code = beam_check(args)
+    elif args.compare_to:
+        code = compare(args)
+    else:
+        code = run(args)
+    print(f"Done in {time.perf_counter() - started:.0f} s")
+    return code
 
 
 if __name__ == "__main__":
