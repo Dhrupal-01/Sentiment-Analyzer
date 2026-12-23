@@ -28,6 +28,7 @@ from news_sentiment.explain.naopc import (
     comprehensiveness_order,
     deletion_curve,
     normalized_aopc,
+    random_aopcs,
     random_orders,
     sufficiency_order,
 )
@@ -306,8 +307,7 @@ def evaluate_headline(
             "comprehensiveness_aopc": _scores(full, comprehensiveness_order(weights), game),
             "sufficiency_aopc": _scores(full, sufficiency_order(weights), game),
         }
-    orders = random_orders(game.n_words, key)
-    random_raw = [(_scores(full, o, game), _scores(full, o[::-1], game)) for o in orders]
+    random_raw = random_aopcs(random_orders(game.n_words, key), full, game)
 
     source, search, beam = _bound_search(game, config)
     found = [v for r in raw.values() for v in r.values()] + [v for pair in random_raw for v in pair]

@@ -119,32 +119,21 @@ def random_orders(n_words: int, key: str, count: int = RANDOM_ORDERS) -> list[li
     return orders
 
 
-def random_baseline(
-    orders: Sequence[Sequence[int]],
-    full_value: float,
-    scores: SubsetScores,
-    bounds: AopcBounds,
-) -> tuple[float | None, float | None]:
-    """Mean normalized comprehensiveness and sufficiency of random orders, or (None, None).
+def random_aopcs(
+    orders: Sequence[Sequence[int]], full_value: float, scores: SubsetScores
+) -> list[tuple[float, float]]:
+    """The raw comprehensiveness and sufficiency AOPC of each random order.
 
     A random order stands for a random ranking e: comprehensiveness deletes it front first,
     and sufficiency, rank(-e), deletes it back first.
     """
-    if bounds.equal:
-        return None, None
-    comp = [normalized_aopc(aopc(full_value, deletion_curve(o, scores)), bounds) for o in orders]
-    suff = [
-        normalized_aopc(aopc(full_value, deletion_curve(list(o)[::-1], scores)), bounds)
-        for o in orders
+    return [
+        (
+            aopc(full_value, deletion_curve(order, scores)),
+            aopc(full_value, deletion_curve(list(order)[::-1], scores)),
+        )
+        for order in orders
     ]
-    return _mean(comp), _mean(suff)
-
-
-def _mean(values: Sequence[float | None]) -> float:
-    """The mean of normalized scores, which are never None once the bounds differ."""
-    if any(v is None for v in values):
-        raise ValueError("a normalized score is missing although the bounds differ")
-    return sum(v for v in values if v is not None) / len(values)
 
 
 class DeletionGame:

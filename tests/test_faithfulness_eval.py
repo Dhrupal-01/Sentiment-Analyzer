@@ -35,6 +35,17 @@ def test_a_method_that_finds_the_true_effects_scores_1_and_0() -> None:
     assert 0.0 < random_comp < 1.0
 
 
+def test_random_orders_are_scored_front_first_and_back_first() -> None:
+    """On an additive model, deleting an order back first mirrors deleting it front first,
+    so each random order's normalized comprehensiveness and sufficiency sum to 1, and so do
+    their means. Scoring sufficiency front first as well would break that."""
+    record = evaluate_headline("up gain firm today", "s:1", AdditiveModel(), CONFIG)
+    scores = record["methods"]["random"]
+
+    assert scores["comprehensiveness"] + scores["sufficiency"] == pytest.approx(1.0)
+    assert scores["comprehensiveness"] != pytest.approx(0.5)
+
+
 def test_the_bounds_are_checked_against_the_exact_search_on_short_headlines() -> None:
     record = evaluate_headline("up gain firm today", "s:1", AdditiveModel(), CONFIG)
 

@@ -1,14 +1,10 @@
 """The random baseline: 10 random word orders per headline, each with its own seed."""
 
-import pytest
-
 from news_sentiment.explain.naopc import (
     RANDOM_ORDERS,
-    AopcBounds,
     aopc,
     deletion_curve,
-    normalized_aopc,
-    random_baseline,
+    random_aopcs,
     random_orders,
 )
 from tests.test_naopc import additive
@@ -36,24 +32,15 @@ def test_the_seeds_are_fixed_strings_so_the_orders_never_change() -> None:
     assert random_orders(5, key="x:1", count=1)[0] == [4, 3, 0, 1, 2]
 
 
-def test_the_baseline_is_the_mean_normalized_score_of_the_orders() -> None:
+def test_a_random_order_is_deleted_front_first_and_back_first() -> None:
     """Comprehensiveness deletes each random order front first; sufficiency deletes it back
     first, as rank(-e) would for a random ranking e."""
-    bounds = AopcBounds(lower=1.7 / 3, upper=2.3 / 3)
     orders = random_orders(3, key="k:1", count=4)
 
-    comp, suff = random_baseline(orders, 1.0, additive, bounds)
+    pairs = random_aopcs(orders, 1.0, additive)
 
-    expected_comp = [
-        normalized_aopc(aopc(1.0, deletion_curve(o, additive)), bounds) for o in orders
+    assert pairs == [
+        (aopc(1.0, deletion_curve(o, additive)), aopc(1.0, deletion_curve(o[::-1], additive)))
+        for o in orders
     ]
-    expected_suff = [
-        normalized_aopc(aopc(1.0, deletion_curve(o[::-1], additive)), bounds) for o in orders
-    ]
-    assert comp == pytest.approx(sum(expected_comp) / 4)  # type: ignore[arg-type]
-    assert suff == pytest.approx(sum(expected_suff) / 4)  # type: ignore[arg-type]
-    assert comp + suff == pytest.approx(1.0)  # additive game: reversing mirrors the curve
-
-
-def test_the_baseline_has_no_value_when_the_bounds_are_equal() -> None:
-    assert random_baseline([[0]], 1.0, additive, AopcBounds(lower=0.5, upper=0.5)) == (None, None)
+    assert any(comp != suff for comp, suff in pairs)  # front first and back first differ
