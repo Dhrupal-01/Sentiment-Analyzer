@@ -59,6 +59,9 @@ class HFTransformerModel(SentimentModel):
         self.label_mapping = label_mapping or DEFAULT_LABEL_MAPPINGS.get(model_id, {})
         self.pipeline_factory = pipeline_factory
         self._pipeline: Any = None
+        # Texts per forward pass. None (the API and website) lets the pipeline take one text
+        # at a time; the faithfulness run sets it, since a GPU is slow on one text at a time.
+        self.batch_size: int | None = None
 
     @property
     def name(self) -> str:
@@ -115,7 +118,9 @@ class HFTransformerModel(SentimentModel):
             return []
 
         pipe = self._get_pipeline()
-        raw_outputs = pipe(texts)
+        raw_outputs = (
+            pipe(texts) if self.batch_size is None else pipe(texts, batch_size=self.batch_size)
+        )
 
         predictions: list[Prediction] = []
         for output in raw_outputs:
