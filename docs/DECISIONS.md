@@ -684,3 +684,32 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
 - **Alternatives Rejected**:
   - Widening the general rule now: Rejected at the owner's request; it would fail on the 12 lines above, which are left for Phase 5.
   - Accepting the prediction anywhere in a paragraph that cites ADR-048: Rejected because a sentence that does not cite ADR-048 could then pass the prediction off as a result.
+
+## ADR-051: The Owner's Faithfulness Predictions, Recorded Before Any Run
+- **Date**: 2026-12-23
+- **Status**: Recorded before any explainer or faithfulness metric has run on the Financial PhraseBank test split or on SEntFiN single test for this evaluation, and before its main comparisons are fixed.
+- **Predictions**: Asked for predictions that each name a model, a method, a set, a metric, and a number or a direction, with a one-line reason, the owner answered, verbatim:
+
+```text
+1. fine_tuned, SHAP, PhraseBank test, normalized comprehensiveness: about
+   0.6. Reason: SHAP finds important words by deleting them, just as the
+   score does, and a PhraseBank sentence usually turns on one or two words
+   like "rose" or "loss".
+2. fine_tuned, SHAP, SEntFiN single test, normalized comprehensiveness:
+   lower than on PhraseBank sentences of 19 words or fewer, by about 0.05.
+   Reason: words like "Sensex", "crore", "Rs" and Indian company names are
+   unfamiliar to a model trained on Finnish news, so it spreads its decision
+   over more words.
+3. SEntFiN single test, SHAP, normalized comprehensiveness:
+   fine_tuned_sentfin within 0.05 of fine_tuned. Reason: once confidence is
+   normalized out, faithfulness depends on how the method fits the model,
+   not on which data the model was trained on.
+4. SEntFiN single test, averaged over the four models, normalized
+   comprehensiveness, best to worst: SHAP > occlusion > IG. Reason: SHAP and
+   occlusion both work by deleting words, as the score does, while IG works
+   from gradients, which deletion never tests.
+```
+
+- **Reasoning**: A prediction written down after the results could be fitted to them. These are committed on their own, before anything runs, and quoted as given, with nothing added.
+- **Alternatives Rejected**:
+  - Recording the predictions with the results: Rejected because nothing would then show that they came first.
