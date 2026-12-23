@@ -2,12 +2,14 @@
 
 import json
 import sys
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 import pytest
 import scripts.faithfulness as faithfulness
 
+from news_sentiment.evaluation.faithfulness_stats import summarize
 from news_sentiment.models.base import SentimentModel
 from tests.faithfulness_fakes import AdditiveModel
 
@@ -38,6 +40,10 @@ def _use(monkeypatch: pytest.MonkeyPatch, models: dict[str, SentimentModel]) -> 
 
     monkeypatch.setattr(faithfulness, "get_model", get_model)
     monkeypatch.setattr(faithfulness, "list_models", lambda: [*models, "other"])
+    # Fewer resamples than ADR-052's, to keep the tests fast; test_faithfulness_stats pins those
+    monkeypatch.setattr(
+        faithfulness, "summarize", partial(summarize, single_resamples=50, comparison_resamples=50)
+    )
 
 
 def _run(monkeypatch: pytest.MonkeyPatch, data: dict[str, Path], *extra: str) -> int:
@@ -279,3 +285,23 @@ def test_a_new_run_leaves_no_file_of_an_earlier_run_in_reports(
         "additive__financial_phrasebank_test.json",
         "additive__sentfin_single_test.json",
     ]
+
+
+def test_the_summary_holds_the_results_and_they_can_be_recomputed_from_reports(
+    monkeypatch: pytest.MonkeyPatch, data: dict[str, Path]
+) -> None:
+    """The results come from the headline files alone, so anyone can recompute them."""
+    _use(monkeypatch, {"additive": AdditiveModel()})
+    assert _run(monkeypatch, data) == 0
+    path = data["out"] / "faithfulness_results.json"
+    first = json.loads(path.read_text())
+    assert {c["id"] for c in first["results"]["comparisons"] if c["kind"] == "main"} == {
+        f"main_{i}" for i in range(1, 7)
+    }
+
+    _use(monkeypatch, {})  # no model can load: none is needed
+    assert _run(monkeypatch, data, "--summarize-only") == 0
+
+    again = json.loads(path.read_text())
+    assert again["results"] == first["results"]
+    assert again["provenance"]["results_git_commit"] == first["provenance"]["git_commit"]

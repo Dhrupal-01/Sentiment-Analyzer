@@ -837,3 +837,23 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
 - **Alternatives Rejected**:
   - Saving only when a model and set is finished: Rejected because a disconnect late in a long set would lose all of that set's headlines.
   - Resuming any checkpoint with the same name: Rejected because results from two commits or two models could be mixed without anyone knowing.
+
+## ADR-059: How the Faithfulness Results Are Computed
+- **Date**: 2026-12-24
+- **Decision**: `news_sentiment.evaluation.faithfulness_stats.summarize` computes every faithfulness result from the headline files alone. `scripts/faithfulness.py` stores the results in `faithfulness_results.json`; with `--summarize-only` it recomputes them from `reports/` without loading a model.
+  - **Unit**: The unit of resampling is a headline. For a mean over the four models, each drawn headline brings its values for every model it is defined for, as ADR-052 fixed for comparisons 1 to 3. The same rule applies to every pooled mean.
+  - **Scores**: Each model, and the four averaged, gets a mean of normalized comprehensiveness and sufficiency per method, random orders included, on each of the three sets. Intervals use 1,000 resamples (ADR-016).
+  - **Comparisons**: All use 10,000 resamples, seed 42 and 95% percentile intervals.
+    - Methods are compared paired by headline: the three pairs of ADR-052, and each method against random orders.
+    - The short PhraseBank sentences are compared with SEntFiN, each set resampled on its own.
+    - `fine_tuned_sentfin` is compared with `fine_tuned`, paired by headline.
+    - Each comparison is computed for every model, the four averaged, every set and both metrics. The six of ADR-052 are labelled `main_1` to `main_6`; every other is labelled exploratory. A main comparison whose model or method did not run is listed without a value, so its absence shows.
+  - **Strata**: In a stratified sample every mean is weighted by stratum share and every resample draws within each stratum (ADR-057).
+  - **Interval flag**: Whether an interval excludes zero is stored with each comparison, so the documents need not judge it by eye. Per ADR-052, only a main comparison whose interval excludes zero is reported as a difference.
+  - **Checks**: The results also count the headlines left out because their bounds are equal, per model and set. They count the bounds widened by an order scored outside the beam, with the largest widening. And they compare the beam with the exact search on every headline of 10 words or fewer, against the 0.01 tolerance; `passed` is true only if no headline exceeds it.
+  - **Convention**: The intervals follow `metrics.py`: `random.Random(42)`, `rng.choices`, and the order statistics at `int(alpha * B)` and `int((1 - alpha) * B) - 1`.
+- **Reasoning**:
+  - Recomputing from `reports/` alone lets anyone check the results without a GPU.
+  - Fixing the exploratory comparisons in code, before the run, means none is added after seeing which looks best. They are reported in full and labelled.
+- **Alternatives Rejected**:
+  - Drawing (headline, model) pairs on their own for the four-model means: Rejected because the four values of one headline are not independent, so the intervals would be too narrow.

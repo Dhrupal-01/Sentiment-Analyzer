@@ -36,6 +36,7 @@ from news_sentiment.evaluation.faithfulness import (
     PHRASEBANK_VAL,
     RUN_SET_KEYS,
     SAMPLE_SEED,
+    SENTFIN_KEY,
     SENTFIN_TEST,
     SENTFIN_VAL,
     SHORT_KEY,
@@ -49,6 +50,7 @@ from news_sentiment.evaluation.faithfulness import (
     load_sets,
     short_limit,
 )
+from news_sentiment.evaluation.faithfulness_stats import summarize
 from news_sentiment.explain.naopc import RANDOM_ORDERS, RANDOM_SEED
 from news_sentiment.explain.target import TARGET_PREDICTED
 from news_sentiment.models.base import SentimentModel
@@ -306,11 +308,11 @@ def run(args: argparse.Namespace) -> int:
     config = EvalConfig(methods=tuple(_requested(args.methods)), beam_size=args.beam_size)
     paths = {
         PHRASEBANK_KEY: Path(args.phrasebank_path),
-        "sentfin_single_test": Path(args.sentfin_path),
+        SENTFIN_KEY: Path(args.sentfin_path),
     }
     shas = {key: get_file_sha256(p) for key, p in paths.items()}
     sets = _limit(
-        load_sets(args.sample_size, paths[PHRASEBANK_KEY], paths["sentfin_single_test"]),
+        load_sets(args.sample_size, paths[PHRASEBANK_KEY], paths[SENTFIN_KEY]),
         args.limit_per_set,
     )
     run_config = {
@@ -399,14 +401,39 @@ def run(args: argparse.Namespace) -> int:
             SHORT_KEY: {
                 **_set_info(sets[SHORT_KEY]),
                 "part_of": PHRASEBANK_KEY,
-                "max_space_words": short_limit(paths["sentfin_single_test"]),
+                "max_space_words": short_limit(paths[SENTFIN_KEY]),
             },
         },
         "models": models_out,
         "not_run": not_run,
     }
+    records = {
+        name: {k: c["records"] for k, c in by_set.items()} for name, by_set in finished.items()
+    }
+    summary["results"] = summarize(summary["sets"], records, config.methods)
     write_json_atomic(output_dir / "faithfulness_results.json", summary)
     print(f"Saved {output_dir / 'faithfulness_results.json'}")
+    return 0
+
+
+def summarize_only(args: argparse.Namespace) -> int:
+    """Recompute the results of a saved run from its headline files, with no model.
+
+    The run's provenance is kept; results_git_commit names the code that computed them.
+    """
+    output_dir = Path(args.output_dir)
+    path = output_dir / "faithfulness_results.json"
+    summary = _read_json(path)
+    records = {
+        name: {
+            key: _read_json(output_dir / s["file"])["records"] for key, s in info["sets"].items()
+        }
+        for name, info in summary["models"].items()
+    }
+    summary["results"] = summarize(summary["sets"], records, summary["config"]["methods"])
+    summary["provenance"]["results_git_commit"] = get_git_commit()
+    write_json_atomic(path, summary)
+    print(f"Recomputed the results in {path}")
     return 0
 
 
@@ -627,6 +654,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--compare-to", metavar="DIR", help="A saved run to compare with.")
     parser.add_argument("--compare-output", metavar="PATH", help="Where to write the comparison.")
     parser.add_argument("--tolerance", type=float, default=1e-6)
+    parser.add_argument(
+        "--summarize-only",
+        action="store_true",
+        help="Recompute the results from the headline files in --output-dir; runs no model.",
+    )
     return parser.parse_args()
 
 
@@ -637,6 +669,8 @@ def main() -> int:
         code = estimate_runtime(args)
     elif args.beam_check:
         code = beam_check(args)
+    elif args.summarize_only:
+        code = summarize_only(args)
     elif args.compare_to:
         code = compare(args)
     else:
