@@ -24,6 +24,8 @@ from news_sentiment.evaluation.comparisons import (
     CONTAMINATED_HEADING,
     render_comparisons_markdown,
 )
+from news_sentiment.evaluation.faithfulness import RANDOM
+from news_sentiment.evaluation.faithfulness_stats import BEAM_TOLERANCE, POOLED
 from news_sentiment.evaluation.tables import (
     DECISION_SET_TITLES,
     SEEDED_SENTFIN_MODEL,
@@ -127,17 +129,22 @@ MODEL_ALIASES = {
     # The name or "majority baseline", not the word (as in "majority-class collapse").
     "majority": re.compile(r"`majority`|\bmajority baseline\b", re.IGNORECASE),
     "tfidf_logreg": re.compile(r"\btfidf[-_ ]logreg\b|\btf-?idf\b", re.IGNORECASE),
+    # Not a model: the faithfulness results averaged over the models that ran, as Table 3
+    # labels them ("Averaged over the four models").
+    POOLED: re.compile(r"\baveraged over the (?:\w+ )?models\b|\bpooled\b", re.IGNORECASE),
 }
 METHOD_ALIASES = {
     "occlusion": re.compile(r"\bocclusion\b", re.IGNORECASE),
     "integrated_gradients": re.compile(r"integrated[_ ]gradients", re.IGNORECASE),
     "shap": re.compile(r"\bshap\b", re.IGNORECASE),
+    RANDOM: re.compile(r"\brandom (?:word )?orders?\b", re.IGNORECASE),
 }
 # A result-like number: a decimal or a percentage, which may end a sentence ("of 0.612.").
 # Not part of an identifier, version, arXiv id, DOI or code span (arXiv:1908.10063, 10.18653/v1,
-# 4.57.6, `13.1`), not a size (125M, 1.6 GB), and not the level of an interval (95% CI).
+# 4.57.6, `13.1`), not a size (125M, 1.6 GB), not the level of an interval (95% CI), and not
+# the number of a section (Section 7.2).
 RESULT_NUMBER = re.compile(
-    r"(?<![\w:/.`])(?:"
+    r"(?<![\w:/.`])(?<!Section )(?<!Section~)(?<!§)(?<!§ )(?:"
     r"\d+(?:\.\d+)?(?=\s?\\?%)(?!\s?\\?%\s*(?:CI\b|confidence|empirical))"
     r"|[+-]?\d+\.\d+(?![\w/%`]|\.\w)(?!\s?[KMGT]i?B\b)"
     r")"
@@ -260,15 +267,7 @@ def _reported_results() -> tuple[dict[str, list[float]], set[tuple[str, str]], s
         for model, v in decision_set["models"].items():
             values = [v["accuracy"], v["ci_low"], v["ci_high"]]
             numbers.setdefault(model, []).extend(_numbers_in(values))
-    methods: set[tuple[str, str]] = set()
-    for model, by_method in faith.get("models", {}).items():
-        for method, values in by_method.items():
-            numbers.setdefault(model, []).extend(_numbers_in(values))
-            methods.add((model, method))
-    for study in faith.get("case_studies", []):
-        for row in study.get("rows", []):
-            case_numbers = [row.get("score"), [w for _, w in row.get("top_attrs", [])]]
-            numbers.setdefault(row["model"], []).extend(_numbers_in(case_numbers))
+    methods = _faithfulness_results(faith, numbers)
     summary_file = REPORTS_DIR / "training" / "run_summary.json"
     if summary_file.exists():
         summary = load_json(summary_file)
@@ -282,8 +281,69 @@ def _reported_results() -> tuple[dict[str, list[float]], set[tuple[str, str]], s
     for model, scores in _near_duplicate_scores().items():
         values = [scores["accuracy"], scores["macro_f1"], scores["bootstrap_ci_macro_f1"]]
         numbers.setdefault(model, []).extend(_numbers_in(values))
-    not_run = set(bench.get("not_run") or {}) | set(faith.get("not_run") or {})
+    not_run = set(bench.get("not_run") or {})
+    if faithfulness_tables.has_results(faith):
+        not_run |= set(faith.get("not_run") or {})
     return numbers, methods, not_run
+
+
+def _faithfulness_results(
+    faith: dict[str, Any], numbers: dict[str, list[float]]
+) -> set[tuple[str, str]]:
+    """Add the normalized AOPC results to `numbers`, per model ("pooled" for the averages over
+    the models), and return the (model, method) pairs with scores.
+
+    A results file without them (the old VADER run of the deletion gain) adds nothing: its
+    numbers are no longer reported (ADR-062).
+    """
+    methods: set[tuple[str, str]] = set()
+    if not faithfulness_tables.has_results(faith):
+        return methods
+    results = faith["results"]
+    for model, by_set in results["scores"].items():
+        for by_method in by_set.values():
+            for method, values in by_method.items():
+                numbers.setdefault(model, []).extend(_numbers_in(values))
+                methods.add((model, method))
+    for comparison in results["comparisons"]:
+        if comparison.get("type") is None:
+            continue  # a main comparison whose model did not run: no value
+        values = _numbers_in({k: v for k, v in comparison.items() if k != "id"})
+        owners = (
+            [comparison["a"], comparison["b"]]
+            if comparison["type"] == "models"
+            else [comparison["model"]]
+        )
+        for model in owners:
+            numbers.setdefault(model, []).extend(values)
+    for model, by_set in results["excluded"].items():
+        numbers.setdefault(model, []).extend(_numbers_in(by_set))
+    for model, by_set in results["beam_check"]["by_model"].items():
+        numbers.setdefault(model, []).extend(_numbers_in(by_set))
+    for model, by_set in results["widened"].items():
+        numbers.setdefault(model, []).extend(_numbers_in(by_set))
+    example = faith.get("worked_example")
+    if example:
+        numbers.setdefault(example["model"], []).extend(_worked_example_numbers(example))
+    return methods
+
+
+def _worked_example_numbers(example: dict[str, Any]) -> list[float]:
+    return _numbers_in({k: v for k, v in example.items() if k != "id"})
+
+
+def _bounds_values() -> list[float]:
+    """The numbers a sentence about the exact bounds or the beam may use: the tolerance fixed
+    in ADR-059 and, once the evaluation has run, the results of its checks of the bounds."""
+    values = [BEAM_TOLERANCE]
+    faith = _faithfulness()
+    if faithfulness_tables.has_results(faith):
+        results = faith["results"]
+        for key in ("beam_check", "exact_bounds", "widened"):
+            values += _numbers_in(results[key])
+        if faith.get("worked_example"):
+            values += _worked_example_numbers(faith["worked_example"])
+    return values
 
 
 def _matches_a_value(token: str, values: list[float]) -> bool:
@@ -301,7 +361,9 @@ def _matches_a_value(token: str, values: list[float]) -> bool:
 
 
 # A sentence that states a result for a model names one of these metrics.
-METRIC_WORDS = re.compile(r"accura|\bf1\b|\baopc\b|faithful", re.IGNORECASE)
+METRIC_WORDS = re.compile(
+    r"accura|\bf1\b|\baopc\b|faithful|comprehensiveness|sufficiency", re.IGNORECASE
+)
 # A line that starts a new block of prose rather than continuing the sentence above it.
 _BLOCK_START = re.compile(r"^\s*(?:\||>|\\|[-*+]\s|\d+\.\s)")
 # A heading or LaTeX comment stands alone: it neither continues nor is continued.
@@ -343,12 +405,16 @@ def _prose_sentences(lines: list[str]) -> list[tuple[int, str]]:
     return sentences
 
 
-# Two numbers in the documents are not model results, and each is checked only in a sentence
-# that says what it is (ADR-050): a Result Table 2 ceiling, and the owner's prediction (ADR-048).
+# Some numbers in the documents are not model results, and each is checked only in a sentence
+# that says what it is (ADR-050): a Result Table 2 ceiling, the owner's predictions (ADR-048
+# and ADR-051), and the numbers of the checks of the bounds of normalized AOPC (ADR-064).
 CEILING_WORD = re.compile(r"\bceiling\b", re.IGNORECASE)
 ADR_048 = re.compile(r"\bADR-048\b")
+ADR_051 = re.compile(r"\bADR-051\b")
 PREDICTION_WORD = re.compile(r"predict", re.IGNORECASE)
+BOUNDS_WORDS = re.compile(r"\bexact bounds?\b|\bbeam\b", re.IGNORECASE)
 _PREDICTION_QUOTE = re.compile(r'"about (\d+(?:\.\d+)?)"')
+_DECIMAL = re.compile(r"\d+\.\d+")
 
 
 def _ceilings() -> list[float]:
@@ -369,21 +435,50 @@ def _adr_048_prediction() -> list[float]:
     return [float(value) for value in _PREDICTION_QUOTE.findall(section)]
 
 
+def _adr_section(text: str, adr: str) -> str:
+    return text.split(f"## {adr}", 1)[1].split("\n## ", 1)[0] if f"## {adr}" in text else ""
+
+
+def _adr_051_predictions() -> tuple[list[float], range]:
+    """The numbers of the owner's predictions, quoted in ADR-051's text block, and the lines
+    of DECISIONS.md that ADR-051 spans."""
+    path = DOCS_DIR / "DECISIONS.md"
+    if not path.exists():
+        return [], range(0)
+    text = path.read_text(encoding="utf-8")
+    section = _adr_section(text, "ADR-051")
+    if not section:
+        return [], range(0)
+    quoted = section.split("```text", 1)[1].split("```", 1)[0] if "```text" in section else ""
+    first = text[: text.index("## ADR-051")].count("\n") + 1
+    last = first + section.count("\n")
+    return [float(v) for v in _DECIMAL.findall(quoted)], range(first, last + 1)
+
+
 def _check_prose_results(rel: Path, lines: list[str], numbers: dict[str, list[float]]) -> list[str]:
     """A sentence naming a model with results and a metric may only use that model's numbers.
 
-    A sentence that calls a number the ceiling may also use the Result Table 2 ceilings, and
-    one that cites ADR-048 as the prediction may also use the value ADR-048 records. Either
-    sentence is checked even when it names no model or metric.
+    A sentence that calls a number the ceiling may also use the Result Table 2 ceilings; one
+    that cites ADR-048 or ADR-051 as the prediction, or that stands in ADR-051 itself, the
+    values that ADR records; and one about the exact bounds or the beam, the numbers of the
+    checks of the bounds. Each such sentence is checked even when it names no model or metric.
     """
     errors: list[str] = []
     ceilings, prediction = _ceilings(), _adr_048_prediction()
+    predictions, adr_051_lines = _adr_051_predictions()
+    in_decisions = rel == (DOCS_DIR / "DECISIONS.md").relative_to(ROOT_DIR)
+    bounds: list[float] | None = None
     for line_no, sentence in _prose_sentences(lines):
         reported = [name for name in _models_named(sentence) if name in numbers]
         cites_ceiling = bool(CEILING_WORD.search(sentence))
-        cites_prediction = bool(ADR_048.search(sentence) and PREDICTION_WORD.search(sentence))
+        predicts = bool(PREDICTION_WORD.search(sentence))
+        cites_prediction = bool(ADR_048.search(sentence) and predicts)
+        cites_051 = bool(ADR_051.search(sentence) and predicts) or (
+            in_decisions and line_no in adr_051_lines
+        )
+        cites_bounds = bool(BOUNDS_WORDS.search(sentence))
         is_result = bool(METRIC_WORDS.search(sentence) and reported)
-        if not (is_result or cites_ceiling or cites_prediction):
+        if not (is_result or cites_ceiling or cites_prediction or cites_051 or cites_bounds):
             continue
         values = [v for m in reported for v in numbers[m]]
         sources = list(reported)
@@ -393,7 +488,15 @@ def _check_prose_results(rel: Path, lines: list[str], numbers: dict[str, list[fl
         if cites_prediction:
             values += prediction
             sources.append("the prediction in ADR-048")
-        where = "reports/ or ADR-048" if cites_prediction else "reports/"
+        if cites_051:
+            values += predictions
+            sources.append("the predictions in ADR-051")
+        if cites_bounds:
+            bounds = _bounds_values() if bounds is None else bounds
+            values += bounds
+            sources.append("the checks of the bounds")
+        adrs = [a for a, cited in (("ADR-048", cites_prediction), ("ADR-051", cites_051)) if cited]
+        where = " or ".join(["reports/", *adrs])
         for token in _numbers_on_line(sentence, row=False):
             if not _matches_a_value(token, values):
                 errors.append(
@@ -410,10 +513,12 @@ def check_model_numbers() -> list[str]:
     - A table row for a model with results may only hold numbers from that model's entries, and
       may name an attribution method only if the model has faithfulness results for it.
     - A prose sentence that names a model with results and a metric (accuracy, F1, AOPC,
-      faithful) may only use numbers from that model's entries.
+      faithful, comprehensiveness, sufficiency) may only use numbers from that model's
+      entries; "pooled" stands for the faithfulness results averaged over the models.
     - A prose sentence that calls a number the ceiling may only use the Result Table 2
-      ceilings, and one that cites ADR-048 as the prediction only the value ADR-048 records,
-      besides the numbers of any model with results it names.
+      ceilings, one that cites ADR-048 or ADR-051 as the prediction only the values that ADR
+      records, and one about the exact bounds or the beam only the numbers of the checks of
+      the bounds, besides the numbers of any model with results it names (ADR-050, ADR-064).
     """
     numbers, methods, not_run = _reported_results()
     errors: list[str] = []

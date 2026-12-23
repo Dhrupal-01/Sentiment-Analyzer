@@ -928,3 +928,30 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
 - **Alternatives Rejected**:
   - **Width 10 for every headline**: Rejected. Scores on the headlines where the beam misses could be far off, and the check would fail with nothing done about it.
   - **A much wider beam**: Rejected. It would cost many times the runtime and would still be unverified on long headlines.
+
+## ADR-064: Faithfulness Numbers in Prose Are Checked against the Normalized AOPC Results
+- **Date**: 2026-12-24
+- **Decision**:
+  - **What the check reads**: The number check in `scripts/check_claims.py` reads the normalized AOPC results of `reports/explainability/faithfulness_results.json`, per model:
+    - its scores;
+    - the comparisons it is part of (both models, for a comparison between two);
+    - its excluded headlines, its beam check and its bounds moved out to the orders already scored;
+    - the worked example, for the example's model.
+  - **The averages over the models**: They count as one more name, `pooled`, which a text gives as "averaged over the four models" or "pooled", as Table 3 labels them.
+  - **Random orders**: They count as a method, so a table row may name them only for a model with random-order scores.
+  - **Metric words**: Comprehensiveness and sufficiency are metric words, so a sentence that names one of them and a model with results is checked.
+  - **The bounds**: A sentence about the exact bounds or the beam may hold the tolerance fixed in ADR-059 and the numbers of the checks of the bounds: the beam check, the share of exact bounds, the bounds moved out and the worked example. It is checked even when it names no model.
+  - **The predictions**: A sentence that cites ADR-051 as the prediction, and every line of ADR-051 itself, may hold the values quoted in ADR-051's text block, besides the results of any model it names. As in ADR-050, no other sentence may hold them.
+  - **The old run**: The old VADER run of the deletion gain is no longer read, nor its list of models not run (ADR-062).
+  - **Section numbers**: The number of a section, as in "Section 7.2", is not read as a result.
+  - **The impossible-value test**: The test of ADR-050, which replaces each number with an impossible value, now also covers three texts, outside their generated sections:
+    - Section 7 of `docs/report/REPORT.md`;
+    - Section 7 of `docs/report/main.tex`;
+    - `docs/EXPLAINABILITY.md`.
+    The marker check regenerates the generated sections from reports/.
+- **Reasoning**:
+  - The check read only the old schema of the results file. Once the normalized AOPC results exist, every number in the generated faithfulness sections would have failed the check, and a faithfulness number typed into prose would have gone unchecked.
+  - The predictions and the tolerance are not results, the same case ADR-050 settled for the ceiling and ADR-048.
+- **Alternatives Rejected**:
+  - **Accepting the numbers of the checks of the bounds in any sentence**: Rejected for the reason ADR-050 gave for the prediction: a sentence could pass them off as a model's score.
+  - **Accepting the predictions in all of DECISIONS.md**: Rejected because a later ADR could then state a prediction as a result.
