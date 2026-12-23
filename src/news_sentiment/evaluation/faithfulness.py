@@ -272,7 +272,7 @@ def check_methods(
     """Why the model cannot be evaluated with these methods, or None if it can.
 
     Each method explains the text once; one that falls back to an approximation names the
-    reason, which the run records as the model's reason for "not run" (ADR-021).
+    reason, which the run records as the model's reason for "not run" (ADR-023).
     """
     try:
         for method in methods:
@@ -298,7 +298,7 @@ def evaluate_headline(
     were found.
 
     Raises:
-        ApproximationError: if an explainer falls back to an approximation (ADR-021): a
+        ApproximationError: if an explainer falls back to an approximation (ADR-023): a
             fallback must never be scored under the method's name.
     """
     started = time.perf_counter()

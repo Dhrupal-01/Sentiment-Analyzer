@@ -811,7 +811,7 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
   - **The sample**: If ADR-052's sample is used, it keeps every short PhraseBank sentence and draws the rest of its PhraseBank headlines from the longer sentences with `random.Random(42).sample`. SEntFiN's headlines are drawn the same way from SEntFiN single test.
   - **Weights**: In the sample, a PhraseBank mean is the mean over the short sentences and the mean over the long ones, weighted by each group's share of the whole test split. Bootstrap resamples are drawn within each group. The short set and SEntFiN are unweighted. A full run has one group per set.
   - **One cache per headline**: `CachedModel` keeps one prediction per text while a headline is evaluated, so the explainers, the orders and the beam never score the same text twice. It holds nothing between headlines.
-  - **No approximation**: An explainer that falls back to occlusion stops the run, as before (ADR-021).
+  - **No approximation**: An explainer that falls back to occlusion stops the run, as before (ADR-023).
 - **Reasoning**:
   - The sample has every short sentence and only some of the long ones, so an unweighted mean over it would describe a split made mostly of short sentences. Weighting each group by its real share makes the PhraseBank column an estimate for the whole split. The owner approved this.
   - Computing the length limit from the data means a changed SEntFiN file cannot leave a stale 19 behind.
@@ -829,7 +829,7 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
     - If Colab's torch has changed, the notebook stops and says so, rather than start the run again.
     - It stops at the first command that fails, and it passes the reason a fine-tuned model was ruled out (`--not-run`) to every step, so the results record that reason.
   - **Reports**: Only a finished model and set is copied to `reports/explainability/headlines/`. `faithfulness_results.json` lists those files with the run's provenance, its settings, the sets and every model that did not run, with its reason. A run that evaluates no model writes nothing, so an empty summary never replaces a real one. Files of an earlier run that are not part of this one are removed from `reports/explainability/headlines/`.
-  - **Not run**: Before a model starts, each method explains one of its headlines. If any falls back to an approximation, the model is recorded as not run with that reason (ADR-021). A model that fails during the run stops the run, and its checkpoints keep what was done.
+  - **Not run**: Before a model starts, each method explains one of its headlines. If any falls back to an approximation, the model is recorded as not run with that reason (ADR-023). A model that fails during the run stops the run, and its checkpoints keep what was done.
   - **Three checks**: They run instead of the evaluation and write only to the path they are given, never to `reports/`.
     - `--estimate-runtime` times a seeded draw of validation headlines and scales the time by squared word counts to the test sets. Its output says it is an estimate.
     - `--beam-check` compares beam sizes with the exact search on validation headlines short enough for it.
