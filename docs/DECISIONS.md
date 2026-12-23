@@ -713,3 +713,28 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
 - **Reasoning**: A prediction written down after the results could be fitted to them. These are committed on their own, before anything runs, and quoted as given, with nothing added.
 - **Alternatives Rejected**:
   - Recording the predictions with the results: Rejected because nothing would then show that they came first.
+
+## ADR-052: Main Faithfulness Comparisons, Fixed Before Any Run
+- **Date**: 2026-12-23
+- **Status**: Recorded after ADR-051 and before any explainer or faithfulness metric has run on either test set for this evaluation.
+- **Metric**: Normalized comprehensiveness: each explainer explains the probability of the label the model predicts for the whole headline, every word is deleted in the order the explanation ranks them (most important first), and the area over that curve is normalized by the worst and best possible deletion orders for that headline and model (Edin et al., arXiv:2408.08137). 0 is the worst order and 1 the best. The models are `roberta`, `finbert`, `fine_tuned` and `fine_tuned_sentfin`; the methods are occlusion, Integrated Gradients (IG) and SHAP.
+- **Decision**: Six results are the main ones.
+  1. On SEntFiN single test, averaged over the four models: SHAP − IG.
+  2. On SEntFiN single test, averaged over the four models: occlusion − IG.
+  3. On SEntFiN single test, averaged over the four models: occlusion − SHAP.
+  4. For `fine_tuned`, occlusion: its score on the Financial PhraseBank test sentences of 19 words or fewer minus its score on SEntFiN single test.
+  5. The same for IG.
+  6. The same for SHAP.
+- **Averaging over the four models**: The mean over every (headline, model) pair the metric is defined for. A headline whose two bounds are equal for a model is left out for that model only, and the count of such headlines is reported.
+- **Intervals**: Comparisons 1 to 3 are paired: each resample draws SEntFiN single test headlines with replacement, and each drawn headline brings its values for all four models and all three methods (10,000 resamples, seed 42, 95% percentile interval, as in ADR-039). Comparisons 4 to 6 compare two different sets of sentences, so nothing can be paired: each resample draws the short PhraseBank sentences and the SEntFiN headlines on their own, with replacement (10,000 resamples, seed 42, 95% percentile interval), as ADR-049 did for the drop. A single mean in result table 3 keeps the interval of ADR-016 (1,000 resamples, seed 42).
+- **Short sentences**: "19 words or fewer" counts words separated by spaces, which gives 146 sentences of the PhraseBank test split; 19 is the longest SEntFiN single test headline counted the same way. Comparing on these sentences keeps length out of comparisons 4 to 6.
+- **Reading the results**: A main difference is reported as a difference only when its interval excludes zero. That a ranking of methods holds from one set to the other is never concluded from two sets of intervals that look alike; ADR-049 rejected reading a difference from overlapping intervals.
+- **Exploratory**: Everything else, including the method differences on the Financial PhraseBank test split, every result for a single model other than comparisons 4 to 6, normalized sufficiency, each method against random word orders, and the difference between `fine_tuned_sentfin` and `fine_tuned`.
+- **The predictions (ADR-051)**: Prediction 2 is read against comparison 6 and prediction 4 against comparisons 1 to 3. Predictions 1 and 3 name exploratory results.
+- **Reasoning**:
+  - As in ADR-039 and ADR-049, choosing the comparisons after seeing the results would let the most favourable ones be presented as the findings. Six are fixed; no correction for multiple comparisons is applied to them, and the others are labelled exploratory.
+  - Comparisons 1 to 3 ask which method can be trusted on Indian headlines. Normalization puts every headline and model on the same scale, so the four models can be averaged.
+  - Comparisons 4 to 6 ask whether each method holds up when the model trained on the PhraseBank meets Indian headlines, with length held out.
+- **Alternatives Rejected**:
+  - The three method differences on both sets as main results (six in all), as first proposed: Rejected by the owner. The differences on the PhraseBank test split are exploratory.
+  - Using every PhraseBank test sentence in comparisons 4 to 6: Rejected because the PhraseBank sentences are about twice as long, so a difference could come from length alone.
