@@ -20,6 +20,7 @@ normalized by the lowest and highest AOPC any order reaches for that headline an
 The bounds come from news_sentiment.explain.naopc_bounds.
 """
 
+import random
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
@@ -32,6 +33,10 @@ SubsetScores = Callable[[Sequence[frozenset[int]]], list[float]]
 # Bounds closer than this are equal up to float rounding: every order has the same AOPC, so
 # the headline says nothing about the explanation and is left out (normalized_aopc -> None).
 EQUAL_BOUNDS_TOLERANCE = 1e-9
+
+# The random baseline: this many random orders per headline, each seeded on its own.
+RANDOM_ORDERS = 10
+RANDOM_SEED = 42
 
 
 @dataclass(frozen=True)
@@ -97,6 +102,49 @@ def normalized_aopc(value: float, bounds: AopcBounds) -> float | None:
     if not bounds.lower - EQUAL_BOUNDS_TOLERANCE <= value <= bounds.upper + EQUAL_BOUNDS_TOLERANCE:
         raise ValueError(f"AOPC {value} lies outside its bounds [{bounds.lower}, {bounds.upper}]")
     return (value - bounds.lower) / (bounds.upper - bounds.lower)
+
+
+def random_orders(n_words: int, key: str, count: int = RANDOM_ORDERS) -> list[list[int]]:
+    """count random orders of n_words words, order j seeded with f"{RANDOM_SEED}:{key}:{j}".
+
+    key names the headline (its set and id), so every model is scored on the same random
+    orders for it. A str seed goes through SHA-512 in random.Random, so the orders are the
+    same in every process and on every machine.
+    """
+    orders = []
+    for j in range(count):
+        order = list(range(n_words))
+        random.Random(f"{RANDOM_SEED}:{key}:{j}").shuffle(order)
+        orders.append(order)
+    return orders
+
+
+def random_baseline(
+    orders: Sequence[Sequence[int]],
+    full_value: float,
+    scores: SubsetScores,
+    bounds: AopcBounds,
+) -> tuple[float | None, float | None]:
+    """Mean normalized comprehensiveness and sufficiency of random orders, or (None, None).
+
+    A random order stands for a random ranking e: comprehensiveness deletes it front first,
+    and sufficiency, rank(-e), deletes it back first.
+    """
+    if bounds.equal:
+        return None, None
+    comp = [normalized_aopc(aopc(full_value, deletion_curve(o, scores)), bounds) for o in orders]
+    suff = [
+        normalized_aopc(aopc(full_value, deletion_curve(list(o)[::-1], scores)), bounds)
+        for o in orders
+    ]
+    return _mean(comp), _mean(suff)
+
+
+def _mean(values: Sequence[float | None]) -> float:
+    """The mean of normalized scores, which are never None once the bounds differ."""
+    if any(v is None for v in values):
+        raise ValueError("a normalized score is missing although the bounds differ")
+    return sum(v for v in values if v is not None) / len(values)
 
 
 class DeletionGame:

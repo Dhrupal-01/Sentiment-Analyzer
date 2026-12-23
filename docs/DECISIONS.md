@@ -793,3 +793,12 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
 - **Alternatives Rejected**:
   - The exact bounds on short headlines and the beam on long ones: Rejected because two searches would then be compared across sets of different lengths.
   - Choosing the beam size on the test split: Rejected because nothing is tuned on test.
+
+## ADR-056: The Random Baseline of Normalized AOPC
+- **Date**: 2026-12-23
+- **Decision**: Each headline gets 10 random word orders, order j seeded with the string `42:<set>:<headline id>:j`. Comprehensiveness deletes each order front first, and sufficiency back first, as rank(−e) would for a random ranking e. The baseline's score for a headline is the mean normalized score of its 10 orders.
+- **Reasoning**:
+  - The orders depend on the headline alone, so every model and method is compared with the same random orders.
+  - A seed per order, rather than one generator shared by every headline, means that adding, removing or reordering headlines leaves every other headline's orders unchanged. `random.Random` hashes a string seed with SHA-512, so the orders are the same on every machine.
+- **Alternatives Rejected**:
+  - One seed for the whole run: Rejected for the reason above, since the 200-headline sample and a full run would then give the same headline different orders.
