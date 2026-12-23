@@ -556,11 +556,16 @@ def test_the_numbers_of_the_bounds_checks_may_be_cited(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A sentence about the exact bounds or the beam may use the checks' values and the
-    tolerance, and is checked even when it names no model."""
+    tolerance, and is checked even when it names no model. It may not use a model's scores
+    without naming the model (ADR-064)."""
     import scripts.check_claims as cc
 
     _, faith = _faith_tree(tmp_path, monkeypatch, "")
-    share = faith["results"]["exact_bounds"]["sentfin_single_test"]["share"]
+    results = faith["results"]
+    share = results["exact_bounds"]["sentfin_single_test"]["share"]
+    score = results["scores"]["roberta"]["sentfin_single_test"]["random"]["comprehensiveness"]
+    random_mean = f"{score['mean']:.3f}"
+    assert not cc._matches_a_value(random_mean, cc._bounds_values())
     doc = "\n".join(
         [
             f"Of SEntFiN single test, {share:.1%} of the headlines had exact bounds.",
@@ -568,13 +573,21 @@ def test_the_numbers_of_the_bounds_checks_may_be_cited(
             "The beam missed the exact bounds by more than 0.01 on no headline.",
             "",
             "The beam missed the exact bounds by up to 0.4321.",
+            "",
+            f"The beam missed the exact bounds by up to {random_mean}.",
+            "",
+            f"With the beam, Twitter-RoBERTa's random orders score {random_mean} in "
+            "normalized comprehensiveness.",
         ]
     )
     (tmp_path / "docs/x.md").write_text(doc, encoding="utf-8")
 
     errors = [e for e in cc.check_model_numbers() if e.startswith("docs/x.md")]
 
-    assert errors == ["docs/x.md:5: a number not in reports/ for the checks of the bounds '0.4321'"]
+    assert errors == [
+        "docs/x.md:5: a number not in reports/ for the checks of the bounds '0.4321'",
+        f"docs/x.md:7: a number not in reports/ for the checks of the bounds '{random_mean}'",
+    ]
 
 
 def test_per_sentence_scores_are_not_results(
