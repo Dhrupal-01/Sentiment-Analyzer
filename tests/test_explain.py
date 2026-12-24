@@ -436,6 +436,18 @@ class _RecordingFixedModel(SentimentModel):
         ]
 
 
+def _score_scorer(model: SentimentModel, full_score: float) -> Any:
+    """A "score" target scorer whose full text scores full_score, built without a model call."""
+    from news_sentiment.explain.target import TargetScorer
+
+    full = Prediction(
+        label="positive",
+        score=full_score,
+        probabilities={"positive": full_score, "neutral": 1 - full_score, "negative": 0.0},
+    )
+    return TargetScorer(model=model, target="score", prediction=full)
+
+
 def _fake_shap(values: list[float], calls: dict[str, Any]) -> Any:
     """A stand-in shap module whose Permutation explainer returns fixed values."""
     import numpy as np  # type: ignore[import-not-found]
@@ -470,7 +482,7 @@ def test_run_word_shap_mocked() -> None:
     calls: dict[str, Any] = {}
 
     with patch.dict(sys.modules, {"shap": _fake_shap([0.1, 0.3, 0.0, 0.2, 0.2], calls)}):
-        values = _run_word_shap(text, spans, model, full_score=0.8)
+        values = _run_word_shap(text, spans, _score_scorer(model, full_score=0.8))
 
     assert values == pytest.approx([0.1, 0.3, 0.0, 0.2, 0.2])
     assert calls["background"].tolist() == [[0.0] * 5]
@@ -496,7 +508,7 @@ def test_run_word_shap_rejects_values_that_break_additivity() -> None:
     fake = _fake_shap([0.65, -0.15], {})
 
     with patch.dict(sys.modules, {"shap": fake}), pytest.raises(RuntimeError, match="sum"):
-        _run_word_shap("profit loss", spans, _RecordingFixedModel(), full_score=0.8)
+        _run_word_shap("profit loss", spans, _score_scorer(_RecordingFixedModel(), 0.8))
 
 
 def test_shap_explainer_uses_word_shap_and_falls_back_without_shap() -> None:
@@ -567,7 +579,7 @@ def _mock_captum_ig(
     mock_attr_tensor = MagicMock()
     detached = mock_attr_tensor.sum.return_value.squeeze.return_value.detach.return_value
     detached.cpu.return_value.numpy.return_value = token_weights
-    mock_lig.attribute.return_value = (mock_attr_tensor, MagicMock())  # (attributions, delta)
+    mock_lig.attribute.return_value = mock_attr_tensor
     mock_captum_attr = MagicMock()
     mock_captum_attr.LayerIntegratedGradients.return_value = mock_lig
 

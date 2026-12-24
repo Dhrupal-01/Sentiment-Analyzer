@@ -476,7 +476,7 @@ def _write_registry_reports(root: Path, with_plausibility: bool) -> None:
         "in_domain": [record("in_domain", 0.4, 25)],
     }
     (root / "reports" / "eval" / "benchmark_results.json").write_text(json.dumps(bench))
-    faith = {"models": {"vader": {"occlusion": {"deletion_aopc_gain": 0.26, "pct_faithful": 70.0}}}}
+    faith = {"models": {"vader": {"occlusion": {"deletion_aopc_gain": 0.26}}}}
     (root / "reports" / "explainability" / "faithfulness_results.json").write_text(
         json.dumps(faith)
     )
@@ -520,6 +520,24 @@ def test_models_registry_shows_faithfulness_without_plausibility(
     assert explain is not None
     assert explain["deletion_aopc_gain"] == pytest.approx(0.26)
     assert explain["plausibility_top3_f1"] is None
+    assert "pct_faithful" not in explain  # dropped with the "% Faithful" figure (ADR-062)
+
+
+def test_models_registry_shows_no_old_metric_from_normalized_aopc_results(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The new results explain the predicted label, the website the score (ADR-053), so the
+    old deletion gain is not filled from them: the faithfulness line is left empty."""
+    _write_registry_reports(tmp_path, with_plausibility=False)
+    new = {
+        "models": {"vader": {"version": "3.3.2", "sets": {}}},
+        "results": {"scores": {}},
+    }
+    path = tmp_path / "reports" / "explainability" / "faithfulness_results.json"
+    path.write_text(json.dumps(new))
+    monkeypatch.chdir(tmp_path)
+
+    assert _vader_entry(client)["explainability_metrics"] is None
 
 
 def test_models_registry_includes_plausibility_when_present(

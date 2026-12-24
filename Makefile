@@ -3,6 +3,8 @@
 VENV ?= .venv
 PYTHON ?= $(if $(wildcard $(VENV)/bin/python),$(VENV)/bin/python,$(shell which python3))
 BIN = $(if $(wildcard $(VENV)/bin/python),$(VENV)/bin/,)
+# The runtime estimate, measured on a T4, that decides the faithfulness run's sample (ADR-061)
+ESTIMATE ?= reports/explainability/runtime_estimate.json
 
 help:
 	@echo "News Sentiment Analyzer - Available commands:"
@@ -11,7 +13,8 @@ help:
 	@echo "  make format          Format code with ruff"
 	@echo "  make test            Run unit and integration tests with coverage"
 	@echo "  make eval            Run benchmark evaluations and update documentation"
-	@echo "  make explain         Run explainability faithfulness evaluation"
+	@echo "  make explain         Run the faithfulness evaluation (normalized AOPC) with the"
+	@echo "                       sample the T4 estimate ESTIMATE=... decides (ADR-061)"
 	@echo "  make report          Generate report figures/tables and compile LaTeX PDF"
 	@echo "  make run-api         Start FastAPI development server with reload"
 	@echo "  make frontend-test   Run frontend Vitest component tests"
@@ -47,7 +50,7 @@ eval:
 	$(PYTHON) scripts/evaluate.py
 
 explain:
-	$(PYTHON) scripts/faithfulness.py
+	$(PYTHON) scripts/faithfulness.py --sample-size auto --from-estimate $(ESTIMATE)
 
 report:
 	$(PYTHON) scripts/report_figures.py

@@ -743,7 +743,7 @@ def _fine_tuned_from(folder: Path, monkeypatch: pytest.MonkeyPatch, data: bytes 
 
 
 def _neutral_pipeline(model_id: str, revision: str) -> Any:
-    def run(texts: list[str]) -> list[list[dict[str, Any]]]:
+    def run(texts: list[str], **kwargs: Any) -> list[list[dict[str, Any]]]:
         scores = [("LABEL_0", 0.1), ("LABEL_1", 0.8), ("LABEL_2", 0.1)]
         return [[{"label": lab, "score": s} for lab, s in scores] for _ in texts]
 
@@ -817,17 +817,18 @@ def test_evaluation_and_faithfulness_record_the_weights_hash(
     monkeypatch.setattr(
         faithfulness, "ensure_models_available", lambda req: ({"fine_tuned": model}, {})
     )
-    monkeypatch.setattr(
-        faithfulness, "run_faithfulness_benchmarks", lambda **kw: {"models": {}, "not_run": {}}
-    )
-    monkeypatch.setattr(faithfulness, "run_case_studies", lambda models: [])
-    monkeypatch.setattr(faithfulness, "run_database_caching_exercise", lambda models: 0)
     out = tmp_path / "explain"
-    argv = ["faithfulness.py", "--models", "fine_tuned", "--output-dir", str(out)]
-    monkeypatch.setattr(sys, "argv", [*argv, "--docs-path", str(tmp_path / "EXPLAIN.md")])
+    argv = ["faithfulness.py", "--models", "fine_tuned", "--methods", "occlusion"]
+    argv += ["--sample-size", "200", "--limit-per-set", "1", "--beam-size", "1"]
+    argv += ["--output-dir", str(out)]
+    monkeypatch.setattr(sys, "argv", [*argv, "--checkpoint-dir", str(tmp_path / "ckpt")])
     assert faithfulness.main() == 0
     faith = json.loads((out / "faithfulness_results.json").read_text())
     assert faith["provenance"]["model_revision"] == model.version
+    for info in faith["models"]["fine_tuned"]["sets"].values():
+        saved = json.loads((out / info["file"]).read_text())
+        assert saved["provenance"]["model_revision"] == model.version
+        assert saved["fingerprint"]["model_version"] == model.version
 
 
 # --------------------------------------------------------------------------------------

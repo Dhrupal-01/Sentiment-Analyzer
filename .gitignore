@@ -22,6 +22,8 @@ reports/eval/*.json
 !reports/eval/benchmark_results.json
 # The fine-tuning notebook's downloads (results and weights).
 finetune_*.zip
+# The faithfulness run's checkpoints, saved after each headline; finished ones go to reports/.
+.checkpoints/
 venv/
 ENV/
 env/

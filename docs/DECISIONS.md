@@ -450,6 +450,7 @@ This document tracks all non-trivial technical and architectural decisions for t
 
 ## ADR-035: Integrated Gradients Mapped to Words by Character Offsets, with a Special-Token-Preserving Baseline
 - **Date**: 2026-12-19
+- **Status**: Partly superseded by ADR-066. Completeness is no longer tested "within Captum's convergence delta": on RoBERTa that delta scores another baseline than the start of the path. The completeness tests use a fixed tolerance, and the error of the sum is measured against the two ends of the path.
 - **Decision**: Integrated Gradients tokenizes with `return_offsets_mapping=True` and `return_special_tokens_mask=True` (a fast tokenizer is required), drops special and zero-width pieces, and maps the remaining pieces onto words with `align_to_words(spans, pieces)`. A piece overlapping one word gives that word its whole weight; a piece spanning k words is split equally among them; total weight is preserved; a zero-width, reversed or word-less piece raises `ValueError`. The baseline replaces only non-special tokens with the pad token and keeps `<s>`/`</s>` (or `[CLS]`/`[SEP]`) unchanged, and attribution is taken at `hf_model.get_input_embeddings()`. Supersedes the subword-merging part of ADR-023; `_merge_subwords` is deleted.
 - **Reasoning**:
   - Merging by `Ġ`/`##` markers raised `IndexError` on RoBERTa when the first piece had no marker, and mis-joined words such as `company's`. Character offsets are tokenizer-independent.
@@ -684,3 +685,332 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
 - **Alternatives Rejected**:
   - Widening the general rule now: Rejected at the owner's request; it would fail on the 12 lines above, which are left for Phase 5.
   - Accepting the prediction anywhere in a paragraph that cites ADR-048: Rejected because a sentence that does not cite ADR-048 could then pass the prediction off as a result.
+
+## ADR-051: The Owner's Faithfulness Predictions, Recorded Before Any Run
+- **Date**: 2026-12-23
+- **Status**: Recorded before any explainer or faithfulness metric has run on the Financial PhraseBank test split or on SEntFiN single test for this evaluation, and before its main comparisons are fixed.
+- **Predictions**: Asked for predictions that each name a model, a method, a set, a metric, and a number or a direction, with a one-line reason, the owner answered, verbatim:
+
+```text
+1. fine_tuned, SHAP, PhraseBank test, normalized comprehensiveness: about
+   0.6. Reason: SHAP finds important words by deleting them, just as the
+   score does, and a PhraseBank sentence usually turns on one or two words
+   like "rose" or "loss".
+2. fine_tuned, SHAP, SEntFiN single test, normalized comprehensiveness:
+   lower than on PhraseBank sentences of 19 words or fewer, by about 0.05.
+   Reason: words like "Sensex", "crore", "Rs" and Indian company names are
+   unfamiliar to a model trained on Finnish news, so it spreads its decision
+   over more words.
+3. SEntFiN single test, SHAP, normalized comprehensiveness:
+   fine_tuned_sentfin within 0.05 of fine_tuned. Reason: once confidence is
+   normalized out, faithfulness depends on how the method fits the model,
+   not on which data the model was trained on.
+4. SEntFiN single test, averaged over the four models, normalized
+   comprehensiveness, best to worst: SHAP > occlusion > IG. Reason: SHAP and
+   occlusion both work by deleting words, as the score does, while IG works
+   from gradients, which deletion never tests.
+```
+
+- **Reasoning**: A prediction written down after the results could be fitted to them. These are committed on their own, before anything runs, and quoted as given, with nothing added.
+- **Alternatives Rejected**:
+  - Recording the predictions with the results: Rejected because nothing would then show that they came first.
+
+## ADR-052: Main Faithfulness Comparisons, Fixed Before Any Run
+- **Date**: 2026-12-23
+- **Status**: Recorded after ADR-051 and before any explainer or faithfulness metric has run on either test set for this evaluation.
+- **Metric**: Normalized comprehensiveness: each explainer explains the probability of the label the model predicts for the whole headline, every word is deleted in the order the explanation ranks them (most important first), and the area over that curve is normalized by the worst and best possible deletion orders for that headline and model (Edin et al., arXiv:2408.08137). 0 is the worst order and 1 the best. The models are `roberta`, `finbert`, `fine_tuned` and `fine_tuned_sentfin`; the methods are occlusion, Integrated Gradients (IG) and SHAP.
+- **Decision**: Six results are the main ones.
+  1. On SEntFiN single test, averaged over the four models: SHAP − IG.
+  2. On SEntFiN single test, averaged over the four models: occlusion − IG.
+  3. On SEntFiN single test, averaged over the four models: occlusion − SHAP.
+  4. For `fine_tuned`, occlusion: its score on the Financial PhraseBank test sentences of 19 words or fewer minus its score on SEntFiN single test.
+  5. The same for IG.
+  6. The same for SHAP.
+- **Averaging over the four models**: The mean over every (headline, model) pair the metric is defined for. A headline whose two bounds are equal for a model is left out for that model only, and the count of such headlines is reported.
+- **Intervals**: Comparisons 1 to 3 are paired: each resample draws SEntFiN single test headlines with replacement, and each drawn headline brings its values for all four models and all three methods (10,000 resamples, seed 42, 95% percentile interval, as in ADR-039). Comparisons 4 to 6 compare two different sets of sentences, so nothing can be paired: each resample draws the short PhraseBank sentences and the SEntFiN headlines on their own, with replacement (10,000 resamples, seed 42, 95% percentile interval), as ADR-049 did for the drop. A single mean in result table 3 keeps the interval of ADR-016 (1,000 resamples, seed 42).
+- **Short sentences**: "19 words or fewer" counts words separated by spaces, which gives 146 sentences of the PhraseBank test split; 19 is the longest SEntFiN single test headline counted the same way. Comparing on these sentences keeps length out of comparisons 4 to 6.
+- **Reading the results**: A main difference is reported as a difference only when its interval excludes zero. That a ranking of methods holds from one set to the other is never concluded from two sets of intervals that look alike; ADR-049 rejected reading a difference from overlapping intervals.
+- **Exploratory**: Everything else, including the method differences on the Financial PhraseBank test split, every result for a single model other than comparisons 4 to 6, normalized sufficiency, each method against random word orders, and the difference between `fine_tuned_sentfin` and `fine_tuned`.
+- **The predictions (ADR-051)**: Prediction 2 is read against comparison 6 and prediction 4 against comparisons 1 to 3. Predictions 1 and 3 name exploratory results.
+- **Reasoning**:
+  - As in ADR-039 and ADR-049, choosing the comparisons after seeing the results would let the most favourable ones be presented as the findings. Six are fixed; no correction for multiple comparisons is applied to them, and the others are labelled exploratory.
+  - Comparisons 1 to 3 ask which method can be trusted on Indian headlines. Normalization puts every headline and model on the same scale, so the four models can be averaged.
+  - Comparisons 4 to 6 ask whether each method holds up when the model trained on the PhraseBank meets Indian headlines, with length held out.
+- **Alternatives Rejected**:
+  - The three method differences on both sets as main results (six in all), as first proposed: Rejected by the owner. The differences on the PhraseBank test split are exploratory.
+  - Using every PhraseBank test sentence in comparisons 4 to 6: Rejected because the PhraseBank sentences are about twice as long, so a difference could come from length alone.
+
+## ADR-053: Explanations of the Predicted Label
+- **Date**: 2026-12-23
+- **Decision**: Every explainer takes `target`, `"score"` (the default) or `"predicted"`, from `news_sentiment.explain.target`.
+  - `"score"` is unchanged: P(positive) − P(negative), the empty text 0.0, weights rounded to 4 decimals. The API, the cache and the website use only this target.
+  - `"predicted"` explains the probability of the label the model predicts for the whole text. The label stays fixed while words are deleted, even where the shorter text would be given another label.
+  - Under `"predicted"`, the empty text left by deleting every word is scored by the model itself, which reads only its special tokens. Its weights are signed and not rounded.
+  - Integrated Gradients integrates the sum of the probabilities of every output class that `HFTransformerModel.predict` counts as that label (`class_indices`), so the explained number is the one the model reports.
+  - `explain_detailed` refuses `"predicted"` with the cache on.
+- **Reasoning**:
+  - Most Financial PhraseBank test sentences are neutral, and for a neutral prediction P(positive) − P(negative) is close to 0, so its weights say little about why the model chose neutral.
+  - Scoring the empty text with the model, rather than a constant, keeps every deletion curve on one function: the last step of a curve, and the empty coalition of SHAP, is what the model really outputs.
+  - The weights become probabilities, often below 1e-4. Rounding them would tie words that a faithfulness metric has to put in order.
+  - The cache is keyed by article, model, version and method, not target. A predicted-label explanation stored there would be served to the website as a score explanation.
+- **Alternatives Rejected**:
+  - Replacing the score target: Rejected because the website shows score explanations, and the owner asked to keep them.
+  - Re-predicting the label for each shortened text: Rejected because each step would then explain a different number.
+  - A fixed value for the empty text, such as 1/3: Rejected for the reason above; the deletion metric compares against what the model outputs.
+
+## ADR-054: Normalized AOPC at Word Level, by Deletion
+- **Date**: 2026-12-23
+- **Decision**: `news_sentiment.explain.naopc` implements normalized AOPC (Edin et al., ACL 2025, arXiv:2408.08137), written for this project rather than taken from the authors' `aopc` package.
+  - **Words**: The players are the words of `tokenize_with_spans`, which counts each punctuation mark as a word, as every explainer does. Every word is deleted, not only the top five.
+  - **Deletion**: A deleted word is removed with `rebuild_text` (ADR-033), and deleting every word leaves the empty text, which the model scores (ADR-053). Edin et al. replace words with the mask token instead.
+  - **AOPC**: Edin et al.'s eq. 1, the mean over the N deletion steps of the signed drop f(headline) − f(headline without the first k words), with no absolute value.
+  - **Orders**: Comprehensiveness deletes the highest signed weight first, and sufficiency the lowest first (rank(−e), eq. 3). Ties go by word position.
+  - **Normalization**: (AOPC − lower) / (upper − lower), with the lowest and highest AOPC of any order for that headline and model. The same bounds serve both metrics, as in the paper.
+  - **Equal bounds**: Bounds closer than 1e-9 are equal up to float rounding. The headline is then left out for that model, and counted.
+  - **Out of bounds**: An AOPC outside its bounds raises an error instead of being clipped, because it can only mean the bounds are wrong.
+  - **Caching**: `DeletionGame` scores each distinct text once per headline and model, so the orders of the three methods, the random orders and the bound search share their model calls.
+- **Reasoning**:
+  - The owner asked for deletion. Every explainer here already deletes words with one rule, so the metric tests the explanations on the same kind of input they were built from. Limit 1 of the write-up says what that means for occlusion and SHAP.
+  - The signed drop is the paper's definition. With an absolute value, an order that pushed the model towards its predicted label would score as if it pulled it away.
+  - The authors' package needs older versions of `torch` and `transformers` than this project uses, so it is not added (owner's instruction).
+- **Alternatives Rejected**:
+  - The mask token: Rejected because the owner asked for deletion, and a mask token is itself a word the model has to read.
+  - Clipping normalized values to [0, 1]: Rejected because it would hide a wrong bound.
+
+## ADR-055: The Bounds of Normalized AOPC: Beam Search, Checked Against an Exact Search
+- **Date**: 2026-12-23
+- **Status**: Partly superseded by ADR-063. The exact bounds now normalize every headline of 12 words or fewer, and the beam is used above that, so "One search everywhere" no longer holds and ADR-063 takes the first alternative rejected below. The beam size is 10, the fallback of the rule ADR-063 records. The searches, the check on 10 words or fewer and the widening stay; the score difference is taken the other way (ADR-063).
+- **Decision**: `news_sentiment.explain.naopc_bounds` finds the lowest and highest AOPC of any deletion order for one headline and model.
+  - **Beam search**: Edin et al.'s Algorithm 1, run once per bound, with one batch of model calls per deletion step. Two orders that reach the same set of deleted words have the same future, so the beam keeps only the better of them and holds that many distinct sets. Ties go to the earliest order.
+  - **Exact search**: Dynamic programming over all 2^N sets of words. It is exact because AOPC depends only on the chain of deleted sets. It is limited to 12 words.
+  - **The check**: On every evaluated headline of 10 words or fewer, the beam's bounds are compared with the exact ones for each model. The check passes if every bound is within 0.01, in AOPC units. The largest difference this makes to a normalized score is reported next to it.
+  - **Beam size**: Chosen on validation headlines against the exact search, never on test, and recorded with the runtime estimate.
+  - **Widening**: The bounds that normalize a headline are the beam's bounds widened to cover the AOPC of every order evaluated for that headline and model: the three methods' orders and the random orders. Each of these is a real order, so the true bounds cover it. How often a bound widened, and the largest change, are reported.
+  - **One search everywhere**: Every headline is normalized with these widened beam bounds, short ones included. The exact search is only the check.
+- **Reasoning**:
+  - The exact search needs about 2^N model calls, and a PhraseBank test sentence can be several times longer than the 12-word limit. The beam needs about B·N² calls per bound.
+  - Keeping one entry per set cannot lose the best chain, since a set's future does not depend on how it was reached. It frees beam room that Edin et al.'s version can spend on duplicate sets.
+  - Widening the bounds keeps every normalized score between 0 and 1 without clipping. It also only moves the beam's bounds towards the true ones.
+  - Checking the bounds in AOPC units is what "the beam matches the exact search" means. A normalized score divides by the width of the bounds, so on a headline where every order scores almost alike, a tiny error in a bound becomes a large one in the score. That is why the score difference is reported but not used as the test.
+- **Alternatives Rejected**:
+  - The exact bounds on short headlines and the beam on long ones: Rejected because two searches would then be compared across sets of different lengths.
+  - Choosing the beam size on the test split: Rejected because nothing is tuned on test.
+
+## ADR-056: The Random Baseline of Normalized AOPC
+- **Date**: 2026-12-23
+- **Decision**: Each headline gets 10 random word orders, order j seeded with the string `42:<set>:<headline id>:j`. Comprehensiveness deletes each order front first, and sufficiency back first, as rank(−e) would for a random ranking e. The baseline's score for a headline is the mean normalized score of its 10 orders.
+- **Reasoning**:
+  - The orders depend on the headline alone, so every model and method is compared with the same random orders.
+  - A seed per order, rather than one generator shared by every headline, means that adding, removing or reordering headlines leaves every other headline's orders unchanged. `random.Random` hashes a string seed with SHA-512, so the orders are the same on every machine.
+- **Alternatives Rejected**:
+  - One seed for the whole run: Rejected for the reason above, since the 200-headline sample and a full run would then give the same headline different orders.
+
+## ADR-057: The Faithfulness Sets, the Sample and Its Weights
+- **Date**: 2026-12-23
+- **Decision**: `news_sentiment.evaluation.faithfulness` evaluates the four models on two sets and reports three.
+  - **The sets**: The Financial PhraseBank test split and SEntFiN single test, plus the PhraseBank sentences no longer than the longest SEntFiN single test headline. Words are counted by spaces, and the limit is computed from the SEntFiN file, not typed in. The third set is part of the first and costs no extra model calls.
+  - **The sample**: If ADR-052's sample is used, it keeps every short PhraseBank sentence and draws the rest of its PhraseBank headlines from the longer sentences with `random.Random(42).sample`. SEntFiN's headlines are drawn the same way from SEntFiN single test.
+  - **Weights**: In the sample, a PhraseBank mean is the mean over the short sentences and the mean over the long ones, weighted by each group's share of the whole test split. Bootstrap resamples are drawn within each group. The short set and SEntFiN are unweighted. A full run has one group per set.
+  - **One cache per headline**: `CachedModel` keeps one prediction per text while a headline is evaluated, so the explainers, the orders and the beam never score the same text twice. It holds nothing between headlines.
+  - **No approximation**: An explainer that falls back to occlusion stops the run, as before (ADR-023).
+- **Reasoning**:
+  - The sample has every short sentence and only some of the long ones, so an unweighted mean over it would describe a split made mostly of short sentences. Weighting each group by its real share makes the PhraseBank column an estimate for the whole split. The owner approved this.
+  - Computing the length limit from the data means a changed SEntFiN file cannot leave a stale 19 behind.
+- **Alternatives Rejected**:
+  - An unweighted PhraseBank mean over the sample: Rejected for the reason above.
+  - Counting length in the metric's own words, which also count punctuation: Rejected because ADR-052 fixed the rule in words separated by spaces before any run.
+
+## ADR-058: The Faithfulness Run Saves Each Headline and Resumes
+- **Date**: 2026-12-23
+- **Decision**: `scripts/faithfulness.py` is rewritten for the normalized AOPC evaluation.
+  - **Checkpoints**: One file per model and set, written again after every headline. A temporary file is written in full and then renamed over the old one, so a crash mid-write leaves the old file whole. The checkpoints live outside `reports/` (by default in `.checkpoints/faithfulness/`, which git ignores); the notebook can put them on Google Drive.
+  - **Resume**: A rerun keeps every saved headline and evaluates only the rest. A checkpoint is resumed only if its fingerprint matches: the git commit, the model and its version, the set, its file's SHA-256, the headline ids, the settings and the library versions. Any other checkpoint stops the run with the fields that differ, unless `--restart` is given.
+  - **Resume in the notebook**: Each Colab session clones `main` and installs the libraries again, which could change the commit or a library version and so refuse every checkpoint. `notebooks/03_faithfulness.ipynb` therefore keeps the commit and the library versions of its first session in Drive, next to the checkpoints.
+    - A later session checks out that commit and installs those versions.
+    - If Colab's torch has changed, the notebook stops and says so, rather than start the run again.
+    - It stops at the first command that fails, and it passes the reason a fine-tuned model was ruled out (`--not-run`) to every step, so the results record that reason.
+  - **Reports**: Only a finished model and set is copied to `reports/explainability/headlines/`. `faithfulness_results.json` lists those files with the run's provenance, its settings, the sets and every model that did not run, with its reason. A run that evaluates no model writes nothing, so an empty summary never replaces a real one. Files of an earlier run that are not part of this one are removed from `reports/explainability/headlines/`.
+  - **Not run**: Before a model starts, each method explains one of its headlines. If any falls back to an approximation, the model is recorded as not run with that reason (ADR-023). A model that fails during the run stops the run, and its checkpoints keep what was done.
+  - **Three checks**: They run instead of the evaluation and write only to the path they are given, never to `reports/`.
+    - `--estimate-runtime` times a seeded draw of validation headlines and scales the time by squared word counts to the test sets. Its output says it is an estimate.
+    - `--beam-check` compares beam sizes with the exact search on validation headlines short enough for it.
+    - `--compare-to` reruns the first headlines of a saved run with the saved settings and lists every value that differs by more than `--tolerance`.
+  - **Removed**: The old VADER evaluation, its case study and its database caching exercise are removed. The script no longer writes `docs/EXPLAINABILITY.md`; that file is given generated sections instead (a later ADR).
+- **Reasoning**:
+  - The owner asked that a Colab disconnect lose nothing. Saving after every headline loses at most the one being evaluated, and the fingerprint means resumed results always come from the same code, weights and data.
+  - Timing and choosing the beam on validation headlines keeps the test sets for the results only.
+  - The caching exercise wrote to the database as a side effect of an evaluation script. Caching has its own tests.
+- **Alternatives Rejected**:
+  - Saving only when a model and set is finished: Rejected because a disconnect late in a long set would lose all of that set's headlines.
+  - Resuming any checkpoint with the same name: Rejected because results from two commits or two models could be mixed without anyone knowing.
+
+## ADR-059: How the Faithfulness Results Are Computed
+- **Date**: 2026-12-24
+- **Decision**: `news_sentiment.evaluation.faithfulness_stats.summarize` computes every faithfulness result from the headline files alone. `scripts/faithfulness.py` stores the results in `faithfulness_results.json`; with `--summarize-only` it recomputes them from `reports/` without loading a model.
+  - **Unit**: The unit of resampling is a headline. For a mean over the four models, each drawn headline brings its values for every model it is defined for, as ADR-052 fixed for comparisons 1 to 3. The same rule applies to every pooled mean.
+  - **Scores**: Each model, and the four averaged, gets a mean of normalized comprehensiveness and sufficiency per method, random orders included, on each of the three sets. Intervals use 1,000 resamples (ADR-016).
+  - **Comparisons**: All use 10,000 resamples, seed 42 and 95% percentile intervals.
+    - Methods are compared paired by headline: the three pairs of ADR-052, and each method against random orders.
+    - The short PhraseBank sentences are compared with SEntFiN, each set resampled on its own.
+    - `fine_tuned_sentfin` is compared with `fine_tuned`, paired by headline.
+    - Each comparison is computed for every model, the four averaged, every set and both metrics. The six of ADR-052 are labelled `main_1` to `main_6`; every other is labelled exploratory. A main comparison whose model or method did not run is listed without a value, so its absence shows.
+  - **Strata**: In a stratified sample every mean is weighted by stratum share and every resample draws within each stratum (ADR-057).
+  - **Interval flag**: Whether an interval excludes zero is stored with each comparison, so the documents need not judge it by eye. Per ADR-052, only a main comparison whose interval excludes zero is reported as a difference.
+  - **Checks**: The results also count the headlines left out because their bounds are equal, per model and set. They count the bounds widened by an order scored outside the beam, with the largest widening. And they compare the beam with the exact search on every headline of 10 words or fewer, against the 0.01 tolerance; `passed` is true only if no headline exceeds it.
+  - **Convention**: The intervals follow `metrics.py`: `random.Random(42)`, `rng.choices`, and the order statistics at `int(alpha * B)` and `int((1 - alpha) * B) - 1`.
+- **Reasoning**:
+  - Recomputing from `reports/` alone lets anyone check the results without a GPU.
+  - Fixing the exploratory comparisons in code, before the run, means none is added after seeing which looks best. They are reported in full and labelled.
+- **Alternatives Rejected**:
+  - Drawing (headline, model) pairs on their own for the four-model means: Rejected because the four values of one headline are not independent, so the intervals would be too narrow.
+
+## ADR-060: The Worked Example of Normalized AOPC
+- **Date**: 2026-12-24
+- **Decision**: The run records one worked example for `docs/EXPLAINABILITY.md`.
+  - **What**: It explains `fine_tuned` with occlusion on the shortest SEntFiN single test headline of the run whose bounds differ, ties broken by the lowest id. "Shortest" counts the metric's words.
+  - **What it holds**: Each word and its weight, the deletion order, the text and the probability of the predicted label after each deletion, the AOPC, the bounds, the best and worst orders the beam found, and the normalized score.
+  - **Consistency**: Its bounds are those of the headline's record, so its normalized score equals the one the results use.
+  - **Where**: It is stored under `worked_example` in `faithfulness_results.json`, so every number of the example reaches the documents from `reports/`.
+- **Reasoning**:
+  - A short headline can be followed step by step.
+  - Choosing it by length alone, fixed before the run, means it is not picked for a flattering score.
+  - Occlusion's weights are the easiest to check by hand: each is the change in probability when that word alone is deleted.
+- **Alternatives Rejected**:
+  - A headline chosen by hand after the run: Rejected, for the reason above.
+  - An invented headline: Rejected because the project never invents headlines.
+
+## ADR-061: Where the Run Goes, and When It Uses the Sample of 200
+- **Date**: 2026-12-24
+- **Decision**: The evaluation runs in `notebooks/03_faithfulness.ipynb` on a GPU. Whether it uses every headline or the sample of 200 per set is decided on the GPU, by a rule fixed here.
+  - **The Mac timing**: `scripts/faithfulness.py --estimate-runtime` timed `ESTIMATE_HEADLINES` validation headlines per set for each of the four models, on this Mac's CPU (Apple M2, 8 GB), at commit 5bd32b4, before ADR-063 changed the bounds.
+  - **The Mac estimate**: Scaled to the test sets by squared word counts, both the whole run and the sample of 200 per set came out far over the hour the owner allowed for a run on this Mac, so the run goes to the notebook.
+  - **No numbers here**: That estimate file is not in `reports/`, so none of its numbers is given here. The command above writes it again. The notebook's estimate on the T4 is copied to `reports/explainability/runtime_estimate.json`.
+  - **Why the GPU decides**: The owner's rule is to use the sample "if the full run is over 3h on a T4". A Mac timing cannot say that without assuming how much faster a T4 is, and the assumed factor would decide the outcome.
+  - **The rule, applied by the script**: The notebook first runs `--estimate-runtime` on the GPU, again on validation headlines, and keeps the file with the checkpoints. The run then passes `--sample-size auto --from-estimate` that file.
+    - The script uses every headline if the estimated full run is at most 3 hours, and the fixed sample of 200 per set (seed 42, ADR-057) otherwise.
+    - It refuses an estimate measured on anything but a T4, made with other settings, or missing a model of the run. The rule is never applied to a guess.
+    - It records the rule, the estimated hours and the device in the run's settings, and copies the estimate to `reports/explainability/runtime_estimate.json` with its provenance.
+  - **Resume**: A rerun after a disconnect reads the same estimate file, so it makes the same choice and its checkpoints still match.
+  - **The default**: `--sample-size auto` is the script's default and `make explain`'s, so no run uses the sample of 200, or every headline, without the rule unless it is told to. Without an estimate, the run stops and says so.
+  - **A partial run**: A run of only the first headlines of each set (`--limit-per-set`) tests the code. Its captions say so, and `scripts/check_claims.py` refuses it in `reports/`.
+- **Reasoning**:
+  - The rule is the owner's, unchanged. Measuring it on the T4 it names, with validation headlines and before any test headline runs, keeps it free of guesses and of the test sets.
+  - The estimate scales by squared word counts because, above the limit of the exact search (ADR-063), the beam search scores about beam size × words² texts per headline. The exact search on short headlines does not grow that way, and long headlines also cost more per text, so the estimate is an approximation, and labelled as one.
+- **Alternatives Rejected**:
+  - Deciding now from the Mac timing and an assumed T4 speed-up: Rejected because the assumed factor would decide the outcome.
+  - Always running the sample: Rejected because the owner's rule asks for every headline when a T4 can do it in 3 hours.
+
+## ADR-062: The Website and the Old Faithfulness Figures
+- **Date**: 2026-12-24
+- **Decision**: The "% Faithful" figure is removed: from the API's `ModelExplainabilityMetrics` (`pct_faithful`), from the frontend's types and test data, and from every document.
+  - **The old run stays until it is replaced**: `reports/` is not edited by hand, so the old VADER run stays in `reports/explainability/faithfulness_results.json` until the new run replaces it. Until then the documents say that the evaluation of ADR-052 has not been run, and none of that file's numbers is shown in them.
+  - **The old report goes with it**: The old script also wrote `reports/explainability/explainability_report.md`, with the "Faithful (%)" column. Nothing writes that file now, so `scripts/faithfulness.py` removes it at the end of a run, rather than leave the old figures in `reports/`.
+  - **The website's gain line**: The results page shows "Faithfulness gain" from `deletion_aopc_gain` while that file holds the old run. The new file has no such entry, so the line will then be empty for every model.
+  - **The website's wording**: A model with no entry now reads "The score explanations shown on this site have not been evaluated." instead of "No explanation evaluation stored.".
+- **Reasoning**:
+  - The owner asked for the figure to go everywhere. It was the share of the 60 PhraseBank test sentences on which VADER's deletion gain was positive, a figure the new metric replaces.
+  - The new results explain the probability of the predicted label (ADR-053), while the website explains the signed score. Showing a normalized AOPC next to a score explanation would describe something the page does not show.
+  - The old wording would become false once the new run is stored, because an evaluation would then exist, just not of the website's explanations. The new wording is true before and after.
+- **Alternatives Rejected**:
+  - Showing normalized comprehensiveness on the website: Rejected for now, for the reason above. It would need the website to show predicted-label explanations, a change the owner has not asked for.
+
+## ADR-063: Exact Bounds up to 12 Words, a Beam of Width 10 Above
+- **Date**: 2026-12-24
+- **The check on validation**: The rule fixed before the check: take the smallest width of 1, 2, 5 and 10 that, for every model, comes within 0.01 of the exact bounds on validation headlines of 10 words or fewer (50 drawn per set) and within 0.01 of the width-10 beam on 5 longer validation headlines per set; if none does, take 10. `scripts/faithfulness.py --beam-check` ran it on the Mac at commit 9892dad, on the validation splits only.
+  - **No width passed**: On that run no width passed for every model, so the rule gives width 10.
+  - **Where the numbers will be**: The output of that run is not in `reports/`, which PR A leaves unchanged, so none of its numbers is given here. The notebook reruns the same check on the GPU into `reports/explainability/beam_check_val.json`, and its numbers can be cited from there.
+  - **The T4 rerun is only reported**: The width stays 10 whatever the notebook's rerun of this check shows. ADR-063 fixed it before the run, and the owner decided on 2026-12-24 that a different outcome on the T4 does not reopen it.
+  - **Why a beam misses**: The probability can barely move for most sets of deleted words and fall only once a particular group of words is gone. A narrow beam then has nothing to follow in its first steps. `GroupModel` in `tests/faithfulness_fakes.py` is built that way, and a beam of width 2 misses its exact bound (`tests/test_faithfulness_eval.py`). A wider beam scores more texts per headline (ADR-055), and on the longest PhraseBank sentences one wide enough to try most sets of words would not fit the T4 budget of ADR-061.
+- **Decision**: The owner chose this after seeing the check.
+  - **Bounds**: Exact bounds normalize every headline of 12 words or fewer (`EXACT_BOUNDS_WORDS`, the limit of the exact search in ADR-055). Above that, the beam of width 10 (`BEAM_SIZE`) finds them, and the outputs and documents call those bounds unverified. Each record says which it used (`bounds.source`).
+  - **The check stays and is reported**: The beam still runs on headlines of 10 words or fewer, only to be checked against the exact bounds. The results give its gaps per model and set, and call the check failed whenever a gap exceeds 0.01.
+  - **Orders already scored move the bounds**: Every bound moves out to the lowest and highest AOPC of the orders scored for that headline and model: both orders of each method, and the 10 random orders in both directions. ADR-055 already did this. Each record now keeps those two values (`seen_lower`, `seen_upper`).
+    - The results count how often this moved a beam bound, per model and set. An exact bound cannot move, so one that did is counted apart.
+    - Every normalized score stays between 0 and 1.
+  - **What the beam would have done**: The score difference of ADR-055 is now taken the other way. On the headlines where both searches ran, it is how far a score would have moved had the beam's bounds, moved out to the orders scored, normalized it instead of the exact ones.
+  - **An exploratory check**: Main comparisons 4 to 6 are run again on the headlines with exact bounds only, in both sets. Each set's share of headlines with exact bounds is shown next to Table 3, weighted by stratum as the scores are.
+  - **The runtime estimate**: The estimate of ADR-061 scales the time with words squared, which does not model the exact search on headlines of 11 and 12 words. It stays an approximation and is labelled as one. `--sample-size auto` refuses an estimate made without this setting.
+- **Limit**: Beam bounds above 12 words are unverified.
+  - **The range can only be too narrow**: A beam bound is reached by a real order, so it lies inside the true range.
+  - **What that does to a score**: Too narrow a range stretches the normalized scores of that headline, but keeps the sign of a difference between two methods on it, since both are divided by the same range.
+  - **What it does to a mean**: A mean over headlines can still move, because a headline whose range is too narrow counts for more in it.
+- **Alternatives Rejected**:
+  - **Width 10 for every headline**: Rejected. Scores on the headlines where the beam misses could be far off, and the check would fail with nothing done about it.
+  - **A much wider beam**: Rejected. It would cost many times the runtime and would still be unverified on long headlines.
+
+## ADR-064: Faithfulness Numbers in Prose Are Checked against the Normalized AOPC Results
+- **Date**: 2026-12-24
+- **Decision**:
+  - **What the check reads**: The number check in `scripts/check_claims.py` reads the normalized AOPC results of `reports/explainability/faithfulness_results.json`, per model:
+    - its scores;
+    - the comparisons it is part of (both models, for a comparison between two);
+    - its excluded headlines, its beam check and its bounds moved out to the orders already scored;
+    - the worked example, for the example's model;
+    - the error of Integrated Gradients' sum, where IG ran (ADR-066).
+  - **The averages over the models**: They count as one more name, `pooled`, which a text gives as "averaged over the four models" or "pooled", as Table 3 labels them.
+  - **Random orders**: They count as a method, so a table row may name them only for a model with random-order scores.
+  - **Metric words**: Comprehensiveness and sufficiency are metric words, so a sentence that names one of them and a model with results is checked.
+  - **The bounds**: A sentence about the exact bounds or the beam may hold the tolerance fixed in ADR-059 and the numbers of the checks of the bounds: the beam check, the share of exact bounds, the bounds moved out and the worked example. It is checked even when it names no model.
+  - **The beam check on validation**: Such a sentence may also hold the summary of `reports/explainability/beam_check_val.json` (ADR-063) once the notebook's run is there: its settings, and per model the headlines checked and, per width, the largest gap and the count over the tolerance. It may not hold one headline's own gap, which only the file's records give.
+  - **The predictions**: A sentence that cites ADR-051 as the prediction, and every line of ADR-051 itself, may hold the values quoted in ADR-051's text block, besides the results of any model it names. As in ADR-050, no other sentence may hold them.
+  - **The old run**: The old VADER run of the deletion gain is no longer read, nor its list of models not run (ADR-062).
+  - **Section numbers**: The number of a section, as in "Section 7.2", is not read as a result.
+  - **The impossible-value test**: The test of ADR-050, which replaces each number with an impossible value, now also covers three texts, outside their generated sections:
+    - Section 7 of `docs/report/REPORT.md`;
+    - Section 7 of `docs/report/main.tex`;
+    - `docs/EXPLAINABILITY.md`.
+    The marker check regenerates the generated sections from reports/.
+- **Reasoning**:
+  - The check read only the old schema of the results file. Once the normalized AOPC results exist, every number in the generated faithfulness sections would have failed the check, and a faithfulness number typed into prose would have gone unchecked.
+  - The predictions and the tolerance are not results, the same case ADR-050 settled for the ceiling and ADR-048.
+- **Alternatives Rejected**:
+  - **Accepting the numbers of the checks of the bounds in any sentence**: Rejected for the reason ADR-050 gave for the prediction: a sentence could pass them off as a model's score.
+  - **Accepting the predictions in all of DECISIONS.md**: Rejected because a later ADR could then state a prediction as a result.
+
+## ADR-065: SHAP and Integrated Gradients Are Labelled as Approximations
+- **Date**: 2026-12-24
+- **Decision**:
+  - **What is approximated**:
+    - SHAP's values are estimated from sampled permutations (shap's Permutation explainer, fixed seed, within max(500, 2N + 1) model calls for N words). Only their sum is exact.
+    - Integrated Gradients' integral is a sum over 50 steps. The error of that sum is measured per headline and model (ADR-066).
+  - **Where the label is**:
+    - the explainers' docstrings;
+    - `docs/EXPLAINABILITY.md` Section 3, `docs/report/REPORT.md` Section 7.1 and `docs/report/main.tex`;
+    - the results file, under `approximations`, for each method of the run;
+    - every caption of Table 3, which reads that field.
+  - **Not `is_approximation`**: That flag marks a fallback to occlusion (ADR-023), and a model whose explainer falls back is not run (ADR-058). Setting it for SHAP and Integrated Gradients would rule out every model.
+  - **The website**: Its explanations come from the same explainers, and its API responses do not carry this label. This evaluation leaves the API unchanged.
+- **Reasoning**:
+  - AGENT.md rule 3 asks that an approximation be labelled in code, outputs and docs. The earlier text called SHAP's values Shapley values, as if exact.
+  - A label stored in the results file goes with the numbers wherever they are shown, so no caption can omit it.
+- **Alternatives Rejected**:
+  - **More SHAP permutations or IG steps instead of a label**: Rejected. Both would still be estimates, and either would change the runtime that ADR-061 measures.
+
+## ADR-066: The Error of Integrated Gradients' Sum, per Headline and Model
+- **Date**: 2026-12-24
+- **Status**: Recorded before any model has run on the test sets for this evaluation.
+- **Decision**:
+  - **What is measured**: For each headline and model, the sum S of IG's weights against the two ends of the path it integrates along.
+    - `endpoint_gap` is F(headline) − F(start). The path starts at the baseline's word embeddings (special tokens kept, `<pad>` for every other piece) at the headline's own positions, as each step of the path runs. The explainer scores that start with one more forward pass.
+    - `sum_error` is S − `endpoint_gap`: the error of the sum over 50 steps.
+    - `relative_error` is |`sum_error`| / |`endpoint_gap`|. It is undefined when the two ends score alike (a gap below `IG_GAP_TOLERANCE`), and such headlines are counted.
+    - Each record keeps all three under `ig_sum`.
+  - **The same measurement for all four models**: It feeds the model the baseline's word embeddings, so it works alike for FinBERT, a BERT, and for the three RoBERTa models. Captum's convergence delta is used for none of them.
+  - **Why not Captum's convergence delta**: Captum scores the baseline from its token ids. RoBERTa computes position ids from the token ids and gives `<pad>` the padding position, so that is not the start of the path. The delta then holds the difference between the two baselines as well as the error of the sum, and as a relative error it could put RoBERTa headlines above the limit for a reason unrelated to the steps.
+  - **IG's weights are not affected; only the check was wrong**: The weights integrate along the intended path. `test_ig_weights_follow_their_path_and_only_captums_check_scored_another_baseline` (`tests/test_explain_target.py`) checks this on a tiny RoBERTa and a tiny BERT:
+    - on both, the weights sum to F(headline) − F(start of the path);
+    - scoring the `<pad>` ids moves RoBERTa's baseline by more than 0.01, and BERT's by less than 1e-6.
+    So Captum's check was wrong on RoBERTa and right on BERT, and the weights are those intended on both. The completeness test that used Captum's delta as its tolerance now uses a fixed one (ADR-035).
+  - **Reported, as exploratory**: Per model and set:
+    - the median relative error;
+    - the share of headlines above 5% (`IG_ERROR_LIMIT`);
+    - the count of headlines where it is undefined.
+    The median and the share are weighted by stratum like Table 3 (ADR-057). They are shown after the main comparisons in REPORT.md, `docs/EXPLAINABILITY.md` and main.tex.
+  - **The claims check**: The numbers count as the model's results, and "sum error" is a metric word, so a sentence that gives one with a model is checked (ADR-064).
+- **Reasoning**:
+  - Main comparisons 1 and 2 involve IG. If IG scores low, a reader must be able to tell a weak method from too few steps, and a large error of the sum points to the steps.
+  - The limit and the summary are the owner's. The weighting follows every other number about a set.
+- **Alternatives Rejected**:
+  - **Captum's convergence delta**: Rejected for the reason above.
+  - **Pinning RoBERTa's position ids so that Captum's delta measures the path**: Rejected because it needs the position rule of each architecture. Scoring the start of the path from its embeddings works for all four models.
+  - **More steps where the error is large**: Rejected because the steps are fixed before the run and set its runtime (ADR-061). The error is reported instead.

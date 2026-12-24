@@ -46,7 +46,7 @@ graph TD
 
     subgraph ExplainEvalLayer["Explainability & Evaluation (src/news_sentiment/explain & evaluation)"]
         Explainer["Attribution Service (Occlusion / IG / SHAP)"]
-        Faithfulness["Faithfulness Benchmarks (AOPC Deletion & Insertion)"]
+        Faithfulness["Faithfulness Evaluation (Normalized AOPC by Deletion)"]
         Metrics["Evaluation Suite (Macro-F1, Bootstrap CIs, Calibration)"]
     end
 
@@ -133,7 +133,7 @@ The codebase uses a strict `src/` layout under the root package `news_sentiment`
 | `news_sentiment.storage` | Persistence & schema | SQLAlchemy declarative models (`Article`, `ArticlePrediction`, `ArticleAnnotation`, `Topic`, `IngestionRun`), `TopicRepository`, `ArticleRepository`, Alembic migrations |
 | `news_sentiment.models` | Inference abstraction | `SentimentModel`, `PredictionResult`, `VaderModel`, `HFTransformerModel`, `InferencePipeline`, model registry |
 | `news_sentiment.explain` | Explainability engine | `BaseExplainer`, `OcclusionExplainer`, `IntegratedGradientsExplainer`, `ShapExplainer`, `explain_detailed` |
-| `news_sentiment.evaluation`| Empirical evaluation | Faithfulness metrics (AOPC deletion/insertion, plausibility token-F1), classification benchmarks, bootstrap CIs, contamination check |
+| `news_sentiment.evaluation`| Empirical evaluation | Faithfulness evaluation (normalized AOPC per headline, bootstrap CIs, Result Table 3), plausibility token-F1, classification benchmarks, bootstrap CIs, contamination check |
 | `news_sentiment.api` | Web service API | FastAPI routes (`/health`, `/api/v1/health`, `/api/v1/topics`, `/api/v1/analyze`, `/api/v1/explain`, `/api/v1/models`, `/api/v1/jobs/collect-and-analyze`) |
 | `news_sentiment.cli` | Command-line tool | `newsent` Typer CLI: `version`, `collect`, `analyze`, `compare`, `topics`, `label`, `label-agreement`, `explain` |
 | `frontend/` | Web Dashboard | React 19 + TypeScript (Vite), time-series charts, headline explorer, model comparison matrix, explanation heatmap |
@@ -184,10 +184,9 @@ Explainability answers *why* a model made a specific prediction. The evaluation 
 1. **Attribution Methods**:
    - **Leave-One-Out Occlusion**: Token masking with negation-aware delta attribution.
    - **Integrated Gradients**: Captum Layer Integrated Gradients on the word embeddings, mapped onto words by character offsets.
-   - **SHAP**: Shapley values with one player per word, using shap's Permutation explainer over a binary word mask.
+   - **SHAP**: Shapley values with one player per word, estimated from sampled permutations by shap's Permutation explainer over a binary word mask (an approximation).
 2. **Faithfulness Benchmarking**:
-   - **Progressive Deletion Curves (AOPC)**: If top attributed tokens are causally important, deleting them progressively causes rapid decay in model confidence. Evaluated against a 10-permutation random-token baseline.
-   - **Progressive Insertion Curves**: Verifies sufficiency when restoring top tokens into neutral baselines.
+   - **Normalized AOPC** (Edin et al., 2025): A headline's words are deleted in the order a method ranks them until none is left, and the probability of the predicted label is asked again after each deletion. Deleting the highest weights first measures comprehensiveness, the lowest first sufficiency. Each AOPC is normalized between the worst and the best order for that headline and model, found by an exact search on headlines of 12 words or fewer and by beam search above, and ten seeded random orders give a baseline. `docs/EXPLAINABILITY.md`, Section 4, explains it in plain language.
    - **Plausibility Agreement**: Token-level F1 comparing model attributions with human rationale annotations.
 
 ---

@@ -96,21 +96,32 @@ def test_evaluation_docs_follow_the_shared_order(tmp_path: Path) -> None:
 
 
 def test_report_figures_tables_follow_the_shared_order(tmp_path: Path) -> None:
-    from scripts.report_figures import generate_benchmark_table, generate_faithfulness_table
+    from scripts.report_figures import generate_benchmark_table
 
     data = {k: [asdict(o) for o in v] for k, v in _results(tmp_path).items()}
     latex, md = generate_benchmark_table(data)
     _assert_order_and_labels(latex)
     _assert_order_and_labels(md)
 
-    v = {"deletion_aopc": 0.1, "random_deletion_aopc": 0.05, "deletion_aopc_gain": 0.05}
-    v.update({"insertion_aopc": 0.2, "pct_faithful": 50.0})
-    faith = {"models": {name: {"occlusion": v} for name in RUN_ORDER}}
+
+def test_the_faithfulness_tables_follow_the_shared_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from scripts.report_figures import generate_faithfulness_table
+
+    from tests.faithfulness_fakes import fake_run
+
+    # Run in the reverse of MODEL_ORDER: the results file lists fine_tuned first
+    faith = fake_run(tmp_path, monkeypatch, names=("fine_tuned", "roberta"))
+    assert list(faith["models"]) == ["fine_tuned", "roberta"]
+
     for text in generate_faithfulness_table(faith):
-        rows = _rows(text)
-        assert set(rows) == set(RUN_ORDER), "a model is missing from the faithfulness table"
-        positions = [text.index(rows[k]) for k in EXPECTED]
-        assert positions == sorted(positions)
+        lines = [line for line in text.splitlines() if line.startswith("|") or " & " in line]
+        first = {
+            key: next(i for i, line in enumerate(lines) if DISPLAY_NAMES[key] in line)
+            for key in ("roberta", "fine_tuned")
+        }
+        assert first["roberta"] < first["fine_tuned"], text
 
 
 def test_check_claims_tables_follow_the_shared_order(

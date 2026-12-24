@@ -1,10 +1,15 @@
 """Tests for scripts/check_claims.py marker synchronisation."""
 
 import json
+import re
 import shutil
 from pathlib import Path
+from typing import Any
 
 import pytest
+
+from news_sentiment.evaluation import faithfulness_tables as tables
+from tests.faithfulness_fakes import fake_run
 
 GENERATED_DOCS = (
     "README.md",
@@ -14,6 +19,7 @@ GENERATED_DOCS = (
     "docs/DATA_CARD.md",
     "docs/report/REPORT.md",
     "docs/report/main.tex",
+    "docs/EXPLAINABILITY.md",
 )
 PHRASEBANK = "data/benchmarks/financial_phrasebank"
 SENTFIN = "data/benchmarks/sentfin"
@@ -120,25 +126,90 @@ def test_report_audit_and_latex_numbers_are_generated_from_reports(
     vader["metrics"]["accuracy"] = 0.6123
     vader["error_analysis"]["total_errors"] = 133
     bench_path.write_text(json.dumps(bench), encoding="utf-8")
-    faith_path = tmp_path / "reports" / "explainability" / "faithfulness_results.json"
-    faith = json.loads(faith_path.read_text(encoding="utf-8"))
-    faith["models"]["vader"]["occlusion"]["deletion_aopc_gain"] = 0.1234
-    faith_path.write_text(json.dumps(faith), encoding="utf-8")
+    # A normalized AOPC results file, written by the real script on made-up headlines
+    faith = fake_run(tmp_path, monkeypatch)
 
     stale = "\n".join(check_claims.check_marker_sections(update=False))
-    for name in ("docs/report/REPORT.md", "docs/report/main.tex", "docs/AUDIT.md"):
+    for name in (
+        "README.md",
+        "docs/report/REPORT.md",
+        "docs/report/main.tex",
+        "docs/AUDIT.md",
+        "docs/EXPLAINABILITY.md",
+    ):
         assert name in stale
 
     check_claims.check_marker_sections(update=True)
 
     assert check_claims.check_marker_sections(update=False) == []
+    readme = (tmp_path / "README.md").read_text(encoding="utf-8")
     report = (tmp_path / "docs/report/REPORT.md").read_text(encoding="utf-8")
     tex = (tmp_path / "docs/report/main.tex").read_text(encoding="utf-8")
     audit = (tmp_path / "docs/AUDIT.md").read_text(encoding="utf-8")
+    explain = (tmp_path / "docs/EXPLAINABILITY.md").read_text(encoding="utf-8")
     for text, accuracy in ((report, "61.2%"), (tex, "61.2\\%"), (audit, "61.2%")):
         assert accuracy in text
-        assert "+0.1234" in text
         assert "133" in text
+    assert tables.explainability_results(faith) in explain
+    assert tables.worked_example_section(faith) in explain
+    assert "\n".join(tables.readme_section(faith)) in readme
+    assert tables.report_section(faith) in report
+    assert tables.tex_summary(faith) in tex
+    assert tables.audit_rows(faith) and all(row in audit for row in tables.audit_rows(faith))
+    for text in (readme, report, tex, audit, explain):
+        assert tables.PENDING not in text and "% Faithful" not in text
+
+
+@pytest.mark.parametrize("ig", [False, True])
+def test_every_generated_faithfulness_number_passes_the_number_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ig: bool
+) -> None:
+    """Once the documents are generated from normalized AOPC results, the number check
+    finds each of their numbers in reports/: in Table 3, the comparisons, the exclusions,
+    the beam check, the worked example and, where IG ran, the error of its sum."""
+    import scripts.check_claims as check_claims
+
+    repo = Path.cwd()
+    shutil.copytree(repo / "reports", tmp_path / "reports")
+    _copy_generated_docs(repo, tmp_path)
+    shutil.copy(repo / "docs/DECISIONS.md", tmp_path / "docs/DECISIONS.md")
+    _use_tree(monkeypatch, check_claims, tmp_path)
+    faith = fake_run(tmp_path, monkeypatch, ig=ig)
+    assert (faith["results"]["ig_sum"] is not None) == ig
+    check_claims.check_marker_sections(update=True)
+    assert check_claims.check_marker_sections(update=False) == []
+
+    assert check_claims.check_model_numbers() == []
+
+
+def test_the_old_faithfulness_run_is_shown_nowhere(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A results file without normalized AOPC results gives the pending line, and none of its
+    numbers or models not run (ADR-062)."""
+    import scripts.check_claims as check_claims
+
+    old = {
+        "models": {"vader": {"occlusion": {"deletion_aopc_gain": 0.2725, "pct_faithful": 73.3}}},
+        "not_run": {"finbert": "not requested in this run"},
+    }
+    path = tmp_path / "reports" / "explainability" / "faithfulness_results.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(old), encoding="utf-8")
+    _use_tree(monkeypatch, check_claims, tmp_path)
+
+    readme = check_claims.generate_readme_results()
+
+    assert tables.PENDING in readme
+    for text in (
+        readme,
+        check_claims.generate_report_faithfulness(),
+        check_claims.generate_tex_faithfulness_summary(),
+        check_claims.generate_audit_numbers(),
+    ):
+        assert "0.2725" not in text and "73.3" not in text
+        assert "% Faithful" not in text and "Percent Faithful" not in text
+    assert "- `finbert`" not in readme  # the old run's models not run
 
 
 def test_readme_lists_the_models_reports_record_as_not_run(
@@ -222,6 +293,7 @@ def test_numbers_for_a_model_that_did_not_run_fail(
             "FinBERT reached a Macro-F1 of 0.2222 here.",
             "Fine-tuned DistilRoBERTa & 0.3333 & 0.4444 \\\\",
             "FinBERT (Araci, 2019), arXiv:1908.10063, has about 110M parameters.",
+            "FinBERT's faithfulness is in Section 7.2, and its accuracy in Section~4.1.",
             "- `roberta`: not requested in this run",
         ]
     )
@@ -244,8 +316,7 @@ def test_a_reported_model_row_must_match_reports(
         [
             "| VADER | 59.1% | 0.507 [0.446, 0.569] | 140 |",
             "| VADER (Baseline) | 54.7% | 0.507 [0.447, 0.564] | 155 |",
-            "| `vader` | `shap` | 0.3174 | 0.0448 |",
-            "VADER & Occlusion & 0.3174 & 0.0448 & +0.2725 & 73.3\\% \\\\",
+            "| `vader` | `shap` | 59.1% |",
         ]
     )
     check_claims = _tree_with_doc(tmp_path, monkeypatch, doc, "CHANGELOG.md")
@@ -295,7 +366,7 @@ def test_prose_results_for_a_model_must_come_from_reports(
             "",
             "VADER uses thresholds of ±0.05: positive if the compound score is at least 0.05.",
             "",
-            "Its deletion AOPC gain is +0.2725 for VADER occlusion, with 73.3% faithful.",
+            "Its deletion AOPC gain was +0.2725 for VADER occlusion: the old run, no longer read.",
         ]
     )
     check_claims = _tree_with_doc(tmp_path, monkeypatch, doc)
@@ -307,7 +378,300 @@ def test_prose_results_for_a_model_must_come_from_reports(
         "docs/x.md:3: a number not in reports/ for vader '0.612'",
         "docs/x.md:6: a number not in reports/ for vader '0.612'",
         "docs/x.md:8: a number not in reports/ for vader '71.9%'",
+        "docs/x.md:14: a number not in reports/ for vader '+0.2725'",
     ]
+
+
+def _faith_tree(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, doc: str, ig: bool = False
+) -> tuple[Any, Any]:
+    """A tree with the real reports/, a normalized AOPC results file from the real script on
+    made-up headlines (roberta and fine_tuned, with IG if ig), the real DECISIONS.md and
+    `doc`."""
+    check_claims = _tree_with_doc(tmp_path, monkeypatch, doc)
+    faith = fake_run(tmp_path, monkeypatch, ig=ig)
+    shutil.copy(Path.cwd() / "docs/DECISIONS.md", tmp_path / "docs/DECISIONS.md")
+    return check_claims, faith
+
+
+def _faith_cell(r: dict[str, Any], sign: str = "") -> str:
+    def f(x: float) -> str:
+        return format(0.0 if abs(x) < 0.0005 else x, f"{sign}.3f")
+
+    return f"{f(r['mean'])} [{f(r['ci_low'])}, {f(r['ci_high'])}]"
+
+
+def test_a_faithfulness_row_must_match_reports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Rows of Table 3 are checked against the model they name, the pooled rows against the
+    pooled results, and a method a model has no results for is caught."""
+    import scripts.check_claims as cc
+
+    check_claims, faith = _faith_tree(tmp_path, monkeypatch, "")
+    scores = faith["results"]["scores"]
+    shap = _faith_cell(scores["roberta"]["sentfin_single_test"]["shap"]["comprehensiveness"])
+    rnd = _faith_cell(scores["roberta"]["sentfin_single_test"]["random"]["comprehensiveness"])
+    pooled = _faith_cell(scores["pooled"]["sentfin_single_test"]["occlusion"]["comprehensiveness"])
+    doc = "\n".join(
+        [
+            f"| Twitter-RoBERTa | SHAP | {shap} |",
+            f"| Twitter-RoBERTa | Random orders | {rnd} |",
+            f"| Averaged over the two models | Occlusion | {pooled} |",
+            "| Twitter-RoBERTa | Integrated Gradients | 0.4321 |",
+            "| Averaged over the two models | Occlusion | 0.4321 |",
+            "| VADER | Random orders | 59.1% |",
+        ]
+    )
+    (tmp_path / "docs/x.md").write_text(doc, encoding="utf-8")
+
+    errors = [e for e in cc.check_model_numbers() if e.startswith("docs/x.md")]
+
+    assert errors == [
+        "docs/x.md:4: no faithfulness results in reports/ for roberta with 'integrated_gradients'",
+        "docs/x.md:4: a number not in reports/ for roberta '0.4321'",
+        "docs/x.md:5: a number not in reports/ for pooled '0.4321'",
+        "docs/x.md:6: no faithfulness results in reports/ for vader with 'random'",
+    ]
+    assert check_claims is cc
+
+
+def test_a_faithfulness_result_in_prose_must_be_in_reports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import scripts.check_claims as cc
+
+    _, faith = _faith_tree(tmp_path, monkeypatch, "")
+    results = faith["results"]
+    v = results["scores"]["roberta"]["sentfin_single_test"]["shap"]["comprehensiveness"]["mean"]
+    main_3 = next(c for c in results["comparisons"] if c["id"] == "main_3")
+    doc = "\n".join(
+        [
+            f"Twitter-RoBERTa reaches a normalized comprehensiveness of {v:.3f} with SHAP.",
+            "",
+            "Averaged over the two models, occlusion minus SHAP in normalized comprehensiveness "
+            f"was {main_3['mean']:+.3f}.",
+            "",
+            "Twitter-RoBERTa reaches a normalized sufficiency of 0.4321.",
+            "",
+            "Averaged over the two models, the normalized comprehensiveness was 0.4321.",
+        ]
+    )
+    (tmp_path / "docs/x.md").write_text(doc, encoding="utf-8")
+
+    errors = [e for e in cc.check_model_numbers() if e.startswith("docs/x.md")]
+
+    assert errors == [
+        "docs/x.md:5: a number not in reports/ for roberta '0.4321'",
+        "docs/x.md:7: a number not in reports/ for pooled '0.4321'",
+    ]
+
+
+def test_a_partial_faithfulness_run_in_reports_fails_the_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A run of only the first headlines of each set is a test of the code, not a result."""
+    import scripts.check_claims as cc
+
+    _faith_tree(tmp_path, monkeypatch, "")
+    path = tmp_path / "reports/explainability/faithfulness_results.json"
+    assert cc.check_reports_provenance() == []
+    faith = json.loads(path.read_text(encoding="utf-8"))
+    faith["config"]["limit_per_set"] = 2
+    path.write_text(json.dumps(faith), encoding="utf-8")
+
+    errors = cc.check_reports_provenance()
+
+    assert errors == [
+        "reports/explainability/faithfulness_results.json is a partial run "
+        "(limit_per_set 2), not a result"
+    ]
+
+
+def test_each_part_of_the_faithfulness_results_may_be_cited(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each part of the results that the generated sections print is read, for the model it
+    belongs to: a comparison (for both models, when it compares two), the exclusions, the
+    beam check, the bounds moved out and the worked example. Each part gets a value of its
+    own, which nothing else in reports/ holds."""
+    check_claims = _tree_with_doc(tmp_path, monkeypatch, "")
+    fake_run(tmp_path, monkeypatch, ("fine_tuned", "fine_tuned_sentfin"))
+    path = tmp_path / "reports/explainability/faithfulness_results.json"
+    faith = json.loads(path.read_text(encoding="utf-8"))
+    results = faith["results"]
+    next(c for c in results["comparisons"] if c["id"] == "main_3")["mean"] = 0.7771
+    next(c for c in results["comparisons"] if c.get("type") == "models")["mean"] = 0.6661
+    results["excluded"]["fine_tuned"]["sentfin_single_test"] = 98765
+    results["beam_check"]["by_model"]["fine_tuned"]["sentfin_single_test"]["max_gap"] = 0.0617
+    results["widened"]["fine_tuned"]["sentfin_single_test"]["max_by"] = 0.0529
+    faith["worked_example"].update(model="fine_tuned", full_value=0.8642)
+    path.write_text(json.dumps(faith), encoding="utf-8")
+    doc = "\n".join(
+        [
+            "| Averaged over the two models | 0.7771 |",
+            "| `fine_tuned_sentfin` | 0.6661 |",
+            "| Fine-tuned DistilRoBERTa | 0.6661 |",
+            "| Fine-tuned DistilRoBERTa | 98765 | 0.0617 | 0.0529 |",
+            "| Fine-tuned DistilRoBERTa | 0.8642 |",
+            "| Averaged over the two models | 0.0617 |",
+        ]
+    )
+    (tmp_path / "docs/x.md").write_text(doc, encoding="utf-8")
+
+    errors = [e for e in check_claims.check_model_numbers() if e.startswith("docs/x.md")]
+
+    assert errors == ["docs/x.md:6: a number not in reports/ for pooled '0.0617'"]
+
+
+def test_the_old_runs_models_not_run_are_not_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only a results file with normalized AOPC results says which models did not run."""
+    doc = "FinBERT reached a Macro-F1 of 0.2222 here."
+    check_claims = _tree_with_doc(tmp_path, monkeypatch, doc)
+    _keep_only(tmp_path, ["vader"], [])
+    old = {"models": {"vader": {}}, "not_run": {"finbert": "not requested in this run"}}
+    path = tmp_path / "reports/explainability/faithfulness_results.json"
+    path.write_text(json.dumps(old), encoding="utf-8")
+
+    assert check_claims.check_model_numbers() == [
+        "docs/x.md:1: numbers for 'finbert', which has no results in reports/"
+    ]
+
+
+def test_the_owners_predictions_may_be_quoted_where_adr_051_is_cited(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR-051's own lines and a sentence citing it as the prediction may use the values its
+    text block quotes; any other sentence may not, and a citing sentence only those values.
+    (A made-up ADR-051 with a value no report holds, so only the rule can let it pass.)"""
+    doc = "\n".join(
+        [
+            "As predicted in ADR-051, fine_tuned would reach a normalized comprehensiveness of "
+            "about 0.0123.",
+            "",
+            "Fine-tuned DistilRoBERTa reached a normalized comprehensiveness of 0.0123.",
+            "",
+            "ADR-051 predicted a normalized comprehensiveness of about 0.0456.",
+        ]
+    )
+    check_claims = _tree_with_doc(tmp_path, monkeypatch, doc)
+    decisions = "\n".join(
+        [
+            "## ADR-051: Predictions",
+            "```text",
+            "1. fine_tuned, SHAP, PhraseBank test, normalized comprehensiveness: about",
+            "   0.0123. Reason: none.",
+            "```",
+            "",
+            "## ADR-052: Later",
+            "Fine-tuned DistilRoBERTa reached a normalized comprehensiveness of 0.0123.",
+        ]
+    )
+    (tmp_path / "docs/DECISIONS.md").write_text(decisions, encoding="utf-8")
+
+    assert check_claims.check_model_numbers() == [
+        "docs/DECISIONS.md:8: a number not in reports/ for fine_tuned '0.0123'",
+        "docs/x.md:3: a number not in reports/ for fine_tuned '0.0123'",
+        "docs/x.md:5: a number not in reports/ or ADR-051 for the predictions in ADR-051 '0.0456'",
+    ]
+
+
+def test_the_numbers_of_the_bounds_checks_may_be_cited(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A sentence about the exact bounds or the beam may use the checks' values and the
+    tolerance, and is checked even when it names no model. It may not use a model's scores
+    without naming the model (ADR-064)."""
+    import scripts.check_claims as cc
+
+    _, faith = _faith_tree(tmp_path, monkeypatch, "")
+    results = faith["results"]
+    share = results["exact_bounds"]["sentfin_single_test"]["share"]
+    score = results["scores"]["roberta"]["sentfin_single_test"]["random"]["comprehensiveness"]
+    random_mean = f"{score['mean']:.3f}"
+    assert not cc._matches_a_value(random_mean, cc._bounds_values())
+    doc = "\n".join(
+        [
+            f"Of SEntFiN single test, {share:.1%} of the headlines had exact bounds.",
+            "",
+            "The beam missed the exact bounds by more than 0.01 on no headline.",
+            "",
+            "The beam missed the exact bounds by up to 0.4321.",
+            "",
+            f"The beam missed the exact bounds by up to {random_mean}.",
+            "",
+            f"With the beam, Twitter-RoBERTa's random orders score {random_mean} in "
+            "normalized comprehensiveness.",
+        ]
+    )
+    (tmp_path / "docs/x.md").write_text(doc, encoding="utf-8")
+
+    errors = [e for e in cc.check_model_numbers() if e.startswith("docs/x.md")]
+
+    assert errors == [
+        "docs/x.md:5: a number not in reports/ for the checks of the bounds '0.4321'",
+        f"docs/x.md:7: a number not in reports/ for the checks of the bounds '{random_mean}'",
+    ]
+
+
+def test_the_summary_of_the_validation_beam_check_may_be_cited_but_not_its_records(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR-063 says the numbers of the notebook's beam check on validation headlines can be
+    cited from reports/: its summary per width, not each headline's gap (ADR-064)."""
+    import scripts.check_claims as cc
+
+    _faith_tree(tmp_path, monkeypatch, "")
+    record = {"set": "sentfin_single_test", "id": 7, "beam": {"10": {"gap": 0.2468}}}
+    check = {
+        "tolerance": 0.01,
+        "beam_sizes": [1, 10],
+        "models": {
+            "roberta": {
+                "headlines": 1,
+                "by_beam_size": {"10": {"max_gap": 0.4321, "over_tolerance": 1}},
+                "records": [record],
+            }
+        },
+    }
+    path = tmp_path / "reports" / "explainability" / "beam_check_val.json"
+    path.write_text(json.dumps(check), encoding="utf-8")
+    doc = "\n".join(
+        [
+            "On validation, the beam of width 10 missed the exact bounds by up to 0.4321.",
+            "",
+            "On one validation headline the beam missed the exact bounds by 0.2468.",
+        ]
+    )
+    (tmp_path / "docs/x.md").write_text(doc, encoding="utf-8")
+
+    errors = [e for e in cc.check_model_numbers() if e.startswith("docs/x.md")]
+
+    assert errors == ["docs/x.md:3: a number not in reports/ for the checks of the bounds '0.2468'"]
+
+
+def test_a_number_about_the_error_of_igs_sum_must_be_in_reports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The sum error is a model's result (ADR-066): a sentence naming the model may give its
+    median from reports/, and nothing else."""
+    doc = "\n".join(
+        [
+            "Twitter-RoBERTa's sum error has a median of 4.000% on SEntFiN single test.",
+            "",
+            "Twitter-RoBERTa's sum error has a median of 9.876% on SEntFiN single test.",
+        ]
+    )
+    check_claims, faith = _faith_tree(tmp_path, monkeypatch, doc, ig=True)
+    assert faith["results"]["ig_sum"]["models"]["roberta"]["sentfin_single_test"][
+        "median"
+    ] == pytest.approx(0.04)
+
+    errors = [e for e in check_claims.check_model_numbers() if e.startswith("docs/x.md")]
+
+    assert errors == ["docs/x.md:3: a number not in reports/ for roberta '9.876%'"]
 
 
 def test_per_sentence_scores_are_not_results(
@@ -628,24 +992,22 @@ CONCLUSIONS = {
 }
 
 
-@pytest.mark.parametrize("name", list(CONCLUSIONS))
-def test_every_number_in_the_conclusion_is_checked(
-    name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Each number of the conclusion, changed to an impossible value, makes the check fail."""
+def _assert_every_number_is_checked(
+    name: str, section: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> int:
+    """Each number of `section`, changed to an impossible value, makes the check fail.
+    Returns how many numbers the section holds."""
     import re
 
     import scripts.check_claims as check_claims
 
     repo = Path.cwd()
-    start, end = CONCLUSIONS[name]
-    section = (repo / name).read_text(encoding="utf-8").split(start, 1)[1].split(end, 1)[0]
     tokens = list(check_claims.RESULT_NUMBER.finditer(section))
-    # Every decimal in the section is one the check reads, so none escapes the test.
-    assert len(tokens) == len(re.findall(r"\d+\.\d+", section))
+    # Every decimal in the section is one the check reads, so none escapes the test. The
+    # number of a section (Section 7.2) is not a result.
+    assert len(tokens) == len(re.findall(r"\d+\.\d+", SECTION_REFS.sub("", section)))
     if not tokens:
-        assert "[YOUR CONCLUSION]" in section, "the conclusion holds no number to check"
-        return
+        return 0
 
     (tmp_path / "docs").mkdir()
     shutil.copy(repo / "docs/DECISIONS.md", tmp_path / "docs/DECISIONS.md")
@@ -663,3 +1025,49 @@ def test_every_number_in_the_conclusion_is_checked(
         doc.write_text(section[: match.start()] + wrong + section[match.end() :], encoding="utf-8")
         errors = check_claims.check_model_numbers()
         assert any(f"'{wrong}'" in e for e in errors), f"{token} at {match.start()} is unchecked"
+    return len(tokens)
+
+
+@pytest.mark.parametrize("name", list(CONCLUSIONS))
+def test_every_number_in_the_conclusion_is_checked(
+    name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each number of the conclusion, changed to an impossible value, makes the check fail."""
+    start, end = CONCLUSIONS[name]
+    section = (Path.cwd() / name).read_text(encoding="utf-8").split(start, 1)[1].split(end, 1)[0]
+    if _assert_every_number_is_checked(name, section, tmp_path, monkeypatch) == 0:
+        assert "[YOUR CONCLUSION]" in section, "the conclusion holds no number to check"
+
+
+SECTION_REFS = re.compile(r"\bSections?[ ~]\d+\.\d+")
+FAITHFULNESS_PROSE = {
+    "docs/report/REPORT.md": ("## 7. Explainability and Faithfulness", "\n## 8."),
+    "docs/report/main.tex": (
+        "\\section{Explainability and Faithfulness}",
+        "\\section{Error Analysis}",
+    ),
+    "docs/EXPLAINABILITY.md": ("## 1. The Question", "\n## References"),
+}
+GENERATED = re.compile(
+    r"(<!-- BEGIN:generated:(\w+) -->).*?(<!-- END:generated:\2 -->)"
+    r"|(% BEGIN:generated:(\w+)).*?(% END:generated:\5)",
+    re.DOTALL,
+)
+
+
+@pytest.mark.parametrize("name", list(FAITHFULNESS_PROSE))
+def test_every_number_in_the_faithfulness_prose_is_checked(
+    name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The same for the prose of the faithfulness sections. The generated sections are left
+    out: the marker check regenerates each of their numbers from reports/."""
+    start, end = FAITHFULNESS_PROSE[name]
+    text = (Path.cwd() / name).read_text(encoding="utf-8")
+    assert start in text and end in text
+    section = text.split(start, 1)[1].split(end, 1)[0]
+    prose = GENERATED.sub("", section)
+    assert "generated:" not in prose
+    # A heading's own number ("### 7.1") is not a result; the check skips it the same way
+    prose = re.sub(r"(?m)^(\s*#+\s*)[\d.]+\s", r"\1", prose)
+
+    _assert_every_number_is_checked(name, prose, tmp_path, monkeypatch)

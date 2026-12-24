@@ -219,7 +219,6 @@ describe('ResultsPage', () => {
     evaluation_metrics: { financial_phrasebank: scores },
     explainability_metrics: {
       deletion_aopc_gain: 0.2615,
-      pct_faithful: 70,
       plausibility_top3_f1: null,
     },
   };
@@ -254,6 +253,17 @@ describe('ResultsPage', () => {
     expect(
       screen.getByText('Trained on the Financial PhraseBank, which it is scored on'),
     ).toBeInTheDocument();
+  });
+
+  it('does not claim that no explanation evaluation exists when none is shown', () => {
+    // The faithfulness run explains the predicted label; the website explains the score
+    // (ADR-053), so its explanations stay unevaluated even once that run is stored.
+    const model: ModelMetadataItem = { ...vader, name: 'roberta', explainability_metrics: null };
+    render(<ResultsPage models={[model]} loading={false} error={null} />);
+    expect(
+      screen.getByText('The score explanations shown on this site have not been evaluated.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('No explanation evaluation stored.')).toBeNull();
   });
 
   it('shows faithfulness when plausibility has not been run', () => {
