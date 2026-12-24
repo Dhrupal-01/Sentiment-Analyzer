@@ -11,6 +11,7 @@ stratum. Intervals follow metrics.py: random.Random(seed), rng.choices, and the
 int(alpha * B) and int((1 - alpha) * B) - 1 order statistics of the sorted resamples.
 """
 
+import math
 import random
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
@@ -43,6 +44,9 @@ MAIN_SET_METHODS = ("occlusion", "integrated_gradients", "shap")
 # The exploratory model difference: the model trained on SEntFiN minus the one trained on
 # the PhraseBank (prediction 3 of ADR-051).
 MODEL_PAIR = ("fine_tuned_sentfin", "fine_tuned")
+# The share of headlines whose IG sum is off by more than this, relative to F(headline) -
+# F(start of the path), is reported per model and set, as exploratory (ADR-066).
+IG_ERROR_LIMIT = 0.05
 
 # stratum -> one (sum of values, number of values) per headline
 Units = dict[str, list[tuple[float, int]]]
@@ -393,6 +397,7 @@ def summarize(
         "excluded": excluded,
         "comparisons": comparisons,
         "beam_check": _beam_check(table),
+        "ig_sum": _ig_sums(table),
         "exact_bounds": {key: _exact_share(table, key) for key in SET_KEYS},
         "widened": {
             m: {s: _widened(table.records[m][s]) for s in (PHRASEBANK_KEY, SENTFIN_KEY)}
@@ -497,3 +502,64 @@ def _beam_check(table: _Table) -> dict[str, Any]:
         "over_tolerance": over,
         "passed": over == 0,
     }
+
+
+def _weighted_median(pairs: Sequence[tuple[float, float]]) -> float | None:
+    """The median of (value, weight) pairs: the value at which the cumulative weight passes
+    half, or the mean of two values when it reaches half exactly between them."""
+    if not pairs:
+        return None
+    ordered = sorted(pairs)
+    half = sum(w for _, w in ordered) / 2
+    cumulative = 0.0
+    for i, (value, weight) in enumerate(ordered):
+        cumulative += weight
+        if math.isclose(cumulative, half, rel_tol=1e-9) and i + 1 < len(ordered):
+            return (value + ordered[i + 1][0]) / 2
+        if cumulative > half:
+            return value
+    return ordered[-1][0]
+
+
+def _relative_error(r: dict[str, Any]) -> float | None:
+    check = r.get("ig_sum")
+    return None if check is None else check["relative_error"]
+
+
+def _ig_sum(table: _Table, model: str, set_key: str) -> dict[str, Any] | None:
+    """The error of IG's sum on one model and set: the median of its size relative to
+    F(headline) - F(start of the path) and the share above IG_ERROR_LIMIT, each stratum
+    weighted by its share like every score, and the headlines where it is undefined."""
+    records = [r for r in table.records[model][set_key] if r.get("ig_sum") is not None]
+    if not records:
+        return None
+    shares = table.shares[set_key]
+    by_stratum: dict[str, list[float]] = {}
+    for r in records:
+        relative = _relative_error(r)
+        if relative is not None:
+            by_stratum.setdefault(table._stratum(set_key, r), []).append(relative)
+    complete = all(by_stratum.get(stratum) for stratum in shares)
+    weighted = [
+        (v, share / len(by_stratum[stratum]))
+        for stratum, share in shares.items()
+        for v in by_stratum.get(stratum, [])
+    ]
+
+    def above(r: dict[str, Any]) -> float | None:
+        relative = _relative_error(r)
+        return None if relative is None else float(relative > IG_ERROR_LIMIT)
+
+    return {
+        "headlines": len(records),
+        "undefined": sum(_relative_error(r) is None for r in records),
+        "median": _weighted_median(weighted) if complete else None,
+        "share_above": estimate(table.values([model], set_key, above), shares),
+    }
+
+
+def _ig_sums(table: _Table) -> dict[str, Any] | None:
+    """The error of IG's sum per model and set, for the models IG ran on (ADR-066)."""
+    by_model = {m: {s: _ig_sum(table, m, s) for s in SET_KEYS} for m in table.models}
+    ran = {m: sets for m, sets in by_model.items() if any(v is not None for v in sets.values())}
+    return {"limit": IG_ERROR_LIMIT, "models": ran} if ran else None

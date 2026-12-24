@@ -458,3 +458,59 @@ def test_the_pooled_bootstrap_draws_whole_headlines() -> None:
 
     assert main_1["n"] == 40
     assert main_1["ci_high"] == pytest.approx(0.6)
+
+
+def _with_ig(record: dict[str, Any], relative: float | None) -> dict[str, Any]:
+    """The record with the error of IG's sum, at `relative` of a gap of 0.2 (ADR-066)."""
+    error = 0.001 if relative is None else 0.2 * relative
+    gap = 0.0 if relative is None else 0.2
+    return {
+        **record,
+        "ig_sum": {"endpoint_gap": gap, "sum_error": error, "relative_error": relative},
+    }
+
+
+def test_the_error_of_igs_sum_is_summarized_per_model_and_set() -> None:
+    """The median relative error and the share above the 5% limit, over the headlines where
+    it is defined; a headline whose two ends score alike is counted apart."""
+    pb = [
+        _with_ig(_record(i, _values(0.5, 0.4, 0.6)), rel)
+        for i, rel in enumerate([0.01, 0.02, 0.08, 0.10, None], start=1)
+    ]
+    sf = [_with_ig(_record(i, _values(0.3, 0.2, 0.5)), 0.03) for i in range(10, 13)]
+    summary = _summary({"fine_tuned": {PB: pb, SF: sf}}, short_ids=[1, 2, 3])
+
+    check = summary["ig_sum"]
+    assert check["limit"] == 0.05
+    assert check["models"]["fine_tuned"][PB] == {
+        "headlines": 5,
+        "undefined": 1,
+        "median": pytest.approx(0.05),  # between 0.02 and 0.08
+        "share_above": pytest.approx(0.5),
+    }
+    assert check["models"]["fine_tuned"][SHORT]["median"] == pytest.approx(0.02)
+    assert check["models"]["fine_tuned"][SF]["share_above"] == 0.0
+
+
+def test_the_error_of_igs_sum_is_weighted_by_stratum_like_every_score() -> None:
+    """Under the sample of ADR-057 each stratum counts by its share of the set."""
+    pb = [
+        _with_ig(_record(1, _values(0.5, 0.4, 0.6), stratum="short"), 0.01),
+        _with_ig(_record(2, _values(0.5, 0.4, 0.6), stratum="short"), 0.02),
+        _with_ig(_record(3, _values(0.5, 0.4, 0.6), stratum="long"), 0.08),
+    ]
+    sf = [_with_ig(_record(10, _values(0.3, 0.2, 0.5)), 0.03)]
+    sets = {
+        PB: {"shares": {"short": 0.25, "long": 0.75}},
+        SF: {"shares": {"all": 1.0}},
+        SHORT: {"shares": {"all": 1.0}, "ids": [1, 2]},
+    }
+    summary = summarize(sets, {"fine_tuned": {PB: pb, SF: sf}}, METHODS, 100, 100)
+
+    pb_check = summary["ig_sum"]["models"]["fine_tuned"][PB]
+    assert pb_check["share_above"] == pytest.approx(0.75)
+    assert pb_check["median"] == pytest.approx(0.08)  # the long stratum holds 3/4 of the weight
+
+
+def test_without_integrated_gradients_there_is_no_ig_summary() -> None:
+    assert _summary(_two_models(), short_ids=[1, 2])["ig_sum"] is None
