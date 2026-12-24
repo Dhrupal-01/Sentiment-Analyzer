@@ -3,6 +3,8 @@
 from pathlib import Path
 from typing import Any
 
+from news_sentiment.explain.base import Explanation, TokenAttribution
+from news_sentiment.explain.tokenizer import tokenize_with_spans
 from news_sentiment.models.base import Prediction, SentimentModel
 
 EFFECTS = {"up": 0.3, "gain": 0.2, "firm": 0.1}
@@ -82,13 +84,46 @@ def group_text(others: int) -> str:
     return " ".join([*GROUP, *GROUP_OTHERS[:others]])
 
 
+class SteppedIG:
+    """Integrated Gradients as the explainer reports it: the additive model's effects as
+    weights, and the error of their sum against the two ends of the path (ADR-066). The fake
+    models have no gradients.
+
+    Given no gap and error, the gap is 0.2 and the error 0.004 per word, so the relative
+    error is 2% per word; a headline of one word has two ends that score alike (gap 0).
+    """
+
+    def __init__(self, gap: float | None = None, error: float | None = None) -> None:
+        self.gap, self.error = gap, error
+
+    def explain(self, text: str, model: SentimentModel, target: str) -> Explanation:
+        words = [s.token for s in tokenize_with_spans(text)]
+        gap = self.gap if self.gap is not None else (0.0 if len(words) == 1 else 0.2)
+        error = self.error if self.error is not None else 0.004 * len(words)
+        return Explanation(
+            text=text,
+            model_name=model.name,
+            model_version=model.version,
+            method="integrated_gradients",
+            prediction_label="positive",
+            prediction_score=0.0,
+            attributions=[TokenAttribution(token=w, weight=EFFECTS.get(w, 0.0)) for w in words],
+            target=target,
+            ig_endpoint_gap=gap,
+            ig_sum_error=error,
+        )
+
+
 def fake_run(
-    root: Path, monkeypatch: Any, names: tuple[str, ...] = ("roberta", "fine_tuned")
+    root: Path,
+    monkeypatch: Any,
+    names: tuple[str, ...] = ("roberta", "fine_tuned"),
+    ig: bool = False,
 ) -> dict[str, Any]:
     """Run scripts/faithfulness.py on additive models under real model names, into
     root/reports/explainability, and return its summary: a results file of the real schema.
     The models' effects differ, so a table that showed one model's scores on another's rows
-    would be caught.
+    would be caught. With ig, Integrated Gradients runs too, as SteppedIG.
 
     The headlines are made up for the test and never leave tmp_path.
     """
@@ -98,6 +133,7 @@ def fake_run(
 
     import scripts.faithfulness as faithfulness
 
+    import news_sentiment.evaluation.faithfulness as evaluation
     from news_sentiment.evaluation.faithfulness_stats import summarize
 
     data = root / "data"
@@ -116,7 +152,15 @@ def fake_run(
         faithfulness, "summarize", partial(summarize, single_resamples=50, comparison_resamples=50)
     )
     out = root / "reports" / "explainability"
-    argv = ["faithfulness.py", "--models", ",".join(names), "--methods", "occlusion,shap"]
+    methods = "occlusion,integrated_gradients,shap" if ig else "occlusion,shap"
+    if ig:
+        real = evaluation.get_explainer
+        monkeypatch.setattr(
+            evaluation,
+            "get_explainer",
+            lambda m: SteppedIG() if m == "integrated_gradients" else real(m),
+        )
+    argv = ["faithfulness.py", "--models", ",".join(names), "--methods", methods]
     argv += ["--sample-size", "0", "--beam-size", "2", "--output-dir", str(out)]
     argv += ["--phrasebank-path", str(data / "fpb.jsonl"), "--sentfin-path", str(data / "sf.jsonl")]
     monkeypatch.setattr(sys, "argv", [*argv, "--checkpoint-dir", str(root / "ckpt")])

@@ -180,6 +180,46 @@ def test_the_results_and_every_caption_of_table_3_label_the_approximations(
     assert "Occlusion is an approximation" not in tables.report_section(faith)
 
 
+IG_CELLS = {  # SteppedIG: 2% per word, and the one-word headline is undefined
+    "financial_phrasebank_test": "6.000% · 100.0% (1 undefined)",
+    "financial_phrasebank_short": "6.000% · 100.0% (1 undefined)",
+    "sentfin_single_test": "4.000% · 33.3%",
+}
+
+
+def test_the_error_of_igs_sum_is_shown_per_model_and_set_after_the_main_comparisons(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Exploratory, next to main comparisons 1 and 2, which involve IG (ADR-066): per model
+    and set, the median relative error and the share of headlines above the limit."""
+    faith = fake_run(tmp_path, monkeypatch, ig=True)
+    check = faith["results"]["ig_sum"]["models"]
+    assert check["roberta"]["sentfin_single_test"]["median"] == pytest.approx(0.04)
+    assert check["roberta"]["sentfin_single_test"]["share_above"] == pytest.approx(1 / 3)
+    report = tables.report_section(faith)
+    explain = tables.explainability_results(faith)
+    tex = tables.tex_summary(faith)
+
+    cells = " | ".join(IG_CELLS[k] for k in IG_CELLS)
+    for name in ("Twitter-RoBERTa", "Fine-tuned DistilRoBERTa"):
+        row = f"| {name} | {cells} |"
+        assert row in report and row in explain
+        assert report.index("| 6.") < report.index(row)
+        assert f"{name}'s sum error: PhraseBank test median 6.000\\% and 100.0\\% above" in tex
+    for text in (report, explain):
+        assert "exploratory, ADR-066" in text and "above 5%" in text
+
+
+def test_without_integrated_gradients_no_sum_error_is_shown(faith: dict[str, Any]) -> None:
+    assert faith["results"]["ig_sum"] is None
+    for text in (
+        tables.report_section(faith),
+        tables.explainability_results(faith),
+        tables.tex_summary(faith),
+    ):
+        assert "sum error" not in text
+
+
 def test_the_check_names_the_word_limit_of_the_run(faith: dict[str, Any]) -> None:
     """The limit of the beam check is a setting of the run, read from its config."""
     faith["config"]["exact_max_words"] = 9

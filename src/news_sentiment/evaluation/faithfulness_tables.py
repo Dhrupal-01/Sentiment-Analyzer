@@ -402,6 +402,69 @@ def _exact_only_caption(faith: dict[str, Any]) -> str:
     )
 
 
+def _ig_parts(v: dict[str, Any] | None) -> tuple[str, str, str]:
+    """A model and set's median relative error, share above the limit and undefined count."""
+    if v is None:
+        return DASH, DASH, ""
+    median = DASH if v["median"] is None else f"{v['median']:.3%}"
+    share = DASH if v["share_above"] is None else f"{v['share_above']:.1%}"
+    undefined = f" ({v['undefined']} undefined)" if v["undefined"] else ""
+    return median, share, undefined
+
+
+def ig_sum_lines(faith: dict[str, Any]) -> list[str]:
+    """The error of IG's sum per model and set, exploratory, after the main comparisons that
+    involve IG (ADR-066); nothing when IG did not run."""
+    check = faith["results"].get("ig_sum")
+    if not check:
+        return []
+    titles = _set_titles(faith)
+    lines = [
+        "| Model | " + " | ".join(titles[k] for k in SET_KEYS) + " |",
+        "| :--- |" + " :---: |" * len(SET_KEYS),
+    ]
+    for model in _models(faith):
+        by_set = check["models"].get(model)
+        if by_set is not None:
+            cells = []
+            for k in SET_KEYS:
+                median, share, undefined = _ig_parts(by_set[k])
+                cells.append(f"{median} · {share}{undefined}")
+            lines.append(f"| {display_name(model)} | " + " | ".join(cells) + " |")
+    caption = (
+        "*The error of Integrated Gradients' sum (exploratory, ADR-066): for each model and set, "
+        "the median over headlines of |S − (F(headline) − F(start))| / |F(headline) − F(start)|, "
+        f"then the share of headlines above {check['limit']:.0%}. S is the sum of IG's weights; "
+        "the path starts at the baseline's word embeddings at the headline's own positions. Both "
+        "are weighted by stratum like Table 3. A large error points to too few steps rather than "
+        "to a weak method; main comparisons 1 and 2 involve IG. A headline whose two ends score "
+        "alike has no relative error and is counted as undefined.*"
+    )
+    return [*lines, "", caption]
+
+
+def _tex_ig_sum(faith: dict[str, Any]) -> list[str]:
+    check = faith["results"].get("ig_sum")
+    if not check:
+        return []
+    titles = _set_titles(faith)
+    sentences = [
+        "The error of Integrated Gradients' sum, relative to the change of the explained "
+        "probability along its path, is exploratory (ADR-066); a large error points to too few "
+        f"steps rather than to a weak method. Its median and the share of headlines above "
+        f"{check['limit']:.0%} are as follows."
+    ]
+    for model in _models(faith):
+        by_set = check["models"].get(model)
+        if by_set is not None:
+            parts = []
+            for k in SET_KEYS:
+                median, share, undefined = _ig_parts(by_set[k])
+                parts.append(f"{titles[k]} median {median} and {share} above{undefined}")
+            sentences.append(f"{display_name(model)}'s sum error: " + "; ".join(parts) + ".")
+    return [tex_escape(sentence) for sentence in sentences]
+
+
 def report_section(faith: dict[str, Any]) -> str:
     """REPORT.md, Table 3: comprehensiveness, the method differences, the main comparisons."""
     if not has_results(faith):
@@ -431,6 +494,7 @@ def report_section(faith: dict[str, Any]) -> str:
         "",
         _exact_only_caption(faith),
         "",
+        *_then_blank(ig_sum_lines(faith)),
         "Headlines left out because all their deletion orders score alike:",
         "",
         *exclusion_table(faith),
@@ -439,6 +503,10 @@ def report_section(faith: dict[str, Any]) -> str:
     ]
     extra = not_run_lines(faith)
     return "\n".join([*lines, *([""] + extra if extra else [])])
+
+
+def _then_blank(lines: list[str]) -> list[str]:
+    return [*lines, ""] if lines else []
 
 
 def explainability_results(faith: dict[str, Any]) -> str:
@@ -465,6 +533,7 @@ def explainability_results(faith: dict[str, Any]) -> str:
         "",
         _exact_only_caption(faith),
         "",
+        *_then_blank(ig_sum_lines(faith)),
         f"### {METRIC_TITLES['sufficiency']} (exploratory)",
         "",
         *score_table(faith, "sufficiency"),
@@ -643,7 +712,7 @@ def _tex_sentences(rows: list[str]) -> list[str]:
 
 def tex_summary(faith: dict[str, Any]) -> str:
     """main.tex: the six main comparisons in a sentence each, then comparisons 4 to 6 on
-    exact bounds only."""
+    exact bounds only, then the error of IG's sum where IG ran."""
     if not has_results(faith):
         return tex_escape(PENDING.strip("*"))
     sentences = [
@@ -653,6 +722,7 @@ def tex_summary(faith: dict[str, Any]) -> str:
         "Exploratory, comparisons 4 to 6 again on the headlines with exact bounds only "
         f"({faith['config']['exact_bounds_words']} words or fewer, ADR-063):",
         *_tex_sentences(exact_only_table(faith)[2:]),
+        *_tex_ig_sum(faith),
     ]
     return " ".join(sentences)
 

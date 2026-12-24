@@ -160,12 +160,13 @@ def test_report_audit_and_latex_numbers_are_generated_from_reports(
         assert tables.PENDING not in text and "% Faithful" not in text
 
 
+@pytest.mark.parametrize("ig", [False, True])
 def test_every_generated_faithfulness_number_passes_the_number_check(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ig: bool
 ) -> None:
     """Once the documents are generated from normalized AOPC results, the number check
     finds each of their numbers in reports/: in Table 3, the comparisons, the exclusions,
-    the beam check and the worked example."""
+    the beam check, the worked example and, where IG ran, the error of its sum."""
     import scripts.check_claims as check_claims
 
     repo = Path.cwd()
@@ -173,7 +174,8 @@ def test_every_generated_faithfulness_number_passes_the_number_check(
     _copy_generated_docs(repo, tmp_path)
     shutil.copy(repo / "docs/DECISIONS.md", tmp_path / "docs/DECISIONS.md")
     _use_tree(monkeypatch, check_claims, tmp_path)
-    fake_run(tmp_path, monkeypatch)
+    faith = fake_run(tmp_path, monkeypatch, ig=ig)
+    assert (faith["results"]["ig_sum"] is not None) == ig
     check_claims.check_marker_sections(update=True)
     assert check_claims.check_marker_sections(update=False) == []
 
@@ -380,11 +382,14 @@ def test_prose_results_for_a_model_must_come_from_reports(
     ]
 
 
-def _faith_tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, doc: str) -> tuple[Any, Any]:
+def _faith_tree(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, doc: str, ig: bool = False
+) -> tuple[Any, Any]:
     """A tree with the real reports/, a normalized AOPC results file from the real script on
-    made-up headlines (roberta and fine_tuned), the real DECISIONS.md and `doc`."""
+    made-up headlines (roberta and fine_tuned, with IG if ig), the real DECISIONS.md and
+    `doc`."""
     check_claims = _tree_with_doc(tmp_path, monkeypatch, doc)
-    faith = fake_run(tmp_path, monkeypatch)
+    faith = fake_run(tmp_path, monkeypatch, ig=ig)
     shutil.copy(Path.cwd() / "docs/DECISIONS.md", tmp_path / "docs/DECISIONS.md")
     return check_claims, faith
 
@@ -645,6 +650,28 @@ def test_the_summary_of_the_validation_beam_check_may_be_cited_but_not_its_recor
     errors = [e for e in cc.check_model_numbers() if e.startswith("docs/x.md")]
 
     assert errors == ["docs/x.md:3: a number not in reports/ for the checks of the bounds '0.2468'"]
+
+
+def test_a_number_about_the_error_of_igs_sum_must_be_in_reports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The sum error is a model's result (ADR-066): a sentence naming the model may give its
+    median from reports/, and nothing else."""
+    doc = "\n".join(
+        [
+            "Twitter-RoBERTa's sum error has a median of 4.000% on SEntFiN single test.",
+            "",
+            "Twitter-RoBERTa's sum error has a median of 9.876% on SEntFiN single test.",
+        ]
+    )
+    check_claims, faith = _faith_tree(tmp_path, monkeypatch, doc, ig=True)
+    assert faith["results"]["ig_sum"]["models"]["roberta"]["sentfin_single_test"][
+        "median"
+    ] == pytest.approx(0.04)
+
+    errors = [e for e in check_claims.check_model_numbers() if e.startswith("docs/x.md")]
+
+    assert errors == ["docs/x.md:3: a number not in reports/ for roberta '9.876%'"]
 
 
 def test_per_sentence_scores_are_not_results(

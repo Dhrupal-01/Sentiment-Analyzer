@@ -301,7 +301,8 @@ def _faithfulness_results(
     faith: dict[str, Any], numbers: dict[str, list[float]]
 ) -> set[tuple[str, str]]:
     """Add the normalized AOPC results to `numbers`, per model ("pooled" for the averages over
-    the models), and return the (model, method) pairs with scores.
+    the models), with the error of IG's sum where IG ran (ADR-066), and return the
+    (model, method) pairs with scores.
 
     A results file without them (the old VADER run of the deletion gain) adds nothing: its
     numbers are no longer reported (ADR-062).
@@ -332,6 +333,9 @@ def _faithfulness_results(
         numbers.setdefault(model, []).extend(_numbers_in(by_set))
     for model, by_set in results["widened"].items():
         numbers.setdefault(model, []).extend(_numbers_in(by_set))
+    ig_sum = results.get("ig_sum") or {}
+    for model, by_set in (ig_sum.get("models") or {}).items():
+        numbers.setdefault(model, []).extend([ig_sum["limit"], *_numbers_in(by_set)])
     example = faith.get("worked_example")
     if example:
         numbers.setdefault(example["model"], []).extend(_worked_example_numbers(example))
@@ -390,7 +394,8 @@ def _matches_a_value(token: str, values: list[float]) -> bool:
 
 # A sentence that states a result for a model names one of these metrics.
 METRIC_WORDS = re.compile(
-    r"accura|\bf1\b|\baopc\b|faithful|comprehensiveness|sufficiency", re.IGNORECASE
+    r"accura|\bf1\b|\baopc\b|faithful|comprehensiveness|sufficiency|\bsum error",
+    re.IGNORECASE,
 )
 # A line that starts a new block of prose rather than continuing the sentence above it.
 _BLOCK_START = re.compile(r"^\s*(?:\||>|\\|[-*+]\s|\d+\.\s)")
