@@ -15,8 +15,11 @@ from news_sentiment.evaluation.faithfulness import (
     load_sets,
     short_limit,
 )
+from news_sentiment.explain.base import Explanation, TokenAttribution
 from news_sentiment.explain.naopc_bounds import MAX_EXACT_WORDS
-from tests.faithfulness_fakes import AdditiveModel, GroupModel, group_text
+from news_sentiment.explain.tokenizer import tokenize_with_spans
+from news_sentiment.models.base import SentimentModel
+from tests.faithfulness_fakes import EFFECTS, AdditiveModel, GroupModel, group_text
 
 CONFIG = EvalConfig(methods=("occlusion", "shap"), beam_size=2)
 
@@ -137,7 +140,7 @@ def test_a_random_order_beyond_every_other_moves_the_bound_out(
 
     text = group_text(10)  # a b c d0 ... d9
     middle = [0.5, 0.5, 0.5] + [1.0] * 5 + [0.0] * 5
-    monkeypatch.setattr(faithfulness, "_weights", lambda *args: middle)
+    monkeypatch.setattr(faithfulness, "_weights", lambda *args: (middle, None))
     group_first = list(range(13))
     monkeypatch.setattr(faithfulness, "random_orders", lambda n, key: [group_first] * 10)
     config = EvalConfig(methods=("occlusion",), beam_size=2)
@@ -294,3 +297,56 @@ def test_the_worked_example_shows_each_deletion_and_matches_the_record() -> None
     )
     assert example["best_order"] == ["up", "gain", "firm", "today"]
     assert example["worst_order"][0] == "today"
+
+
+class _SteppedIG:
+    """Integrated Gradients as the explainer reports it: weights, and the error of their sum
+    against the two ends of the path (ADR-066). The fake model has no gradients."""
+
+    def __init__(self, gap: float, error: float) -> None:
+        self.gap, self.error = gap, error
+
+    def explain(self, text: str, model: SentimentModel, target: str) -> Explanation:
+        words = [s.token for s in tokenize_with_spans(text)]
+        return Explanation(
+            text=text,
+            model_name=model.name,
+            model_version=model.version,
+            method="integrated_gradients",
+            prediction_label="positive",
+            prediction_score=0.0,
+            attributions=[TokenAttribution(token=w, weight=EFFECTS.get(w, 0.0)) for w in words],
+            target=target,
+            ig_endpoint_gap=self.gap,
+            ig_sum_error=self.error,
+        )
+
+
+@pytest.mark.parametrize(
+    ("gap", "error", "relative"), [(0.2, -0.004, 0.02), (-0.5, 0.05, 0.1), (0.0, 0.001, None)]
+)
+def test_the_record_keeps_the_error_of_igs_sum_relative_to_the_ends_of_its_path(
+    monkeypatch: pytest.MonkeyPatch, gap: float, error: float, relative: float | None
+) -> None:
+    """Per headline and model: the error of IG's sum, and its size relative to
+    F(headline) - F(start of the path), undefined when the two ends score alike."""
+    import news_sentiment.evaluation.faithfulness as faithfulness
+
+    real = faithfulness.get_explainer
+    stepped = _SteppedIG(gap, error)
+    monkeypatch.setattr(
+        faithfulness,
+        "get_explainer",
+        lambda m: stepped if m == "integrated_gradients" else real(m),
+    )
+    config = EvalConfig(methods=("occlusion", "integrated_gradients"), beam_size=2)
+
+    record = evaluate_headline("up gain firm", "s:1", AdditiveModel(), config)
+
+    check = record["ig_sum"]
+    assert (check["endpoint_gap"], check["sum_error"]) == (gap, error)
+    if relative is None:
+        assert check["relative_error"] is None
+    else:
+        assert check["relative_error"] == pytest.approx(relative)
+    assert evaluate_headline("up gain firm", "s:1", AdditiveModel(), CONFIG)["ig_sum"] is None

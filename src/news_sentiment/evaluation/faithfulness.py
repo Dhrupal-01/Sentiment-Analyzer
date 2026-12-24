@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from news_sentiment.explain.base import Explanation
 from news_sentiment.explain.naopc import (
     DeletionGame,
     aopc,
@@ -75,6 +76,9 @@ APPROXIMATIONS = {
 }
 # A bound moved by less than this was only rounded, not widened.
 WIDENED_TOLERANCE = 1e-12
+# Below this F(headline) - F(start of IG's path) is zero, and the relative error of IG's sum
+# is undefined (ADR-066).
+IG_GAP_TOLERANCE = 1e-9
 
 
 @dataclass(frozen=True)
@@ -256,14 +260,31 @@ class ApproximationError(RuntimeError):
     """An explainer fell back to an approximation, which is never scored as the method."""
 
 
-def _weights(method: str, text: str, model: SentimentModel, target: str) -> list[float]:
+def _weights(
+    method: str, text: str, model: SentimentModel, target: str
+) -> tuple[list[float], dict[str, Any] | None]:
+    """The method's word weights and, for Integrated Gradients, the error of their sum."""
     expl = get_explainer(method).explain(text, model, target=target)
     if expl.is_approximation:
         raise ApproximationError(
             f"{method} is only available as an approximation for {model.name} "
             f"({expl.approximation_of})"
         )
-    return [a.weight for a in expl.attributions]
+    return [a.weight for a in expl.attributions], ig_sum_check(expl)
+
+
+def ig_sum_check(expl: Explanation) -> dict[str, Any] | None:
+    """The error of IG's sum against the two ends of its path, and its size relative to
+    F(headline) - F(start of the path), None when the two ends score alike (ADR-066).
+    None for an explanation that carries no such error."""
+    gap, error = expl.ig_endpoint_gap, expl.ig_sum_error
+    if gap is None or error is None:
+        return None
+    return {
+        "endpoint_gap": gap,
+        "sum_error": error,
+        "relative_error": abs(error) / abs(gap) if abs(gap) > IG_GAP_TOLERANCE else None,
+    }
 
 
 def check_methods(
@@ -294,8 +315,8 @@ def evaluate_headline(
     Returns a JSON-ready record: the predicted label and its probability, per method (and
     "random", the mean of 10 random orders) the raw AOPCs and normalized scores (None when
     the bounds are equal), the bounds used with their source, the lowest and highest AOPC of
-    the orders scored, the beam's own bounds where it ran, and the exact bounds where they
-    were found.
+    the orders scored, the beam's own bounds where it ran, the exact bounds where they were
+    found, and the error of Integrated Gradients' sum where it ran (ig_sum, ADR-066).
 
     Raises:
         ApproximationError: if an explainer falls back to an approximation (ADR-023): a
@@ -309,8 +330,11 @@ def evaluate_headline(
     full = game.full_value
 
     raw: dict[str, dict[str, float]] = {}
+    ig_sum = None
     for method in config.methods:
-        weights = _weights(method, clean, cached, config.target)
+        weights, check = _weights(method, clean, cached, config.target)
+        if method == "integrated_gradients":
+            ig_sum = check
         raw[method] = {
             "comprehensiveness_aopc": _scores(full, comprehensiveness_order(weights), game),
             "sufficiency_aopc": _scores(full, sufficiency_order(weights), game),
@@ -359,6 +383,7 @@ def evaluate_headline(
             "equal": bounds.equal,
         },
         "exact": {"lower": own.lower, "upper": own.upper} if source == "exact" else None,
+        "ig_sum": ig_sum,
         "texts_scored": game.texts_scored,
         "seconds": time.perf_counter() - started,
     }
@@ -444,7 +469,7 @@ def worked_example(
     game = DeletionGame(clean, scorer)
     full = game.full_value
     words = [s.token for s in game.spans]
-    weights = _weights(method, clean, cached, config.target)
+    weights, _ = _weights(method, clean, cached, config.target)
     order = comprehensiveness_order(weights)
     curve = deletion_curve(order, game)
     value = aopc(full, curve)
