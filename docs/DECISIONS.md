@@ -450,6 +450,7 @@ This document tracks all non-trivial technical and architectural decisions for t
 
 ## ADR-035: Integrated Gradients Mapped to Words by Character Offsets, with a Special-Token-Preserving Baseline
 - **Date**: 2026-12-19
+- **Status**: Partly superseded by ADR-066. Completeness is no longer tested "within Captum's convergence delta": on RoBERTa that delta scores another baseline than the start of the path. The completeness tests use a fixed tolerance, and the error of the sum is measured against the two ends of the path.
 - **Decision**: Integrated Gradients tokenizes with `return_offsets_mapping=True` and `return_special_tokens_mask=True` (a fast tokenizer is required), drops special and zero-width pieces, and maps the remaining pieces onto words with `align_to_words(spans, pieces)`. A piece overlapping one word gives that word its whole weight; a piece spanning k words is split equally among them; total weight is preserved; a zero-width, reversed or word-less piece raises `ValueError`. The baseline replaces only non-special tokens with the pad token and keeps `<s>`/`</s>` (or `[CLS]`/`[SEP]`) unchanged, and attribution is taken at `hf_model.get_input_embeddings()`. Supersedes the subword-merging part of ADR-023; `_merge_subwords` is deleted.
 - **Reasoning**:
   - Merging by `Ġ`/`##` markers raised `IndexError` on RoBERTa when the first piece had no marker, and mis-joined words such as `company's`. Character offsets are tokenizer-independent.
@@ -943,7 +944,8 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
     - its scores;
     - the comparisons it is part of (both models, for a comparison between two);
     - its excluded headlines, its beam check and its bounds moved out to the orders already scored;
-    - the worked example, for the example's model.
+    - the worked example, for the example's model;
+    - the error of Integrated Gradients' sum, where IG ran (ADR-066).
   - **The averages over the models**: They count as one more name, `pooled`, which a text gives as "averaged over the four models" or "pooled", as Table 3 labels them.
   - **Random orders**: They count as a method, so a table row may name them only for a model with random-order scores.
   - **Metric words**: Comprehensiveness and sufficiency are metric words, so a sentence that names one of them and a model with results is checked.
@@ -969,7 +971,7 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
 - **Decision**:
   - **What is approximated**:
     - SHAP's values are estimated from sampled permutations (shap's Permutation explainer, fixed seed, within max(500, 2N + 1) model calls for N words). Only their sum is exact.
-    - Integrated Gradients' integral is a sum over 50 steps. Captum's convergence delta is not kept.
+    - Integrated Gradients' integral is a sum over 50 steps. The error of that sum is measured per headline and model (ADR-066).
   - **Where the label is**:
     - the explainers' docstrings;
     - `docs/EXPLAINABILITY.md` Section 3, `docs/report/REPORT.md` Section 7.1 and `docs/report/main.tex`;
@@ -982,3 +984,32 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
   - A label stored in the results file goes with the numbers wherever they are shown, so no caption can omit it.
 - **Alternatives Rejected**:
   - **More SHAP permutations or IG steps instead of a label**: Rejected. Both would still be estimates, and either would change the runtime that ADR-061 measures.
+
+## ADR-066: The Error of Integrated Gradients' Sum, per Headline and Model
+- **Date**: 2026-12-24
+- **Status**: Recorded before any model has run on the test sets for this evaluation.
+- **Decision**:
+  - **What is measured**: For each headline and model, the sum S of IG's weights against the two ends of the path it integrates along.
+    - `endpoint_gap` is F(headline) − F(start). The path starts at the baseline's word embeddings (special tokens kept, `<pad>` for every other piece) at the headline's own positions, as each step of the path runs. The explainer scores that start with one more forward pass.
+    - `sum_error` is S − `endpoint_gap`: the error of the sum over 50 steps.
+    - `relative_error` is |`sum_error`| / |`endpoint_gap`|. It is undefined when the two ends score alike (a gap below `IG_GAP_TOLERANCE`), and such headlines are counted.
+    - Each record keeps all three under `ig_sum`.
+  - **The same measurement for all four models**: It feeds the model the baseline's word embeddings, so it works alike for FinBERT, a BERT, and for the three RoBERTa models. Captum's convergence delta is used for none of them.
+  - **Why not Captum's convergence delta**: Captum scores the baseline from its token ids. RoBERTa computes position ids from the token ids and gives `<pad>` the padding position, so that is not the start of the path. The delta then holds the difference between the two baselines as well as the error of the sum, and as a relative error it could put RoBERTa headlines above the limit for a reason unrelated to the steps.
+  - **IG's weights are not affected; only the check was wrong**: The weights integrate along the intended path. `test_ig_weights_follow_their_path_and_only_captums_check_scored_another_baseline` (`tests/test_explain_target.py`) checks this on a tiny RoBERTa and a tiny BERT:
+    - on both, the weights sum to F(headline) − F(start of the path);
+    - scoring the `<pad>` ids moves RoBERTa's baseline by more than 0.01, and BERT's by less than 1e-6.
+    So Captum's check was wrong on RoBERTa and right on BERT, and the weights are those intended on both. The completeness test that used Captum's delta as its tolerance now uses a fixed one (ADR-035).
+  - **Reported, as exploratory**: Per model and set:
+    - the median relative error;
+    - the share of headlines above 5% (`IG_ERROR_LIMIT`);
+    - the count of headlines where it is undefined.
+    The median and the share are weighted by stratum like Table 3 (ADR-057). They are shown after the main comparisons in REPORT.md, `docs/EXPLAINABILITY.md` and main.tex.
+  - **The claims check**: The numbers count as the model's results, and "sum error" is a metric word, so a sentence that gives one with a model is checked (ADR-064).
+- **Reasoning**:
+  - Main comparisons 1 and 2 involve IG. If IG scores low, a reader must be able to tell a weak method from too few steps, and a large error of the sum points to the steps.
+  - The limit and the summary are the owner's. The weighting follows every other number about a set.
+- **Alternatives Rejected**:
+  - **Captum's convergence delta**: Rejected for the reason above.
+  - **Pinning RoBERTa's position ids so that Captum's delta measures the path**: Rejected because it needs the position rule of each architecture. Scoring the start of the path from its embeddings works for all four models.
+  - **More steps where the error is large**: Rejected because the steps are fixed before the run and set its runtime (ADR-061). The error is reported instead.

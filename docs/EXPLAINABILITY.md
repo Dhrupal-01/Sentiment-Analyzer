@@ -49,8 +49,10 @@ headline without word $i$.
   unchanged. Tokenizer pieces are mapped onto words by character offsets. Under
   `target="predicted"`, $F$ is the predicted label's probability.
 - **An approximation**: Captum computes the integral as a sum over 50 steps, so the
-  attributions approximate it. The error of that sum (Captum's convergence delta) is not
-  recorded.
+  attributions approximate it. The evaluation records the error of that sum per headline and
+  model, against the two ends of the path: F(headline) and F at the baseline's word
+  embeddings at the headline's own positions. It does not use Captum's convergence delta,
+  which on RoBERTa scores the baseline at other positions (ADR-066).
 - Without Captum, a fast tokenizer or a Hugging Face model, the explainer falls back
   to leave-one-out occlusion and labels the result `is_approximation: true`. The
   evaluation never scores such a fallback as Integrated Gradients: the model is recorded as
