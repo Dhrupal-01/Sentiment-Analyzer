@@ -579,7 +579,7 @@ def _mock_captum_ig(
     mock_attr_tensor = MagicMock()
     detached = mock_attr_tensor.sum.return_value.squeeze.return_value.detach.return_value
     detached.cpu.return_value.numpy.return_value = token_weights
-    mock_lig.attribute.return_value = (mock_attr_tensor, MagicMock())  # (attributions, delta)
+    mock_lig.attribute.return_value = mock_attr_tensor
     mock_captum_attr = MagicMock()
     mock_captum_attr.LayerIntegratedGradients.return_value = mock_lig
 

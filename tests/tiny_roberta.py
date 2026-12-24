@@ -1,9 +1,9 @@
-"""Build a tiny, randomly initialised RoBERTa on disk for offline pipeline tests.
+"""Build a tiny, randomly initialised RoBERTa (or BERT) on disk for offline pipeline tests.
 
-Nothing here downloads anything: the byte-level BPE tokenizer is trained on the
-Financial PhraseBank train split that ships with the repository, and the model
-weights are random. The model is only a vehicle for exercising code paths; its
-predictions mean nothing.
+Nothing here downloads anything: the tokenizer (byte-level BPE for RoBERTa,
+WordPiece for BERT) is trained on the Financial PhraseBank train split that
+ships with the repository, and the model weights are random. The model is only
+a vehicle for exercising code paths; its predictions mean nothing.
 """
 
 import importlib
@@ -146,4 +146,42 @@ def build_tiny_classifier(target_dir: Path, seed: int = 0, initializer_range: fl
     out_dir = target_dir / "classifier"
     model.save_pretrained(out_dir)
     AutoTokenizer.from_pretrained(base_dir).save_pretrained(out_dir)
+    return out_dir
+
+
+def build_tiny_bert_classifier(
+    target_dir: Path, seed: int = 0, initializer_range: float = 0.02
+) -> Path:
+    """Write a tiny random BERT sequence classifier and its WordPiece tokenizer (labels as in
+    configs/train.yaml). FinBERT is a BERT: unlike RoBERTa, its position ids do not depend on
+    the token ids."""
+    import torch
+    from tokenizers import BertWordPieceTokenizer
+    from transformers import BertConfig, BertForSequenceClassification, BertTokenizerFast
+
+    target_dir.mkdir(parents=True, exist_ok=True)
+    wordpiece = BertWordPieceTokenizer(lowercase=True)
+    wordpiece.train_from_iterator(
+        [r["text"] for r in load_phrasebank_train()], vocab_size=4000, show_progress=False
+    )
+    wordpiece.save_model(str(target_dir))
+    tokenizer = BertTokenizerFast(vocab_file=str(target_dir / "vocab.txt"), do_lower_case=True)
+
+    torch.manual_seed(seed)
+    config = BertConfig(
+        vocab_size=len(tokenizer),
+        hidden_size=64,
+        num_hidden_layers=2,
+        num_attention_heads=4,
+        intermediate_size=128,
+        max_position_embeddings=128,
+        pad_token_id=tokenizer.pad_token_id,
+        initializer_range=initializer_range,
+        num_labels=3,
+        id2label={0: "negative", 1: "neutral", 2: "positive"},
+        label2id={"negative": 0, "neutral": 1, "positive": 2},
+    )
+    out_dir = target_dir / "classifier"
+    BertForSequenceClassification(config).save_pretrained(out_dir)
+    tokenizer.save_pretrained(out_dir)
     return out_dir

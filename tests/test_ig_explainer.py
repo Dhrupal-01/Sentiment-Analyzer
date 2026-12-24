@@ -81,7 +81,10 @@ def test_ig_gives_special_tokens_zero(tiny_model: SentimentModel, text: str) -> 
 
 @pytest.mark.parametrize("text", TRICKY_SENTENCES)
 def test_ig_word_weights_sum_to_score_minus_baseline(tiny_model: SentimentModel, text: str) -> None:
-    """Completeness: sum of word weights == score(text) - score(baseline), within delta."""
+    """Completeness: sum of word weights == score(text) - score(baseline). The tolerance is
+    fixed: Captum's convergence delta scored another baseline on RoBERTa (ADR-066), so as a
+    tolerance it accepted almost anything. The explainer's own measure of the error is
+    checked too."""
     from news_sentiment.explain.alignment import align_to_words
     from news_sentiment.explain.integrated_gradients import _captum_piece_attributions
 
@@ -96,7 +99,9 @@ def test_ig_word_weights_sum_to_score_minus_baseline(tiny_model: SentimentModel,
     word_weights = align_to_words(tokenize_with_spans(text), pieces)
 
     expected = tiny_model.predict_one(text).score - _baseline_score(tiny_model, text)
-    assert abs(sum(word_weights) - expected) <= ig.convergence_delta + 1e-5
+    assert sum(word_weights) == pytest.approx(expected, abs=1e-3)
+    assert ig.endpoint_gap == pytest.approx(expected, abs=1e-5)
+    assert ig.sum_error == pytest.approx(sum(ig.weights) - expected, abs=1e-5)
 
 
 def test_the_tiny_model_depends_on_its_input(tiny_model: SentimentModel) -> None:

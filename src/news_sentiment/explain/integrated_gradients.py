@@ -20,12 +20,18 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class IGPieceAttributions:
-    """Captum Layer IG output, one entry per tokenizer piece (special tokens included)."""
+    """Captum Layer IG output, one entry per tokenizer piece (special tokens included).
+
+    endpoint_gap is F(text) - F(start of the path), where the path starts from the
+    baseline's word embeddings at the text's own positions, and sum_error is the sum of the
+    weights minus endpoint_gap: the error of the sum over n_steps (ADR-066).
+    """
 
     weights: list[float]
     offsets: list[tuple[int, int]]
     special_mask: list[int]
-    convergence_delta: float
+    endpoint_gap: float
+    sum_error: float
 
 
 def _captum_piece_attributions(
@@ -121,10 +127,8 @@ def _captum_piece_attributions(
                 id2label, getattr(model, "label_mapping", None) or {}, target_label
             )
 
-        # Forward function outputting P(positive) - P(negative), or P(target_label)
-        def forward_func(inputs: torch.Tensor, attention_mask: torch.Tensor) -> torch.Tensor:
-            outputs = hf_model(inputs, attention_mask=attention_mask)
-            logits = outputs.logits
+        # The output integrated: P(positive) - P(negative), or P(target_label)
+        def output(logits: torch.Tensor) -> torch.Tensor:
             probs = torch.softmax(logits, dim=-1)
             if target_idx is not None:
                 return probs[:, target_idx].sum(dim=-1)
@@ -134,6 +138,9 @@ def _captum_piece_attributions(
             if pos_idx < num_classes:
                 return probs[:, pos_idx]
             return probs[:, -1]
+
+        def forward_func(inputs: torch.Tensor, attention_mask: torch.Tensor) -> torch.Tensor:
+            return output(hf_model(inputs, attention_mask=attention_mask).logits)
 
         encoded = tokenizer(
             text,
@@ -162,19 +169,29 @@ def _captum_piece_attributions(
         )
 
         lig = LayerIntegratedGradients(forward_func, embedding_layer)
-        attributions, delta = lig.attribute(
+        attributions = lig.attribute(
             inputs=input_ids,
             baselines=baselines,
             additional_forward_args=(attention_mask,),
             n_steps=n_steps,
-            return_convergence_delta=True,
         )
+
+        # The two ends of the path the weights integrate along: the text, and the baseline's
+        # word embeddings at the text's own positions, as each step of the path runs. Captum's
+        # convergence delta scores the baseline from its token ids instead, and RoBERTa then
+        # moves the special tokens (see above), so it is not the error of the sum (ADR-066).
+        with torch.no_grad():
+            at_text = forward_func(input_ids, attention_mask)
+            start = hf_model(
+                inputs_embeds=embedding_layer(baselines), attention_mask=attention_mask
+            )
+            endpoint_gap = float((at_text - output(start.logits)).sum())
 
         # Sum along embedding dimension
         token_weights = attributions.sum(dim=-1).squeeze(0).detach().cpu().numpy()
         offsets = encoded["offset_mapping"].squeeze(0).tolist()
         special_mask = encoded["special_tokens_mask"].squeeze(0).tolist()
-        convergence_delta = float(delta.detach().abs().max())
+        sum_error = float(sum(float(w) for w in token_weights)) - endpoint_gap
     except Exception as exc:
         logger.warning("Captum Integrated Gradients failed: %s", exc)
         return None
@@ -183,7 +200,8 @@ def _captum_piece_attributions(
         weights=[float(w) for w in token_weights],
         offsets=[(int(start), int(end)) for start, end in offsets],
         special_mask=[int(m) for m in special_mask],
-        convergence_delta=convergence_delta,
+        endpoint_gap=endpoint_gap,
+        sum_error=sum_error,
     )
 
 
@@ -200,6 +218,18 @@ def _run_captum_ig(
     with return_special_tokens_mask) and zero-width pieces are skipped, and the rest go
     through align_to_words. target_label is the label explained under the "predicted" target.
     """
+    found = _captum_ig(text, model, n_steps, target, target_label)
+    return None if found is None else found[0]
+
+
+def _captum_ig(
+    text: str,
+    model: SentimentModel,
+    n_steps: int,
+    target: str,
+    target_label: SentimentLabel | None,
+) -> tuple[list[TokenAttribution], IGPieceAttributions] | None:
+    """_run_captum_ig's word weights, with the piece attributions they came from."""
     ig = _captum_piece_attributions(text, model, n_steps=n_steps, target_label=target_label)
     if ig is None:
         return None
@@ -214,10 +244,11 @@ def _run_captum_ig(
     ]
     spans = tokenize_with_spans(text)
     word_weights = align_to_words(spans, pieces)
-    return [
+    attributions = [
         TokenAttribution(token=span.token, weight=as_weight(target, w))
         for span, w in zip(spans, word_weights, strict=True)
     ]
+    return attributions, ig
 
 
 class IntegratedGradientsExplainer(BaseExplainer):
@@ -225,8 +256,9 @@ class IntegratedGradientsExplainer(BaseExplainer):
 
     Computes Integrated Gradients of the target (the model score, or the probability of the
     predicted label) with respect to the word embeddings using Captum. Captum sums the
-    gradients at n_steps points along the path, so the weights approximate the integral, and
-    its convergence delta is not kept. When Captum, torch, a
+    gradients at n_steps points along the path, so the weights approximate the integral; the
+    explanation carries the error of that sum against the two ends of the path (ADR-066),
+    not Captum's convergence delta. When Captum, torch, a
     Hugging Face pipeline or a fast tokenizer is not available, it falls back to leave-one-out
     occlusion and labels the result is_approximation=True, approximation_of="occlusion".
     """
@@ -254,10 +286,9 @@ class IntegratedGradientsExplainer(BaseExplainer):
         label = scorer.label if target != TARGET_SCORE else None
 
         # Try real Captum LayerIntegratedGradients first
-        captum_attrs = _run_captum_ig(
-            clean_text, model, n_steps=self.n_steps, target=target, target_label=label
-        )
-        if captum_attrs is not None and len(captum_attrs) > 0:
+        found = _captum_ig(clean_text, model, self.n_steps, target, label)
+        if found is not None and len(found[0]) > 0:
+            captum_attrs, ig = found
             return Explanation(
                 text=text,
                 model_name=model.name,
@@ -267,6 +298,8 @@ class IntegratedGradientsExplainer(BaseExplainer):
                 prediction_score=scorer.prediction.score,
                 attributions=captum_attrs,
                 target=target,
+                ig_endpoint_gap=ig.endpoint_gap,
+                ig_sum_error=ig.sum_error,
             )
 
         # Fallback: leave-one-out occlusion, not a gradient method. Each word's weight is

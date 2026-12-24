@@ -36,6 +36,10 @@ class Explanation:
     # What the weights explain (news_sentiment.explain.target): the model's score, or the
     # probability of prediction_label. Not part of to_dict: the API serves score explanations.
     target: str = TARGET_SCORE
+    # Integrated Gradients only (ADR-066): F(text) - F(start of the path), and the sum of the
+    # weights minus it, the error of the sum over the explainer's steps. Not part of to_dict.
+    ig_endpoint_gap: float | None = None
+    ig_sum_error: float | None = None
 
     def top_k(self, k: int = 3, absolute: bool = True) -> list[TokenAttribution]:
         """Extract top-k most influential tokens by weight magnitude."""
