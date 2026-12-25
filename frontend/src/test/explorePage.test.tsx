@@ -72,6 +72,8 @@ describe('the Explore page', () => {
       if (!item) throw new Error('more items shown than the set holds');
       const el = node as HTMLElement;
       expect(within(el).getByText(item.text)).toBeTruthy();
+      const gold = el.querySelector('.item__gold .label');
+      expect(gold?.getAttribute('data-label')).toBe(item.label);
       const preds = within(el).getByRole('list', { name: "Each model's label" });
       const rows = within(preds).getAllByRole('listitem');
       expect(rows.map((r) => r.querySelector('.preds__model')?.textContent)).toEqual(
@@ -81,6 +83,17 @@ describe('the Explore page', () => {
         expect(r.querySelector('.label')?.getAttribute('data-label')).toBe(item.predictions[i]);
       });
     });
+  });
+
+  it('says that the highlighted words were recomputed, on the set they explain only', async () => {
+    render(<ExplorePage data={data} />);
+    const note = /^The highlighted words were recomputed \(ADR-069\)\./;
+    expect(screen.getByText(note)).toBeTruthy();
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Test set' }),
+      data.explore.sets[1]?.key ?? ''
+    );
+    expect(screen.queryByText(note)).toBeNull();
   });
 
   it('lists the PhraseBank sentences with only the models scored on them', async () => {
