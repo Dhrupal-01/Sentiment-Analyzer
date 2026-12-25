@@ -187,7 +187,12 @@ def test_pythons_onnx_path_computes_the_int8_graph_as_written(
     (tmp_path / "config.json").write_text(json.dumps(config))
     monkeypatch.setattr(transformers.AutoTokenizer, "from_pretrained", lambda f: _Tokenizer())
 
-    probabilities = demo_model.load_onnx_model(int8_file, tmp_path).probabilities("a headline")
+    model = demo_model.load_onnx_model(int8_file, tmp_path)
+    probabilities = model.probabilities("a headline")
+
+    # The ONNX file's own version, which no one can take for the PyTorch weights' one.
+    sha = hashlib.sha256(int8_file.read_bytes()).hexdigest()
+    assert model.version == f"fine_tuned_sentfin_onnx@sha256:{sha}"
 
     logits = _as_written(int8_file).astype(np.float64)
     expected = np.exp(logits - logits.max()) / np.exp(logits - logits.max()).sum()

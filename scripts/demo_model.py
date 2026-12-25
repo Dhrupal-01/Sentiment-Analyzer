@@ -168,7 +168,7 @@ class OnnxModel(SentimentModel):
 
     @property
     def name(self) -> str:
-        return f"{MODEL}_onnx_int8"
+        return f"{MODEL}_onnx"
 
     @property
     def version(self) -> str:
@@ -222,7 +222,8 @@ def load_onnx_model(model_file: Path, folder: Path) -> OnnxModel:
         enc = tokenizer([text], truncation=True, return_tensors="np")
         return {"input_ids": enc["input_ids"], "attention_mask": enc["attention_mask"]}
 
-    return OnnxModel(session, tokenize, id2label, f"{MODEL}@sha256:{file_sha256(model_file)}")
+    version = f"{MODEL}_onnx@sha256:{file_sha256(model_file)}"
+    return OnnxModel(session, tokenize, id2label, version)
 
 
 def export_float32(weights_dir: Path, out_file: Path) -> None:
