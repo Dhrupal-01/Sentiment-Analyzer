@@ -26,7 +26,10 @@ Routes use the URL hash, so the site works on GitHub Pages without rewrite rules
   with the formats in `src/lib/format.ts`.
 - **The tests**: The page tests (`src/test/*Page.test.tsx`) check each shown value against the data
   with `tracePage` (`src/test/numbers.ts`). They fail if any other number appears in the page's
-  text (ADR-073).
+  text. They also render each page from a copy of the data in which every number is moved by a
+  tiny amount of its own, and keep the field of each number shown as a snapshot in
+  `src/test/fields/`. A number from the wrong field, or typed by hand, changes that list and fails
+  (ADR-073).
 
 ## Design
 
@@ -34,8 +37,8 @@ Routes use the URL hash, so the site works on GitHub Pages without rewrite rules
   readable for colour-blind viewers. Every coloured mark also has a text label.
 - **Explanations on the words themselves.** Word weights are drawn as highlights on the
   headline, with the strongest words listed underneath.
-- **Missing data is stated, never filled.** A result a report does not have is shown as not
-  reported, with the reason.
+- **Missing data is stated, never filled.** A model that was not run is shown as "not run", and a
+  drop that is not reported says why.
 
 Typeface: Schibsted Grotesk, self-hosted through `@fontsource-variable/schibsted-grotesk`. Light
 and dark themes follow the system setting and can be switched from the top bar.

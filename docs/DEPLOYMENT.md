@@ -13,7 +13,7 @@ The public demo is a static site on GitHub Pages. It needs no server and no paid
 
 ### Publishing
 
-`.github/workflows/pages.yml` runs on every push to main, and by hand from the Actions tab. It:
+`.github/workflows/pages.yml` runs after every push to main, once the CI Pipeline has passed on it, and builds the commit CI tested. A push whose tests fail, or whose site data is stale, is not published. It can also be run by hand from the Actions tab, which publishes main as it is. It:
 
 1. installs the frontend with `npm ci`;
 2. builds it with `npm run build`;
@@ -60,7 +60,7 @@ If the repository is renamed, or the site moves to a custom domain, change `base
 
 ## 2. The live model on Hugging Face
 
-- **What Try a headline loads**: DistilRoBERTa fine-tuned on SEntFiN, as weight-only int8 ONNX (ADR-070, ADR-071). It comes from the public repository [Dhrupal-02/distilroberta-sentfin-onnx](https://huggingface.co/Dhrupal-02/distilroberta-sentfin-onnx).
+- **What Try a headline loads**: DistilRoBERTa fine-tuned on SEntFiN, as weight-only int8 ONNX (ADR-070, ADR-071). It comes from the public repository [Dhrupal-02/distilroberta-sentfin-onnx](https://huggingface.co/Dhrupal-02/distilroberta-sentfin-onnx), at the commit `reports/demo/hub_check.json` records (ADR-075). A later upload changes nothing on the site until the hub check and the site data are rerun.
 - **The file**: `onnx/model_int8.onnx`, with the tokenizer files.
 - **When it loads**: Only when a visitor presses "Download the model". The model runs in the visitor's browser and sends nothing anywhere.
 - **What the repository holds**: Only the ONNX model, its config, its tokenizer files and its model card. The PyTorch weights repositories stay private.
@@ -70,7 +70,9 @@ If the repository is renamed, or the site moves to a custom domain, change `base
 ```bash
 python scripts/demo_model.py export         # export, quantize, check; writes reports/demo/onnx_check.json
 python scripts/demo_model.py browser-check  # writes reports/demo/browser_check.json
-python scripts/build_site_data.py           # the site shows the new checks
+# upload the folder (below), then:
+python scripts/demo_model.py hub-check      # writes reports/demo/hub_check.json, with the commit
+python scripts/build_site_data.py           # the site loads that commit and shows the new checks
 ```
 
 - **What `export` writes**:
@@ -79,7 +81,8 @@ python scripts/build_site_data.py           # the site shows the new checks
 - **When the checks fail**:
   - `export` exits 1 if macro-F1 drops by more than its limit;
   - `browser-check` exits 1 unless the browser matches Python's ONNX path within its tolerance;
-  - `build_site_data.py` refuses a failed check, or a browser check of a file other than the one measured.
+  - `hub-check` exits 1 unless the public repository holds only the expected files, its model file is the one measured, and its other files are the ones the browser check ran;
+  - `build_site_data.py` refuses a failed check, or a check of a file other than the one measured.
 - **Uploading**: Upload the folder yourself with the Hugging Face CLI, logged in as the repository's owner. Never commit an `.onnx` file.
 
 ---
