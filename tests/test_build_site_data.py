@@ -348,6 +348,51 @@ def test_a_model_whose_recomputed_labels_differ_from_the_run_shows_no_highlights
     assert all(i["weights"] is not None for i in _items(data, "fine_tuned_sentfin"))
 
 
+def _hub_check(tree: Path, change: Any = None) -> None:
+    onnx = json.loads((tree / site.ONNX_CHECK).read_text())
+    int8 = onnx["files"]["int8"]
+    report = {
+        "provenance": {"run_mode": "real", "onnx_sha256": int8["sha256"]},
+        "repo": site.LIVE_MODEL_REPO,
+        "revision": "c" * 40,
+        "files": {int8["path_in_repo"]: {"bytes": int8["bytes"], "sha256": int8["sha256"]}},
+        "problems": [],
+        "passed": True,
+    }
+    if change:
+        change(report)
+    (tree / site.HUB_CHECK).write_text(json.dumps(report), encoding="utf-8")
+
+
+def test_the_live_model_has_no_commit_without_a_hub_check(tree: Path) -> None:
+    assert not (tree / site.HUB_CHECK).exists()
+    assert "revision" not in site.build(tree)["live_model"]
+
+
+def test_the_live_model_is_loaded_at_the_commit_the_hub_check_recorded(tree: Path) -> None:
+    _hub_check(tree)
+    data = site.build(tree)
+    assert data["live_model"]["revision"] == "c" * 40
+    assert str(site.HUB_CHECK) in {s["path"] for s in data["sources"]}
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (lambda r: r.update(passed=False), "did not pass"),
+        (lambda r: r.update(repo="someone/else"), "another repository"),
+        (lambda r: r["provenance"].update(onnx_sha256="0" * 64), "another file"),
+        (lambda r: r.update(files={}), "another file"),
+    ],
+)
+def test_a_hub_check_that_does_not_vouch_for_the_measured_file_is_refused(
+    tree: Path, change: Any, message: str
+) -> None:
+    _hub_check(tree, change)
+    with pytest.raises(site.SiteDataError, match=message):
+        site.build(tree)
+
+
 def test_live_model_examples_are_test_headlines_drawn_with_the_seed(tree: Path) -> None:
     live = site.build(tree)["live_model"]
     rows = site.Inputs(tree).jsonl(site.SENTFIN_DIR / "test.jsonl")

@@ -57,6 +57,7 @@ HEADLINE_RECORDS = "reports/explainability/headlines/{model}__{set}.json"
 EXPLANATIONS = Path("reports/demo/explanations.json")
 ONNX_CHECK = Path("reports/demo/onnx_check.json")
 BROWSER_CHECK = Path("reports/demo/browser_check.json")
+HUB_CHECK = Path("reports/demo/hub_check.json")
 SENTFIN_DIR = Path("data/benchmarks/sentfin")
 PHRASEBANK_DIR = Path("data/benchmarks/financial_phrasebank")
 
@@ -512,8 +513,21 @@ def live_model(inputs: Inputs, sentfin_rows: list[dict[str, Any]]) -> dict[str, 
     )
     results, checked = onnx["results"], browser["results"]
     examples = random.Random(EXAMPLE_SEED).sample(sentfin_rows, EXAMPLES)
+    pinned = {}
+    if (inputs.root / HUB_CHECK).is_file():
+        hub = inputs.json(HUB_CHECK)
+        _require(hub["passed"] is True, f"{HUB_CHECK} did not pass")
+        _require(hub["repo"] == LIVE_MODEL_REPO, f"{HUB_CHECK} is of another repository")
+        on_hub = hub["files"].get(int8["path_in_repo"], {})
+        _require(
+            hub["provenance"]["onnx_sha256"] == int8["sha256"]
+            and on_hub.get("sha256") == int8["sha256"],
+            f"{HUB_CHECK} is about another file than the quality check measured",
+        )
+        pinned = {"revision": hub["revision"]}
     return {
         "repo": LIVE_MODEL_REPO,
+        **pinned,
         "file": int8["path_in_repo"],
         "bytes": int8["bytes"],
         "sha256": int8["sha256"],
