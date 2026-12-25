@@ -1074,6 +1074,7 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
 
 ## ADR-070: The Live Model Is the SEntFiN Model as Int8 ONNX, Checked against the PyTorch Model
 - **Date**: 2026-12-25
+- **Status**: Partly superseded by ADR-071. The quantization is weight-only, not dynamic: the dynamically quantized model failed the browser check. Python's ONNX path runs the graph as written, and CI installs the `demo` extra. Each text is still scored alone.
 - **Decision**:
   - **The export**: `scripts/demo_model.py export` refuses weights unless their SHA-256 is the one the benchmark scored for `fine_tuned_sentfin`. It then:
     - exports the weights to an ONNX model of the logits with PyTorch's exporter (`dynamo=True`, opset 18), for any number of texts and tokens;
@@ -1099,3 +1100,40 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
   - **Hugging Face Optimum's exporter**: Rejected. It is another dependency, and PyTorch's own exporter worked with the installed versions.
   - **Static quantization**: Rejected because it needs calibration data, which would have to come from a training split and be recorded.
   - **The float32 model in the browser**: Rejected because the visitor would download a file several times larger.
+
+## ADR-071: The Live Model Keeps Its Activations in Float: Weight-Only Int8, Checked in the Browser
+- **Date**: 2026-12-25
+- **Decision**:
+  - **The browser check**: The site's own code for the live model (`frontend/src/lib/liveModel.ts`) runs in headless Google Chrome, driven by `frontend/scripts/browser-check.mjs` with playwright-core.
+    - It loads the int8 model with transformers.js from the local folder that will be uploaded (ADR-070), on the WebAssembly backend. A Vite server serves both the page and that folder, and every request to another host is blocked and listed.
+    - It scores 50 SEntFiN single test headlines, sampled with seed 42, and explains each by occlusion.
+    - `scripts/demo_model.py browser-check` picks the headlines and runs the browser. It compares the browser's output with Python's ONNX path and the project's `OcclusionExplainer`, and writes `reports/demo/browser_check.json`.
+    - **The criteria**: The check passes only if every label is the same, every probability is within the owner's 1e-3, and every occlusion weight is within 1e-3 as well. The page shows the occlusion weights, so they are held to the same tolerance.
+  - **What failed**: The dynamically quantized model of ADR-070 failed this check. Every label matched, but some probabilities differed by more than 1e-3. The search for the cause, in the order run:
+    - Native onnxruntime in Node gave Python's scores exactly. onnxruntime-web, run in Node outside any browser, gave Chrome's. So the difference lies between onnxruntime's native and WebAssembly kernels, not in transformers.js, Chrome or the site's code.
+    - Run alone on the same inputs, DynamicQuantizeLinear and MatMulInteger matched exact integer arithmetic on both backends.
+    - The float32 model agreed between the two backends to float rounding.
+    - What remains is that dynamic quantization rounds every activation to one of 256 steps as the model runs. A difference at the level of float rounding can move an activation across a rounding boundary, and the change of one step travels through the later layers. This was not traced further.
+  - **Weight-only int8**: `quantize_int8` stores the weights as symmetric int8, and every activation stays float32.
+    - Each MatMul weight gets one scale per output column, with a DequantizeLinear in front of its MatMul.
+    - Each embedding table gets one scale per row. The model gathers the int8 rows and their scales, then multiplies them back into float32.
+    - The two Gemm layers of the classification head stay float32.
+    - The model is written with standard ONNX operators only. The same export checks it against the PyTorch model, with the same limit of 0.01, and writes the result to `reports/demo/onnx_check.json` again.
+  - **Python's ONNX path runs the graph as written**: By default, native onnxruntime fuses each DequantizeLinear and MatMul into a MatMulNBits kernel with `accuracy_level` 4, which quantizes the activations to int8 again. onnxruntime-web does not apply this fusion.
+    - `scripts/demo_model.py` sets the session config entry `session.disable_quant_qdq` to `1`, and records it in the report. Native onnxruntime then computes what the graph says, as the browser does.
+    - The model card gives the setting, for anyone who wants the card's numbers from native onnxruntime.
+  - **The browser's setup**:
+    - transformers.js 4.3.2 is pinned exactly, and so is onnxruntime-web, at the version transformers.js depends on. A frontend test fails if the two differ.
+    - The WebAssembly files are bundled with the site, not fetched from a CDN, so the model is the only thing a visitor downloads from elsewhere.
+    - onnxruntime-web runs on one thread: GitHub Pages cannot send the headers that cross-origin isolation, and so threads, would need.
+  - **Tests**: Two tests build a small real ONNX model, so they need `onnx` and `onnxruntime`. One checks the int8 graph: int8 weights, no quantized activation, and every weight within half a step. The other checks that Python's ONNX path gives what onnx's reference evaluator computes for the int8 graph. CI's backend tests now install the `demo` extra, so both run there.
+- **Reasoning**:
+  - The check exists so that the site shows what Python measured. With the activations quantized as the model runs, the scores depended on each backend's float rounding.
+  - With only the weights quantized, the download stays about as small as the dynamic model's, and the arithmetic that remains is float, which both backends compute alike.
+  - Turning off the fusion makes Python score the file as the browser does, so the quality check measures the model visitors run.
+- **Alternatives Rejected**:
+  - **Keeping the dynamic model and loosening the tolerance**: Rejected. The tolerance is the owner's.
+  - **Keeping the dynamic model and computing Python's numbers with onnxruntime-web**: Rejected. The owner asked for Python's ONNX path as the reference, and the dynamic model's scores would still depend on the backend.
+  - **onnxruntime's MatMulNBitsQuantizer**: Rejected. At 8 bits it leaves the embedding table, the largest weight, in float32, and it does not write 8-bit weights as DequantizeLinear.
+  - **`session.qdq_matmulnbits_accuracy_level` set to 0**: Rejected, although it also agreed with the browser. It keeps the fused kernel, computing in float. Turning the fusion off runs the operators the file contains.
+  - **The float32 model in the browser**: Still rejected, for its download (ADR-070).
