@@ -197,6 +197,11 @@ jobs:
         working-directory: frontend
         run: npm run build
 
+      # Google Chrome comes with the ubuntu-latest image; playwright-core drives it.
+      - name: Check the Built Site at 380 and 1280 px With No API
+        working-directory: frontend
+        run: npm run check:site
+
   docker-build:
     name: Container Build Verification
     runs-on: ubuntu-latest
