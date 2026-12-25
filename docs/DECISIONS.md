@@ -1071,3 +1071,31 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
 - **Alternatives Rejected**:
   - **Scores without highlights**: The owner's fallback if the recomputation took longer than 30 minutes. Rejected because it did not.
   - **Checking only the 5 headlines**: Rejected because the check of every explanation costs little, and it covers every highlight the site shows.
+
+## ADR-070: The Live Model Is the SEntFiN Model as Int8 ONNX, Checked against the PyTorch Model
+- **Date**: 2026-12-25
+- **Decision**:
+  - **The export**: `scripts/demo_model.py export` refuses weights unless their SHA-256 is the one the benchmark scored for `fine_tuned_sentfin`. It then:
+    - exports the weights to an ONNX model of the logits with PyTorch's exporter (`dynamo=True`, opset 18), for any number of texts and tokens;
+    - quantizes that model dynamically with onnxruntime: int8 weights (`QInt8`), with each layer's input quantized as it arrives.
+  - **One text at a time**: Dynamic quantization takes the range of a layer's input from the whole input, padding included. A text batched with others could score differently from the same text alone. Every text is scored alone: in this check, in the browser check (ADR-071) and on the site.
+  - **The check**: On SEntFiN single test, macro-F1 of the PyTorch model, of the float32 ONNX model and of the int8 one, with the project's metrics.
+    - **PyTorch**: The PyTorch model is scored again on this Mac, and the check counts how many of its labels match the benchmark's.
+    - **Float32**: The float32 model separates errors of the export from those of the quantization.
+    - **The limit**: The drop is PyTorch's macro-F1 minus the int8 model's. Above the owner's limit of 0.01, the script fails and the demo waits for the owner.
+    - **Where it is written**: `reports/demo/onnx_check.json` holds the result, with the file size and SHA-256. The site and the model card read the drop from there.
+  - **The folder to upload**: `models/fine_tuned_sentfin_onnx/`, gitignored, holds only:
+    - `onnx/model_int8.onnx`, the path transformers.js loads for dtype `int8`;
+    - `config.json`, from which transformers.js reads the architecture and the labels;
+    - `tokenizer.json` and `tokenizer_config.json`;
+    - `README.md`, the model card. It gives the Apache-2.0 licence and the SEntFiN credit with its MIT notice, says that the headlines are The Economic Times' text, and reads its numbers from the check.
+
+    The float32 export stays in `models/fine_tuned_sentfin_onnx_build/` and is not uploaded. `*.onnx` and `*.onnx.data` are gitignored.
+  - **Dependencies**: `onnx`, `onnxscript` and `onnxruntime` form the `demo` extra. CI does not install it. The tests drive the script with fakes for the exporter and the two ONNX paths, and the real output is the report.
+- **Reasoning**:
+  - The owner asked for int8.
+  - Checking against the PyTorch model on the same test set shows what quantization costs, apart from everything else.
+- **Alternatives Rejected**:
+  - **Hugging Face Optimum's exporter**: Rejected. It is another dependency, and PyTorch's own exporter worked with the installed versions.
+  - **Static quantization**: Rejected because it needs calibration data, which would have to come from a training split and be recorded.
+  - **The float32 model in the browser**: Rejected because the visitor would download a file several times larger.
