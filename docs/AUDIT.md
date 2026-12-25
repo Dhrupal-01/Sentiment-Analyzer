@@ -235,7 +235,7 @@ A detailed audit of research metrics revealed that:
 | Normalized comprehensiveness (Averaged over the four models, Random orders, SEntFiN single test) | `README.md`, `docs/EXPLAINABILITY.md`, `docs/report/` | 0.396 [0.376, 0.415] | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
 <!-- END:generated:audit_numbers -->
 
-Twitter-RoBERTa, FinBERT, the fine-tuned transformer with its three seeds and the transformer fine-tuned on SEntFiN with its three seeds have been run, and their numbers come from the generated tables above. Every model has also been scored on SEntFiN, and those numbers come from the generated rows above as well. The faithfulness evaluation of ADR-052, for every model, and plausibility against human rationales are designated as pending; the earlier VADER faithfulness run is no longer reported in the documents, though the website shows its gain until the new run replaces its file (ADR-062).
+Twitter-RoBERTa, FinBERT, the fine-tuned transformer with its three seeds and the transformer fine-tuned on SEntFiN with its three seeds have been run, and their numbers come from the generated tables above. Every model has also been scored on SEntFiN, and those numbers come from the generated rows above as well. The faithfulness evaluation of ADR-052 has been run for its four models, on a fixed sample of headlines per set (ADR-061), and its numbers come from the generated rows above. Plausibility against human rationales is designated as pending. The website shows no faithfulness figure: the evaluation explains the probability of the predicted label, not the score the website explains, so its results page says that those explanations have not been evaluated (ADR-062).
 
 ---
 
