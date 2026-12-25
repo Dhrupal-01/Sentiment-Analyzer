@@ -1,10 +1,10 @@
 {
   "provenance": {
-    "git_commit": "b3f60f8eb57461db294b819bde01e85e363376dc",
+    "git_commit": "1c99c54824ebbf8b9e2b0a940f50186515df1445",
     "run_mode": "real",
     "model_id": "fine_tuned_sentfin",
-    "model_revision": "fine_tuned_sentfin@sha256:be51b9da4ecba1f01314c8e7fce9ec38024e0464c0445090aa0f8efd405ec7a9",
-    "created_at": "2026-12-25T14:33:03.124741+00:00",
+    "model_revision": "fine_tuned_sentfin_onnx@sha256:be51b9da4ecba1f01314c8e7fce9ec38024e0464c0445090aa0f8efd405ec7a9",
+    "created_at": "2026-12-25T14:37:37.134453+00:00",
     "device": "cpu",
     "libraries": {
       "torch": "2.16.0",
