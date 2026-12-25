@@ -11,12 +11,14 @@ const HeadlinesPage = lazy(() => import('./pages/HeadlinesPage'));
 const TryPage = lazy(() => import('./pages/TryPage'));
 const ComparePage = lazy(() => import('./pages/ComparePage'));
 const ResultsPage = lazy(() => import('./pages/ResultsPage'));
+const ExplorePage = lazy(() => import('./pages/ExplorePage'));
 
 const NAV: { page: Page; label: string }[] = [
   { page: 'headlines', label: 'Headlines' },
   { page: 'try', label: 'Try a headline' },
   { page: 'compare', label: 'Compare models' },
   { page: 'results', label: 'Results' },
+  { page: 'explore', label: 'Explore' },
 ];
 
 type Theme = 'light' | 'dark';
@@ -77,6 +79,7 @@ export function App() {
       try: 'Try a headline',
       compare: 'Compare models',
       results: 'Results',
+      explore: 'Explore the headlines',
     };
     document.title = `${titles[route.page]} | News Sentiment Analyzer`;
   }, [route.page]);
@@ -151,6 +154,9 @@ export function App() {
           ) : null}
           {route.page === 'results' ? (
             <WithSiteData site={site}>{(data) => <ResultsPage data={data} />}</WithSiteData>
+          ) : null}
+          {route.page === 'explore' ? (
+            <WithSiteData site={site}>{(data) => <ExplorePage data={data} />}</WithSiteData>
           ) : null}
         </Suspense>
       </main>

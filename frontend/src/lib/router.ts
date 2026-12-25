@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-export type Page = 'headlines' | 'try' | 'compare' | 'results';
+export type Page = 'headlines' | 'try' | 'compare' | 'results' | 'explore';
 
 export interface Route {
   page: Page;
@@ -13,6 +13,7 @@ const PAGES: Record<string, Page> = {
   try: 'try',
   compare: 'compare',
   results: 'results',
+  explore: 'explore',
 };
 
 export function parseHash(hash: string): Route {
