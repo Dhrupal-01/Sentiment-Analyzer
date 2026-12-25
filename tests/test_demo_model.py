@@ -271,3 +271,21 @@ def test_the_card_gives_the_licences_the_text_owner_and_the_checks_numbers() -> 
     for number in ("0.8954", "0.9000", "0.0046", "1180", "1190", "83,206,647", "abc"):
         assert number in card
     assert demo_model.INT8_FILE in card
+
+
+def test_the_check_passes_the_provenance_check_of_every_report(
+    setup: dict[str, Path], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import scripts.check_claims as check_claims
+
+    monkeypatch.setattr(demo_model, "load_onnx_model", lambda f, d: Fixed(RIGHT))
+    setup["report"] = tmp_path / "reports" / "demo" / "onnx_check.json"
+    assert _export(setup) == 0
+    monkeypatch.setattr(check_claims, "ROOT_DIR", tmp_path)
+    monkeypatch.setattr(check_claims, "REPORTS_DIR", tmp_path / "reports")
+
+    assert check_claims.check_reports_provenance() == []
+    provenance = json.loads(setup["report"].read_text())["provenance"]
+    assert provenance["model_id"] == "fine_tuned_sentfin"
+    sha = hashlib.sha256(b"w").hexdigest()
+    assert provenance["model_revision"] == f"fine_tuned_sentfin@sha256:{sha}"

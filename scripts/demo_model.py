@@ -387,10 +387,11 @@ def export(args: argparse.Namespace) -> int:
         "provenance": {
             "git_commit": get_git_commit(),
             "run_mode": "real",
+            "model_id": MODEL,
+            "model_revision": entry["model_version"],
             "created_at": datetime.now(UTC).isoformat(),
             "device": "cpu",
             "libraries": library_versions(),
-            "model": MODEL,
             "weights_sha256": weights_sha,
             "dataset": SET_KEY,
             "dataset_sha256": file_sha256(Path(args.sentfin_path)),

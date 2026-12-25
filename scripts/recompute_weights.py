@@ -308,6 +308,8 @@ def main() -> int:
         "provenance": {
             "git_commit": get_git_commit(),
             "run_mode": "real",
+            "model_id": ",".join(results),
+            "model_revision": ",".join(r["model_version"] for r in results.values()),
             "created_at": datetime.now(UTC).isoformat(),
             "device": device_name(),
             "libraries": library_versions(),

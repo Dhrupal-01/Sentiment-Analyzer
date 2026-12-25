@@ -176,3 +176,19 @@ def test_same_code_compares_the_code_with_the_runs_commit(
 
     with pytest.raises(recompute_weights.SetupMismatch, match="could not compare"):
         recompute_weights.same_code("0" * 40)
+
+
+def test_the_file_passes_the_provenance_check_of_every_report(
+    monkeypatch: pytest.MonkeyPatch, run: dict[str, Path]
+) -> None:
+    import scripts.check_claims as check_claims
+
+    run["explanations"] = run["out"] / "demo" / "explanations.json"
+    assert _recompute(monkeypatch, run, AdditiveModel()) == 0
+    monkeypatch.setattr(check_claims, "ROOT_DIR", run["out"].parent)
+    monkeypatch.setattr(check_claims, "REPORTS_DIR", run["out"])
+
+    assert check_claims.check_reports_provenance() == []
+    provenance = _saved(run)["provenance"]
+    assert provenance["model_id"] == "additive"
+    assert provenance["model_revision"] == "1"
