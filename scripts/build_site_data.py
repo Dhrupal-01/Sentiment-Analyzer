@@ -188,17 +188,20 @@ def datasets(inputs: Inputs, sentfin_rows: int, phrasebank_rows: int) -> list[di
     ]
 
 
-def seed_stats(inputs: Inputs, sentfin: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
-    """The seeds of the model fine-tuned on SEntFiN, if its best weights are the ones scored
-    (the check scripts/check_claims.py makes before result table 1 shows them)."""
+def seed_stats(inputs: Inputs, sentfin: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """The seeds of the model fine-tuned on SEntFiN. Their summary must be of the best weights
+    the benchmark scored (the check scripts/check_claims.py makes before result table 1 shows
+    them); otherwise the build stops, rather than leave the seeds out unseen."""
     summary = inputs.json(SENTFIN_SEEDS)
     test = summary.get("sentfin_single_test_metrics")
     entry = sentfin.get(SEEDED_SENTFIN_MODEL)
-    sha = summary.get("best_checkpoint_sha256")
     if summary.get("provenance", {}).get("run_mode") != "real" or not test or not entry:
-        return None
-    if entry["model_version"] != f"{SEEDED_SENTFIN_MODEL}@sha256:{sha}":
-        return None
+        raise SiteDataError(f"{SENTFIN_SEEDS} holds no real run of the seeds that were scored")
+    sha = summary.get("best_checkpoint_sha256")
+    _require(
+        entry["model_version"] == f"{SEEDED_SENTFIN_MODEL}@sha256:{sha}",
+        f"the seeds in {SENTFIN_SEEDS} are of other weights than the {SEEDED_SENTFIN_MODEL} scored",
+    )
     return {
         "mean": test["macro_f1_mean"],
         "std": test["macro_f1_std"],

@@ -138,7 +138,7 @@ def test_models_trained_on_sentfin_have_no_phrasebank_score_or_drop(tree: Path) 
     assert rows["fine_tuned"]["drop"]["kind"] == "main"
 
 
-def test_seed_statistics_need_the_scored_weights(tree: Path) -> None:
+def test_seed_statistics_of_other_weights_are_refused(tree: Path) -> None:
     rows = {r["model"]: r for r in site.build(tree)["results"]["domain_gap"]["rows"]}
     assert rows["fine_tuned_sentfin"]["seeds"] is not None
 
@@ -146,8 +146,8 @@ def test_seed_statistics_need_the_scored_weights(tree: Path) -> None:
         d["best_checkpoint_sha256"] = "0" * 64
 
     _edit(tree, site.SENTFIN_SEEDS, change)
-    rows = {r["model"]: r for r in site.build(tree)["results"]["domain_gap"]["rows"]}
-    assert rows["fine_tuned_sentfin"]["seeds"] is None
+    with pytest.raises(site.SiteDataError, match="seeds"):
+        site.build(tree)
 
 
 def test_a_model_scored_on_other_items_is_refused(tree: Path) -> None:
