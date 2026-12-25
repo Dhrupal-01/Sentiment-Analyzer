@@ -215,11 +215,3 @@ jobs:
           file: Dockerfile
           push: false
           tags: newsent-backend:test
-
-      - name: Build Frontend Docker Image
-        uses: docker/build-push-action@v5
-        with:
-          context: ./frontend
-          file: ./frontend/Dockerfile
-          push: false
-          tags: newsent-frontend:test
