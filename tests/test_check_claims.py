@@ -179,7 +179,32 @@ def test_every_generated_faithfulness_number_passes_the_number_check(
     check_claims.check_marker_sections(update=True)
     assert check_claims.check_marker_sections(update=False) == []
 
-    assert check_claims.check_model_numbers() == []
+    assert _on_generated_lines(check_claims.check_model_numbers(), tmp_path) == []
+
+    # A wrong number in a generated section is still caught
+    report = tmp_path / "docs/report/REPORT.md"
+    text = report.read_text(encoding="utf-8")
+    first = re.compile(r"\d\.\d{3}").search(text, text.index("BEGIN:generated:report_faithfulness"))
+    assert first is not None
+    report.write_text(text[: first.start()] + "9.999" + text[first.end() :], encoding="utf-8")
+    assert _on_generated_lines(check_claims.check_model_numbers(), tmp_path) != []
+
+
+def _on_generated_lines(errors: list[str], root: Path) -> list[str]:
+    """The errors on a line of a generated section. Prose outside the markers, such as the
+    conclusion, cites the real run, which a test of a made-up run replaces; the tests of the
+    conclusion and of the faithfulness prose check it against the real run."""
+    kept = []
+    for error in errors:
+        rel, line = error.split(":", 2)[:2]
+        text = (root / rel).read_text(encoding="utf-8")
+        spans = [
+            (text[: m.start()].count("\n") + 1, text[: m.end()].count("\n") + 1)
+            for m in GENERATED.finditer(text)
+        ]
+        if any(first <= int(line) <= last for first, last in spans):
+            kept.append(error)
+    return kept
 
 
 def test_the_old_faithfulness_run_is_shown_nowhere(
