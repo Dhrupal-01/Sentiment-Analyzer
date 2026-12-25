@@ -21,7 +21,7 @@ help:
 	@echo "  make frontend-lint   Run frontend ESLint checks"
 	@echo "  make frontend-build  Build frontend production bundle"
 	@echo "  make docker-build    Build Docker container images"
-	@echo "  make docker-up       Run full stack via Docker Compose"
+	@echo "  make docker-up       Run the backend via Docker Compose"
 	@echo "  make docker-down     Stop Docker Compose stack"
 	@echo "  make clean           Remove cache files and build artifacts"
 
