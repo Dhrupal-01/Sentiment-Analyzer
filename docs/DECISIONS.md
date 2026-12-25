@@ -1169,3 +1169,72 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
   - **Reading `reports/` from the browser**: Rejected. It would ship every per-headline record whole, and tie the site to every report's shape.
   - **A schema written in Python and turned into TypeScript types**: Rejected. Types alone check nothing at run time, and the site is the reader that must refuse a broken file.
   - **Typing the macro-F1 interval's level from `tables.py`**: Rejected. It is not a value any report recorded.
+
+## ADR-073: The Site's Three Pages, and Every Number on Them Traced to the Site's Data
+- **Date**: 2026-12-25
+- **Problem**: The static site (ADR-068) needs pages that show the study as `REPORT.md` reports it, with no number typed by hand, and a live model that a visitor on mobile data does not download by accident.
+- **Decision**:
+  - **Three pages**: Results (the home page), Explore and Try a headline. They use hash routes (`#/explore`), because GitHub Pages has no rewrite rules.
+  - **Results**: Result tables 1, 2 and 3 with their intervals, in the model order of ADR-072.
+    - Main results come first. Exploratory ones are tagged "Exploratory" and sit in sections that open on demand.
+    - The limits paraphrase `REPORT.md` §9 and link to it.
+  - **Explore**: Every SEntFiN single test headline and PhraseBank test sentence, with its label and each model's label.
+    - For the 200 headlines of the faithfulness sample, the three explanations of both fine-tuned models show as highlighted words, with their normalized comprehensiveness.
+    - The weights are the recomputed ones (ADR-069), and the page says so. A headline whose weights were not kept shows its scores without highlights.
+    - SHAP and Integrated Gradients are tagged as approximations (ADR-065).
+    - Both datasets are credited, with their licences.
+    - This lifts the limit of ADR-062, which kept normalized comprehensiveness off the old website because that site explained the signed score. This site shows explanations of the predicted label, the target the faithfulness run scored (ADR-053), so each score describes the explanation shown next to it.
+  - **Try a headline**: Nothing is downloaded until the visitor presses "Download the model".
+    - Before that, the page shows the model file's size from `reports/demo/onnx_check.json`, as the owner asked.
+    - While the model loads, it shows how much has downloaded.
+    - It says that the model runs on the visitor's device and sends nothing anywhere, and that the live model differs from the evaluated one by quantization. It gives the measured drop from `reports/demo/onnx_check.json` and the browser check from `reports/demo/browser_check.json`.
+    - The live explanation is occlusion: for each word, the predicted label's probability with the headline minus its probability without that word, as the faithfulness run computes it.
+  - **Numbers traced in tests**:
+    - Every number a page shows comes from the site's data through one component, which marks the value it shows.
+    - Every string of the data the page shows is marked the same way.
+    - The page tests check that each marked value is a value of the data and is shown as the site formats it. They also check that no other number appears in the page's text.
+    - Only names such as "ADR-046" and "Table 3", and the pager and the live model's output, are left out.
+  - **Errors are shown**: If the site's data or the live model fails to load, the page says so with the error and offers to try again.
+- **Reasoning**:
+  - The site rounds a value only to display it, so each number on it can be traced to a report.
+  - A visitor should know the cost of the download before paying it.
+  - Occlusion needs only the model's predictions, so the browser can compute it with the model it already has, in one run per word. It is exact, not an approximation (ADR-065).
+- **Alternatives Rejected**:
+  - **Downloading the model when the page opens**: Rejected. It would cost visitors on mobile data without their asking.
+  - **Showing SHAP or Integrated Gradients live**: Rejected, although SHAP was the most faithful method on SEntFiN in the faithfulness run (`REPORT.md`, Table 3). Integrated Gradients needs gradients, which the ONNX model does not give, and SHAP needs many more model runs per headline. Both are approximations.
+  - **Checking only that each number appears somewhere in the data**: Rejected. The data holds thousands of weights, so almost any short decimal would pass.
+
+## ADR-074: Removing What Reads the API, and Publishing the Site with GitHub Actions
+- **Date**: 2026-12-25
+- **Problem**: The site must work with the API switched off (ADR-068), but it still had pages that read it.
+- **Decision**:
+  - **Removed from the site**:
+    - the headlines feed and its drawer;
+    - Compare;
+    - "Add topic";
+    - the API status;
+    - the API client and its generated types;
+    - the dev proxy to the API.
+  - **Kept**: The backend's code and tests, the `docker-compose.yml` backend service and `scripts/scheduled_collection.sh`. They run locally.
+  - **Publishing**: `.github/workflows/pages.yml` builds the site, checks it and publishes `frontend/dist` to GitHub Pages on every push to main.
+    - Vite's base path is `/Sentiment-Analyzer/`, where Pages serves the repository's site.
+    - The owner turns it on once, at Settings, Pages, Build and deployment, Source: GitHub Actions.
+  - **Hosting files removed**:
+    - `frontend/vercel.json`;
+    - Netlify's `frontend/public/_redirects`;
+    - the frontend's `Dockerfile`, `nginx.conf` and `.dockerignore`;
+    - its `docker-compose.yml` service;
+    - CI's frontend image build.
+    - Nothing else used them.
+  - **Site check**: `frontend/scripts/site-check.mjs` serves the built site alone in headless Chrome and blocks every request outside it. It checks each page at 380 px and 1280 px wide:
+    - the page shows its content, with every folded section opened;
+    - it does not scroll sideways;
+    - it logs no error.
+    - CI and the Pages workflow both run it.
+- **Reasoning**:
+  - Each removed page read the API, which nothing deploys.
+  - Blocking every other request shows that the site needs nothing but its own files.
+  - Checking at 380 px covers phones.
+- **Alternatives Rejected**:
+  - **Keeping the removed pages behind a switch**: Rejected. The owner asked for them to be removed, and their code stays in git history.
+  - **The `gh-pages` branch**: Rejected. It keeps build output in the repository, and the Actions source needs no token.
