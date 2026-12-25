@@ -1066,10 +1066,10 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
   - **The label of the approximations**: The page labels SHAP and Integrated Gradients as approximations, with the reasons the results file gives (ADR-065).
 - **Reasoning**:
   - The faithfulness run produced the scores. Recomputing it whole would change files in `reports/` that a T4 run wrote, and would cost a T4.
-  - The owner allowed a recomputation on this Mac if it took at most 30 minutes, and it did.
+  - The owner allowed a recomputation on this Mac if it took at most 30 minutes. It ran within that time. Its duration was not written to a report, so it is not given here.
   - A recomputed weight could differ from the run's through the device or library versions. The two checks show by how much, on scores the run saved.
 - **Alternatives Rejected**:
-  - **Scores without highlights**: The owner's fallback if the recomputation took longer than 30 minutes. Rejected because it did not.
+  - **Scores without highlights**: The owner's fallback if the recomputation took longer than 30 minutes. Rejected because the recomputation ran within that time.
   - **Checking only the 5 headlines**: Rejected because the check of every explanation costs little, and it covers every highlight the site shows.
 
 ## ADR-070: The Live Model Is the SEntFiN Model as Int8 ONNX, Checked against the PyTorch Model
@@ -1110,7 +1110,7 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
     - `scripts/demo_model.py browser-check` picks the headlines and runs the browser. It compares the browser's output with Python's ONNX path and the project's `OcclusionExplainer`, and writes `reports/demo/browser_check.json`.
     - **The criteria**: The check passes only if every label and every word is the same, every probability is within the owner's 1e-3, and every occlusion weight is within 1e-3 as well. The page shows the occlusion weights, so they are held to the same tolerance. It also fails if the page asked another host for anything or logged an error.
     - **The file**: The check refuses a model file whose SHA-256 is not the one `reports/demo/onnx_check.json` measured, so both reports are about the same file.
-  - **What failed**: The dynamically quantized model of ADR-070 failed this check. Every label matched, but some probabilities differed by more than 1e-3. The search for the cause, in the order run:
+  - **What failed**: The dynamically quantized model of ADR-070 failed this check: every label matched, but some probabilities differed by more than the tolerance. These runs, and the search for the cause below, were exploratory. None was written to `reports/`, so no number from them is given. The search, in the order run:
     - Native onnxruntime in Node gave Python's scores exactly. onnxruntime-web, run in Node outside any browser, gave Chrome's. So the difference lies between onnxruntime's native and WebAssembly kernels, not in transformers.js, Chrome or the site's code.
     - Run alone on the same inputs, DynamicQuantizeLinear and MatMulInteger matched exact integer arithmetic on both backends.
     - The float32 model agreed between the two backends to float rounding.
