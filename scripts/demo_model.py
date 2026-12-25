@@ -6,6 +6,12 @@
           check to reports/demo/onnx_check.json, and the folder to upload to Hugging Face (the
           int8 model, its config, its tokenizer files and a model card) to a gitignored
           folder. Exits 1 if macro-F1 drops by more than --drop-limit.
+  browser-check
+          Score SEntFiN single test headlines, sampled with a fixed seed, in headless Chrome
+          through the site's own code (frontend/scripts/browser-check.mjs), and compare the
+          labels, probabilities and occlusion weights with Python's ONNX path and the
+          project's OcclusionExplainer. Writes reports/demo/browser_check.json. Exits 1 unless
+          everything matches within --tolerance and the page asked no other host for anything.
 
 The quantization is weight-only: the activations stay float32, so the site's onnxruntime-web
 and Python's onnxruntime compute the same graph up to float rounding. Every text is scored
@@ -16,9 +22,11 @@ import argparse
 import hashlib
 import json
 import os
+import random
 import shutil
 import subprocess
 import sys
+import tempfile
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from importlib import metadata
@@ -27,6 +35,9 @@ from typing import Any, Protocol
 
 from news_sentiment.evaluation.metrics import compute_classification_metrics
 from news_sentiment.evaluation.sentfin import sentfin_dir
+from news_sentiment.explain.occlusion import OcclusionExplainer
+from news_sentiment.explain.target import TARGET_PREDICTED
+from news_sentiment.explain.tokenizer import normalize_whitespace
 from news_sentiment.models.base import Prediction, SentimentLabel, SentimentModel
 from news_sentiment.models.catalog import display_name
 from news_sentiment.models.registry import get_model
@@ -52,6 +63,13 @@ INT8_MAX = 127
 LAST_AXIS = "int8_last_axis"
 # Python's ONNX path runs the graph as written, as onnxruntime-web does (ADR-071).
 SESSION_CONFIG = {"session.disable_quant_qdq": "1"}
+# The browser check (ADR-071): the owner's number of headlines and tolerance.
+BROWSER_REPORT = Path("reports/demo/browser_check.json")
+BROWSER_HEADLINES = 50
+BROWSER_SEED = 42
+BROWSER_TOLERANCE = 1e-3
+FRONTEND_DIR = Path("frontend")
+BROWSER_DRIVER = "scripts/browser-check.mjs"
 LABEL_ORDER: tuple[SentimentLabel, ...] = ("positive", "neutral", "negative")
 LIBRARIES = ("torch", "transformers", "onnx", "onnxscript", "onnxruntime", "numpy")
 PROJECT_URL = "https://github.com/Dhrupal-01/Sentiment-Analyzer"
@@ -59,6 +77,10 @@ PROJECT_URL = "https://github.com/Dhrupal-01/Sentiment-Analyzer"
 
 class WeightsMismatch(Exception):
     """The weights are not the ones the evaluation scored."""
+
+
+class BrowserFailed(Exception):
+    """The browser check could not run."""
 
 
 def get_git_commit() -> str:
@@ -549,6 +571,158 @@ def export(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_browser(
+    frontend_dir: Path, model_dir: Path, headlines: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """The live model's output for the headlines in headless Chrome, through the site's code."""
+    node = shutil.which("node")
+    if node is None:
+        raise BrowserFailed("node is not on PATH; the check needs Node and the frontend's packages")
+    with tempfile.TemporaryDirectory() as tmp:
+        given, got = Path(tmp) / "input.json", Path(tmp) / "output.json"
+        given.write_text(json.dumps({"headlines": headlines}), encoding="utf-8")
+        command = [node, BROWSER_DRIVER, "--model-dir", str(model_dir.resolve())]
+        command += ["--input", str(given), "--output", str(got)]
+        done = subprocess.run(command, cwd=frontend_dir, capture_output=True, text=True)
+        if not got.exists():
+            raise BrowserFailed(
+                f"{BROWSER_DRIVER} wrote nothing (exit {done.returncode}): {done.stderr.strip()}"
+            )
+        result: dict[str, Any] = json.loads(got.read_text(encoding="utf-8"))
+        return result
+
+
+def _max_gap(a: Sequence[float], b: Sequence[float]) -> float:
+    return max((abs(x - y) for x, y in zip(a, b, strict=True)), default=0.0)
+
+
+def compare_browser(
+    model: SentimentModel, headlines: list[dict[str, Any]], browser: dict[str, Any]
+) -> dict[str, Any]:
+    """Python's ONNX path and occlusion against the browser's, headline by headline."""
+    by_id = {r["id"]: r for r in browser["results"]}
+    per_headline = []
+    for headline in headlines:
+        seen = by_id[headline["id"]]
+        text = normalize_whitespace(headline["text"])
+        prediction = model.predict([text])[0]
+        explanation = OcclusionExplainer().explain(text, model, target=TARGET_PREDICTED)
+        words = [a.token for a in explanation.attributions]
+        same_words = words == seen["words"]
+        per_headline.append(
+            {
+                "id": headline["id"],
+                "label_python": prediction.label,
+                "label_browser": seen["label"],
+                "probability_gap": max(
+                    abs(prediction.probabilities[k] - seen["probabilities"][k]) for k in LABEL_ORDER
+                ),
+                "words_equal": same_words,
+                "weight_gap": (
+                    _max_gap([a.weight for a in explanation.attributions], seen["weights"])
+                    if same_words
+                    else None
+                ),
+            }
+        )
+    return {
+        "headlines": len(per_headline),
+        "labels_equal": sum(h["label_python"] == h["label_browser"] for h in per_headline),
+        "words_equal": sum(h["words_equal"] for h in per_headline),
+        "largest_probability_gap": max(h["probability_gap"] for h in per_headline),
+        "largest_weight_gap": max(
+            (h["weight_gap"] for h in per_headline if h["weight_gap"] is not None), default=0.0
+        ),
+        "per_headline": per_headline,
+    }
+
+
+def browser_check(args: argparse.Namespace) -> int:
+    hf_dir = Path(args.hf_dir)
+    int8_file = hf_dir / INT8_FILE
+    measured = json.loads(Path(args.onnx_check).read_text(encoding="utf-8"))
+    sha = file_sha256(int8_file)
+    if sha != measured["files"]["int8"]["sha256"]:
+        print(
+            f"Error: {int8_file} (SHA-256 {sha}) is not the file the quality check measured "
+            f"({args.onnx_check}). Run export first.",
+            file=sys.stderr,
+        )
+        return 1
+    rows = read_jsonl(Path(args.sentfin_path))
+    headlines = [
+        {"id": r["id"], "text": r["text"]}
+        for r in random.Random(args.seed).sample(rows, args.headlines)
+    ]
+    print(f"Scoring {len(headlines)} headlines in headless Chrome")
+    try:
+        browser = run_browser(Path(args.frontend_dir), hf_dir, headlines)
+    except BrowserFailed as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    if browser.get("error"):
+        print(f"Error: the check page failed: {browser['error']}", file=sys.stderr)
+        return 1
+    if sorted(r["id"] for r in browser["results"]) != sorted(h["id"] for h in headlines):
+        print("Error: the browser returned other headlines than it was given", file=sys.stderr)
+        return 1
+
+    print("Scoring them with Python's ONNX path")
+    model = load_onnx_model(int8_file, hf_dir)
+    results = compare_browser(model, headlines, browser)
+    tolerance = args.tolerance
+    passed = (
+        results["labels_equal"] == results["headlines"]
+        and results["words_equal"] == results["headlines"]
+        and results["largest_probability_gap"] <= tolerance
+        and results["largest_weight_gap"] <= tolerance
+        and not browser["external_requests"]
+        and not browser["console_errors"]
+    )
+    report = {
+        "provenance": {
+            "git_commit": get_git_commit(),
+            "run_mode": "real",
+            "model_id": MODEL,
+            "model_revision": model.version,
+            "created_at": datetime.now(UTC).isoformat(),
+            "device": "cpu",
+            "libraries": library_versions(),
+            "onnx_sha256": sha,
+            "dataset": SET_KEY,
+            "dataset_sha256": file_sha256(Path(args.sentfin_path)),
+        },
+        "settings": {
+            "headlines": args.headlines,
+            "seed": args.seed,
+            "tolerance": tolerance,
+            "explanation": "leave-one-out occlusion of the predicted label's probability",
+            "onnxruntime_session_config": SESSION_CONFIG,
+            "browser_backend": "onnxruntime-web, WebAssembly, one thread",
+        },
+        "browser": {
+            **browser["browser"],
+            "versions": browser["versions"],
+            "external_requests": browser["external_requests"],
+            "console_errors": browser["console_errors"],
+        },
+        "results": results,
+        "passed": passed,
+    }
+    write_json_atomic(Path(args.report), report)
+    print(
+        f"Labels equal on {results['labels_equal']} of {results['headlines']}; largest "
+        f"probability gap {results['largest_probability_gap']:.2e}, largest occlusion weight "
+        f"gap {results['largest_weight_gap']:.2e} (tolerance {tolerance}); "
+        f"{len(browser['external_requests'])} requests to other hosts"
+    )
+    print(f"Wrote {args.report}")
+    if not passed:
+        print("Error: the browser does not give Python's numbers.", file=sys.stderr)
+        return 1
+    return 0
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -560,6 +734,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     exp.add_argument("--benchmark", default=str(BENCHMARK))
     exp.add_argument("--report", default=str(REPORT))
     exp.add_argument("--drop-limit", type=float, default=DROP_LIMIT)
+    chk = sub.add_parser("browser-check", help="Check the browser against Python's ONNX path.")
+    chk.add_argument("--hf-dir", default=str(HF_DIR))
+    chk.add_argument("--onnx-check", default=str(REPORT))
+    chk.add_argument("--sentfin-path", default=str(SENTFIN_TEST))
+    chk.add_argument("--report", default=str(BROWSER_REPORT))
+    chk.add_argument("--headlines", type=int, default=BROWSER_HEADLINES)
+    chk.add_argument("--seed", type=int, default=BROWSER_SEED)
+    chk.add_argument("--tolerance", type=float, default=BROWSER_TOLERANCE)
+    chk.add_argument("--frontend-dir", default=str(FRONTEND_DIR))
     return parser.parse_args(argv)
 
 
@@ -567,6 +750,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     if args.command == "export":
         return export(args)
+    if args.command == "browser-check":
+        return browser_check(args)
     raise AssertionError(args.command)
 
 

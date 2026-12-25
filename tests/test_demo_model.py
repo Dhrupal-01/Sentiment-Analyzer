@@ -426,3 +426,278 @@ def test_the_check_passes_the_provenance_check_of_every_report(
     assert provenance["model_id"] == "fine_tuned_sentfin"
     sha = hashlib.sha256(b"w").hexdigest()
     assert provenance["model_revision"] == f"fine_tuned_sentfin@sha256:{sha}"
+
+
+# --- browser-check ---------------------------------------------------------------------
+
+
+class Ups(SentimentModel):
+    """A fake ONNX path: P(positive) grows with each "up" in the text."""
+
+    @property
+    def name(self) -> str:
+        return "ups"
+
+    @property
+    def version(self) -> str:
+        return "fine_tuned_sentfin@sha256:onnx"
+
+    def predict(self, texts: list[str]) -> list[Prediction]:
+        out = []
+        for text in texts:
+            positive = min(0.2 + 0.3 * text.split().count("up"), 0.8)
+            probs: dict[SentimentLabel, float] = {
+                "positive": positive,
+                "neutral": 0.9 - positive,
+                "negative": 0.1,
+            }
+            label = max(demo_model.LABEL_ORDER, key=lambda k: probs[k])
+            out.append(Prediction(label=label, score=positive - 0.1, probabilities=probs))
+        return out
+
+
+TEST_ROWS = [
+    {"id": 10 + i, "text": text, "label": "neutral"}
+    for i, text in enumerate(
+        ["shares up today", "flat  trade", "up up and away", "bad news", "markets up", "quiet"]
+    )
+]
+
+
+def _browser_output(headlines: list[dict[str, Any]]) -> dict[str, Any]:
+    """What the browser gives when it computes exactly what Python does."""
+    from news_sentiment.explain.occlusion import OcclusionExplainer
+    from news_sentiment.explain.target import TARGET_PREDICTED
+    from news_sentiment.explain.tokenizer import normalize_whitespace
+
+    results = []
+    for h in headlines:
+        text = normalize_whitespace(h["text"])
+        e = OcclusionExplainer().explain(text, Ups(), target=TARGET_PREDICTED)
+        results.append(
+            {
+                "id": h["id"],
+                "text": text,
+                "words": [a.token for a in e.attributions],
+                "weights": [a.weight for a in e.attributions],
+                "label": e.prediction_label,
+                "probabilities": dict(Ups().predict([text])[0].probabilities),
+            }
+        )
+    return {
+        "browser": {"name": "Google Chrome (headless)", "version": "1", "user_agent": "UA"},
+        "external_requests": [],
+        "console_errors": [],
+        "done": True,
+        "versions": {"transformers": "4.3.2", "onnxruntime": "1.31.0"},
+        "results": results,
+    }
+
+
+@pytest.fixture
+def browser_setup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    hf = tmp_path / "hf"
+    (hf / "onnx").mkdir(parents=True)
+    (hf / demo_model.INT8_FILE).write_bytes(b"int8 model")
+    check = tmp_path / "onnx_check.json"
+    sha = hashlib.sha256(b"int8 model").hexdigest()
+    check.write_text(json.dumps({"files": {"int8": {"sha256": sha}}}))
+    data = tmp_path / "test.jsonl"
+    data.write_text("".join(json.dumps(r) + "\n" for r in TEST_ROWS))
+    state: dict[str, Any] = {"change": lambda out: out, "runs": []}
+
+    def fake_browser(frontend: Path, model_dir: Path, headlines: list[dict[str, Any]]) -> Any:
+        state["runs"].append([h["id"] for h in headlines])
+        return state["change"](_browser_output(headlines))
+
+    monkeypatch.setattr(demo_model, "run_browser", fake_browser)
+    monkeypatch.setattr(demo_model, "load_onnx_model", lambda f, d: Ups())
+    state.update(hf=hf, check=check, data=data, report=tmp_path / "reports" / "demo" / "b.json")
+    return state
+
+
+def _browser_check(state: dict[str, Any], *extra: str) -> int:
+    return demo_model.main(
+        [
+            "browser-check",
+            "--hf-dir",
+            str(state["hf"]),
+            "--onnx-check",
+            str(state["check"]),
+            "--sentfin-path",
+            str(state["data"]),
+            "--report",
+            str(state["report"]),
+            "--headlines",
+            "4",
+            *extra,
+        ]
+    )
+
+
+def test_the_browser_check_passes_when_the_browser_gives_pythons_numbers(
+    browser_setup: dict[str, Any],
+) -> None:
+    assert _browser_check(browser_setup) == 0
+
+    report = json.loads(browser_setup["report"].read_text())
+    results = report["results"]
+    assert report["passed"] is True
+    assert results["headlines"] == 4
+    assert results["labels_equal"] == 4
+    assert results["words_equal"] == 4
+    assert results["largest_probability_gap"] == 0.0
+    assert results["largest_weight_gap"] == 0.0
+    assert report["settings"]["tolerance"] == demo_model.BROWSER_TOLERANCE
+    assert report["settings"]["seed"] == demo_model.BROWSER_SEED
+    # The sample is seeded: the same headlines every run, and the report names them.
+    ids = [h["id"] for h in results["per_headline"]]
+    assert ids == browser_setup["runs"][0]
+    assert _browser_check(browser_setup) == 0
+    assert browser_setup["runs"][1] == ids
+    assert report["browser"]["versions"] == {"transformers": "4.3.2", "onnxruntime": "1.31.0"}
+
+
+def _shift(field: str, by: float) -> Any:
+    def change(out: dict[str, Any]) -> dict[str, Any]:
+        first = out["results"][0]
+        if field == "probabilities":
+            first["probabilities"]["neutral"] += by
+        else:
+            first["weights"][0] += by
+        return out
+
+    return change
+
+
+@pytest.mark.parametrize(
+    ("field", "by", "passes"),
+    [
+        ("probabilities", 5e-4, True),
+        ("probabilities", 2e-3, False),
+        ("weights", 5e-4, True),
+        ("weights", 2e-3, False),
+    ],
+)
+def test_the_browser_check_holds_probabilities_and_weights_to_the_tolerance(
+    browser_setup: dict[str, Any], field: str, by: float, passes: bool
+) -> None:
+    browser_setup["change"] = _shift(field, by)
+
+    assert _browser_check(browser_setup) == (0 if passes else 1)
+
+    report = json.loads(browser_setup["report"].read_text())
+    assert report["passed"] is passes
+    gap = "largest_probability_gap" if field == "probabilities" else "largest_weight_gap"
+    assert report["results"][gap] == pytest.approx(by)
+
+
+def test_the_browser_check_fails_on_a_different_label(browser_setup: dict[str, Any]) -> None:
+    def other_label(out: dict[str, Any]) -> dict[str, Any]:
+        out["results"][1]["label"] = "negative"
+        return out
+
+    browser_setup["change"] = other_label
+
+    assert _browser_check(browser_setup) == 1
+
+    results = json.loads(browser_setup["report"].read_text())["results"]
+    assert results["labels_equal"] == 3
+    assert results["words_equal"] == 4
+
+
+def test_the_browser_check_fails_on_a_different_word(browser_setup: dict[str, Any]) -> None:
+    def other_word(out: dict[str, Any]) -> dict[str, Any]:
+        out["results"][2]["words"][0] = "else"
+        return out
+
+    browser_setup["change"] = other_word
+
+    assert _browser_check(browser_setup) == 1
+
+    results = json.loads(browser_setup["report"].read_text())["results"]
+    assert results["labels_equal"] == 4
+    assert results["words_equal"] == 3
+    assert results["per_headline"][2]["weight_gap"] is None
+
+
+def test_the_browser_check_fails_if_the_page_asked_another_host_for_anything(
+    browser_setup: dict[str, Any],
+) -> None:
+    def phoned_home(out: dict[str, Any]) -> dict[str, Any]:
+        out["external_requests"] = ["https://cdn.example/ort.wasm"]
+        return out
+
+    browser_setup["change"] = phoned_home
+
+    assert _browser_check(browser_setup) == 1
+
+    report = json.loads(browser_setup["report"].read_text())
+    assert report["browser"]["external_requests"] == ["https://cdn.example/ort.wasm"]
+    assert report["passed"] is False
+
+
+def test_the_browser_check_reports_a_page_error_and_writes_no_report(
+    browser_setup: dict[str, Any], capsys: pytest.CaptureFixture[str]
+) -> None:
+    browser_setup["change"] = lambda out: {**out, "error": "Error: no WebAssembly", "results": []}
+
+    assert _browser_check(browser_setup) == 1
+
+    assert "no WebAssembly" in capsys.readouterr().err
+    assert not browser_setup["report"].exists()
+
+
+def test_the_browser_check_refuses_a_model_the_quality_check_did_not_measure(
+    browser_setup: dict[str, Any], capsys: pytest.CaptureFixture[str]
+) -> None:
+    (browser_setup["hf"] / demo_model.INT8_FILE).write_bytes(b"another model")
+
+    assert _browser_check(browser_setup) == 1
+
+    assert "is not the file the quality check measured" in capsys.readouterr().err
+    assert browser_setup["runs"] == []
+    assert not browser_setup["report"].exists()
+
+
+def test_the_browser_check_passes_the_provenance_check_of_every_report(
+    browser_setup: dict[str, Any], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import scripts.check_claims as check_claims
+
+    assert _browser_check(browser_setup) == 0
+    monkeypatch.setattr(check_claims, "ROOT_DIR", tmp_path)
+    monkeypatch.setattr(check_claims, "REPORTS_DIR", tmp_path / "reports")
+
+    assert check_claims.check_reports_provenance() == []
+    provenance = json.loads(browser_setup["report"].read_text())["provenance"]
+    assert provenance["model_id"] == "fine_tuned_sentfin"
+    assert provenance["model_revision"] == "fine_tuned_sentfin@sha256:onnx"
+
+
+def test_the_browser_check_fails_on_an_error_in_the_pages_console(
+    browser_setup: dict[str, Any],
+) -> None:
+    browser_setup["change"] = lambda out: {**out, "console_errors": ["Uncaught TypeError"]}
+
+    assert _browser_check(browser_setup) == 1
+
+    report = json.loads(browser_setup["report"].read_text())
+    assert report["browser"]["console_errors"] == ["Uncaught TypeError"]
+    assert report["passed"] is False
+
+
+def test_run_browser_says_why_when_the_driver_writes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_node = tmp_path / "node"
+    fake_node.write_text("#!/bin/sh\necho 'Cannot find module playwright-core' >&2\nexit 3\n")
+    fake_node.chmod(0o755)
+    monkeypatch.setattr(demo_model.shutil, "which", lambda name: str(fake_node))
+
+    with pytest.raises(demo_model.BrowserFailed, match=r"exit 3.*Cannot find module"):
+        demo_model.run_browser(tmp_path, tmp_path, [{"id": 1, "text": "x"}])
+
+    monkeypatch.setattr(demo_model.shutil, "which", lambda name: None)
+    with pytest.raises(demo_model.BrowserFailed, match="node is not on PATH"):
+        demo_model.run_browser(tmp_path, tmp_path, [{"id": 1, "text": "x"}])
