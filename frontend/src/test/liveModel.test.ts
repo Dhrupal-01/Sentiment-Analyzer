@@ -1,7 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LABEL_ORDER, type LiveLabel, occlusion, softmax, topLabel } from '../lib/liveModel';
+import {
+  LABEL_ORDER,
+  LIVE_MODEL_FILE,
+  LIVE_MODEL_OPTIONS,
+  type LiveLabel,
+  occlusion,
+  softmax,
+  topLabel,
+} from '../lib/liveModel';
 
 const ID2LABEL = { '0': 'negative', '1': 'neutral', '2': 'positive' };
 
@@ -85,5 +93,18 @@ describe("the browser's ONNX Runtime", () => {
     expect(root['@huggingface/transformers']).toBe(transformers?.version);
     expect(root['onnxruntime-web']).toBe(transformers?.dependencies?.['onnxruntime-web']);
     expect(ort?.version).toBe(root['onnxruntime-web']);
+  });
+});
+
+describe('the file the site loads', () => {
+  it('is the one transformers.js picks under the options the site loads with', async () => {
+    const { ModelRegistry } = await import('@huggingface/transformers');
+    // The config of a RoBERTa classifier, as the repository's config.json gives it.
+    const config = { model_type: 'roberta', architectures: ['RobertaForSequenceClassification'] };
+    const files = await ModelRegistry.get_model_files('any', {
+      config: config as never,
+      ...LIVE_MODEL_OPTIONS,
+    });
+    expect(files.filter((f) => f.endsWith('.onnx'))).toEqual([LIVE_MODEL_FILE]);
   });
 });

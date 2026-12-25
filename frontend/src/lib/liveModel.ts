@@ -19,9 +19,14 @@ export const LABEL_ORDER: readonly LiveLabel[] = ['positive', 'neutral', 'negati
 /** The file of the repository the page loads: the int8 model that reports/demo/ measured. */
 export const LIVE_MODEL_FILE = 'onnx/model_int8.onnx';
 
+/** The options the model is loaded with; under them transformers.js picks LIVE_MODEL_FILE. */
+export const LIVE_MODEL_OPTIONS = { dtype: 'int8', device: 'wasm' } as const;
+
 export interface LiveSource {
   /** A Hugging Face model id, or, with localRoot, a folder name under it. */
   modelId: string;
+  /** The commit of the repository to load, which reports/demo/hub_check.json checked. */
+  revision?: string;
   /** URL path of a folder of local models; the checks load from it instead of the Hub. */
   localRoot?: string;
 }
@@ -129,11 +134,14 @@ export async function loadLiveModel(
       total: all.reduce((a, f) => a + f.total, 0),
     });
   };
-  const tokenizer = await tf.AutoTokenizer.from_pretrained(source.modelId, { progress_callback });
-  // dtype 'int8' makes transformers.js load LIVE_MODEL_FILE.
+  const pinned = source.revision !== undefined ? { revision: source.revision } : {};
+  const tokenizer = await tf.AutoTokenizer.from_pretrained(source.modelId, {
+    ...pinned,
+    progress_callback,
+  });
   const model = await tf.AutoModelForSequenceClassification.from_pretrained(source.modelId, {
-    dtype: 'int8',
-    device: 'wasm',
+    ...LIVE_MODEL_OPTIONS,
+    ...pinned,
     progress_callback,
   });
   const id2label = (model.config as unknown as { id2label: Record<string, string> }).id2label;
@@ -152,7 +160,7 @@ export async function loadLiveModel(
     explain: (text) => occlusion(text, score),
     versions: {
       transformers: tf.env.version,
-      onnxruntime: String(tf.env.backends.onnx.versions?.web ?? ''),
+      onnxruntime: String(tf.env.backends.onnx.versions?.web ?? 'unknown'),
     },
   };
 }

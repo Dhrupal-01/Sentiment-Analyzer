@@ -992,6 +992,9 @@
         "repo": {
           "type": "string"
         },
+        "revision": {
+          "type": "string"
+        },
         "file": {
           "type": "string"
         },

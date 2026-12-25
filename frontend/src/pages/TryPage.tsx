@@ -43,7 +43,10 @@ export default function TryPage({ data, load = loadLiveModel }: { data: SiteData
 
   const download = () => {
     setState({ status: 'loading', progress: null });
-    load({ modelId: live.repo }, (progress) => setState({ status: 'loading', progress })).then(
+    const source = live.revision
+      ? { modelId: live.repo, revision: live.revision }
+      : { modelId: live.repo };
+    load(source, (progress) => setState({ status: 'loading', progress })).then(
       (model) => setState({ status: 'ready', model }),
       (error: unknown) => setState({ status: 'failed', error: message(error) })
     );
