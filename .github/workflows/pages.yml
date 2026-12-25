@@ -2,8 +2,13 @@ name: Publish the Site to GitHub Pages
 
 # The site is static: it reads frontend/public/data/site-data.json and needs no API.
 # Turn on Settings > Pages > Build and deployment > Source: GitHub Actions once.
+#
+# It publishes a push to main only after the CI Pipeline has passed on it, so a commit whose
+# tests fail, or whose site data is stale, is never published. A manual run publishes main.
 on:
-  push:
+  workflow_run:
+    workflows: ['CI Pipeline']
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -21,9 +26,16 @@ jobs:
   build:
     name: Build the Site
     runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
     steps:
+      # The commit the CI Pipeline tested, not whatever main points to by now.
       - name: Checkout Code
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
