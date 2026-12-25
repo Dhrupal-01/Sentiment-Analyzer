@@ -922,16 +922,23 @@
                     }
                   },
                   "weights": {
-                    "type": "object",
-                    "propertyNames": {
-                      "type": "string"
-                    },
-                    "additionalProperties": {
-                      "type": "array",
-                      "items": {
-                        "type": "number"
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
                       }
-                    }
+                    ]
                   },
                   "comprehensiveness": {
                     "type": "object",

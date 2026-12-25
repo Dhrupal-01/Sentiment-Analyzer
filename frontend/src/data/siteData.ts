@@ -151,7 +151,8 @@ const Explanation = z.strictObject({
   /** The label predicted for the whole headline, whose probability the weights explain. */
   label: Label,
   words: z.array(z.string()),
-  weights: z.record(z.string(), z.array(z.number())),
+  /** Null when the recomputed weights failed their check (ADR-069): scores, no highlights. */
+  weights: z.record(z.string(), z.array(z.number())).nullable(),
   comprehensiveness: z.record(z.string(), z.number()),
   bounds: z.enum(['exact', 'beam']),
 });
