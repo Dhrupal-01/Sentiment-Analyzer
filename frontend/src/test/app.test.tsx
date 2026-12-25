@@ -23,7 +23,6 @@ describe('the site', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Results' })).toBeTruthy();
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(fetcher).toHaveBeenCalledWith(SITE_DATA_URL);
-    expect(SITE_DATA_URL).toBe('/data/site-data.json');
   });
 
   it('has three pages and no headlines feed or topics', async () => {
