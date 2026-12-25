@@ -100,7 +100,9 @@ describe('the Try page', () => {
     render(<TryPage data={data} load={loader.load} />);
     await userEvent.click(screen.getByRole('button', { name: /Download the model/ }));
     expect(loader.load).toHaveBeenCalledTimes(1);
-    expect(loader.load.mock.calls[0]?.[0]).toEqual({ modelId: live.repo });
+    expect(loader.load.mock.calls[0]?.[0]).toEqual(
+      live.revision ? { modelId: live.repo, revision: live.revision } : { modelId: live.repo }
+    );
     expect(LIVE_MODEL_FILE).toBe(live.file);
   });
 
