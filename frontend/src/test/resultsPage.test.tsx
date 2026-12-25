@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { interval, plain, signed } from '../lib/format';
 import ResultsPage from '../pages/ResultsPage';
 import { Num } from '../components/Num';
@@ -213,6 +213,21 @@ describe('the Results page', () => {
     };
     render(<ResultsPage data={moved} />);
     expect(screen.getByRole('combobox', { name: 'Model' })).toHaveValue(data.default_model);
+  });
+});
+
+describe('a broken site data file', () => {
+  it('stops at a main comparison without its number, rather than show one', () => {
+    const broken = structuredClone(data);
+    const c = broken.results.faithfulness.comparisons.find(
+      (x) => x.kind === 'main' && x.type === 'sets'
+    );
+    if (!c) throw new Error('no main comparison of sets');
+    c.id = null;
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() => render(<ResultsPage data={broken} />)).toThrow(
+      'A main comparison in the site data has no number.'
+    );
   });
 });
 

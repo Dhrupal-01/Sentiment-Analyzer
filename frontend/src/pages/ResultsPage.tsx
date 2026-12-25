@@ -321,6 +321,19 @@ function Decisions({ data, name }: { data: SiteData; name: Namer }) {
   );
 }
 
+/** The main comparisons of ADR-052 in their order, each with its number. */
+function mainComparisons(
+  comparisons: FaithfulnessComparison[]
+): (FaithfulnessComparison & { id: number })[] {
+  return comparisons
+    .filter((c) => c.kind === 'main')
+    .map((c) => {
+      if (c.id === null) throw new Error('A main comparison in the site data has no number.');
+      return { ...c, id: c.id };
+    })
+    .sort((a, b) => a.id - b.id);
+}
+
 function Faithfulness({ data, name }: { data: SiteData; name: Namer }) {
   const f = data.results.faithfulness;
   const set = byKey(f.sets);
@@ -328,9 +341,7 @@ function Faithfulness({ data, name }: { data: SiteData; name: Namer }) {
   const [model, setModel] = useState(
     f.models.includes(data.default_model) ? data.default_model : (f.models[0] ?? '')
   );
-  const main = f.comparisons
-    .filter((c) => c.kind === 'main')
-    .sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
+  const main = mainComparisons(f.comparisons);
   const exact = f.comparisons.filter((c) => c.type === 'sets_exact_bounds');
   // The method pairs in the order of the main comparisons, then the sets in their order.
   const pairOrder = main.filter((c) => c.type === 'methods').map((c) => `${c.a}|${c.b}`);
@@ -410,7 +421,7 @@ function Faithfulness({ data, name }: { data: SiteData; name: Namer }) {
           {setMains.map((c, i) => (
             <span key={c.id}>
               {i > 0 ? ', ' : ''}
-              <Num value={c.id ?? 0} as={String} />
+              <Num value={c.id} as={String} />
             </span>
           ))}{' '}
           resample the two sets on their own.
