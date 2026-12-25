@@ -1015,3 +1015,16 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
   - **Captum's convergence delta**: Rejected for the reason above.
   - **Pinning RoBERTa's position ids so that Captum's delta measures the path**: Rejected because it needs the position rule of each architecture. Scoring the start of the path from its embeddings works for all four models.
   - **More steps where the error is large**: Rejected because the steps are fixed before the run and set its runtime (ADR-061). The error is reported instead.
+
+## ADR-067: The Set Named in the Records of the Two Validation Checks
+- **Date**: 2026-12-25
+- **Status**: Applies to `reports/explainability/beam_check_val.json` and `reports/explainability/runtime_estimate.json` as the T4 run at commit b26cc69 wrote them.
+- **Problem**: The beam check (ADR-063) and the runtime estimate (ADR-061) load the validation splits under the test sets' keys. So in those two files, each record of a validation headline names `financial_phrasebank_test` or `sentfin_single_test` as its set.
+  - **Only the name is wrong**: The provenance of both files names the validation files, with their SHA-256. Every id in their records is in a validation file and in no test file, since the splits share no id. No test headline was timed or checked.
+- **Decision**:
+  - **The script**: From commit d6ffb58, those records name the validation split, `financial_phrasebank_val` or `sentfin_single_val`, the names their provenance uses (`test_records_of_validation_headlines_name_their_validation_split`).
+  - **The two files**: They stay as the run wrote them, because `reports/` is not edited by hand. In them, a record's set is the test set whose validation split the headline came from.
+- **Reasoning**:
+  - The runtime estimate cannot be rerun: the run chose its sample size from that estimate, and the results file records it (ADR-061). The beam check could be rerun on a T4, but that would change only the names.
+- **Alternatives Rejected**:
+  - **Relabelling the records with a script**: Rejected because it would change a run's output after the fact.
