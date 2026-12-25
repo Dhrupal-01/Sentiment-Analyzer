@@ -1,11 +1,10 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, apiClient } from '../api/client';
+import { apiClient } from '../api/client';
 import { ValenceMarker } from '../components/primitives';
 import { TokenMarkup } from '../components/TokenMarkup';
 import HeadlinesPage from '../pages/HeadlinesPage';
-import TryPage from '../pages/TryPage';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -39,59 +38,6 @@ describe('ValenceMarker', () => {
       'aria-label',
       'Score −0.45 on a scale from −1 to +1'
     );
-  });
-});
-
-describe('TryPage', () => {
-  it('shows working models and lists the ones the server cannot run', async () => {
-    vi.spyOn(apiClient, 'analyze').mockImplementation(async ({ models }) => {
-      const model = models?.[0] ?? 'vader';
-      if (model !== 'vader') {
-        throw new ApiError('INTERNAL_SERVER_ERROR', 'An unexpected server error occurred.', 500);
-      }
-      return {
-        texts_count: 1,
-        models: ['vader'],
-        results: [
-          {
-            text: 'Stocks rally',
-            predictions: {
-              vader: {
-                label: 'positive',
-                score: 0.4,
-                probabilities: { positive: 0.6, neutral: 0.4, negative: 0 },
-                model_version: '3.3.2',
-              },
-            },
-          },
-        ],
-      };
-    });
-    vi.spyOn(apiClient, 'explain').mockResolvedValue({
-      text: 'Stocks rally',
-      model_name: 'vader',
-      model_version: '3.3.2',
-      method: 'occlusion',
-      prediction_label: 'positive',
-      prediction_score: 0.4,
-      attributions: [
-        { token: 'Stocks', weight: 0 },
-        { token: 'rally', weight: 0.4 },
-      ],
-      is_approximation: false,
-    });
-
-    render(<TryPage registeredModels={['roberta', 'vader']} />);
-    await userEvent.type(screen.getByLabelText('Headline'), 'Stocks rally');
-    await userEvent.click(screen.getByRole('button', { name: 'Score headline' }));
-
-    expect(await screen.findByText('RoBERTa is not available on this server')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByText('+0.40')).toBeInTheDocument());
-    expect(apiClient.analyze).toHaveBeenCalledWith({ texts: ['Stocks rally'], models: ['vader'] });
-    expect(apiClient.analyze).toHaveBeenCalledWith({
-      texts: ['Stocks rally'],
-      models: ['roberta'],
-    });
   });
 });
 

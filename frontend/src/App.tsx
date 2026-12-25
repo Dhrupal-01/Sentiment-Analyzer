@@ -144,7 +144,9 @@ export function App() {
               registeredModels={registeredModels}
             />
           ) : null}
-          {route.page === 'try' ? <TryPage registeredModels={registeredModels} /> : null}
+          {route.page === 'try' ? (
+            <WithSiteData site={site}>{(data) => <TryPage data={data} />}</WithSiteData>
+          ) : null}
           {route.page === 'compare' ? (
             <ComparePage
               params={route.params}

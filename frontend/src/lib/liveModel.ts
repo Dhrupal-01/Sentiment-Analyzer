@@ -16,6 +16,9 @@ export type LiveLabel = 'negative' | 'neutral' | 'positive';
 /** Order in which a tie between two labels is broken, as HFTransformerModel breaks it. */
 export const LABEL_ORDER: readonly LiveLabel[] = ['positive', 'neutral', 'negative'];
 
+/** The file of the repository the page loads: the int8 model that reports/demo/ measured. */
+export const LIVE_MODEL_FILE = 'onnx/model_int8.onnx';
+
 export interface LiveSource {
   /** A Hugging Face model id, or, with localRoot, a folder name under it. */
   modelId: string;
@@ -127,6 +130,7 @@ export async function loadLiveModel(
     });
   };
   const tokenizer = await tf.AutoTokenizer.from_pretrained(source.modelId, { progress_callback });
+  // dtype 'int8' makes transformers.js load LIVE_MODEL_FILE.
   const model = await tf.AutoModelForSequenceClassification.from_pretrained(source.modelId, {
     dtype: 'int8',
     device: 'wasm',

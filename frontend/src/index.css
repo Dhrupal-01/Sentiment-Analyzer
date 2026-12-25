@@ -2289,3 +2289,142 @@ code {
   font-size: var(--text-xs);
   white-space: pre-wrap;
 }
+
+/* ---------- Try a headline ---------- */
+
+.try-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 14px;
+  margin-top: 8px;
+}
+
+.try-fact {
+  padding: 14px 16px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+
+.try-fact h2,
+.try-download h2,
+.try-h2 {
+  margin-bottom: 6px;
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+
+.try-fact p + p {
+  margin-top: 8px;
+}
+
+.try-download {
+  margin-top: 20px;
+}
+
+.try-download p {
+  max-width: 70ch;
+  margin-bottom: 14px;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.try-download .button {
+  white-space: normal;
+}
+
+.try-progress {
+  width: 100%;
+  height: 10px;
+  margin-top: 6px;
+  accent-color: var(--cold);
+}
+
+.try-form {
+  display: grid;
+  gap: 12px;
+}
+
+.try-input {
+  min-height: 64px;
+  resize: vertical;
+  font-size: var(--text-md);
+}
+
+.try-examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.try-examples .notes {
+  margin: 0;
+}
+
+.try-examples .chip {
+  max-width: 100%;
+  text-align: left;
+  white-space: normal;
+}
+
+.try-form > .button {
+  justify-self: start;
+}
+
+.try-result {
+  margin-top: 16px;
+}
+
+.try-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-lg);
+  font-weight: 650;
+}
+
+.try-probs {
+  display: grid;
+  gap: 6px;
+  max-width: 420px;
+  margin: 12px 0 18px;
+}
+
+.try-probs > div {
+  display: grid;
+  grid-template-columns: 6.5em minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  font-size: var(--text-sm);
+}
+
+.try-probs dt {
+  color: var(--ink-soft);
+  text-transform: capitalize;
+}
+
+.try-probs dd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.try-probs__bar {
+  height: 8px;
+  min-width: 2px;
+  border-radius: 4px;
+  background: var(--ink-soft);
+}
+
+.try-probs__value {
+  font-variant-numeric: tabular-nums;
+}
+
+.try-h3 {
+  margin-top: 6px;
+  font-size: var(--text-md);
+  font-weight: 650;
+}
