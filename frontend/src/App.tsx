@@ -1,21 +1,28 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import { Moon, Sun } from 'lucide-react';
-import { apiClient } from './api/client';
-import { Skeleton } from './components/primitives';
-import { useAsync } from './lib/data';
+import { DataText } from './components/Num';
+import { Notice, Skeleton } from './components/primitives';
+import type { SiteData } from './data/siteData';
+import { useSiteData, type SiteDataState } from './data/useSiteData';
 import { buildHash, useHashRoute, type Page } from './lib/router';
 
-const HeadlinesPage = lazy(() => import('./pages/HeadlinesPage'));
-const TryPage = lazy(() => import('./pages/TryPage'));
-const ComparePage = lazy(() => import('./pages/ComparePage'));
 const ResultsPage = lazy(() => import('./pages/ResultsPage'));
+const ExplorePage = lazy(() => import('./pages/ExplorePage'));
+const TryPage = lazy(() => import('./pages/TryPage'));
 
 const NAV: { page: Page; label: string }[] = [
-  { page: 'headlines', label: 'Headlines' },
-  { page: 'try', label: 'Try a headline' },
-  { page: 'compare', label: 'Compare models' },
   { page: 'results', label: 'Results' },
+  { page: 'explore', label: 'Explore' },
+  { page: 'try', label: 'Try a headline' },
 ];
+
+const TITLES: Record<Page, string> = {
+  results: 'Results',
+  explore: 'Explore the headlines',
+  try: 'Try a headline',
+};
+
+const SOURCE_URL = 'https://github.com/Dhrupal-01/Sentiment-Analyzer';
 
 type Theme = 'light' | 'dark';
 
@@ -24,6 +31,7 @@ function readStoredTheme(): Theme | null {
     const value = window.localStorage.getItem('theme');
     return value === 'light' || value === 'dark' ? value : null;
   } catch {
+    // Storage can be unavailable (private mode); the system theme is used instead.
     return null;
   }
 }
@@ -50,39 +58,20 @@ function useTheme(): [Theme, () => void] {
   return [theme, toggle];
 }
 
-export function App() {
-  const { route, replaceParams } = useHashRoute();
+export function App({ fetcher }: { fetcher?: typeof fetch }) {
+  const route = useHashRoute();
   const [theme, toggleTheme] = useTheme();
-  const registry = useAsync(() => apiClient.listModels(), []);
-  const health = useAsync(() => apiClient.getHealth(), []);
-  const registeredModels = useMemo(
-    () => (registry.data?.models ?? []).map((m) => m.name),
-    [registry.data]
-  );
-
-  const apiState = health.loading ? 'checking' : health.error ? 'offline' : 'online';
-  const apiText =
-    apiState === 'checking'
-      ? 'Checking API'
-      : apiState === 'offline'
-        ? 'API unreachable'
-        : 'API online';
+  const [site, retry] = useSiteData(fetcher);
 
   useEffect(() => {
-    const titles: Record<Page, string> = {
-      headlines: 'Headlines',
-      try: 'Try a headline',
-      compare: 'Compare models',
-      results: 'Results',
-    };
-    document.title = `${titles[route.page]} | News Sentiment Analyzer`;
+    document.title = `${TITLES[route.page]} | News Sentiment Analyzer`;
   }, [route.page]);
 
   return (
     <div className="shell">
       <header className="topbar">
         <div className="topbar__inner">
-          <a className="wordmark" href={buildHash('headlines')}>
+          <a className="wordmark" href={buildHash('results')}>
             <span className="wordmark__glyph" aria-hidden="true">
               <span />
               <span />
@@ -103,10 +92,6 @@ export function App() {
             ))}
           </nav>
           <div className="topbar__end">
-            <span className="api-status" data-state={apiState} title={health.error ?? apiText}>
-              <span className="api-status__dot" aria-hidden="true" />
-              <span className="api-status__text">{apiText}</span>
-            </span>
             <button
               type="button"
               className="icon-button"
@@ -124,48 +109,117 @@ export function App() {
       </header>
 
       <main className="main" id="main">
-        <Suspense
-          fallback={
-            <div className="page" style={{ paddingTop: 40 }}>
-              <Skeleton height={320} />
-            </div>
-          }
-        >
-          {route.page === 'headlines' ? (
-            <HeadlinesPage
-              params={route.params}
-              replaceParams={replaceParams}
-              registeredModels={registeredModels}
-            />
-          ) : null}
-          {route.page === 'try' ? <TryPage registeredModels={registeredModels} /> : null}
-          {route.page === 'compare' ? (
-            <ComparePage
-              params={route.params}
-              replaceParams={replaceParams}
-              registeredModels={registeredModels}
-            />
-          ) : null}
-          {route.page === 'results' ? (
-            <ResultsPage
-              models={registry.data?.models ?? []}
-              loading={registry.loading}
-              error={registry.error}
-            />
-          ) : null}
-        </Suspense>
+        <PageBoundary key={route.page}>
+          <Suspense fallback={<Loading />}>
+            <WithSiteData site={site} retry={retry}>
+              {(data) =>
+                route.page === 'results' ? (
+                  <ResultsPage data={data} />
+                ) : route.page === 'explore' ? (
+                  <ExplorePage data={data} />
+                ) : (
+                  <TryPage data={data} />
+                )
+              }
+            </WithSiteData>
+          </Suspense>
+        </PageBoundary>
       </main>
 
       <footer className="footer">
         <div className="footer__inner">
-          <span>Scores run from −1 (negative) to +1 (positive).</span>
+          {site.status === 'ready' ? (
+            <span>
+              Data:{' '}
+              {site.data.datasets.map((d, i) => (
+                <span key={d.key}>
+                  {i > 0 ? '; ' : ''}
+                  <DataText>{d.name}</DataText> (<DataText>{d.licence}</DataText>)
+                </span>
+              ))}
+              . Citations and licences are on the Explore page.
+            </span>
+          ) : (
+            <span />
+          )}
           <span>
-            <a href="https://github.com/Dhrupal-01/Sentiment-Analyzer">Source on GitHub</a>
+            <a href={SOURCE_URL}>Source on GitHub</a>
           </span>
         </div>
       </footer>
     </div>
   );
+}
+
+function Loading() {
+  return (
+    <div className="page" style={{ paddingTop: 40 }}>
+      <Skeleton height={320} />
+    </div>
+  );
+}
+
+/** A page that needs the site's data: a placeholder while it loads, and its error if it fails. */
+function WithSiteData({
+  site,
+  retry,
+  children,
+}: {
+  site: SiteDataState;
+  retry: () => void;
+  children: (data: SiteData) => ReactNode;
+}) {
+  if (site.status === 'loading') return <Loading />;
+  if (site.status === 'failed') {
+    return (
+      <div className="page" style={{ paddingTop: 40 }}>
+        <Notice
+          tone="error"
+          title="The site's data could not be read"
+          actions={
+            <button type="button" className="button" onClick={retry}>
+              Try again
+            </button>
+          }
+        >
+          {site.error}
+        </Notice>
+      </div>
+    );
+  }
+  return <>{children(site.data)}</>;
+}
+
+/**
+ * A page that fails to render, or whose code fails to download (an old tab after a new
+ * deployment, say), shows its error and a way to reload, instead of a blank page. Each page
+ * has its own, so the others still open.
+ */
+class PageBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state: { error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: unknown): { error: Error } {
+    return { error: error instanceof Error ? error : new Error(String(error)) };
+  }
+
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="page" style={{ paddingTop: 40 }}>
+        <Notice
+          tone="error"
+          title="This page could not be shown"
+          actions={
+            <button type="button" className="button" onClick={() => window.location.reload()}>
+              Reload the page
+            </button>
+          }
+        >
+          {this.state.error.message}
+        </Notice>
+      </div>
+    );
+  }
 }
 
 export default App;

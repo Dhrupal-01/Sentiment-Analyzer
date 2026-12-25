@@ -1028,3 +1028,243 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
   - The runtime estimate cannot be rerun: the run chose its sample size from that estimate, and the results file records it (ADR-061). The beam check could be rerun on a T4, but that would change only the names.
 - **Alternatives Rejected**:
   - **Relabelling the records with a script**: Rejected because it would change a run's output after the fact.
+
+## ADR-068: A Static Demo on GitHub Pages Replaces the Nightly Collection
+- **Date**: 2026-12-25
+- **Status**: Replaces the old Phase 4 plan, which collected news every night and served it through the API.
+- **Decision**:
+  - **The site**: The public demo is a static site on GitHub Pages. It shows the study's headlines and results from JSON that a script generates from `reports/` and `data/`. It reads no API.
+  - **Try a headline**: The page runs DistilRoBERTa fine-tuned on SEntFiN in the visitor's browser, exported to ONNX and quantized to int8, from a public Hugging Face repository that holds only that model.
+  - **No collection**: Nothing collects news. `.github/workflows/scheduled_collection.yml` is deleted.
+  - **The backend stays**: The API, the database and the collectors keep their code and tests and still run locally. Nothing deploys them.
+- **Reasoning**:
+  - No outlet's terms allow the nightly collection (ADR-047).
+  - The owner noted that a free server host would sleep and cap memory, so the demo would be slow or would fail.
+  - A static site needs no server and no paid account.
+  - **The scheduled workflow**: It calls `/api/v1/jobs/collect-and-analyze` at the URL in the `API_BASE_URL` secret. The endpoint exists in the backend code, but no API is deployed. Every scheduled run up to 2026-12-24 failed at the step "Validate API_BASE_URL is configured", because the secret is unset.
+- **Alternatives Rejected**:
+  - **Keeping the nightly collection**: Rejected for the reasons of ADR-047.
+  - **Hosting the API on a free server**: Rejected for the owner's reason above.
+
+## ADR-069: The Site's Highlighted Words Are Recomputed, and Checked against the Faithfulness Run
+- **Date**: 2026-12-25
+- **Problem**: The Explore page shows, for the faithfulness run's sample, the three explanations as highlighted words with their normalized comprehensiveness. The run (ADR-061) saved each headline's scores and bounds, but not the explainers' word weights.
+- **Decision**:
+  - **What is recomputed**: `scripts/recompute_weights.py` recomputes the word weights of occlusion, Integrated Gradients and SHAP for the 200 SEntFiN single test headlines the run sampled, for the two fine-tuned models, as the owner asked. It writes them to `reports/demo/explanations.json`.
+  - **With the run's code, weights, data and settings**: The script refuses to run unless:
+    - `src/news_sentiment` is unchanged since the run's commit (`git diff`);
+    - each model's version, with the SHA-256 of its weights, is the one in the run's checkpoint;
+    - SEntFiN single test has the SHA-256 the run read.
+    It takes the settings from the checkpoint and the batch size of 64 the run used, and follows the calls of the run's `evaluate_headline` for each headline. It runs on this Mac's CPU, and the file records the device and library versions.
+  - **The check the owner asked for**: For the first 5 headlines of each model's sample, the script runs the whole evaluation again, bounds included. Each method's normalized comprehensiveness must be within 1e-4 of the run's, with the same predicted label.
+  - **A check of every explanation**: For each of the 400 headline-model pairs, the script also deletes the words in each method's recomputed order and normalizes that AOPC by the bounds the run saved. That score is compared with the run's, under the same tolerance.
+  - **What the site shows**:
+    - The scores are the run's own, from `reports/explainability/headlines/`.
+    - Only the highlighted words come from the recomputed weights, and the page says that they were recomputed.
+    - A model whose check failed would get its scores without highlights.
+  - **The other models and the PhraseBank sample**: Twitter-RoBERTa, FinBERT and the PhraseBank sample get no recomputed weights, so the site shows no explanation for them.
+  - **The label of the approximations**: The page labels SHAP and Integrated Gradients as approximations, with the reasons the results file gives (ADR-065).
+- **Reasoning**:
+  - The faithfulness run produced the scores. Recomputing it whole would change files in `reports/` that a T4 run wrote, and would cost a T4.
+  - The owner allowed a recomputation on this Mac if it took at most 30 minutes. It ran within that time. Its duration was not written to a report, so it is not given here.
+  - A recomputed weight could differ from the run's through the device or library versions. The two checks show by how much, on scores the run saved.
+- **Alternatives Rejected**:
+  - **Scores without highlights**: The owner's fallback if the recomputation took longer than 30 minutes. Rejected because the recomputation ran within that time.
+  - **Checking only the 5 headlines**: Rejected because the check of every explanation costs little, and it covers every highlight the site shows.
+
+## ADR-070: The Live Model Is the SEntFiN Model as Int8 ONNX, Checked against the PyTorch Model
+- **Date**: 2026-12-25
+- **Status**: Partly superseded by ADR-071. The quantization is weight-only, not dynamic: the dynamically quantized model failed the browser check. Python's ONNX path runs the graph as written, and CI installs the `demo` extra. Each text is still scored alone.
+- **Decision**:
+  - **The export**: `scripts/demo_model.py export` refuses weights unless their SHA-256 is the one the benchmark scored for `fine_tuned_sentfin`. It then:
+    - exports the weights to an ONNX model of the logits with PyTorch's exporter (`dynamo=True`, opset 18), for any number of texts and tokens;
+    - quantizes that model dynamically with onnxruntime: int8 weights (`QInt8`), with each layer's input quantized as it arrives.
+  - **One text at a time**: Dynamic quantization takes the range of a layer's input from the whole input, padding included. A text batched with others could score differently from the same text alone. Every text is scored alone: in this check, in the browser check (ADR-071) and on the site.
+  - **The check**: On SEntFiN single test, macro-F1 of the PyTorch model, of the float32 ONNX model and of the int8 one, with the project's metrics.
+    - **PyTorch**: The PyTorch model is scored again on this Mac, and the check counts how many of its labels match the benchmark's.
+    - **Float32**: The float32 model separates errors of the export from those of the quantization.
+    - **The limit**: The drop is PyTorch's macro-F1 minus the int8 model's. Above the owner's limit of 0.01, the script fails and the demo waits for the owner.
+    - **Checked before rounding**: The limit is checked on the unrounded drop. The report gives the drop rounded to four places, as it gives each macro-F1. The first version took the drop from the rounded values, which could hide a drop just over the limit; a test now covers that case. The committed check was written by that first version. Its pass stands, because rounding moves each macro-F1 by at most half of the fourth place, far less than the distance between its drop and the limit.
+    - **Where it is written**: `reports/demo/onnx_check.json` holds the result, with the file size and SHA-256. The site and the model card read the drop from there.
+  - **The folder to upload**: `models/fine_tuned_sentfin_onnx/`, gitignored, holds only:
+    - `onnx/model_int8.onnx`, the path transformers.js loads for dtype `int8`;
+    - `config.json`, from which transformers.js reads the architecture and the labels;
+    - `tokenizer.json` and `tokenizer_config.json`;
+    - `README.md`, the model card. It gives the Apache-2.0 licence and the SEntFiN credit with its MIT notice, says that the headlines are The Economic Times' text, and reads its numbers from the check.
+
+    The float32 export stays in `models/fine_tuned_sentfin_onnx_build/` and is not uploaded. `*.onnx` and `*.onnx.data` are gitignored.
+  - **Dependencies**: `onnx`, `onnxscript` and `onnxruntime` form the `demo` extra. CI does not install it. The tests drive the script with fakes for the exporter and the two ONNX paths, and the real output is the report.
+- **Reasoning**:
+  - The owner asked for int8.
+  - Checking against the PyTorch model on the same test set shows what quantization costs, apart from everything else.
+- **Alternatives Rejected**:
+  - **Hugging Face Optimum's exporter**: Rejected. It is another dependency, and PyTorch's own exporter worked with the installed versions.
+  - **Static quantization**: Rejected because it needs calibration data, which would have to come from a training split and be recorded.
+  - **The float32 model in the browser**: Rejected because the visitor would download a file several times larger.
+
+## ADR-071: The Live Model Keeps Its Activations in Float: Weight-Only Int8, Checked in the Browser
+- **Date**: 2026-12-25
+- **Decision**:
+  - **The browser check**: The site's own code for the live model (`frontend/src/lib/liveModel.ts`) runs in headless Google Chrome, driven by `frontend/scripts/browser-check.mjs` with playwright-core.
+    - It loads the int8 model with transformers.js from the local folder that will be uploaded (ADR-070), on the WebAssembly backend. A Vite server serves both the page and that folder, and every request to another host is blocked and listed.
+    - It scores 50 SEntFiN single test headlines, sampled with seed 42, and explains each by occlusion.
+    - `scripts/demo_model.py browser-check` picks the headlines and runs the browser. It compares the browser's output with Python's ONNX path and the project's `OcclusionExplainer`, and writes `reports/demo/browser_check.json`.
+    - **The criteria**: The check passes only if every label and every word is the same, every probability is within the owner's 1e-3, and every occlusion weight is within 1e-3 as well. The page shows the occlusion weights, so they are held to the same tolerance. It also fails if the page asked another host for anything or logged an error.
+    - **The file**: The check refuses a model file whose SHA-256 is not the one `reports/demo/onnx_check.json` measured, so both reports are about the same file.
+  - **What failed**: The dynamically quantized model of ADR-070 failed this check: every label matched, but some probabilities differed by more than the tolerance. These runs, and the search for the cause below, were exploratory. None was written to `reports/`, so no number from them is given. The search, in the order run:
+    - Native onnxruntime in Node gave Python's scores exactly. onnxruntime-web, run in Node outside any browser, gave Chrome's. So the difference lies between onnxruntime's native and WebAssembly kernels, not in transformers.js, Chrome or the site's code.
+    - Run alone on the same inputs, DynamicQuantizeLinear and MatMulInteger matched exact integer arithmetic on both backends.
+    - The float32 model agreed between the two backends to float rounding.
+    - What remains is that dynamic quantization rounds every activation to one of 256 steps as the model runs. A difference at the level of float rounding can move an activation across a rounding boundary, and the change of one step travels through the later layers. This was not traced further.
+  - **Weight-only int8**: `quantize_int8` stores the weights as symmetric int8, and every activation stays float32.
+    - Each MatMul weight gets one scale per output column, with a DequantizeLinear in front of its MatMul.
+    - Each embedding table gets one scale per row. The model gathers the int8 rows and their scales, then multiplies them back into float32.
+    - The two Gemm layers of the classification head stay float32.
+    - The model is written with standard ONNX operators only. The same export checks it against the PyTorch model, with the same limit of 0.01, and writes the result to `reports/demo/onnx_check.json` again.
+  - **Python's ONNX path runs the graph as written**: By default, native onnxruntime fuses each DequantizeLinear and MatMul into a MatMulNBits kernel with `accuracy_level` 4, which quantizes the activations to int8 again. onnxruntime-web does not apply this fusion.
+    - `scripts/demo_model.py` sets the session config entry `session.disable_quant_qdq` to `1`, and records it in the report. Native onnxruntime then computes what the graph says, as the browser does.
+    - The model card gives the setting, for anyone who wants the card's numbers from native onnxruntime.
+  - **The browser's setup**:
+    - transformers.js 4.3.2 is pinned exactly, and so is onnxruntime-web, at the version transformers.js depends on. A frontend test fails if the two differ.
+    - The WebAssembly files are bundled with the site, not fetched from a CDN, so the model is the only thing a visitor downloads from elsewhere.
+    - onnxruntime-web runs on one thread: GitHub Pages cannot send the headers that cross-origin isolation, and so threads, would need.
+  - **Tests**: Two tests build a small real ONNX model, so they need `onnx` and `onnxruntime`. One checks the int8 graph: int8 weights, no quantized activation, and every weight within half a step. The other checks that Python's ONNX path gives what onnx's reference evaluator computes for the int8 graph. CI's backend tests now install the `demo` extra, so both run there.
+- **Reasoning**:
+  - The check exists so that the site shows what Python measured. With the activations quantized as the model runs, the scores depended on each backend's float rounding.
+  - With only the weights quantized, the download stays about as small as the dynamic model's, and the arithmetic that remains is float, which both backends compute alike.
+  - Turning off the fusion makes Python score the file as the browser does, so the quality check measures the model visitors run.
+- **Alternatives Rejected**:
+  - **Keeping the dynamic model and loosening the tolerance**: Rejected. The tolerance is the owner's.
+  - **Keeping the dynamic model and computing Python's numbers with onnxruntime-web**: Rejected. The owner asked for Python's ONNX path as the reference, and the dynamic model's scores would still depend on the backend.
+  - **onnxruntime's MatMulNBitsQuantizer**: Rejected. At 8 bits it leaves the embedding table, the largest weight, in float32, and it does not write 8-bit weights as DequantizeLinear.
+  - **`session.qdq_matmulnbits_accuracy_level` set to 0**: Rejected, although it also agreed with the browser. It keeps the fused kernel, computing in float. Turning the fusion off runs the operators the file contains.
+  - **The float32 model in the browser**: Still rejected, for its download (ADR-070).
+
+## ADR-072: The Site's Data Is One Generated File, with One Schema Checked in Python and in the Browser
+- **Date**: 2026-12-25
+- **Problem**: The static site (ADR-068) shows the study's results and headlines with no API. No number on it may be typed by hand, and a stale copy must not go unnoticed.
+- **Decision**:
+  - **One file**: `scripts/build_site_data.py` writes `frontend/public/data/site-data.json` from `reports/` and `data/`. The site reads only that file and the live model.
+  - **One schema**: The zod schema in `frontend/src/data/siteData.ts` is the only definition of the file. It is versioned by `schema_version`, and it refuses unknown keys.
+    - A frontend test exports it to `frontend/src/data/site-data.schema.json` and fails when the two differ.
+    - The script validates its output against that JSON Schema with `jsonschema` before writing, and writes nothing if it fails.
+    - The site parses the file with the zod schema when it reads it, and shows the error if it does not match.
+  - **Provenance**: The file lists every input with its SHA-256. It holds no date or commit, so the same inputs give the same bytes.
+  - **Kept current**: `tests/test_site_data_current.py` rebuilds the file and fails if the committed copy differs. `python scripts/build_site_data.py --check` does the same.
+  - **Copied, not computed**: Each fraction in the file is a value of a report; a test checks this. The script only selects, renames and orders. Counts of items are the lengths of the files in `data/`.
+  - **What the script refuses**:
+    - a failed ONNX quality check or browser check;
+    - a browser check of a file other than the one measured;
+    - a model scored on other items than the test set, or gold labels that differ from `data/`;
+    - faithfulness results without the six main comparisons;
+    - per-headline records that changed since the weights were recomputed;
+    - a seeds' summary of other weights than the ones the benchmark scored, rather than leave the seeds out;
+    - a model of the catalog that the benchmark neither scored on SEntFiN single test nor lists under `not_run`. A model listed there stays in result table 1, marked "not run";
+    - a live model without a passing hub check of the file measured (ADR-075).
+  - **The order of the models**: By macro-F1 on SEntFiN single test, highest first; ties follow the catalog's order. The default model is DistilRoBERTa fine-tuned on SEntFiN, as the owner asked.
+  - **Table 3**: As in `REPORT.md`: the scores of every method, the random orders included; the six main comparisons; and, exploratory, the differences of the main method pairs on every model and set, and comparisons 4 to 6 on the headlines with exact bounds only.
+  - **Interval levels**: A confidence level is shown only where a report records one: the drops, the paired comparisons, the decision accuracies and the faithfulness intervals. `benchmark_results.json` records neither the level nor the resample count of each macro-F1 interval, so the site gives neither.
+  - **Examples for Try a headline**: Four SEntFiN single test headlines, drawn with seed 42 from `data/benchmarks/sentfin/test.jsonl`. None is written for the site.
+- **Reasoning**:
+  - One file keeps the site independent of the shape of each report, and lets one test check that it is current.
+  - Python and TypeScript each check the same schema, so neither side can drift from the other unnoticed.
+  - Keeping the reports' values unrounded lets the test trace each one, and the site rounds only to display them.
+- **Alternatives Rejected**:
+  - **Reading `reports/` from the browser**: Rejected. It would ship every per-headline record whole, and tie the site to every report's shape.
+  - **A schema written in Python and turned into TypeScript types**: Rejected. Types alone check nothing at run time, and the site is the reader that must refuse a broken file.
+  - **Typing the macro-F1 interval's level from `tables.py`**: Rejected. It is not a value any report recorded.
+
+## ADR-073: The Site's Three Pages, and Every Number on Them Traced to the Site's Data
+- **Date**: 2026-12-25
+- **Problem**: The static site (ADR-068) needs pages that show the study as `REPORT.md` reports it, with no number typed by hand, and a live model that a visitor on mobile data does not download by accident.
+- **Decision**:
+  - **Three pages**: Results (the home page), Explore and Try a headline. They use hash routes (`#/explore`), because GitHub Pages has no rewrite rules.
+  - **Results**: Result tables 1, 2 and 3 with their intervals, in the model order of ADR-072.
+    - Main results come first. Exploratory ones are tagged "Exploratory" and sit in sections that open on demand.
+    - The limits paraphrase `REPORT.md` §9 and link to it.
+  - **Explore**: Every SEntFiN single test headline and PhraseBank test sentence, with its label and each model's label.
+    - For the 200 headlines of the faithfulness sample, the three explanations of both fine-tuned models show as highlighted words, with their normalized comprehensiveness.
+    - The weights are the recomputed ones (ADR-069), and the page says so. A headline whose weights were not kept shows its scores without highlights.
+    - SHAP and Integrated Gradients are tagged as approximations (ADR-065).
+    - Both datasets are credited, with their licences.
+    - This lifts the limit of ADR-062, which kept normalized comprehensiveness off the old website because that site explained the signed score. This site shows explanations of the predicted label, the target the faithfulness run scored (ADR-053), so each score describes the explanation shown next to it.
+  - **Try a headline**: Nothing is downloaded until the visitor presses "Download the model".
+    - Before that, the page shows the model file's size from `reports/demo/onnx_check.json`, as the owner asked.
+    - While the model loads, it shows how much has downloaded.
+    - It says that the model runs on the visitor's device and sends nothing anywhere, and that the live model differs from the evaluated one by quantization. It gives the measured drop from `reports/demo/onnx_check.json` and the browser check from `reports/demo/browser_check.json`.
+    - The live explanation is occlusion: for each word, the predicted label's probability with the headline minus its probability without that word, as the faithfulness run computes it.
+  - **Numbers traced in tests**:
+    - Every number a page shows comes from the site's data through one component, which marks the value it shows.
+    - Every string of the data the page shows is marked the same way.
+    - The page tests check that each marked value is a value of the data and is shown as the site formats it. They also check that no other number appears in the page's text.
+    - **The field of each number**: That a value occurs in the data does not show that it came from the right field. So each page is also rendered from a copy of the data in which every number is moved by a tiny amount of its own. Each number the page then shows belongs to exactly one field. The list of those fields, in page order, is kept as a snapshot under `frontend/src/test/fields/`. A number taken from the wrong field changes the list, and a number typed by hand belongs to no field, so either fails the test.
+    - Only names such as "ADR-046" and "Table 3", and the pager and the live model's output, are left out.
+  - **Errors are shown**:
+    - If the site's data fails to load, the page says why and offers to try again.
+    - If the live model fails to load, the Try page says why and offers to try again.
+    - If a page fails to render, or its code fails to download, that page shows the error and a way to reload, while the other pages still open.
+- **Reasoning**:
+  - The site rounds a value only to display it, so each number on it can be traced to a report.
+  - A visitor should know the cost of the download before paying it.
+  - Occlusion needs only the model's predictions, so the browser can compute it with the model it already has, in one run per word. It is exact, not an approximation (ADR-065).
+- **Alternatives Rejected**:
+  - **Downloading the model when the page opens**: Rejected. It would cost visitors on mobile data without their asking.
+  - **Showing SHAP or Integrated Gradients live**: Rejected, although SHAP was the most faithful method on SEntFiN in the faithfulness run (`REPORT.md`, Table 3). Integrated Gradients needs gradients, which the ONNX model does not give, and SHAP needs many more model runs per headline. Both are approximations.
+  - **Checking only that each number appears somewhere in the data**: Rejected. The data holds thousands of weights, so almost any short decimal would pass.
+
+## ADR-074: Removing What Reads the API, and Publishing the Site with GitHub Actions
+- **Date**: 2026-12-25
+- **Problem**: The site must work with the API switched off (ADR-068), but it still had pages that read it.
+- **Decision**:
+  - **Removed from the site**:
+    - the headlines feed and its drawer;
+    - Compare;
+    - "Add topic";
+    - the API status;
+    - the API client and its generated types;
+    - the dev proxy to the API.
+  - **Kept**: The backend's code and tests, the `docker-compose.yml` backend service and `scripts/scheduled_collection.sh`. They run locally.
+  - **Publishing**: `.github/workflows/pages.yml` builds the site, checks it and publishes `frontend/dist` to GitHub Pages.
+    - It runs after each push to main once the CI Pipeline has passed on it, and builds the commit CI tested. A push whose tests fail, or whose site data is stale, is not published. It can also be run by hand.
+    - Vite's base path is `/Sentiment-Analyzer/`, where Pages serves the repository's site.
+    - The owner turns it on once, at Settings, Pages, Build and deployment, Source: GitHub Actions.
+  - **Hosting files removed**:
+    - `frontend/vercel.json`;
+    - Netlify's `frontend/public/_redirects`;
+    - the frontend's `Dockerfile`, `nginx.conf` and `.dockerignore`;
+    - its `docker-compose.yml` service;
+    - CI's frontend image build.
+    - Nothing else used them.
+  - **Site check**: `frontend/scripts/site-check.mjs` serves the built site alone in headless Chrome and blocks every request outside it. It checks each page at 380 px and 1280 px wide:
+    - the page shows its content, with every folded section opened;
+    - it does not scroll sideways;
+    - it logs no error.
+    - CI and the Pages workflow both run it.
+- **Reasoning**:
+  - Each removed page read the API, which nothing deploys.
+  - Blocking every other request shows that the site needs nothing but its own files.
+  - Checking at 380 px covers phones.
+- **Alternatives Rejected**:
+  - **Keeping the removed pages behind a switch**: Rejected. The owner asked for them to be removed, and their code stays in git history.
+  - **The `gh-pages` branch**: Rejected. It keeps build output in the repository, and the Actions source needs no token.
+
+## ADR-075: The Live Model Is Loaded at a Checked Commit of Its Repository
+- **Date**: 2026-12-25
+- **Problem**: The Try page gives the macro-F1, the drop and the browser check of one file, the int8 model with the SHA-256 in `reports/demo/onnx_check.json`. It loaded whatever the repository's main branch held, so a later upload would have made those numbers describe another model, and nothing would have shown it.
+- **Decision**:
+  - **The hub check**: `python scripts/demo_model.py hub-check` reads the public repository through the Hub's API. It reads the commit that main points to, and the files at that commit. It passes only if:
+    - the repository is public;
+    - it holds only the model, its config, its tokenizer files, its card and `.gitattributes`;
+    - its model file has the SHA-256 and size the quality check measured;
+    - its config, tokenizer files and card are the ones in the local folder the browser check ran, compared by their git ids.
+  - It writes `reports/demo/hub_check.json` with the commit, each file and any problem, and exits 1 on a problem.
+  - **The site loads that commit**: `scripts/build_site_data.py` refuses a hub check that did not pass, is of another repository, or is about another file. The site data gives the commit as `live_model.revision`.
+    - The loader asks for the repository at that commit, and refuses to load from the Hub without one.
+    - A frontend test asks transformers.js which file the loader's options select, and checks that it is the measured file.
+  - **A new upload**: After a new upload, the hub check and the site data are rerun, and the site moves to the new commit only if the new file is the one measured.
+- **Reasoning**:
+  - A commit of the repository cannot change, so the page runs exactly the file its numbers describe.
+  - The Hub stores the model with LFS, and its API gives the SHA-256 of an LFS file. So the file can be checked without downloading it.
+- **Alternatives Rejected**:
+  - **Checking the downloaded file's SHA-256 in the browser**: Rejected. transformers.js fetches the file itself, so the page would have to download it a second time, or fetch it in its place, to hash it. A pinned commit gives the same guarantee before anything downloads.
+  - **Typing the commit into the site's code**: Rejected. A script reads it from the Hub and checks it, as every other value the site shows comes from a report.

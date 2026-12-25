@@ -24,9 +24,9 @@ Both live in `news_sentiment.explain.service`. In `Explanation.attributions`, ea
 `TokenAttribution(token, weight)`; `explain` returns that list alone, for `target="score"`.
 What the weight explains depends on the target (ADR-053):
 
-- **`target="score"`** (the website): the model's signed score, positive minus negative. A
+- **`target="score"`** (the API): the model's signed score, positive minus negative. A
   positive weight pushes the headline towards positive.
-- **`target="predicted"`** (this evaluation): the probability of the label the model predicts
+- **`target="predicted"`** (this evaluation, and the static site): the probability of the label the model predicts
   for the whole headline. The label stays fixed while words are deleted, and a positive weight
   means the word supports that label. The weights are not rounded.
 
@@ -323,7 +323,7 @@ Not run:
 
 ## 6. Caching Explanations in the Database
 
-The website caches its explanations in SQLite or PostgreSQL, in `article_explanations`:
+The API caches its explanations in SQLite or PostgreSQL, in `article_explanations`:
 - **Unique constraint**: `(article_id, model_name, model_version, method)`
 - **Stored data**: Token attributions serialized with exact float weights.
 - **Invalidation**: Immutable by default; a new model version stores new rows.

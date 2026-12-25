@@ -1,0 +1,54 @@
+{
+  "provenance": {
+    "git_commit": "5e9ad51e6b97a6056a6c8831542aeb969424d780",
+    "run_mode": "real",
+    "model_id": "fine_tuned_sentfin",
+    "model_revision": "fine_tuned_sentfin_onnx@sha256:be51b9da4ecba1f01314c8e7fce9ec38024e0464c0445090aa0f8efd405ec7a9",
+    "created_at": "2026-12-25T17:32:33.527133+00:00",
+    "onnx_sha256": "be51b9da4ecba1f01314c8e7fce9ec38024e0464c0445090aa0f8efd405ec7a9",
+    "dataset": "sentfin_single_test",
+    "dataset_sha256": "f4d2908d92f4d4cd773ebe0a3aea2024288c8170e2c32ccaa374758765eea8ed"
+  },
+  "settings": {
+    "api": "https://huggingface.co/api/models",
+    "files_allowed": [
+      ".gitattributes",
+      "README.md",
+      "config.json",
+      "onnx/model_int8.onnx",
+      "tokenizer.json",
+      "tokenizer_config.json"
+    ]
+  },
+  "repo": "Dhrupal-02/distilroberta-sentfin-onnx",
+  "revision": "dc5b078d54224eb6ed1eb477f336cc5c0f89186c",
+  "files": {
+    ".gitattributes": {
+      "bytes": 1519,
+      "git_sha1": "a6344aac8c09253b3b630fb776ae94478aa0275b"
+    },
+    "README.md": {
+      "bytes": 3434,
+      "git_sha1": "69f129f893c78134aa840a1f7a2c895c4ee7412c"
+    },
+    "config.json": {
+      "bytes": 897,
+      "git_sha1": "bf5f589b6c84454e7a2d44f059ae709d73e89a09"
+    },
+    "onnx/model_int8.onnx": {
+      "bytes": 85463627,
+      "git_sha1": "94d2479bd6774d1b901c50f6cdad56b4c4a4f28b",
+      "sha256": "be51b9da4ecba1f01314c8e7fce9ec38024e0464c0445090aa0f8efd405ec7a9"
+    },
+    "tokenizer.json": {
+      "bytes": 3558907,
+      "git_sha1": "715d667982623893df1a467d022e8032c002f1b7"
+    },
+    "tokenizer_config.json": {
+      "bytes": 388,
+      "git_sha1": "69d1837e4423ad9660fb4201ae332a1cef62eeaa"
+    }
+  },
+  "problems": [],
+  "passed": true
+}

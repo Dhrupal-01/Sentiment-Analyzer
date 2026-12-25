@@ -6,7 +6,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-009688.svg)](https://fastapi.tiangolo.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-> **Project Overview**: An end-to-end sentiment intelligence platform evaluating rule-based lexicons (VADER), pretrained encoders (RoBERTa, FinBERT), and fine-tuned models, featuring explainability methods, a FastAPI backend service, automated ingestion pipelines, and an interactive React dashboard.
+> **Project Overview**: An end-to-end sentiment intelligence platform evaluating rule-based lexicons (VADER), pretrained encoders (RoBERTa, FinBERT), and fine-tuned models, featuring explainability methods, a FastAPI backend service and ingestion pipelines that run locally, and a static demo site on GitHub Pages.
 
 ---
 
@@ -20,9 +20,13 @@
 
 ## Live Demo & Preview
 
-- **Local Interactive Dashboard**: [http://localhost:3000](http://localhost:3000) *(via Docker Compose)* or `http://localhost:5173` *(Vite dev)*
-- **Interactive OpenAPI Docs**: [http://localhost:8000/docs](http://localhost:8000/docs) *(via Docker Compose)* or `http://127.0.0.1:8001/docs` *(Local API)*
-- *Production cloud hosting configured for Vercel (frontend) and Hugging Face Spaces / Render (containerized backend).*
+- **Public demo**: [dhrupal-01.github.io/Sentiment-Analyzer](https://dhrupal-01.github.io/Sentiment-Analyzer/), a static site on GitHub Pages that needs no server (ADR-068, ADR-074).
+  - **Results**: Result tables 1, 2 and 3 with their intervals, and the study's limits.
+  - **Explore**: Every SEntFiN single test headline and Financial PhraseBank test sentence, with each model's label, and the explanations of the faithfulness sample as highlighted words.
+  - **Try a headline**: Runs DistilRoBERTa fine-tuned on SEntFiN, quantized to int8 ONNX, in the visitor's browser, from the public Hugging Face repository [Dhrupal-02/distilroberta-sentfin-onnx](https://huggingface.co/Dhrupal-02/distilroberta-sentfin-onnx). It downloads only when asked, and sends nothing anywhere.
+  - Every number on the site comes from `frontend/public/data/site-data.json`, which `scripts/build_site_data.py` writes from `reports/` and `data/` (ADR-072). [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) explains how it is published.
+- **The backend runs locally**: The API, the database, the collectors and the `newsent` command keep their code and tests (Quickstart below). Nothing deploys them, the site does not read them, and nothing collects news on a schedule (ADR-068).
+- **Interactive OpenAPI Docs**: [http://localhost:8000/docs](http://localhost:8000/docs) *(via Docker Compose)* or `http://127.0.0.1:8000/docs` *(`make run-api`)*
 
 *(Screenshot and screencast GIF placeholder: `docs/assets/dashboard_demo.gif`)*
 
@@ -63,13 +67,12 @@ flowchart TD
         SRV --> ENDP["/analyze | /explain | /topics | /models | /jobs"]
     end
 
-    subgraph FRONTEND["5. React Dashboard (Vite + TypeScript)"]
-        ENDP --> CLIENT[Typed OpenAPI Client]
-        CLIENT --> UI1[Topic Dashboard]
-        CLIENT --> UI2[Headline Detail]
-        CLIENT --> UI3[Try It Live]
-        CLIENT --> UI4[Model Comparison]
-        CLIENT --> UI5[Research Results]
+    subgraph SITE["5. Static Site on GitHub Pages (Vite + React + TypeScript)"]
+        REP[reports/ and data/] --> BUILD[scripts/build_site_data.py]
+        BUILD --> JSON[site-data.json]
+        JSON --> UI1[Results]
+        JSON --> UI2[Explore]
+        HF[ONNX model on Hugging Face] --> UI3[Try a headline, in the browser]
     end
 ```
 
@@ -78,18 +81,15 @@ flowchart TD
 ## Quickstart
 
 ### 1. One-Click Stack via Docker Compose
-Run the entire production stack (FastAPI backend + Nginx React dashboard + persistent SQLite volume):
+Run the backend locally (FastAPI with a persistent SQLite volume). The site does not use it:
 
 ```bash
 # Clone the repository
 git clone https://github.com/Dhrupal-01/Sentiment-Analyzer.git
 cd Sentiment-Analyzer
 
-# Build and start all services
+# Build and start the backend
 docker compose up -d
-
-# Open the dashboard in your browser
-open http://localhost:3000
 
 # Inspect interactive API documentation
 open http://localhost:8000/docs
@@ -116,12 +116,13 @@ make test
 make run-api  # Runs at http://127.0.0.1:8000
 ```
 
-#### Frontend Dashboard (Node 20+):
+#### Static Site (Node 22):
 ```bash
 cd frontend
 npm install
 npm test
-npm run dev  # Runs at http://localhost:5173
+npm run dev  # Runs at http://localhost:5173/Sentiment-Analyzer/
+npm run build && npm run check:site  # Checks the built site at 380 and 1280 px with no API
 ```
 
 ### 3. Command Line Interface (`newsent`)

@@ -17,6 +17,11 @@ dist/
 models/fine_tuned/
 models/fine_tuned_sentfin/
 *.safetensors
+# The live demo's ONNX model: the folder to upload to Hugging Face, and its float32 source.
+models/fine_tuned_sentfin_onnx/
+models/fine_tuned_sentfin_onnx_build/
+*.onnx
+*.onnx.data
 # evaluate.py also writes one JSON per model; benchmark_results.json holds the same results.
 reports/eval/*.json
 !reports/eval/benchmark_results.json

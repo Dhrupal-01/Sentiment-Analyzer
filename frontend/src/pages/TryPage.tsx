@@ -1,320 +1,274 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { apiClient } from '../api/client';
-import type { ExplainResponse, ModelPredictionItem } from '../api/types';
+import { useState, type FormEvent } from 'react';
+import { DataText, Num } from '../components/Num';
+import { Count } from '../components/ResultCells';
+import { StrongestWords, WeightLegend, WordWeights } from '../components/WordWeights';
+import { Notice, SentimentLabel } from '../components/primitives';
+import type { SiteData } from '../data/siteData';
+import { fixed, megabytes, plain, scientific } from '../lib/format';
 import {
-  Notice,
-  Segmented,
-  SentimentLabel,
-  Skeleton,
-  ValenceMarker,
-} from '../components/primitives';
-import {
-  METHOD_OPTIONS,
-  MarkupLegend,
-  TokenMarkup,
-  WeightList,
-  methodNote,
-  type Method,
-} from '../components/TokenMarkup';
-import { errorMessage } from '../lib/data';
-import { LABELS, LABEL_TEXT, asLabel, formatScore, modelDisplayName } from '../lib/sentiment';
+  LABEL_ORDER,
+  loadLiveModel,
+  type LiveExplanation,
+  type LiveModel,
+  type LoadProgress,
+} from '../lib/liveModel';
+import { modelNamer } from '../lib/site';
 
-/** Headlines chosen to show where models tend to disagree: negation, jargon, mixed news. */
-export const EXAMPLES = [
-  'Not a bad quarter for the regional bank',
-  'Bond yields climb as traders price in another rate hike',
-  'Airline cuts 2,000 jobs despite record summer bookings',
-  'Death toll rises to 40 after floods hit coastal province',
-  'Chipmaker shares soar after it beats revenue forecasts',
-];
+type Loader = typeof loadLiveModel;
 
-interface Reading {
-  model: string;
-  status: 'loading' | 'done' | 'failed';
-  prediction?: ModelPredictionItem;
-  explanation?: ExplainResponse;
-  explanationError?: string;
-  error?: string;
+type ModelState =
+  | { status: 'idle' }
+  | { status: 'loading'; progress: LoadProgress | null }
+  | { status: 'ready'; model: LiveModel }
+  | { status: 'failed'; error: string };
+
+type Result =
+  | { status: 'none' }
+  | { status: 'running' }
+  | { status: 'done'; explanation: LiveExplanation }
+  | { status: 'failed'; error: string };
+
+function message(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
-export default function TryPage({ registeredModels }: { registeredModels: string[] }) {
-  const [text, setText] = useState('');
-  const [selected, setSelected] = useState<string[]>(registeredModels);
-  const [method, setMethod] = useState<Method>('occlusion');
-  const [readings, setReadings] = useState<Reading[]>([]);
-  const [analyzedText, setAnalyzedText] = useState('');
-  const runId = useRef(0);
-  const inputRef = useRef<HTMLTextAreaElement | null>(null);
+/**
+ * Try a headline: the SEntFiN model, as int8 ONNX, run in the visitor's browser. Nothing is
+ * downloaded until the visitor asks for it, and the page says first how large the download is.
+ */
+export default function TryPage({ data, load = loadLiveModel }: { data: SiteData; load?: Loader }) {
+  const live = data.live_model;
+  const name = modelNamer(data)(data.default_model);
+  const [state, setState] = useState<ModelState>({ status: 'idle' });
 
-  useEffect(() => {
-    setSelected((current) => (current.length === 0 ? registeredModels : current));
-  }, [registeredModels]);
-
-  useEffect(() => {
-    const element = inputRef.current;
-    if (!element) return;
-    element.style.height = 'auto';
-    element.style.height = `${element.scrollHeight}px`;
-  }, [text]);
-
-  const explainAll = async (headline: string, models: string[], how: Method, id: number) => {
-    await Promise.all(
-      models.map(async (model) => {
-        try {
-          const explanation = await apiClient.explain({ text: headline, model, method: how });
-          if (id !== runId.current) return;
-          setReadings((rows) =>
-            rows.map((r) =>
-              r.model === model ? { ...r, explanation, explanationError: undefined } : r
-            )
-          );
-        } catch (err) {
-          if (id !== runId.current) return;
-          setReadings((rows) =>
-            rows.map((r) => (r.model === model ? { ...r, explanationError: errorMessage(err) } : r))
-          );
-        }
-      })
+  const download = () => {
+    setState({ status: 'loading', progress: null });
+    load({ modelId: live.repo, revision: live.revision }, (progress) =>
+      setState({ status: 'loading', progress })
+    ).then(
+      (model) => setState({ status: 'ready', model }),
+      (error: unknown) => setState({ status: 'failed', error: message(error) })
     );
   };
-
-  const analyze = async (headline: string) => {
-    const trimmed = headline.trim();
-    if (!trimmed || selected.length === 0) return;
-    const id = ++runId.current;
-    const models = registeredModels.filter((m) => selected.includes(m));
-    setAnalyzedText(trimmed);
-    setReadings(models.map((model) => ({ model, status: 'loading' })));
-
-    // One request per model, so a model the server cannot run does not hide the others.
-    const working: string[] = [];
-    await Promise.all(
-      models.map(async (model) => {
-        try {
-          const response = await apiClient.analyze({ texts: [trimmed], models: [model] });
-          const prediction = response.results[0]?.predictions[model];
-          if (id !== runId.current) return;
-          if (!prediction) throw new Error(`The API returned no score for ${model}.`);
-          working.push(model);
-          setReadings((rows) =>
-            rows.map((r) => (r.model === model ? { ...r, status: 'done', prediction } : r))
-          );
-        } catch (err) {
-          if (id !== runId.current) return;
-          setReadings((rows) =>
-            rows.map((r) =>
-              r.model === model ? { ...r, status: 'failed', error: errorMessage(err) } : r
-            )
-          );
-        }
-      })
-    );
-    if (id === runId.current && working.length > 0) {
-      await explainAll(trimmed, working, method, id);
-    }
-  };
-
-  const changeMethod = (next: Method) => {
-    setMethod(next);
-    if (!analyzedText) return;
-    const id = ++runId.current;
-    const working = readings.filter((r) => r.status === 'done').map((r) => r.model);
-    setReadings((rows) =>
-      rows.map((r) => ({ ...r, explanation: undefined, explanationError: undefined }))
-    );
-    void explainAll(analyzedText, working, next, id);
-  };
-
-  const onSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    void analyze(text);
-  };
-
-  const toggle = (model: string) =>
-    setSelected((current) =>
-      current.includes(model) ? current.filter((m) => m !== model) : [...current, model]
-    );
-
-  const failed = readings.filter((r) => r.status === 'failed');
-  const shown = readings.filter((r) => r.status !== 'failed');
 
   return (
     <div className="page">
       <header className="page-head">
         <h1>Try a headline</h1>
         <p>
-          Type any headline and see how each model scores it, and which words pushed the score up or
-          down.
+          Type a financial headline to see the label {name} gives it, and which of its words moved
+          that label&rsquo;s probability.
         </p>
       </header>
 
-      <form className="composer" onSubmit={onSubmit}>
-        <label htmlFor="headline-input" className="visually-hidden">
-          Headline
-        </label>
-        <textarea
-          id="headline-input"
-          ref={inputRef}
-          className="composer__input"
-          rows={1}
-          maxLength={1000}
-          placeholder="Type or paste a headline"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              void analyze(text);
-            }
-          }}
-        />
-        <div className="composer__examples" aria-label="Example headlines">
-          {EXAMPLES.map((example) => (
-            <button
-              key={example}
-              type="button"
-              className="chip"
-              onClick={() => {
-                setText(example);
-                void analyze(example);
-              }}
-            >
-              {example}
-            </button>
-          ))}
-        </div>
-        <div className="composer__controls">
-          <div className="toolbar">
-            <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
-              <legend style={{ padding: 0, marginBottom: 5 }}>Models</legend>
-              <div className="checks">
-                {registeredModels.map((model) => (
-                  <label key={model} className="check">
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(model)}
-                      onChange={() => toggle(model)}
-                    />
-                    {modelDisplayName(model)}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <div className="field">
-              Explanation
-              <Segmented
-                label="Explanation method"
-                options={METHOD_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
-                value={method}
-                onChange={changeMethod}
-              />
-            </div>
-          </div>
-          <button
-            type="submit"
-            className="button button--primary"
-            disabled={!text.trim() || selected.length === 0}
-          >
-            Score headline
-          </button>
-        </div>
-      </form>
+      <div className="try-facts">
+        <section className="try-fact" aria-labelledby="private">
+          <h2 id="private">It runs on your device</h2>
+          <p>
+            The model runs in this page, in your browser, and sends nothing anywhere: what you type
+            never leaves your device. When you ask for the model, your browser downloads it from
+            Hugging Face, and the code that runs it from this site. Nothing else is requested.
+          </p>
+        </section>
+        <section className="try-fact" aria-labelledby="differs">
+          <h2 id="differs">It is not exactly the evaluated model</h2>
+          <p>
+            The live model is {name} with its weights quantized to int8, one byte each, so that it
+            downloads quickly. On SEntFiN single test (<Count value={live.headlines} /> headlines)
+            its macro-F1 is <Num value={live.macro_f1_int8} as={(x) => plain(x, 4)} />, against{' '}
+            <Num value={live.macro_f1_pytorch} as={(x) => plain(x, 4)} /> for the evaluated model: a
+            drop of <Num value={live.macro_f1_drop} as={(x) => plain(x, 4)} />, within the limit of{' '}
+            <Num value={live.drop_limit} as={(x) => plain(x, 2)} /> set before the check. It gives
+            the evaluated model&rsquo;s label on <Count value={live.labels_as_pytorch} /> of those
+            headlines.
+          </p>
+          <p className="notes">
+            In a check in headless Chrome on <Count value={live.browser_check.headlines} /> SEntFiN
+            test headlines, this page gave the label Python gave on{' '}
+            <Count value={live.browser_check.labels_equal} /> of them, with probabilities within{' '}
+            <Num value={live.browser_check.largest_probability_gap} as={scientific} /> and word
+            weights within <Num value={live.browser_check.largest_weight_gap} as={scientific} /> of
+            Python&rsquo;s (the tolerance was{' '}
+            <Num value={live.browser_check.tolerance} as={(x) => plain(x, 3)} />
+            ).
+          </p>
+        </section>
+      </div>
 
-      {readings.length > 0 ? (
-        <section className="readings" aria-live="polite" aria-label="Model readings">
-          {shown.map((reading) => (
-            <ReadingCard
-              key={reading.model}
-              reading={reading}
-              text={analyzedText}
-              method={method}
-            />
-          ))}
-          {failed.length > 0 ? (
-            <div className="reading reading--muted">
-              <strong>
-                {failed.map((r) => modelDisplayName(r.model)).join(', ')}{' '}
-                {failed.length === 1 ? 'is' : 'are'} not available on this server
-              </strong>
-              <p>
-                The API could not run {failed.length === 1 ? 'this model' : 'these models'}.
-                Transformer models need the optional machine-learning packages, installed with{' '}
-                <code>pip install -e ".[ml]"</code>. The fine-tuned model also needs its trained
-                weights.
-              </p>
-            </div>
-          ) : null}
+      {state.status === 'idle' ? (
+        <section className="panel panel--pad try-download" aria-labelledby="download">
+          <h2 id="download">Download the model first</h2>
+          <p>
+            The model file is <Num value={live.bytes} as={megabytes} /> (
+            <Count value={live.bytes} /> bytes), from the public repository{' '}
+            <a href={`https://huggingface.co/${live.repo}`}>
+              <DataText>{live.repo}</DataText>
+            </a>
+            . Its tokenizer files, and the code that runs the model, which comes from this site, add
+            several megabytes more. On mobile data, it all counts against your allowance. Your
+            browser may keep a copy, so a later visit need not download it again.
+          </p>
+          <button type="button" className="button button--primary" onClick={download}>
+            <span>
+              Download the model (<Num value={live.bytes} as={megabytes} />)
+            </span>
+          </button>
         </section>
       ) : null}
+
+      {state.status === 'loading' ? <Loading progress={state.progress} /> : null}
+
+      {state.status === 'failed' ? (
+        <Notice
+          tone="error"
+          title="The model could not be loaded"
+          actions={
+            <button type="button" className="button" onClick={download}>
+              Try again
+            </button>
+          }
+        >
+          {state.error}
+        </Notice>
+      ) : null}
+
+      {state.status === 'ready' ? <Analyzer model={state.model} data={data} /> : null}
     </div>
   );
 }
 
-function ReadingCard({
-  reading,
-  text,
-  method,
-}: {
-  reading: Reading;
-  text: string;
-  method: Method;
-}) {
-  if (reading.status === 'loading' || !reading.prediction) {
-    return (
-      <article className="reading" aria-busy="true">
-        <div className="reading__head">
-          <span className="reading__model">{modelDisplayName(reading.model)}</span>
-        </div>
-        <Skeleton height={34} />
-      </article>
-    );
-  }
-  const { prediction } = reading;
-  const label = asLabel(prediction.label);
+function Loading({ progress }: { progress: LoadProgress | null }) {
+  const known = progress !== null && progress.total > 0;
   return (
-    <article className="reading">
-      <div className="reading__head">
-        <div>
-          <div className="reading__model">{modelDisplayName(reading.model)}</div>
-          <div className="reading__version">{prediction.model_version}</div>
-        </div>
-        <div className="reading__score">
-          <SentimentLabel label={label} />
-          <span className="num">{formatScore(prediction.score)}</span>
-          <ValenceMarker score={prediction.score} label={label} width={160} />
-        </div>
-        <p className="reading__probs num">
-          <span>{reading.model === 'vader' ? 'Share of words' : 'Probability'}</span>
-          {LABELS.map((l) => (
-            <span key={l}>
-              {LABEL_TEXT[l]}{' '}
-              <strong>{((prediction.probabilities[l] ?? 0) * 100).toFixed(0)}%</strong>
-            </span>
-          ))}
-        </p>
-      </div>
+    <section className="panel panel--pad" aria-live="polite" data-untraced="">
+      <h2 className="try-h2">Loading the model</h2>
+      <progress
+        className="try-progress"
+        max={known ? progress.total : undefined}
+        value={known ? progress.loaded : undefined}
+        aria-label="Download progress"
+      />
+      <p className="notes">
+        {known
+          ? `${megabytes(progress.loaded)} of ${megabytes(progress.total)} downloaded`
+          : 'Starting the download'}
+      </p>
+    </section>
+  );
+}
 
-      {reading.explanation ? (
-        <>
-          <TokenMarkup text={text} attributions={reading.explanation.attributions} compact />
-          <MarkupLegend />
-          <WeightList attributions={reading.explanation.attributions} count={4} />
-          <p className="method-note">
-            {methodNote(
-              method,
-              reading.model,
-              reading.explanation?.is_approximation,
-              reading.explanation?.approximation_of,
-            )}
-          </p>
-        </>
-      ) : reading.explanationError ? (
-        <Notice tone="error" title="No explanation for this model">
-          {reading.explanationError}
+function Analyzer({ model, data }: { model: LiveModel; data: SiteData }) {
+  const [text, setText] = useState('');
+  const [result, setResult] = useState<Result>({ status: 'none' });
+
+  const busy = result.status === 'running';
+  const analyze = (headline: string) => {
+    if (busy) return;
+    setResult({ status: 'running' });
+    model.explain(headline).then(
+      (explanation) => setResult({ status: 'done', explanation }),
+      (error: unknown) => setResult({ status: 'failed', error: message(error) })
+    );
+  };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (text.trim() !== '') analyze(text);
+  };
+
+  return (
+    <section className="section" aria-labelledby="analyze">
+      <h2 id="analyze" className="visually-hidden">
+        Analyze a headline
+      </h2>
+      <form className="panel panel--pad try-form" onSubmit={submit}>
+        <label className="field">
+          <span>Headline</span>
+          <textarea
+            className="input try-input"
+            rows={2}
+            value={text}
+            readOnly={busy}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </label>
+        <div className="try-examples">
+          <span className="notes">Or take a SEntFiN test headline:</span>
+          {data.live_model.examples.map((example) => (
+            <button
+              key={example.id}
+              type="button"
+              className="chip"
+              disabled={busy}
+              onClick={() => {
+                setText(example.text);
+                analyze(example.text);
+              }}
+            >
+              <DataText>{example.text}</DataText>
+            </button>
+          ))}
+        </div>
+        <button
+          type="submit"
+          className="button button--primary"
+          disabled={text.trim() === '' || busy}
+        >
+          {busy ? 'Analyzing' : 'Analyze'}
+        </button>
+      </form>
+
+      {result.status === 'failed' ? (
+        <Notice tone="error" title="The headline could not be analyzed">
+          {result.error}
         </Notice>
-      ) : (
-        <Skeleton height={30} />
-      )}
-    </article>
+      ) : null}
+      {result.status === 'done' ? (
+        <LiveResult explanation={result.explanation} versions={model.versions} />
+      ) : null}
+    </section>
+  );
+}
+
+function LiveResult({
+  explanation,
+  versions,
+}: {
+  explanation: LiveExplanation;
+  versions: LiveModel['versions'];
+}) {
+  const e = explanation;
+  return (
+    <div className="panel panel--pad try-result" aria-live="polite" data-untraced="">
+      <p className="try-label">
+        Label <SentimentLabel label={e.label} />
+      </p>
+      <dl className="try-probs">
+        {LABEL_ORDER.map((label) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>
+              <span
+                className="try-probs__bar"
+                style={{ width: `${e.probabilities[label] * 100}%` }}
+              />
+              <span className="try-probs__value">{fixed(e.probabilities[label], 3)}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <h3 className="try-h3">Which words moved it: occlusion</h3>
+      <WeightLegend label={e.label} />
+      <WordWeights text={e.text} words={e.words} weights={e.weights} live />
+      <StrongestWords words={e.words} weights={e.weights} live />
+      <p className="notes">
+        Each word is deleted in turn and the headline scored again. A word&rsquo;s weight is how
+        much the probability of the label falls without it, as the study&rsquo;s evaluation ran
+        occlusion. This explanation is computed live and is not part of the evaluation.
+      </p>
+      <p className="notes">
+        Computed with transformers.js {versions.transformers} and ONNX Runtime Web{' '}
+        {versions.onnxruntime}.
+      </p>
+    </div>
   );
 }

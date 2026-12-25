@@ -1,0 +1,60 @@
+{
+  "provenance": {
+    "git_commit": "cf7073e2f803da449e3e2ce8c9d43e1b2c344fab",
+    "run_mode": "real",
+    "model_id": "fine_tuned_sentfin",
+    "model_revision": "fine_tuned_sentfin@sha256:9763194f96a8b4b3d59b344cc63583a05a7e6b8bc195c926fc34d1f4349df149",
+    "created_at": "2026-12-25T13:17:04.900796+00:00",
+    "device": "cpu",
+    "libraries": {
+      "torch": "2.16.0",
+      "transformers": "5.27.1",
+      "onnx": "1.24.0",
+      "onnxscript": "0.7.2",
+      "onnxruntime": "1.32.0",
+      "numpy": "2.5.5"
+    },
+    "weights_sha256": "9763194f96a8b4b3d59b344cc63583a05a7e6b8bc195c926fc34d1f4349df149",
+    "dataset": "sentfin_single_test",
+    "dataset_sha256": "f4d2908d92f4d4cd773ebe0a3aea2024288c8170e2c32ccaa374758765eea8ed"
+  },
+  "settings": {
+    "opset": 18,
+    "quantization": "weight-only int8: symmetric, one scale per output column of each MatMul weight and per row of each embedding table; the two Gemm layers of the classification head and every activation stay float32",
+    "onnxruntime_session_config": {
+      "session.disable_quant_qdq": "1"
+    },
+    "texts_per_run": 1
+  },
+  "files": {
+    "int8": {
+      "path_in_repo": "onnx/model_int8.onnx",
+      "bytes": 85463627,
+      "sha256": "be51b9da4ecba1f01314c8e7fce9ec38024e0464c0445090aa0f8efd405ec7a9"
+    },
+    "float32_bytes": 329500055
+  },
+  "results": {
+    "headlines": 1190,
+    "pytorch": {
+      "macro_f1": 0.8968,
+      "accuracy": 0.8966,
+      "labels_as_benchmark": 1190
+    },
+    "onnx_float32": {
+      "macro_f1": 0.8968,
+      "accuracy": 0.8966,
+      "labels_as_pytorch": 1190,
+      "largest_probability_gap": 5.91683543782473e-06
+    },
+    "onnx_int8": {
+      "macro_f1": 0.8961,
+      "accuracy": 0.8958,
+      "labels_as_pytorch": 1185,
+      "largest_probability_gap": 0.17605233202719117
+    }
+  },
+  "macro_f1_drop": 0.0007,
+  "drop_limit": 0.01,
+  "passed": true
+}
