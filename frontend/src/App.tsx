@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
+import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import { Moon, Sun } from 'lucide-react';
 import { DataText } from './components/Num';
 import { Notice, Skeleton } from './components/primitives';
@@ -61,7 +61,7 @@ function useTheme(): [Theme, () => void] {
 export function App({ fetcher }: { fetcher?: typeof fetch }) {
   const route = useHashRoute();
   const [theme, toggleTheme] = useTheme();
-  const site = useSiteData(fetcher);
+  const [site, retry] = useSiteData(fetcher);
 
   useEffect(() => {
     document.title = `${TITLES[route.page]} | News Sentiment Analyzer`;
@@ -109,19 +109,21 @@ export function App({ fetcher }: { fetcher?: typeof fetch }) {
       </header>
 
       <main className="main" id="main">
-        <Suspense fallback={<Loading />}>
-          <WithSiteData site={site}>
-            {(data) =>
-              route.page === 'results' ? (
-                <ResultsPage data={data} />
-              ) : route.page === 'explore' ? (
-                <ExplorePage data={data} />
-              ) : (
-                <TryPage data={data} />
-              )
-            }
-          </WithSiteData>
-        </Suspense>
+        <PageBoundary key={route.page}>
+          <Suspense fallback={<Loading />}>
+            <WithSiteData site={site} retry={retry}>
+              {(data) =>
+                route.page === 'results' ? (
+                  <ResultsPage data={data} />
+                ) : route.page === 'explore' ? (
+                  <ExplorePage data={data} />
+                ) : (
+                  <TryPage data={data} />
+                )
+              }
+            </WithSiteData>
+          </Suspense>
+        </PageBoundary>
       </main>
 
       <footer className="footer">
@@ -160,22 +162,64 @@ function Loading() {
 /** A page that needs the site's data: a placeholder while it loads, and its error if it fails. */
 function WithSiteData({
   site,
+  retry,
   children,
 }: {
   site: SiteDataState;
+  retry: () => void;
   children: (data: SiteData) => ReactNode;
 }) {
   if (site.status === 'loading') return <Loading />;
   if (site.status === 'failed') {
     return (
       <div className="page" style={{ paddingTop: 40 }}>
-        <Notice tone="error" title="The site's data could not be read">
+        <Notice
+          tone="error"
+          title="The site's data could not be read"
+          actions={
+            <button type="button" className="button" onClick={retry}>
+              Try again
+            </button>
+          }
+        >
           {site.error}
         </Notice>
       </div>
     );
   }
   return <>{children(site.data)}</>;
+}
+
+/**
+ * A page that fails to render, or whose code fails to download (an old tab after a new
+ * deployment, say), shows its error and a way to reload, instead of a blank page. Each page
+ * has its own, so the others still open.
+ */
+class PageBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state: { error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: unknown): { error: Error } {
+    return { error: error instanceof Error ? error : new Error(String(error)) };
+  }
+
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="page" style={{ paddingTop: 40 }}>
+        <Notice
+          tone="error"
+          title="This page could not be shown"
+          actions={
+            <button type="button" className="button" onClick={() => window.location.reload()}>
+              Reload the page
+            </button>
+          }
+        >
+          {this.state.error.message}
+        </Notice>
+      </div>
+    );
+  }
 }
 
 export default App;

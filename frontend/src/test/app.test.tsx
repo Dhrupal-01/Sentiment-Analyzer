@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -59,6 +60,36 @@ describe('the site', () => {
   it('says why when the data cannot be loaded', async () => {
     render(<App fetcher={serving('not found', 404)} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('HTTP 404');
+  });
+
+  it('lets the visitor try again when the data could not be loaded', async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('busy', { status: 503 }))
+      .mockResolvedValue(new Response(text, { status: 200 }));
+    render(<App fetcher={fetcher} />);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('HTTP 503');
+    await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Results' })).toBeTruthy();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows why a page failed, instead of a blank page', async () => {
+    const broken = JSON.parse(text) as {
+      results: { faithfulness: { comparisons: { kind: string; id: number | null }[] } };
+    };
+    const main = broken.results.faithfulness.comparisons.find((c) => c.kind === 'main');
+    if (!main) throw new Error('no main comparison');
+    main.id = null;
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<App fetcher={serving(JSON.stringify(broken))} />);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('A main comparison in the site data has no number.');
+    expect(within(alert).getByRole('button', { name: 'Reload the page' })).toBeTruthy();
+    // The other pages still open.
+    window.location.hash = '#/try';
+    expect(await screen.findByRole('heading', { level: 1, name: 'Try a headline' })).toBeTruthy();
   });
 
   it('refuses data that does not match its schema, and says where', async () => {

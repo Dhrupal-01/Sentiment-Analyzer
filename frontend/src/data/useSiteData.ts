@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { parseSiteData, type SiteData } from './siteData';
 
 /** Where the build puts public/data/site-data.json, under the site's base path. */
@@ -16,8 +16,10 @@ export async function fetchSiteData(fetcher: typeof fetch = fetch): Promise<Site
 export type SiteDataState =
   { status: 'loading' } | { status: 'ready'; data: SiteData } | { status: 'failed'; error: string };
 
-export function useSiteData(fetcher: typeof fetch = fetch): SiteDataState {
+/** The site's data as it loads, and a way to load it again after a failure. */
+export function useSiteData(fetcher: typeof fetch = fetch): [SiteDataState, () => void] {
   const [state, setState] = useState<SiteDataState>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let current = true;
     fetchSiteData(fetcher).then(
@@ -32,6 +34,10 @@ export function useSiteData(fetcher: typeof fetch = fetch): SiteDataState {
     return () => {
       current = false;
     };
-  }, [fetcher]);
-  return state;
+  }, [fetcher, attempt]);
+  const retry = useCallback(() => {
+    setState({ status: 'loading' });
+    setAttempt((n) => n + 1);
+  }, []);
+  return [state, retry];
 }
