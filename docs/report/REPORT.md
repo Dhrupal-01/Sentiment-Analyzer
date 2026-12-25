@@ -494,6 +494,12 @@ The prediction recorded before any run (ADR-048), "about 0.65", named no model o
 
 ---
 
+## Acknowledgements
+
+Code and drafting were assisted by Claude (Anthropic). The author reviewed all of it and is responsible for its content.
+
+---
+
 ## References
 
 - Araci, D. (2019). FinBERT: Financial Sentiment Analysis with Pre-trained Language Models. *arXiv preprint arXiv:1908.10063*.
