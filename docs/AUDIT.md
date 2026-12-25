@@ -235,7 +235,7 @@ A detailed audit of research metrics revealed that:
 | Normalized comprehensiveness (Averaged over the four models, Random orders, SEntFiN single test) | `README.md`, `docs/EXPLAINABILITY.md`, `docs/report/` | 0.396 [0.376, 0.415] | `reports/explainability/faithfulness_results.json` | `scripts/faithfulness.py` |
 <!-- END:generated:audit_numbers -->
 
-Twitter-RoBERTa, FinBERT, the fine-tuned transformer with its three seeds and the transformer fine-tuned on SEntFiN with its three seeds have been run, and their numbers come from the generated tables above. Every model has also been scored on SEntFiN, and those numbers come from the generated rows above as well. The faithfulness evaluation of ADR-052 has been run for its four models, on a fixed sample of headlines per set (ADR-061), and its numbers come from the generated rows above. Plausibility against human rationales is designated as pending. The website shows no faithfulness figure: the evaluation explains the probability of the predicted label, not the score the website explains, so its results page says that those explanations have not been evaluated (ADR-062).
+Twitter-RoBERTa, FinBERT, the fine-tuned transformer with its three seeds and the transformer fine-tuned on SEntFiN with its three seeds have been run, and their numbers come from the generated tables above. Every model has also been scored on SEntFiN, and those numbers come from the generated rows above as well. The faithfulness evaluation of ADR-052 has been run for its four models, on a fixed sample of headlines per set (ADR-061), and its numbers come from the generated rows above. Plausibility against human rationales is designated as pending. The static site shows these figures, copied from `reports/` by `scripts/build_site_data.py`, next to explanations of the predicted label, the target the evaluation scored. Its highlighted words were recomputed with the run's code and settings and checked against the run (ADR-069, ADR-073).
 
 ---
 
@@ -332,5 +332,4 @@ Invoked and timed all active endpoints on `http://127.0.0.1:8001`:
 2. **Collect Authentic Human Rationale Spans**:
    - Have human annotators highlight token-level rationales for plausibility evaluation.
 3. **Execute Real GPU Fine-Tuning**: done. Both fine-tunes ran on a GPU with three seeds: the model fine-tuned on the PhraseBank (`notebooks/02_finetune.ipynb`, `reports/training/run_summary.json`) and the model fine-tuned on SEntFiN (`notebooks/04_finetune_sentfin.ipynb`, `reports/training_sentfin/run_summary.json`).
-4. **Deploy Production Cloud Instances**:
-   - Deploy backend and frontend when ready for public web access.
+4. **Deploy Production Cloud Instances**: replaced. The static site is published to GitHub Pages (ADR-074). The backend runs locally and is not deployed (ADR-068).

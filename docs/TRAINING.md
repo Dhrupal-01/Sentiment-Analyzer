@@ -184,6 +184,6 @@ Locally:
 .venv/bin/python scripts/train.py --config configs/train_sentfin.yaml
 ```
 
-The registry loads the result as `fine_tuned_sentfin`, from `models/fine_tuned_sentfin/best` or from the folder `FINE_TUNED_SENTFIN_MODEL_PATH` names. It is evaluation-only: the API and the website do not offer it.
+The registry loads the result as `fine_tuned_sentfin`, from `models/fine_tuned_sentfin/best` or from the folder `FINE_TUNED_SENTFIN_MODEL_PATH` names. The API does not offer it. The static site's Try a headline runs its int8 ONNX export in the visitor's browser (ADR-070, ADR-071).
 
 The weights are licensed Apache-2.0, like the base model. The model card uploaded with them says that the training headlines are The Economic Times' text, published with their labels by SEntFiN's authors under the MIT licence, and carries their licence notice.
