@@ -364,9 +364,10 @@ def _hub_check(tree: Path, change: Any = None) -> None:
     (tree / site.HUB_CHECK).write_text(json.dumps(report), encoding="utf-8")
 
 
-def test_the_live_model_has_no_commit_without_a_hub_check(tree: Path) -> None:
-    (tree / site.HUB_CHECK).unlink(missing_ok=True)
-    assert "revision" not in site.build(tree)["live_model"]
+def test_a_live_model_without_a_hub_check_is_refused(tree: Path) -> None:
+    (tree / site.HUB_CHECK).unlink()
+    with pytest.raises(site.SiteDataError, match="hub_check.json is missing"):
+        site.build(tree)
 
 
 def test_the_live_model_is_loaded_at_the_commit_the_hub_check_recorded(tree: Path) -> None:
