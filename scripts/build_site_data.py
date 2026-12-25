@@ -133,13 +133,23 @@ def _one(values: Iterable[Any], what: str) -> Any:
 
 
 def site_order(benchmark: dict[str, Any]) -> list[str]:
-    """Every model scored on SEntFiN single test, by its macro-F1 there, highest first."""
+    """Every model scored on SEntFiN single test, by its macro-F1 there, highest first; then
+    each model of the catalog that was not run, which the benchmark must list with a reason,
+    so that no model leaves the site unseen."""
     sentfin = _scored(benchmark, SENTFIN_TEST_KEY)
     known = {name: i for i, name in enumerate(MODEL_ORDER)}
-    return sorted(
+    scored = sorted(
         sentfin,
         key=lambda k: (-sentfin[k]["metrics"]["macro_f1"], known.get(k, len(known)), k),
     )
+    missing = [k for k in MODEL_ORDER if k not in sentfin]
+    listed = benchmark.get("not_run") or {}
+    unexplained = [k for k in missing if k not in listed]
+    _require(
+        not unexplained,
+        f"{BENCHMARK} neither scored on {SENTFIN_TEST_KEY} nor lists as not run: {unexplained}",
+    )
+    return scored + missing
 
 
 def models(order: list[str]) -> list[dict[str, Any]]:
@@ -246,7 +256,7 @@ def domain_gap(inputs: Inputs, benchmark: dict[str, Any], order: list[str]) -> d
                 "model": key,
                 "phrasebank": fpb_score,
                 "phrasebank_status": fpb_status,
-                "sentfin": _macro_f1(sentfin[key]),
+                "sentfin": _macro_f1(sentfin[key]) if key in sentfin else None,
                 "seeds": seeds if key == SEEDED_SENTFIN_MODEL else None,
                 "drop": drop_value,
                 "drop_status": drop_status,
@@ -529,7 +539,10 @@ def build(root: Path = ROOT, inputs: Inputs | None = None) -> dict[str, Any]:
     inputs = inputs or Inputs(root)
     benchmark = inputs.json(BENCHMARK)
     order = site_order(benchmark)
-    _require(DEFAULT_MODEL in order, f"the default model {DEFAULT_MODEL} was not scored")
+    _require(
+        DEFAULT_MODEL in _scored(benchmark, SENTFIN_TEST_KEY),
+        f"the default model {DEFAULT_MODEL} was not scored",
+    )
     sentfin_rows = inputs.jsonl(SENTFIN_DIR / "test.jsonl")
     phrasebank_rows = inputs.jsonl(PHRASEBANK_DIR / "test.jsonl")
     faith = inputs.json(FAITHFULNESS)

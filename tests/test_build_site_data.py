@@ -115,6 +115,29 @@ def test_models_are_ordered_by_sentfin_macro_f1_and_the_default_is_kept(tree: Pa
     assert sentfin["models"] == ids
 
 
+def _not_on_sentfin(model: str, reason: str | None) -> Any:
+    def change(d: dict[str, Any]) -> None:
+        d[site.SENTFIN_TEST_KEY] = [e for e in d[site.SENTFIN_TEST_KEY] if e["model_name"] != model]
+        if reason is not None:
+            d["not_run"][model] = reason
+
+    return change
+
+
+def test_a_model_the_benchmark_lists_as_not_run_stays_in_table_1_as_not_run(tree: Path) -> None:
+    _edit(tree, site.BENCHMARK, _not_on_sentfin("majority", "could not load: test"))
+    data = site.build(tree)
+    rows = {r["model"]: r for r in data["results"]["domain_gap"]["rows"]}
+    assert rows["majority"]["sentfin"] is None
+    assert [m["id"] for m in data["models"]][-1] == "majority"
+
+
+def test_a_model_neither_scored_nor_listed_as_not_run_is_refused(tree: Path) -> None:
+    _edit(tree, site.BENCHMARK, _not_on_sentfin("majority", None))
+    with pytest.raises(site.SiteDataError, match="majority"):
+        site.build(tree)
+
+
 def test_each_items_labels_are_the_models_own(tree: Path) -> None:
     data = site.build(tree)
     benchmark = json.loads((tree / site.BENCHMARK).read_text())
