@@ -255,9 +255,25 @@ def _tree_with_doc(
     return check_claims
 
 
+def _without_faithfulness(tmp_path: Path) -> None:
+    """Remove the copied faithfulness results, so a test about other numbers does not depend
+    on the values the real run holds."""
+    (tmp_path / "reports" / "explainability" / "faithfulness_results.json").unlink(missing_ok=True)
+
+
 def _keep_only(tmp_path: Path, keep: list[str], not_run: list[str]) -> None:
     """Make the copied benchmark results hold only `keep`, with `not_run` recorded as not run,
-    so a test does not depend on which models the real reports/ hold."""
+    so a test does not depend on which models the real reports/ hold.
+
+    The copied faithfulness results go as well: their averages over the models cannot be cut
+    down to `keep`, so no kept model may have them.
+    """
+    faith_path = tmp_path / "reports" / "explainability" / "faithfulness_results.json"
+    if faith_path.exists():
+        faith = json.loads(faith_path.read_text(encoding="utf-8"))
+        scored = set((faith.get("results") or {}).get("scores", {}))
+        assert not scored & set(keep), f"faithfulness results for kept models {scored & set(keep)}"
+    _without_faithfulness(tmp_path)
     bench_path = tmp_path / "reports" / "eval" / "benchmark_results.json"
     bench = json.loads(bench_path.read_text(encoding="utf-8"))
     for key, items in list(bench.items()):
@@ -961,6 +977,7 @@ def test_the_prediction_is_accepted_only_where_adr_048_is_cited_as_the_predictio
         ]
     )
     check_claims = _tree_with_doc(tmp_path, monkeypatch, doc)
+    _without_faithfulness(tmp_path)
     (tmp_path / "docs/DECISIONS.md").write_text(ADR_048.format(value="0.65"), encoding="utf-8")
 
     assert check_claims.check_model_numbers() == [
