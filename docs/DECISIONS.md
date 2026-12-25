@@ -1084,6 +1084,7 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
     - **PyTorch**: The PyTorch model is scored again on this Mac, and the check counts how many of its labels match the benchmark's.
     - **Float32**: The float32 model separates errors of the export from those of the quantization.
     - **The limit**: The drop is PyTorch's macro-F1 minus the int8 model's. Above the owner's limit of 0.01, the script fails and the demo waits for the owner.
+    - **Checked before rounding**: The limit is checked on the unrounded drop. The report gives the drop rounded to four places, as it gives each macro-F1. The first version took the drop from the rounded values, which could hide a drop just over the limit; a test now covers that case. The committed check was written by that first version. Its pass stands, because rounding moves each macro-F1 by at most half of the fourth place, far less than the distance between its drop and the limit.
     - **Where it is written**: `reports/demo/onnx_check.json` holds the result, with the file size and SHA-256. The site and the model card read the drop from there.
   - **The folder to upload**: `models/fine_tuned_sentfin_onnx/`, gitignored, holds only:
     - `onnx/model_int8.onnx`, the path transformers.js loads for dtype `int8`;
@@ -1156,7 +1157,10 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
     - a browser check of a file other than the one measured;
     - a model scored on other items than the test set, or gold labels that differ from `data/`;
     - faithfulness results without the six main comparisons;
-    - per-headline records that changed since the weights were recomputed.
+    - per-headline records that changed since the weights were recomputed;
+    - a seeds' summary of other weights than the ones the benchmark scored, rather than leave the seeds out;
+    - a model of the catalog that the benchmark neither scored on SEntFiN single test nor lists under `not_run`. A model listed there stays in result table 1, marked "not run";
+    - a live model without a passing hub check of the file measured (ADR-075).
   - **The order of the models**: By macro-F1 on SEntFiN single test, highest first; ties follow the catalog's order. The default model is DistilRoBERTa fine-tuned on SEntFiN, as the owner asked.
   - **Table 3**: As in `REPORT.md`: the scores of every method, the random orders included; the six main comparisons; and, exploratory, the differences of the main method pairs on every model and set, and comparisons 4 to 6 on the headlines with exact bounds only.
   - **Interval levels**: A confidence level is shown only where a report records one: the drops, the paired comparisons, the decision accuracies and the faithfulness intervals. `benchmark_results.json` records neither the level nor the resample count of each macro-F1 interval, so the site gives neither.
@@ -1193,8 +1197,12 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
     - Every number a page shows comes from the site's data through one component, which marks the value it shows.
     - Every string of the data the page shows is marked the same way.
     - The page tests check that each marked value is a value of the data and is shown as the site formats it. They also check that no other number appears in the page's text.
+    - **The field of each number**: That a value occurs in the data does not show that it came from the right field. So each page is also rendered from a copy of the data in which every number is moved by a tiny amount of its own. Each number the page then shows belongs to exactly one field. The list of those fields, in page order, is kept as a snapshot under `frontend/src/test/fields/`. A number taken from the wrong field changes the list, and a number typed by hand belongs to no field, so either fails the test.
     - Only names such as "ADR-046" and "Table 3", and the pager and the live model's output, are left out.
-  - **Errors are shown**: If the site's data or the live model fails to load, the page says so with the error and offers to try again.
+  - **Errors are shown**:
+    - If the site's data fails to load, the page says why and offers to try again.
+    - If the live model fails to load, the Try page says why and offers to try again.
+    - If a page fails to render, or its code fails to download, that page shows the error and a way to reload, while the other pages still open.
 - **Reasoning**:
   - The site rounds a value only to display it, so each number on it can be traced to a report.
   - A visitor should know the cost of the download before paying it.
@@ -1216,7 +1224,8 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
     - the API client and its generated types;
     - the dev proxy to the API.
   - **Kept**: The backend's code and tests, the `docker-compose.yml` backend service and `scripts/scheduled_collection.sh`. They run locally.
-  - **Publishing**: `.github/workflows/pages.yml` builds the site, checks it and publishes `frontend/dist` to GitHub Pages on every push to main.
+  - **Publishing**: `.github/workflows/pages.yml` builds the site, checks it and publishes `frontend/dist` to GitHub Pages.
+    - It runs after each push to main once the CI Pipeline has passed on it, and builds the commit CI tested. A push whose tests fail, or whose site data is stale, is not published. It can also be run by hand.
     - Vite's base path is `/Sentiment-Analyzer/`, where Pages serves the repository's site.
     - The owner turns it on once, at Settings, Pages, Build and deployment, Source: GitHub Actions.
   - **Hosting files removed**:
@@ -1238,3 +1247,24 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
 - **Alternatives Rejected**:
   - **Keeping the removed pages behind a switch**: Rejected. The owner asked for them to be removed, and their code stays in git history.
   - **The `gh-pages` branch**: Rejected. It keeps build output in the repository, and the Actions source needs no token.
+
+## ADR-075: The Live Model Is Loaded at a Checked Commit of Its Repository
+- **Date**: 2026-12-25
+- **Problem**: The Try page gives the macro-F1, the drop and the browser check of one file, the int8 model with the SHA-256 in `reports/demo/onnx_check.json`. It loaded whatever the repository's main branch held, so a later upload would have made those numbers describe another model, and nothing would have shown it.
+- **Decision**:
+  - **The hub check**: `python scripts/demo_model.py hub-check` reads the public repository through the Hub's API. It reads the commit that main points to, and the files at that commit. It passes only if:
+    - the repository is public;
+    - it holds only the model, its config, its tokenizer files, its card and `.gitattributes`;
+    - its model file has the SHA-256 and size the quality check measured;
+    - its config, tokenizer files and card are the ones in the local folder the browser check ran, compared by their git ids.
+  - It writes `reports/demo/hub_check.json` with the commit, each file and any problem, and exits 1 on a problem.
+  - **The site loads that commit**: `scripts/build_site_data.py` refuses a hub check that did not pass, is of another repository, or is about another file. The site data gives the commit as `live_model.revision`.
+    - The loader asks for the repository at that commit, and refuses to load from the Hub without one.
+    - A frontend test asks transformers.js which file the loader's options select, and checks that it is the measured file.
+  - **A new upload**: After a new upload, the hub check and the site data are rerun, and the site moves to the new commit only if the new file is the one measured.
+- **Reasoning**:
+  - A commit of the repository cannot change, so the page runs exactly the file its numbers describe.
+  - The Hub stores the model with LFS, and its API gives the SHA-256 of an LFS file. So the file can be checked without downloading it.
+- **Alternatives Rejected**:
+  - **Checking the downloaded file's SHA-256 in the browser**: Rejected. transformers.js fetches the file itself, so the page would have to download it a second time, or fetch it in its place, to hash it. A pinned commit gives the same guarantee before anything downloads.
+  - **Typing the commit into the site's code**: Rejected. A script reads it from the Hub and checks it, as every other value the site shows comes from a report.
