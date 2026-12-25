@@ -33,7 +33,7 @@ from importlib import metadata
 from pathlib import Path
 from typing import Any, Protocol
 
-from news_sentiment.evaluation.metrics import compute_classification_metrics
+from news_sentiment.evaluation.metrics import DEFAULT_CLASSES, compute_classification_metrics
 from news_sentiment.evaluation.sentfin import sentfin_dir
 from news_sentiment.explain.occlusion import OcclusionExplainer
 from news_sentiment.explain.target import TARGET_PREDICTED
@@ -363,6 +363,17 @@ def _metrics(y_true: Sequence[str], y_pred: Sequence[str]) -> dict[str, float]:
     return {"macro_f1": report.macro_f1, "accuracy": report.accuracy}
 
 
+def unrounded_macro_f1(y_true: Sequence[str], y_pred: Sequence[str]) -> float:
+    """Macro-F1 as compute_classification_metrics computes it, before it rounds."""
+    scores = []
+    for c in DEFAULT_CLASSES:
+        tp = sum(t == c and p == c for t, p in zip(y_true, y_pred, strict=True))
+        fp = sum(t != c and p == c for t, p in zip(y_true, y_pred, strict=True))
+        fn = sum(t == c and p != c for t, p in zip(y_true, y_pred, strict=True))
+        scores.append(2 * tp / (2 * tp + fp + fn) if tp else 0.0)
+    return sum(scores) / len(scores)
+
+
 def compare(
     y_true: Sequence[str],
     reference: Sequence[Prediction],
@@ -403,10 +414,14 @@ def quality(
         "onnx_float32": compare(y_true, pytorch, float32),
         "onnx_int8": compare(y_true, pytorch, int8),
     }
-    drop = round(torch_metrics["macro_f1"] - results["onnx_int8"]["macro_f1"], 4)
+    # The limit is checked on the unrounded drop: the rounded macro-F1 values can hide a drop
+    # just over it.
+    drop = unrounded_macro_f1(y_true, [p.label for p in pytorch]) - unrounded_macro_f1(
+        y_true, [p.label for p in int8]
+    )
     return {
         "results": results,
-        "macro_f1_drop": drop,
+        "macro_f1_drop": round(drop, 4),
         "drop_limit": drop_limit,
         "passed": drop <= drop_limit,
     }

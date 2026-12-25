@@ -9,12 +9,14 @@ where those are missing. The real output is reports/demo/onnx_check.json.
 import hashlib
 import json
 import math
+import random
 from pathlib import Path
 from typing import Any
 
 import pytest
 import scripts.demo_model as demo_model
 
+from news_sentiment.evaluation.metrics import compute_classification_metrics
 from news_sentiment.models.base import Prediction, SentimentLabel, SentimentModel
 
 LABELS: tuple[SentimentLabel, ...] = ("negative", "neutral", "positive")
@@ -214,6 +216,35 @@ def test_the_drop_is_the_pytorch_macro_f1_minus_the_int8_one() -> None:
     assert results["onnx_int8"]["labels_as_pytorch"] == len(TRUE) - 1
     assert check["macro_f1_drop"] == round(1.0 - results["onnx_int8"]["macro_f1"], 4)
     assert check["macro_f1_drop"] > 0.01
+    assert check["passed"] is False
+
+
+def test_the_unrounded_macro_f1_is_the_one_the_metrics_round() -> None:
+    rng = random.Random(0)
+    labels = ["negative", "neutral", "positive"]
+    for _ in range(200):
+        n = rng.randint(5, 60)
+        true = [rng.choice(labels) for _ in range(n)]
+        pred = [rng.choice(labels) for _ in range(n)]
+        rounded = compute_classification_metrics(true, pred, n_bootstrap=10).macro_f1
+        assert round(demo_model.unrounded_macro_f1(true, pred), 4) == rounded
+
+
+def test_the_limit_is_checked_on_the_unrounded_drop() -> None:
+    # 100 headlines of each label, and three negatives called neutral: the unrounded drop is
+    # just over 0.01, but the macro-F1 values, rounded to four places, differ by 0.0100.
+    true = ["negative"] * 100 + ["neutral"] * 100 + ["positive"] * 100
+    pytorch = [_pred(t) for t in true]
+    int8 = [_pred("neutral")] * 3 + pytorch[3:]
+
+    check = demo_model.quality(true, pytorch, pytorch, int8, true, 0.01)
+
+    assert (
+        round(
+            check["results"]["pytorch"]["macro_f1"] - check["results"]["onnx_int8"]["macro_f1"], 4
+        )
+        == 0.01
+    )
     assert check["passed"] is False
 
 
