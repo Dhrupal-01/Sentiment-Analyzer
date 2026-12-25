@@ -10,7 +10,7 @@ import {
   type LoadProgress,
 } from '../lib/liveModel';
 import TryPage from '../pages/TryPage';
-import { committedSiteData, tracePage } from './numbers';
+import { committedSiteData, fieldsShown, markFields, tracePage } from './numbers';
 
 const data = committedSiteData();
 const live = data.live_model;
@@ -167,5 +167,16 @@ describe('the Try page', () => {
       screen.getByRole('textbox', { name: 'Headline' }).closest('form') as HTMLElement
     );
     expect(explain).not.toHaveBeenCalled();
+  });
+});
+
+describe('the field of each number on the Try page', () => {
+  it('shows every number from its own field, and none typed', async () => {
+    const { data: marked, fieldOf } = markFields(data);
+    const { container } = render(<TryPage data={marked} load={vi.fn()} />);
+    const fields = fieldsShown(container, fieldOf);
+    expect(fields.filter((f) => f.includes('TYPED'))).toEqual([]);
+    // Moving a number to another field, or typing one, changes this list.
+    await expect(fields.join('\n') + '\n').toMatchFileSnapshot('fields/try.txt');
   });
 });

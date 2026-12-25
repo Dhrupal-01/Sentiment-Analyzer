@@ -52,6 +52,73 @@ function contents(data: unknown): { values: Set<number>; strings: Set<string> } 
   return { values, strings };
 }
 
+/**
+ * The site data with every number moved by a tiny amount of its own, so that each value
+ * belongs to one field only, and the field each moved value belongs to.
+ *
+ * tracePage can only tell that a value occurs somewhere in the data, and the data holds
+ * thousands of numbers. Rendering a page from marked data shows which field each of its
+ * numbers came from: a number from the wrong field shows up as that field, and a number typed
+ * by hand belongs to no field, because the marked data no longer holds it.
+ *
+ * Ids are joined on, so every id moves by the same quarter and keeps matching itself.
+ */
+export function markFields<T>(data: T): { data: T; fieldOf: Map<number, string> } {
+  const fieldOf = new Map<number, string>();
+  const idFields = new Map<number, Set<string>>();
+  let next = 0;
+  const walk = (value: unknown, path: string, key: string): unknown => {
+    if (typeof value === 'number') {
+      if (key === 'id') {
+        const moved = value + 0.25;
+        const pattern = path.replace(/\[\d+\]/g, '[*]');
+        idFields.set(moved, (idFields.get(moved) ?? new Set()).add(pattern));
+        return moved;
+      }
+      next += 1;
+      // Whole numbers stay whole, for the formats that refuse anything else; 2^30 is more
+      // than any count in the data, so no two of them can land on the same value.
+      const moved = Number.isInteger(value)
+        ? value + next * 2 ** 30
+        : value + (Math.abs(value) + 1) * next * 1e-12;
+      if (moved === value || fieldOf.has(moved)) throw new Error(`cannot mark ${path} apart`);
+      fieldOf.set(moved, path);
+      return moved;
+    }
+    if (Array.isArray(value)) return value.map((v, i) => walk(v, `${path}[${i}]`, key));
+    if (value && typeof value === 'object') {
+      return Object.fromEntries(
+        Object.entries(value).map(([k, v]) => [k, walk(v, path ? `${path}.${k}` : k, k)])
+      );
+    }
+    return value;
+  };
+  const marked = walk(data, '', '') as T;
+  for (const [moved, patterns] of idFields) {
+    if (fieldOf.has(moved)) throw new Error(`an id collides with ${fieldOf.get(moved)}`);
+    fieldOf.set(moved, [...patterns].sort().join(' | '));
+  }
+  return { data: marked, fieldOf };
+}
+
+/**
+ * The field of each number a page rendered from marked data, in page order, after the
+ * heading it sits under. A number that belongs to no field is listed as typed.
+ */
+export function fieldsShown(root: Element, fieldOf: Map<number, string>): string[] {
+  const lines: string[] = [];
+  let heading = '';
+  root.querySelectorAll('h1, h2, h3, h4, caption, [data-n]').forEach((e) => {
+    if (!e.hasAttribute('data-n')) {
+      heading = (e.textContent ?? '').replace(/\s+/g, ' ').trim();
+      return;
+    }
+    const field = fieldOf.get(Number(e.getAttribute('data-n')));
+    lines.push(`${heading} › ${field ?? `TYPED, NOT DATA: ${e.textContent}`}`);
+  });
+  return lines;
+}
+
 /** What is wrong with the numbers of a page: an empty list when every one traces to data. */
 export function tracePage(root: Element, data: unknown): string[] {
   const { values, strings } = contents(data);

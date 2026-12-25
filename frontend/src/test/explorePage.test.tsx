@@ -6,7 +6,7 @@ import type { SiteData } from '../data/siteData';
 import { plain, signed } from '../lib/format';
 import { modelNamer } from '../lib/site';
 import ExplorePage from '../pages/ExplorePage';
-import { committedSiteData, tracePage } from './numbers';
+import { committedSiteData, fieldsShown, markFields, tracePage } from './numbers';
 
 const data = committedSiteData();
 const name = modelNamer(data);
@@ -191,5 +191,23 @@ describe('the Explore page', () => {
     render(<ExplorePage data={moved} />);
     const item = await firstExplained();
     expect(within(item).getByRole('combobox', { name: 'Model' })).toHaveValue(data.default_model);
+  });
+});
+
+describe('the field of each number on the Explore page', () => {
+  it('shows every number from its own field, and none typed', async () => {
+    const { data: marked, fieldOf } = markFields(data);
+    const { container } = render(<ExplorePage data={marked} />);
+    await firstExplained();
+    container.querySelectorAll('details').forEach((d) => (d.open = true));
+    const fields = fieldsShown(container, fieldOf);
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Test set' }),
+      marked.explore.sets[1]?.key ?? ''
+    );
+    fields.push(`(set ${marked.explore.sets[1]?.key})`, ...fieldsShown(container, fieldOf));
+    expect(fields.filter((f) => f.includes('TYPED'))).toEqual([]);
+    // Moving a number to another field, or typing one, changes this list.
+    await expect(fields.join('\n') + '\n').toMatchFileSnapshot('fields/explore.txt');
   });
 });

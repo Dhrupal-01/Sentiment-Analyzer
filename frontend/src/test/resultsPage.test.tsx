@@ -6,7 +6,7 @@ import ResultsPage from '../pages/ResultsPage';
 import { Num } from '../components/Num';
 import { count } from '../lib/format';
 import { modelNamer } from '../lib/site';
-import { committedSiteData, numbersIn, tracePage } from './numbers';
+import { committedSiteData, fieldsShown, markFields, numbersIn, tracePage } from './numbers';
 
 const data = committedSiteData();
 const name = modelNamer(data);
@@ -213,5 +213,24 @@ describe('the Results page', () => {
     };
     render(<ResultsPage data={moved} />);
     expect(screen.getByRole('combobox', { name: 'Model' })).toHaveValue(data.default_model);
+  });
+});
+
+describe('the field of each number on the Results page', () => {
+  it('shows every number from its own field, and none typed', async () => {
+    const { data: marked, fieldOf } = markFields(data);
+    const { container } = render(<ResultsPage data={marked} />);
+    container.querySelectorAll('details').forEach((d) => (d.open = true));
+    const fields = fieldsShown(container, fieldOf);
+    const table3 = screen.getByRole('heading', { name: /^Table 3/ }).closest('section');
+    if (!table3) throw new Error('no Table 3');
+    const select = screen.getByRole('combobox', { name: 'Model' });
+    for (const model of marked.results.faithfulness.models) {
+      await userEvent.selectOptions(select, model);
+      fields.push(`(Table 3 for ${model})`, ...fieldsShown(table3, fieldOf));
+    }
+    expect(fields.filter((f) => f.includes('TYPED'))).toEqual([]);
+    // Moving a number to another field, or typing one, changes this list.
+    await expect(fields.join('\n') + '\n').toMatchFileSnapshot('fields/results.txt');
   });
 });
