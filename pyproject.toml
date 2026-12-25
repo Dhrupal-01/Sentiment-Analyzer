@@ -51,6 +51,12 @@ explain = [
     "captum>=0.7.0",
     "shap>=0.45.0",
 ]
+# scripts/demo_model.py: the live demo's model as int8 ONNX, and Python's ONNX path (ADR-070)
+demo = [
+    "onnx>=1.17",
+    "onnxscript>=0.2",
+    "onnxruntime>=1.20",
+]
 
 [project.scripts]
 newsent = "news_sentiment.cli:app"
