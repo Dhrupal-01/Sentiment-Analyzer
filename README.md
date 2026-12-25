@@ -274,12 +274,27 @@ Every metric reported in this project is reproducible via `make eval` and `scrip
 
 ### Explanation Faithfulness: The Six Main Comparisons (ADR-052)
 
-*Pending: the faithfulness evaluation fixed in ADR-052 has not been run yet; `reports/explainability/faithfulness_results.json` holds no normalized AOPC results.*
+| Main comparison (ADR-052) | Model | Difference [95% CI] | CI excludes zero |
+| :--- | :--- | :---: | :---: |
+| 1. SHAP − Integrated Gradients, SEntFiN single test | Averaged over the four models | +0.155 [+0.137, +0.174] | yes |
+| 2. Occlusion − Integrated Gradients, SEntFiN single test | Averaged over the four models | +0.036 [+0.013, +0.058] | yes |
+| 3. Occlusion − SHAP, SEntFiN single test | Averaged over the four models | -0.119 [-0.139, -0.101] | yes |
+| 4. Occlusion: PhraseBank, 19 words or fewer − SEntFiN single test | Fine-tuned DistilRoBERTa | -0.214 [-0.292, -0.140] | yes |
+| 5. Integrated Gradients: PhraseBank, 19 words or fewer − SEntFiN single test | Fine-tuned DistilRoBERTa | -0.154 [-0.238, -0.071] | yes |
+| 6. SHAP: PhraseBank, 19 words or fewer − SEntFiN single test | Fine-tuned DistilRoBERTa | -0.206 [-0.272, -0.140] | yes |
+
+Normalized comprehensiveness by deletion of words (Edin et al.); the full Result Table 3 is in [docs/report/REPORT.md](docs/report/REPORT.md#7-explainability-and-faithfulness).
 
 ### Not Run
 
 Evaluation (`reports/eval/benchmark_results.json`):
 - `in_domain_benchmark`: not requested in this run (no --in-domain-path given)
+
+Faithfulness (`reports/explainability/faithfulness_results.json`):
+- `majority`: not requested in this run
+- `tfidf_logreg`: not requested in this run
+- `tfidf_logreg_sentfin`: not requested in this run
+- `vader`: not requested in this run
 <!-- END:generated:results -->
 
 ---

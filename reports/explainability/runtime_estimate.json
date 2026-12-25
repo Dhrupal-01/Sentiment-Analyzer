@@ -1,0 +1,402 @@
+{
+  "provenance": {
+    "git_commit": "b26cc6903250f8e5f8ede6f40df0e9e4a4bfc45c",
+    "run_mode": "real",
+    "model_id": "roberta,finbert,fine_tuned,fine_tuned_sentfin",
+    "model_revision": "cardiffnlp/twitter-roberta-base-sentiment-latest@3216a57f2a0d9c45a2e6c20157c20c49fb4bf9c7,ProsusAI/finbert@0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031,fine_tuned@sha256:5da5e3b3b89a4494ff20650100e755ad9d6afca860353c2f3daf2452c1d65ff5,fine_tuned_sentfin@sha256:9763194f96a8b4b3d59b344cc63583a05a7e6b8bc195c926fc34d1f4349df149",
+    "dataset": "financial_phrasebank_val,sentfin_single_val",
+    "dataset_sha256": "ad9abed405056ed0602232e38ff2e1b1e475cc6562c8597371e42f3a307311eb,76f7690e6315ed7f45d020304eb247b0b6fd45a5af854e0e7c7ec2b63619f918",
+    "dataset_sha256_by_key": {
+      "financial_phrasebank_val": "ad9abed405056ed0602232e38ff2e1b1e475cc6562c8597371e42f3a307311eb",
+      "sentfin_single_val": "76f7690e6315ed7f45d020304eb247b0b6fd45a5af854e0e7c7ec2b63619f918"
+    },
+    "created_at": "2026-12-24T17:22:47.942484+00:00",
+    "libraries": {
+      "torch": "2.14.1+cu130",
+      "transformers": "5.24.1",
+      "captum": "0.9.0",
+      "shap": "0.54.1",
+      "numpy": "2.4.6"
+    }
+  },
+  "is_estimate": true,
+  "method": "seconds per squared word of the timed validation headlines, times the sum of squared word counts of each test set (estimate_seconds)",
+  "device": "cuda (Tesla T4)",
+  "config": {
+    "methods": [
+      "occlusion",
+      "integrated_gradients",
+      "shap"
+    ],
+    "beam_size": 10,
+    "exact_max_words": 10,
+    "exact_bounds_words": 12,
+    "target": "predicted",
+    "planned_sample_size": 200
+  },
+  "timed_per_set": 5,
+  "models": {
+    "roberta": {
+      "timed": [
+        {
+          "set": "financial_phrasebank_test",
+          "id": 2193,
+          "n_words": 19,
+          "seconds": 8.3985680400001,
+          "texts_scored": 2918
+        },
+        {
+          "set": "financial_phrasebank_test",
+          "id": 408,
+          "n_words": 30,
+          "seconds": 14.51745320499981,
+          "texts_scored": 7402
+        },
+        {
+          "set": "financial_phrasebank_test",
+          "id": 78,
+          "n_words": 47,
+          "seconds": 49.77193493699997,
+          "texts_scored": 20389
+        },
+        {
+          "set": "financial_phrasebank_test",
+          "id": 916,
+          "n_words": 17,
+          "seconds": 2.9602302289999898,
+          "texts_scored": 2228
+        },
+        {
+          "set": "financial_phrasebank_test",
+          "id": 809,
+          "n_words": 24,
+          "seconds": 6.815532600999859,
+          "texts_scored": 4831
+        },
+        {
+          "set": "sentfin_single_test",
+          "id": 1901,
+          "n_words": 6,
+          "seconds": 0.4095868580000115,
+          "texts_scored": 64
+        },
+        {
+          "set": "sentfin_single_test",
+          "id": 427,
+          "n_words": 8,
+          "seconds": 0.7271006880000641,
+          "texts_scored": 256
+        },
+        {
+          "set": "sentfin_single_test",
+          "id": 4543,
+          "n_words": 15,
+          "seconds": 2.693306825000036,
+          "texts_scored": 1628
+        },
+        {
+          "set": "sentfin_single_test",
+          "id": 4128,
+          "n_words": 12,
+          "seconds": 3.623682056000007,
+          "texts_scored": 4096
+        },
+        {
+          "set": "sentfin_single_test",
+          "id": 3820,
+          "n_words": 10,
+          "seconds": 1.257508510999969,
+          "texts_scored": 1024
+        }
+      ],
+      "estimated_seconds": {
+        "full": {
+          "total": 7528.465336019575,
+          "by_set": {
+            "financial_phrasebank_test": 5125.648018534096,
+            "sentfin_single_test": 2402.8173174854796
+          }
+        },
+        "sample": {
+          "total": 2284.4687719120147,
+          "by_set": {
+            "financial_phrasebank_test": 1889.8934302475575,
+            "sentfin_single_test": 394.5753416644574
+          }
+        }
+      }
+    },
+    "finbert": {
+      "timed": [
+        {
+          "set": "financial_phrasebank_test",
+          "id": 2193,
+          "n_words": 19,
+          "seconds": 4.23550515099987,
+          "texts_scored": 2872
+        },
+        {
+          "set": "financial_phrasebank_test",
+          "id": 408,
+          "n_words": 30,
+          "seconds": 15.24154299099996,
+          "texts_scored": 8039
+        },
+        {
+          "set": "financial_phrasebank_test",
+          "id": 78,
+          "n_words": 47,
+          "seconds": 53.25226557699989,
+          "texts_scored": 20283
+        },
+        {
+          "set": "financial_phrasebank_test",
+          "id": 916,
+          "n_words": 17,
+          "seconds": 3.17760543899999,
+          "texts_scored": 2266
+        },
+        {
+          "set": "financial_phrasebank_test",
+          "id": 809,
+          "n_words": 24,
+          "seconds": 7.064531202000126,
+          "texts_scored": 5026
+        },
+        {
+          "set": "sentfin_single_test",
+          "id": 1901,
+          "n_words": 6,
+          "seconds": 0.3287281139998868,
+          "texts_scored": 64
+        },
+        {
+          "set": "sentfin_single_test",
+          "id": 427,
+          "n_words": 8,
+          "seconds": 0.7083876690001034,
+          "texts_scored": 256
+        },
+        {
+          "set": "sentfin_single_test",
+          "id": 4543,
+          "n_words": 15,
+          "seconds": 2.587455011999964,
+          "texts_scored": 1677
+        },
+        {
+          "set": "sentfin_single_test",
+          "id": 4128,
+          "n_words": 12,
+          "seconds": 4.100641203999885,
+          "texts_scored": 4096
+        },
+        {
+          "set": "sentfin_single_test",
+          "id": 3820,
+          "n_words": 10,
+          "seconds": 1.5973030320001271,
+          "texts_scored": 1024
+        }
+      ],
+      "estimated_seconds": {
+        "full": {
+          "total": 7728.6480533408085,
+          "by_set": {
+            "financial_phrasebank_test": 5157.206771995671,
+            "sentfin_single_test": 2571.4412813451368
+          }
+        },
+        "sample": {
+          "total": 2323.7952492194427,
+          "by_set": {
+            "financial_phrasebank_test": 1901.5295552054495,
+            "sentfin_single_test": 422.26569401399325
+          }
+        }
+      }
+    },
+    "fine_tuned": {
+      "timed": [
+        {
+          "set": "financial_phrasebank_test",
+          "id": 2193,
+          "n_words": 19,
+          "seconds": 2.5451174300001185,
+          "texts_scored": 2874
+        },
+        {
+          "set": "financial_phrasebank_test",
+          "id": 408,
+          "n_words": 30,
+          "seconds": 8.451039288999937,
+          "texts_scored": 7999
+        },
+        {
+          "set": "financial_phrasebank_test",
+          "id": 78,
+          "n_words": 47,
+          "seconds": 26.4964272430002,
+          "texts_scored": 19926
+        },
+        {
+          "set": "financial_phrasebank_test",
+          "id": 916,
+          "n_words": 17,
+          "seconds": 1.6723700239999744,
+          "texts_scored": 2142
+        },
+        {
+          "set": "financial_phrasebank_test",
+          "id": 809,
+          "n_words": 24,
+          "seconds": 3.7342675320001035,
+          "texts_scored": 4765
+        },
+        {
+          "set": "sentfin_single_test",
+          "id": 1901,
+          "n_words": 6,
+          "seconds": 0.28838269599987143,
+          "texts_scored": 64
+        },
+        {
+          "set": "sentfin_single_test",
+          "id": 427,
+          "n_words": 8,
+          "seconds": 0.5994857700000011,
+          "texts_scored": 256
+        },
+        {
+          "set": "sentfin_single_test",
+          "id": 4543,
+          "n_words": 15,
+          "seconds": 1.8007337710000684,
+          "texts_scored": 1659
+        },
+        {
+          "set": "sentfin_single_test",
+          "id": 4128,
+          "n_words": 12,
+          "seconds": 2.5913552100000743,
+          "texts_scored": 4096
+        },
+        {
+          "set": "sentfin_single_test",
+          "id": 3820,
+          "n_words": 10,
+          "seconds": 0.7897782649999954,
+          "texts_scored": 1024
+        }
+      ],
+      "estimated_seconds": {
+        "full": {
+          "total": 4340.684220361383,
+          "by_set": {
+            "financial_phrasebank_test": 2666.4612317375213,
+            "sentfin_single_test": 1674.2229886238624
+          }
+        },
+        "sample": {
+          "total": 1258.089339706257,
+          "by_set": {
+            "financial_phrasebank_test": 983.1591138620105,
+            "sentfin_single_test": 274.93022584424654
+          }
+        }
+      }
+    },
+    "fine_tuned_sentfin": {
+      "timed": [
+        {
+          "set": "financial_phrasebank_test",
+          "id": 2193,
+          "n_words": 19,
+          "seconds": 2.1681236160000026,
+          "texts_scored": 2860
+        },
+        {
+          "set": "financial_phrasebank_test",
+          "id": 408,
+          "n_words": 30,
+          "seconds": 8.434155624999903,
+          "texts_scored": 7843
+        },
+        {
+          "set": "financial_phrasebank_test",
+          "id": 78,
+          "n_words": 47,
+          "seconds": 26.850782311000103,
+          "texts_scored": 20412
+        },
+        {
+          "set": "financial_phrasebank_test",
+          "id": 916,
+          "n_words": 17,
+          "seconds": 2.110648362999882,
+          "texts_scored": 2248
+        },
+        {
+          "set": "financial_phrasebank_test",
+          "id": 809,
+          "n_words": 24,
+          "seconds": 4.203404873000181,
+          "texts_scored": 4984
+        },
+        {
+          "set": "sentfin_single_test",
+          "id": 1901,
+          "n_words": 6,
+          "seconds": 0.21558072699986042,
+          "texts_scored": 64
+        },
+        {
+          "set": "sentfin_single_test",
+          "id": 427,
+          "n_words": 8,
+          "seconds": 0.43464807700001984,
+          "texts_scored": 256
+        },
+        {
+          "set": "sentfin_single_test",
+          "id": 4543,
+          "n_words": 15,
+          "seconds": 1.5310401189999538,
+          "texts_scored": 1645
+        },
+        {
+          "set": "sentfin_single_test",
+          "id": 4128,
+          "n_words": 12,
+          "seconds": 2.225200520999806,
+          "texts_scored": 4096
+        },
+        {
+          "set": "sentfin_single_test",
+          "id": 3820,
+          "n_words": 10,
+          "seconds": 0.8064517470002102,
+          "texts_scored": 1024
+        }
+      ],
+      "estimated_seconds": {
+        "full": {
+          "total": 4158.293094230185,
+          "by_set": {
+            "financial_phrasebank_test": 2720.406354186169,
+            "sentfin_single_test": 1437.886740044015
+          }
+        },
+        "sample": {
+          "total": 1239.1699794855474,
+          "by_set": {
+            "financial_phrasebank_test": 1003.0493857146527,
+            "sentfin_single_test": 236.12059377089477
+          }
+        }
+      }
+    }
+  },
+  "not_run": {},
+  "git_commit": "b26cc6903250f8e5f8ede6f40df0e9e4a4bfc45c"
+}

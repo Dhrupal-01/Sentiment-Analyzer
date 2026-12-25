@@ -1,1 +1,33 @@
-% Pending: the faithfulness evaluation fixed in ADR-052 has not been run yet; `reports/explainability/faithfulness_results.json` holds no normalized AOPC results.
+\begin{table*}[t]
+\centering
+\caption{Normalized comprehensiveness by deletion of words (0 is the worst order for the headline and model, 1 the best), mean over headlines with a 95\% CI from 1,000 bootstrap resamples. Headlines: PhraseBank test: 200; PhraseBank, 19 words or fewer: 146; SEntFiN single test: 200, from a fixed sample of 200 headlines per set (seed 42). The PhraseBank test column weights the short and the long sentences by their share of the whole split (ADR-057). Bounds: exact on headlines of 12 words or fewer; above that, those of a beam search of width 10, moved out to every order scored for the headline, and unverified (ADR-063). Headlines with exact bounds: PhraseBank test, 39 of 200 (11.4\%); PhraseBank, 19 words or fewer, 39 of 146 (26.7\%); SEntFiN single test, 150 of 200 (75.0\%). Integrated Gradients is an approximation: its integral along the path is a sum over a fixed number of steps. SHAP is an approximation: its Shapley values are estimated from sampled permutations.}
+\label{tab:faithfulness}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llccc}
+\toprule
+Model & Method & PhraseBank test & PhraseBank, 19 words or fewer & SEntFiN single test \\
+\midrule
+Twitter-RoBERTa & Occlusion & 0.587 [0.556, 0.620] & 0.596 [0.559, 0.632] & 0.697 [0.668, 0.725] \\
+Twitter-RoBERTa & Integrated Gradients & 0.417 [0.385, 0.455] & 0.463 [0.426, 0.501] & 0.585 [0.554, 0.617] \\
+Twitter-RoBERTa & SHAP & 0.614 [0.581, 0.648] & 0.676 [0.644, 0.708] & 0.773 [0.748, 0.795] \\
+Twitter-RoBERTa & Random orders & 0.287 [0.269, 0.306] & 0.338 [0.314, 0.362] & 0.418 [0.398, 0.438] \\
+Fine-tuned DistilRoBERTa & Occlusion & 0.487 [0.424, 0.552] & 0.519 [0.461, 0.579] & 0.733 [0.684, 0.780] \\
+Fine-tuned DistilRoBERTa & Integrated Gradients & 0.556 [0.489, 0.631] & 0.543 [0.483, 0.609] & 0.697 [0.640, 0.751] \\
+Fine-tuned DistilRoBERTa & SHAP & 0.604 [0.535, 0.680] & 0.650 [0.593, 0.706] & 0.856 [0.821, 0.890] \\
+Fine-tuned DistilRoBERTa & Random orders & 0.260 [0.223, 0.300] & 0.278 [0.245, 0.313] & 0.390 [0.354, 0.424] \\
+FinBERT & Occlusion & 0.451 [0.396, 0.507] & 0.458 [0.407, 0.509] & 0.719 [0.681, 0.753] \\
+FinBERT & Integrated Gradients & 0.445 [0.387, 0.510] & 0.428 [0.370, 0.493] & 0.660 [0.616, 0.703] \\
+FinBERT & SHAP & 0.572 [0.520, 0.634] & 0.554 [0.499, 0.609] & 0.796 [0.759, 0.826] \\
+FinBERT & Random orders & 0.248 [0.221, 0.280] & 0.256 [0.229, 0.284] & 0.411 [0.383, 0.435] \\
+DistilRoBERTa fine-tuned on SEntFiN & Occlusion & 0.553 [0.491, 0.618] & 0.492 [0.435, 0.556] & 0.679 [0.631, 0.722] \\
+DistilRoBERTa fine-tuned on SEntFiN & Integrated Gradients & 0.592 [0.534, 0.653] & 0.510 [0.447, 0.575] & 0.744 [0.702, 0.781] \\
+DistilRoBERTa fine-tuned on SEntFiN & SHAP & 0.717 [0.670, 0.763] & 0.669 [0.617, 0.721] & 0.882 [0.853, 0.908] \\
+DistilRoBERTa fine-tuned on SEntFiN & Random orders & 0.221 [0.189, 0.257] & 0.206 [0.177, 0.238] & 0.367 [0.341, 0.393] \\
+Averaged over the four models & Occlusion & 0.519 [0.480, 0.564] & 0.516 [0.476, 0.556] & 0.707 [0.678, 0.735] \\
+Averaged over the four models & Integrated Gradients & 0.502 [0.459, 0.558] & 0.486 [0.442, 0.535] & 0.672 [0.637, 0.704] \\
+Averaged over the four models & SHAP & 0.627 [0.587, 0.673] & 0.637 [0.600, 0.679] & 0.827 [0.802, 0.848] \\
+Averaged over the four models & Random orders & 0.254 [0.231, 0.280] & 0.270 [0.247, 0.293] & 0.396 [0.376, 0.415] \\
+\bottomrule
+\end{tabular}
+\end{table*}
