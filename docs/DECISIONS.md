@@ -1045,3 +1045,29 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
 - **Alternatives Rejected**:
   - **Keeping the nightly collection**: Rejected for the reasons of ADR-047.
   - **Hosting the API on a free server**: Rejected for the owner's reason above.
+
+## ADR-069: The Site's Highlighted Words Are Recomputed, and Checked against the Faithfulness Run
+- **Date**: 2026-12-25
+- **Problem**: The Explore page shows, for the faithfulness run's sample, the three explanations as highlighted words with their normalized comprehensiveness. The run (ADR-061) saved each headline's scores and bounds, but not the explainers' word weights.
+- **Decision**:
+  - **What is recomputed**: `scripts/recompute_weights.py` recomputes the word weights of occlusion, Integrated Gradients and SHAP for the 200 SEntFiN single test headlines the run sampled, for the two fine-tuned models, as the owner asked. It writes them to `reports/demo/explanations.json`.
+  - **With the run's code, weights, data and settings**: The script refuses to run unless:
+    - `src/news_sentiment` is unchanged since the run's commit (`git diff`);
+    - each model's version, with the SHA-256 of its weights, is the one in the run's checkpoint;
+    - SEntFiN single test has the SHA-256 the run read.
+    It takes the settings from the checkpoint and the batch size of 64 the run used, and follows the calls of the run's `evaluate_headline` for each headline. It runs on this Mac's CPU, and the file records the device and library versions.
+  - **The check the owner asked for**: For the first 5 headlines of each model's sample, the script runs the whole evaluation again, bounds included. Each method's normalized comprehensiveness must be within 1e-4 of the run's, with the same predicted label.
+  - **A check of every explanation**: For each of the 400 headline-model pairs, the script also deletes the words in each method's recomputed order and normalizes that AOPC by the bounds the run saved. That score is compared with the run's, under the same tolerance.
+  - **What the site shows**:
+    - The scores are the run's own, from `reports/explainability/headlines/`.
+    - Only the highlighted words come from the recomputed weights, and the page says that they were recomputed.
+    - A model whose check failed would get its scores without highlights.
+  - **The other models and the PhraseBank sample**: Twitter-RoBERTa, FinBERT and the PhraseBank sample get no recomputed weights, so the site shows no explanation for them.
+  - **The label of the approximations**: The page labels SHAP and Integrated Gradients as approximations, with the reasons the results file gives (ADR-065).
+- **Reasoning**:
+  - The faithfulness run produced the scores. Recomputing it whole would change files in `reports/` that a T4 run wrote, and would cost a T4.
+  - The owner allowed a recomputation on this Mac if it took at most 30 minutes, and it did.
+  - A recomputed weight could differ from the run's through the device or library versions. The two checks show by how much, on scores the run saved.
+- **Alternatives Rejected**:
+  - **Scores without highlights**: The owner's fallback if the recomputation took longer than 30 minutes. Rejected because it did not.
+  - **Checking only the 5 headlines**: Rejected because the check of every explanation costs little, and it covers every highlight the site shows.
