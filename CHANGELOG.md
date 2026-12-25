@@ -11,12 +11,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - The 1.0.0 dashboard described below was redesigned (2026-10-14): four pages (Headlines, Try, Compare, Results) with small hand-written SVG charts instead of Recharts.
+- The dashboard was replaced by a static site on GitHub Pages (2026-12-25, ADR-068, ADR-073, ADR-074).
+  - It has three pages: Results, Explore and Try a headline.
+  - It reads only `frontend/public/data/site-data.json`, which `scripts/build_site_data.py` writes from `reports/` and `data/` (ADR-072).
+  - Try a headline runs DistilRoBERTa fine-tuned on SEntFiN, as int8 ONNX, in the visitor's browser (ADR-070, ADR-071).
+  - The backend still runs locally.
 - SHAP is computed with `shap.explainers.Permutation` over one player per word, and Integrated Gradients maps tokenizer pieces onto words by character offsets (ADR-034, ADR-035).
 - The notebooks are `01_evaluate_pretrained.ipynb`, `02_finetune.ipynb`, `03_faithfulness.ipynb` and `04_finetune_sentfin.ipynb`.
 - `POST /api/v1/topics` requires the API key; topic queries are terms separated by `OR`.
 - `scripts/check_claims.py` compares the numbers in the README, this changelog and `docs/` with `reports/`, instead of banning specific values.
 
 ### Removed
+- From the site (2026-12-25, ADR-074):
+  - the headlines feed;
+  - Compare;
+  - "Add topic";
+  - the API client;
+  - the Vercel, Netlify and frontend Docker files.
+- The scheduled collection workflow (2026-12-25, ADR-068). It called an API that is not deployed.
 - `data/benchmarks/human_rationales.jsonl` and its plausibility results (2026-10-14): the rationales were synthetic, not human annotations.
 - Numbers in `docs/EXPLAINABILITY.md` that did not come from real runs (2026-12-19): faithfulness results for RoBERTa, FinBERT and the fine-tuned model, VADER results for Integrated Gradients and SHAP, a plausibility study, and agreement tables and case studies for models that never ran. The file is now regenerated from a VADER-only run.
 - Case studies in `docs/EXPLAINABILITY.md` whose sentences came from no dataset or from the synthetic development set, and an in-domain error row in `docs/ERROR_ANALYSIS.md` that no run produced (2026-12-19).
