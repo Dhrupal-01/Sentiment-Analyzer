@@ -1041,8 +1041,20 @@ def _assert_every_number_is_checked(
         wrong = (token[0] if token[0] in "+-" else "") + "9.999"
         doc.write_text(section[: match.start()] + wrong + section[match.end() :], encoding="utf-8")
         errors = check_claims.check_model_numbers()
-        assert any(f"'{wrong}'" in e for e in errors), f"{token} at {match.start()} is unchecked"
+        named = (f"'{wrong}'", f"'{wrong}%'")  # a percentage is named with its sign
+        found = any(n in e for e in errors for n in named)
+        assert found, f"{token} at {match.start()} is unchecked"
     return len(tokens)
+
+
+def test_a_checked_percentage_counts_as_checked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """check_claims names a percentage with its sign ('9.999%'), so a section that gives one
+    must pass the test of its numbers when the check catches it. 1.0% is the beam's tolerance."""
+    section = "The beam must match the exact bounds within 1.0% of the explained probability."
+
+    assert _assert_every_number_is_checked("docs/x.md", section, tmp_path, monkeypatch) == 1
 
 
 @pytest.mark.parametrize("name", list(CONCLUSIONS))
