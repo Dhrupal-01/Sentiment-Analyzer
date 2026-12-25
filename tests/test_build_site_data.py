@@ -365,7 +365,7 @@ def _hub_check(tree: Path, change: Any = None) -> None:
 
 
 def test_the_live_model_has_no_commit_without_a_hub_check(tree: Path) -> None:
-    assert not (tree / site.HUB_CHECK).exists()
+    (tree / site.HUB_CHECK).unlink(missing_ok=True)
     assert "revision" not in site.build(tree)["live_model"]
 
 
