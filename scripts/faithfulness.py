@@ -558,6 +558,11 @@ def summarize_only(args: argparse.Namespace) -> int:
     return 0
 
 
+# Each validation split by the test set it stands in for. The validation headlines are loaded
+# under the test sets' keys, so their records name their split by these keys instead.
+VAL_SET_KEYS = {PHRASEBANK_KEY: "financial_phrasebank_val", SENTFIN_KEY: "sentfin_single_val"}
+
+
 def _val_sets(args: argparse.Namespace) -> dict[str, HeadlineSet]:
     return load_sets(0, Path(args.val_phrasebank_path), Path(args.val_sentfin_path))
 
@@ -591,7 +596,7 @@ def estimate_runtime(args: argparse.Namespace) -> int:
                 record = evaluate_headline(h.text, h.key, model, config)
                 timed.append(
                     {
-                        "set": key,
+                        "set": VAL_SET_KEYS[key],
                         "id": h.id,
                         "n_words": h.n_words,
                         "seconds": record["seconds"],
@@ -601,7 +606,9 @@ def estimate_runtime(args: argparse.Namespace) -> int:
         for target, sets in targets.items():
             by_set: dict[str, float] = {}
             for key in RUN_SET_KEYS:
-                pairs = [(t["n_words"], t["seconds"]) for t in timed if t["set"] == key]
+                pairs = [
+                    (t["n_words"], t["seconds"]) for t in timed if t["set"] == VAL_SET_KEYS[key]
+                ]
                 by_set[key] = estimate_seconds(pairs, [h.n_words for h in sets[key].headlines])
             estimated[target] = {"total": sum(by_set.values()), "by_set": by_set}
         out[name] = {"timed": timed, "estimated_seconds": estimated}
@@ -630,8 +637,8 @@ def estimate_runtime(args: argparse.Namespace) -> int:
 def _val_provenance(args: argparse.Namespace, models: dict[str, SentimentModel]) -> dict[str, Any]:
     """Provenance of an output measured on the validation splits, as reports/ requires."""
     val_paths = {
-        "financial_phrasebank_val": Path(args.val_phrasebank_path),
-        "sentfin_single_val": Path(args.val_sentfin_path),
+        VAL_SET_KEYS[PHRASEBANK_KEY]: Path(args.val_phrasebank_path),
+        VAL_SET_KEYS[SENTFIN_KEY]: Path(args.val_sentfin_path),
     }
     val_shas = {key: get_file_sha256(p) for key, p in val_paths.items()}
     return {
@@ -682,11 +689,16 @@ def beam_check(args: argparse.Namespace) -> int:
 
     for name, model in models.items():
         records = [
-            {"set": h.set_key, "id": h.id, **bound_gaps(h.text, model, sizes, TARGET_PREDICTED)}
+            {
+                "set": VAL_SET_KEYS[h.set_key],
+                "id": h.id,
+                **bound_gaps(h.text, model, sizes, TARGET_PREDICTED),
+            }
             for h in short
         ]
         long_records = [
-            {"set": h.set_key, "id": h.id, **beam_stability(h.text, model, sizes)} for h in long
+            {"set": VAL_SET_KEYS[h.set_key], "id": h.id, **beam_stability(h.text, model, sizes)}
+            for h in long
         ]
         out[name] = {
             "headlines": len(records),
