@@ -179,7 +179,32 @@ def test_every_generated_faithfulness_number_passes_the_number_check(
     check_claims.check_marker_sections(update=True)
     assert check_claims.check_marker_sections(update=False) == []
 
-    assert check_claims.check_model_numbers() == []
+    assert _on_generated_lines(check_claims.check_model_numbers(), tmp_path) == []
+
+    # A wrong number in a generated section is still caught
+    report = tmp_path / "docs/report/REPORT.md"
+    text = report.read_text(encoding="utf-8")
+    first = re.compile(r"\d\.\d{3}").search(text, text.index("BEGIN:generated:report_faithfulness"))
+    assert first is not None
+    report.write_text(text[: first.start()] + "9.999" + text[first.end() :], encoding="utf-8")
+    assert _on_generated_lines(check_claims.check_model_numbers(), tmp_path) != []
+
+
+def _on_generated_lines(errors: list[str], root: Path) -> list[str]:
+    """The errors on a line of a generated section. Prose outside the markers, such as the
+    conclusion, cites the real run, which a test of a made-up run replaces; the tests of the
+    conclusion and of the faithfulness prose check it against the real run."""
+    kept = []
+    for error in errors:
+        rel, line = error.split(":", 2)[:2]
+        text = (root / rel).read_text(encoding="utf-8")
+        spans = [
+            (text[: m.start()].count("\n") + 1, text[: m.end()].count("\n") + 1)
+            for m in GENERATED.finditer(text)
+        ]
+        if any(first <= int(line) <= last for first, last in spans):
+            kept.append(error)
+    return kept
 
 
 def test_the_old_faithfulness_run_is_shown_nowhere(
@@ -255,9 +280,25 @@ def _tree_with_doc(
     return check_claims
 
 
+def _without_faithfulness(tmp_path: Path) -> None:
+    """Remove the copied faithfulness results, so a test about other numbers does not depend
+    on the values the real run holds."""
+    (tmp_path / "reports" / "explainability" / "faithfulness_results.json").unlink(missing_ok=True)
+
+
 def _keep_only(tmp_path: Path, keep: list[str], not_run: list[str]) -> None:
     """Make the copied benchmark results hold only `keep`, with `not_run` recorded as not run,
-    so a test does not depend on which models the real reports/ hold."""
+    so a test does not depend on which models the real reports/ hold.
+
+    The copied faithfulness results go as well: their averages over the models cannot be cut
+    down to `keep`, so no kept model may have them.
+    """
+    faith_path = tmp_path / "reports" / "explainability" / "faithfulness_results.json"
+    if faith_path.exists():
+        faith = json.loads(faith_path.read_text(encoding="utf-8"))
+        scored = set((faith.get("results") or {}).get("scores", {}))
+        assert not scored & set(keep), f"faithfulness results for kept models {scored & set(keep)}"
+    _without_faithfulness(tmp_path)
     bench_path = tmp_path / "reports" / "eval" / "benchmark_results.json"
     bench = json.loads(bench_path.read_text(encoding="utf-8"))
     for key, items in list(bench.items()):
@@ -961,6 +1002,7 @@ def test_the_prediction_is_accepted_only_where_adr_048_is_cited_as_the_predictio
         ]
     )
     check_claims = _tree_with_doc(tmp_path, monkeypatch, doc)
+    _without_faithfulness(tmp_path)
     (tmp_path / "docs/DECISIONS.md").write_text(ADR_048.format(value="0.65"), encoding="utf-8")
 
     assert check_claims.check_model_numbers() == [
@@ -1024,8 +1066,20 @@ def _assert_every_number_is_checked(
         wrong = (token[0] if token[0] in "+-" else "") + "9.999"
         doc.write_text(section[: match.start()] + wrong + section[match.end() :], encoding="utf-8")
         errors = check_claims.check_model_numbers()
-        assert any(f"'{wrong}'" in e for e in errors), f"{token} at {match.start()} is unchecked"
+        named = (f"'{wrong}'", f"'{wrong}%'")  # a percentage is named with its sign
+        found = any(n in e for e in errors for n in named)
+        assert found, f"{token} at {match.start()} is unchecked"
     return len(tokens)
+
+
+def test_a_checked_percentage_counts_as_checked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """check_claims names a percentage with its sign ('9.999%'), so a section that gives one
+    must pass the test of its numbers when the check catches it. 1.0% is the beam's tolerance."""
+    section = "The beam must match the exact bounds within 1.0% of the explained probability."
+
+    assert _assert_every_number_is_checked("docs/x.md", section, tmp_path, monkeypatch) == 1
 
 
 @pytest.mark.parametrize("name", list(CONCLUSIONS))

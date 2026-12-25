@@ -920,6 +920,7 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
   - **No width passed**: On that run no width passed for every model, so the rule gives width 10.
   - **Where the numbers will be**: The output of that run is not in `reports/`, which PR A leaves unchanged, so none of its numbers is given here. The notebook reruns the same check on the GPU into `reports/explainability/beam_check_val.json`, and its numbers can be cited from there.
   - **The T4 rerun is only reported**: The width stays 10 whatever the notebook's rerun of this check shows. ADR-063 fixed it before the run, and the owner decided on 2026-12-24 that a different outcome on the T4 does not reopen it.
+  - **What the T4 rerun showed**: The notebook reran the check on the T4 at commit b26cc69, into `reports/explainability/beam_check_val.json`. There too no width passed for every model, so the rule gives width 10 as well.
   - **Why a beam misses**: The probability can barely move for most sets of deleted words and fall only once a particular group of words is gone. A narrow beam then has nothing to follow in its first steps. `GroupModel` in `tests/faithfulness_fakes.py` is built that way, and a beam of width 2 misses its exact bound (`tests/test_faithfulness_eval.py`). A wider beam scores more texts per headline (ADR-055), and on the longest PhraseBank sentences one wide enough to try most sets of words would not fit the T4 budget of ADR-061.
 - **Decision**: The owner chose this after seeing the check.
   - **Bounds**: Exact bounds normalize every headline of 12 words or fewer (`EXACT_BOUNDS_WORDS`, the limit of the exact search in ADR-055). Above that, the beam of width 10 (`BEAM_SIZE`) finds them, and the outputs and documents call those bounds unverified. Each record says which it used (`bounds.source`).
@@ -1014,3 +1015,16 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
   - **Captum's convergence delta**: Rejected for the reason above.
   - **Pinning RoBERTa's position ids so that Captum's delta measures the path**: Rejected because it needs the position rule of each architecture. Scoring the start of the path from its embeddings works for all four models.
   - **More steps where the error is large**: Rejected because the steps are fixed before the run and set its runtime (ADR-061). The error is reported instead.
+
+## ADR-067: The Set Named in the Records of the Two Validation Checks
+- **Date**: 2026-12-25
+- **Status**: Applies to `reports/explainability/beam_check_val.json` and `reports/explainability/runtime_estimate.json` as the T4 run at commit b26cc69 wrote them.
+- **Problem**: The beam check (ADR-063) and the runtime estimate (ADR-061) load the validation splits under the test sets' keys. So in those two files, each record of a validation headline names `financial_phrasebank_test` or `sentfin_single_test` as its set.
+  - **Only the name is wrong**: The provenance of both files names the validation files, with their SHA-256. Every id in their records is in a validation file and in no test file, since the splits share no id. No test headline was timed or checked.
+- **Decision**:
+  - **The script**: From commit d6ffb58, those records name the validation split, `financial_phrasebank_val` or `sentfin_single_val`, the names their provenance uses (`test_records_of_validation_headlines_name_their_validation_split`).
+  - **The two files**: They stay as the run wrote them, because `reports/` is not edited by hand. In them, a record's set is the test set whose validation split the headline came from.
+- **Reasoning**:
+  - The runtime estimate cannot be rerun: the run chose its sample size from that estimate, and the results file records it (ADR-061). The beam check could be rerun on a T4, but that would change only the names.
+- **Alternatives Rejected**:
+  - **Relabelling the records with a script**: Rejected because it would change a run's output after the fact.

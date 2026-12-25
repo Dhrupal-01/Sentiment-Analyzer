@@ -362,6 +362,32 @@ def test_the_beam_check_compares_long_headlines_with_the_widest_beam(
     assert check["long_records"][0]["id"] == 1
 
 
+def test_records_of_validation_headlines_name_their_validation_split(
+    monkeypatch: pytest.MonkeyPatch, data: dict[str, Path], tmp_path: Path
+) -> None:
+    """The beam check and the runtime estimate run on validation headlines, so each record
+    names the validation split it came from, as their provenance does, and never a test set."""
+    _use(monkeypatch, {"additive": AdditiveModel()})
+    fpb_val = _jsonl(tmp_path / "fpb_val.jsonl", [(101, "up gain"), (102, "firm up now")])
+    sf_val = _jsonl(tmp_path / "sf_val.jsonl", [(110, "gain firm"), (111, "up today")])
+    val = ["--val-phrasebank-path", str(fpb_val), "--val-sentfin-path", str(sf_val)]
+    beam, estimate = tmp_path / "beam.json", tmp_path / "estimate.json"
+
+    assert _run(monkeypatch, data, "--beam-check", str(beam), "--beam-sizes", "1,2", *val) == 0
+    assert _run(monkeypatch, data, "--estimate-runtime", str(estimate), *val) == 0
+
+    splits = {
+        101: "financial_phrasebank_val",
+        102: "financial_phrasebank_val",
+        110: "sentfin_single_val",
+        111: "sentfin_single_val",
+    }
+    records = json.loads(beam.read_text())["models"]["additive"]["records"]
+    timed = json.loads(estimate.read_text())["models"]["additive"]["timed"]
+    assert {r["id"]: r["set"] for r in records} == splits
+    assert {t["id"]: t["set"] for t in timed} == splits
+
+
 def test_the_estimate_scales_by_the_square_of_the_word_count() -> None:
     from news_sentiment.evaluation.faithfulness import estimate_seconds
 
