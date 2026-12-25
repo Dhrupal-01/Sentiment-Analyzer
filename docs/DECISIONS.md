@@ -1138,3 +1138,34 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
   - **onnxruntime's MatMulNBitsQuantizer**: Rejected. At 8 bits it leaves the embedding table, the largest weight, in float32, and it does not write 8-bit weights as DequantizeLinear.
   - **`session.qdq_matmulnbits_accuracy_level` set to 0**: Rejected, although it also agreed with the browser. It keeps the fused kernel, computing in float. Turning the fusion off runs the operators the file contains.
   - **The float32 model in the browser**: Still rejected, for its download (ADR-070).
+
+## ADR-072: The Site's Data Is One Generated File, with One Schema Checked in Python and in the Browser
+- **Date**: 2026-12-25
+- **Problem**: The static site (ADR-068) shows the study's results and headlines with no API. No number on it may be typed by hand, and a stale copy must not go unnoticed.
+- **Decision**:
+  - **One file**: `scripts/build_site_data.py` writes `frontend/public/data/site-data.json` from `reports/` and `data/`. The site reads only that file and the live model.
+  - **One schema**: The zod schema in `frontend/src/data/siteData.ts` is the only definition of the file. It is versioned by `schema_version`, and it refuses unknown keys.
+    - A frontend test exports it to `frontend/src/data/site-data.schema.json` and fails when the two differ.
+    - The script validates its output against that JSON Schema with `jsonschema` before writing, and writes nothing if it fails.
+    - The site parses the file with the zod schema when it reads it, and shows the error if it does not match.
+  - **Provenance**: The file lists every input with its SHA-256. It holds no date or commit, so the same inputs give the same bytes.
+  - **Kept current**: `tests/test_site_data_current.py` rebuilds the file and fails if the committed copy differs. `python scripts/build_site_data.py --check` does the same.
+  - **Copied, not computed**: Each fraction in the file is a value of a report; a test checks this. The script only selects, renames and orders. Counts of items are the lengths of the files in `data/`.
+  - **What the script refuses**:
+    - a failed ONNX quality check or browser check;
+    - a browser check of a file other than the one measured;
+    - a model scored on other items than the test set, or gold labels that differ from `data/`;
+    - faithfulness results without the six main comparisons;
+    - per-headline records that changed since the weights were recomputed.
+  - **The order of the models**: By macro-F1 on SEntFiN single test, highest first; ties follow the catalog's order. The default model is DistilRoBERTa fine-tuned on SEntFiN, as the owner asked.
+  - **Table 3**: As in `REPORT.md`: the scores of every method, the random orders included; the six main comparisons; and, exploratory, the differences of the main method pairs on every model and set, and comparisons 4 to 6 on the headlines with exact bounds only.
+  - **Interval levels**: A confidence level is shown only where a report records one: the drops, the paired comparisons, the decision accuracies and the faithfulness intervals. `benchmark_results.json` records neither the level nor the resample count of each macro-F1 interval, so the site gives neither.
+  - **Examples for Try a headline**: Four SEntFiN single test headlines, drawn with seed 42 from `data/benchmarks/sentfin/test.jsonl`. None is written for the site.
+- **Reasoning**:
+  - One file keeps the site independent of the shape of each report, and lets one test check that it is current.
+  - Python and TypeScript each check the same schema, so neither side can drift from the other unnoticed.
+  - Keeping the reports' values unrounded lets the test trace each one, and the site rounds only to display them.
+- **Alternatives Rejected**:
+  - **Reading `reports/` from the browser**: Rejected. It would ship every per-headline record whole, and tie the site to every report's shape.
+  - **A schema written in Python and turned into TypeScript types**: Rejected. Types alone check nothing at run time, and the site is the reader that must refuse a broken file.
+  - **Typing the macro-F1 interval's level from `tables.py`**: Rejected. It is not a value any report recorded.
