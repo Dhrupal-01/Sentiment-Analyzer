@@ -299,6 +299,55 @@ def test_the_browser_check_must_be_of_the_measured_file(tree: Path) -> None:
         site.build(tree)
 
 
+def test_each_macro_f1_and_its_interval_come_from_their_own_fields(tree: Path) -> None:
+    benchmark = json.loads((tree / site.BENCHMARK).read_text())
+    entries = {
+        key: {e["model_name"]: e["metrics"] for e in benchmark[key]}
+        for key in (site.FPB_KEY, site.SENTFIN_TEST_KEY)
+    }
+    rows = site.build(tree)["results"]["domain_gap"]["rows"]
+    for row in rows:
+        for column, key in (("phrasebank", site.FPB_KEY), ("sentfin", site.SENTFIN_TEST_KEY)):
+            if row[column] is None:
+                continue
+            metrics = entries[key][row["model"]]
+            low, high = metrics["bootstrap_ci_macro_f1"]
+            assert row[column] == {"macro_f1": metrics["macro_f1"], "ci_low": low, "ci_high": high}
+
+
+def test_the_live_model_takes_each_number_from_its_own_field(tree: Path) -> None:
+    onnx = json.loads((tree / site.ONNX_CHECK).read_text())
+    browser = json.loads((tree / site.BROWSER_CHECK).read_text())
+    live = site.build(tree)["live_model"]
+    assert live["bytes"] == onnx["files"]["int8"]["bytes"]
+    assert live["headlines"] == onnx["results"]["headlines"]
+    assert live["macro_f1_pytorch"] == onnx["results"]["pytorch"]["macro_f1"]
+    assert live["macro_f1_int8"] == onnx["results"]["onnx_int8"]["macro_f1"]
+    assert live["macro_f1_drop"] == onnx["macro_f1_drop"]
+    assert live["drop_limit"] == onnx["drop_limit"]
+    assert live["labels_as_pytorch"] == onnx["results"]["onnx_int8"]["labels_as_pytorch"]
+    checked = browser["results"]
+    assert live["browser_check"] == {
+        "headlines": checked["headlines"],
+        "labels_equal": checked["labels_equal"],
+        "largest_probability_gap": checked["largest_probability_gap"],
+        "largest_weight_gap": checked["largest_weight_gap"],
+        "tolerance": browser["settings"]["tolerance"],
+    }
+
+
+def test_a_model_whose_recomputed_labels_differ_from_the_run_shows_no_highlights(
+    tree: Path,
+) -> None:
+    def change(d: dict[str, Any]) -> None:
+        d["models"]["fine_tuned"]["labels_match_run"] = False
+
+    _edit(tree, site.EXPLANATIONS, change)
+    data = site.build(tree)
+    assert all(i["weights"] is None for i in _items(data, "fine_tuned"))
+    assert all(i["weights"] is not None for i in _items(data, "fine_tuned_sentfin"))
+
+
 def test_live_model_examples_are_test_headlines_drawn_with_the_seed(tree: Path) -> None:
     live = site.build(tree)["live_model"]
     rows = site.Inputs(tree).jsonl(site.SENTFIN_DIR / "test.jsonl")
