@@ -31,6 +31,10 @@
    "sha256": "17e5ebaa2df9c08338afc6fbe59d569f43a0971266390106b74bca3e6d07f1d3"
   },
   {
+   "path": "reports/demo/hub_check.json",
+   "sha256": "3b3001c941b24d2af9e634c2b14bebd3bf980efc8aab3a9c228442f1f862813c"
+  },
+  {
    "path": "reports/demo/onnx_check.json",
    "sha256": "cbb941a62119a282d9ce2868dbca38ebf23ee8edbedad73a98ddb7db0aa74848"
   },
@@ -50423,6 +50427,7 @@
  },
  "live_model": {
   "repo": "Dhrupal-02/distilroberta-sentfin-onnx",
+  "revision": "dc5b078d54224eb6ed1eb477f336cc5c0f89186c",
   "file": "onnx/model_int8.onnx",
   "bytes": 85463627,
   "sha256": "be51b9da4ecba1f01314c8e7fce9ec38024e0464c0445090aa0f8efd405ec7a9",
