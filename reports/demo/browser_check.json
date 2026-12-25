@@ -1,0 +1,452 @@
+{
+  "provenance": {
+    "git_commit": "b3f60f8eb57461db294b819bde01e85e363376dc",
+    "run_mode": "real",
+    "model_id": "fine_tuned_sentfin",
+    "model_revision": "fine_tuned_sentfin@sha256:be51b9da4ecba1f01314c8e7fce9ec38024e0464c0445090aa0f8efd405ec7a9",
+    "created_at": "2026-12-25T14:33:03.124741+00:00",
+    "device": "cpu",
+    "libraries": {
+      "torch": "2.16.0",
+      "transformers": "5.27.1",
+      "onnx": "1.24.0",
+      "onnxscript": "0.7.2",
+      "onnxruntime": "1.32.0",
+      "numpy": "2.5.5"
+    },
+    "onnx_sha256": "be51b9da4ecba1f01314c8e7fce9ec38024e0464c0445090aa0f8efd405ec7a9",
+    "dataset": "sentfin_single_test",
+    "dataset_sha256": "f4d2908d92f4d4cd773ebe0a3aea2024288c8170e2c32ccaa374758765eea8ed"
+  },
+  "settings": {
+    "headlines": 50,
+    "seed": 42,
+    "tolerance": 0.001,
+    "explanation": "leave-one-out occlusion of the predicted label's probability",
+    "onnxruntime_session_config": {
+      "session.disable_quant_qdq": "1"
+    },
+    "browser_backend": "onnxruntime-web, WebAssembly, one thread"
+  },
+  "browser": {
+    "name": "Google Chrome (headless)",
+    "version": "159.0.8154.113",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "versions": {
+      "transformers": "4.3.2",
+      "onnxruntime": "1.31.0-dev.20260914-8d85527a0"
+    },
+    "external_requests": [],
+    "console_errors": []
+  },
+  "results": {
+    "headlines": 50,
+    "labels_equal": 50,
+    "words_equal": 50,
+    "largest_probability_gap": 1.0772496186195468e-06,
+    "largest_weight_gap": 4.929941356479617e-06,
+    "per_headline": [
+      {
+        "id": 1772,
+        "label_python": "neutral",
+        "label_browser": "neutral",
+        "probability_gap": 1.0772496186195468e-06,
+        "words_equal": true,
+        "weight_gap": 3.3607394870349694e-06
+      },
+      {
+        "id": 321,
+        "label_python": "neutral",
+        "label_browser": "neutral",
+        "probability_gap": 7.816195735088627e-08,
+        "words_equal": true,
+        "weight_gap": 1.2541698707346782e-06
+      },
+      {
+        "id": 4410,
+        "label_python": "negative",
+        "label_browser": "negative",
+        "probability_gap": 8.062609024861445e-09,
+        "words_equal": true,
+        "weight_gap": 4.6532082009775877e-07
+      },
+      {
+        "id": 3873,
+        "label_python": "negative",
+        "label_browser": "negative",
+        "probability_gap": 2.774520502235589e-09,
+        "words_equal": true,
+        "weight_gap": 1.6864652452319717e-08
+      },
+      {
+        "id": 3558,
+        "label_python": "negative",
+        "label_browser": "negative",
+        "probability_gap": 3.5323945990484162e-09,
+        "words_equal": true,
+        "weight_gap": 3.1965981195369864e-08
+      },
+      {
+        "id": 2220,
+        "label_python": "positive",
+        "label_browser": "positive",
+        "probability_gap": 1.024066276222868e-09,
+        "words_equal": true,
+        "weight_gap": 1.6921293033433926e-08
+      },
+      {
+        "id": 1629,
+        "label_python": "positive",
+        "label_browser": "positive",
+        "probability_gap": 1.1273327688021695e-08,
+        "words_equal": true,
+        "weight_gap": 1.6204820241227935e-07
+      },
+      {
+        "id": 9557,
+        "label_python": "negative",
+        "label_browser": "negative",
+        "probability_gap": 2.4685618327247028e-08,
+        "words_equal": true,
+        "weight_gap": 2.07641178695539e-07
+      },
+      {
+        "id": 1390,
+        "label_python": "neutral",
+        "label_browser": "neutral",
+        "probability_gap": 1.3558970035632e-07,
+        "words_equal": true,
+        "weight_gap": 8.705236340667e-07
+      },
+      {
+        "id": 7597,
+        "label_python": "positive",
+        "label_browser": "positive",
+        "probability_gap": 2.169338597646231e-09,
+        "words_equal": true,
+        "weight_gap": 1.902597458469657e-07
+      },
+      {
+        "id": 464,
+        "label_python": "neutral",
+        "label_browser": "neutral",
+        "probability_gap": 1.925731019092325e-09,
+        "words_equal": true,
+        "weight_gap": 6.475092906299551e-09
+      },
+      {
+        "id": 414,
+        "label_python": "neutral",
+        "label_browser": "neutral",
+        "probability_gap": 5.152450662307406e-10,
+        "words_equal": true,
+        "weight_gap": 6.634109372960495e-09
+      },
+      {
+        "id": 1470,
+        "label_python": "positive",
+        "label_browser": "positive",
+        "probability_gap": 1.3992704772647357e-09,
+        "words_equal": true,
+        "weight_gap": 2.5393990243927078e-08
+      },
+      {
+        "id": 3528,
+        "label_python": "negative",
+        "label_browser": "negative",
+        "probability_gap": 4.1913613690880425e-09,
+        "words_equal": true,
+        "weight_gap": 4.0418389257723675e-07
+      },
+      {
+        "id": 3692,
+        "label_python": "negative",
+        "label_browser": "negative",
+        "probability_gap": 1.3679044936695806e-09,
+        "words_equal": true,
+        "weight_gap": 6.475815883533187e-09
+      },
+      {
+        "id": 8818,
+        "label_python": "negative",
+        "label_browser": "negative",
+        "probability_gap": 0.0,
+        "words_equal": true,
+        "weight_gap": 4.902909467308092e-08
+      },
+      {
+        "id": 325,
+        "label_python": "neutral",
+        "label_browser": "neutral",
+        "probability_gap": 2.0178547721627638e-09,
+        "words_equal": true,
+        "weight_gap": 5.0080980473765635e-09
+      },
+      {
+        "id": 9886,
+        "label_python": "negative",
+        "label_browser": "negative",
+        "probability_gap": 7.70084884749167e-10,
+        "words_equal": true,
+        "weight_gap": 8.838263343413644e-09
+      },
+      {
+        "id": 3240,
+        "label_python": "negative",
+        "label_browser": "negative",
+        "probability_gap": 2.5227551428072537e-10,
+        "words_equal": true,
+        "weight_gap": 1.451914713124225e-06
+      },
+      {
+        "id": 7557,
+        "label_python": "positive",
+        "label_browser": "positive",
+        "probability_gap": 7.490806552823415e-08,
+        "words_equal": true,
+        "weight_gap": 4.1084233504129486e-07
+      },
+      {
+        "id": 3534,
+        "label_python": "negative",
+        "label_browser": "negative",
+        "probability_gap": 5.567023841912544e-09,
+        "words_equal": true,
+        "weight_gap": 1.9386432847934287e-07
+      },
+      {
+        "id": 7949,
+        "label_python": "positive",
+        "label_browser": "positive",
+        "probability_gap": 1.020790674211014e-09,
+        "words_equal": true,
+        "weight_gap": 1.5923445562116e-07
+      },
+      {
+        "id": 4450,
+        "label_python": "negative",
+        "label_browser": "negative",
+        "probability_gap": 6.396909473481427e-10,
+        "words_equal": true,
+        "weight_gap": 2.6576631895203207e-08
+      },
+      {
+        "id": 151,
+        "label_python": "neutral",
+        "label_browser": "neutral",
+        "probability_gap": 8.075675476428013e-09,
+        "words_equal": true,
+        "weight_gap": 4.9977265070833e-07
+      },
+      {
+        "id": 2516,
+        "label_python": "positive",
+        "label_browser": "positive",
+        "probability_gap": 2.3998035780792293e-09,
+        "words_equal": true,
+        "weight_gap": 1.0189341925759265e-08
+      },
+      {
+        "id": 7598,
+        "label_python": "positive",
+        "label_browser": "positive",
+        "probability_gap": 1.094979384941297e-08,
+        "words_equal": true,
+        "weight_gap": 5.012089407951947e-07
+      },
+      {
+        "id": 6101,
+        "label_python": "neutral",
+        "label_browser": "neutral",
+        "probability_gap": 2.4736197090646783e-08,
+        "words_equal": true,
+        "weight_gap": 5.336501485153633e-08
+      },
+      {
+        "id": 2431,
+        "label_python": "positive",
+        "label_browser": "positive",
+        "probability_gap": 6.114332373741149e-10,
+        "words_equal": true,
+        "weight_gap": 1.1338187444476233e-07
+      },
+      {
+        "id": 3492,
+        "label_python": "negative",
+        "label_browser": "negative",
+        "probability_gap": 1.4317182994716404e-09,
+        "words_equal": true,
+        "weight_gap": 1.0727714017111367e-07
+      },
+      {
+        "id": 6069,
+        "label_python": "positive",
+        "label_browser": "positive",
+        "probability_gap": 5.1113053900486705e-08,
+        "words_equal": true,
+        "weight_gap": 4.3411714278907e-06
+      },
+      {
+        "id": 1465,
+        "label_python": "positive",
+        "label_browser": "positive",
+        "probability_gap": 1.1666767107954001e-08,
+        "words_equal": true,
+        "weight_gap": 1.0320121957008155e-07
+      },
+      {
+        "id": 6772,
+        "label_python": "neutral",
+        "label_browser": "neutral",
+        "probability_gap": 3.1039716734404532e-09,
+        "words_equal": true,
+        "weight_gap": 1.3904476237058816e-08
+      },
+      {
+        "id": 1524,
+        "label_python": "positive",
+        "label_browser": "positive",
+        "probability_gap": 2.927719622292102e-09,
+        "words_equal": true,
+        "weight_gap": 3.1827841584508576e-08
+      },
+      {
+        "id": 6433,
+        "label_python": "neutral",
+        "label_browser": "neutral",
+        "probability_gap": 5.507445593327942e-09,
+        "words_equal": true,
+        "weight_gap": 1.1226877560943649e-07
+      },
+      {
+        "id": 6164,
+        "label_python": "neutral",
+        "label_browser": "neutral",
+        "probability_gap": 3.1439726710935645e-08,
+        "words_equal": true,
+        "weight_gap": 6.656845319419347e-08
+      },
+      {
+        "id": 4253,
+        "label_python": "neutral",
+        "label_browser": "neutral",
+        "probability_gap": 1.795788835828871e-07,
+        "words_equal": true,
+        "weight_gap": 1.6896877736982674e-06
+      },
+      {
+        "id": 674,
+        "label_python": "neutral",
+        "label_browser": "neutral",
+        "probability_gap": 9.050283744649334e-08,
+        "words_equal": true,
+        "weight_gap": 1.845312884718453e-07
+      },
+      {
+        "id": 8099,
+        "label_python": "positive",
+        "label_browser": "positive",
+        "probability_gap": 5.702826427235463e-10,
+        "words_equal": true,
+        "weight_gap": 1.8970823838504458e-06
+      },
+      {
+        "id": 9416,
+        "label_python": "negative",
+        "label_browser": "negative",
+        "probability_gap": 1.6760917584401902e-09,
+        "words_equal": true,
+        "weight_gap": 8.841816192539653e-07
+      },
+      {
+        "id": 1966,
+        "label_python": "positive",
+        "label_browser": "positive",
+        "probability_gap": 1.3081942418224912e-08,
+        "words_equal": true,
+        "weight_gap": 4.959777742952198e-07
+      },
+      {
+        "id": 6761,
+        "label_python": "neutral",
+        "label_browser": "neutral",
+        "probability_gap": 1.266544429334715e-07,
+        "words_equal": true,
+        "weight_gap": 6.424818111971931e-07
+      },
+      {
+        "id": 1220,
+        "label_python": "neutral",
+        "label_browser": "neutral",
+        "probability_gap": 5.204616515541716e-09,
+        "words_equal": true,
+        "weight_gap": 1.0266687611171221e-08
+      },
+      {
+        "id": 9685,
+        "label_python": "negative",
+        "label_browser": "negative",
+        "probability_gap": 1.531569096373253e-08,
+        "words_equal": true,
+        "weight_gap": 1.1616740063224995e-06
+      },
+      {
+        "id": 4640,
+        "label_python": "negative",
+        "label_browser": "negative",
+        "probability_gap": 6.811784076252506e-10,
+        "words_equal": true,
+        "weight_gap": 3.824774830185618e-09
+      },
+      {
+        "id": 6445,
+        "label_python": "negative",
+        "label_browser": "negative",
+        "probability_gap": 6.05505656725569e-09,
+        "words_equal": true,
+        "weight_gap": 9.486475196496258e-07
+      },
+      {
+        "id": 10214,
+        "label_python": "positive",
+        "label_browser": "positive",
+        "probability_gap": 2.1083006451760866e-09,
+        "words_equal": true,
+        "weight_gap": 4.929941356479617e-06
+      },
+      {
+        "id": 3143,
+        "label_python": "positive",
+        "label_browser": "positive",
+        "probability_gap": 1.1957255185990334e-09,
+        "words_equal": true,
+        "weight_gap": 8.423634456633522e-09
+      },
+      {
+        "id": 1114,
+        "label_python": "neutral",
+        "label_browser": "neutral",
+        "probability_gap": 5.0575678346709285e-08,
+        "words_equal": true,
+        "weight_gap": 3.3728332815563533e-07
+      },
+      {
+        "id": 696,
+        "label_python": "neutral",
+        "label_browser": "neutral",
+        "probability_gap": 1.1737747440676571e-08,
+        "words_equal": true,
+        "weight_gap": 3.933867154248816e-08
+      },
+      {
+        "id": 3631,
+        "label_python": "neutral",
+        "label_browser": "neutral",
+        "probability_gap": 8.44287528778409e-09,
+        "words_equal": true,
+        "weight_gap": 6.045574973967405e-08
+      }
+    ]
+  },
+  "passed": true
+}
