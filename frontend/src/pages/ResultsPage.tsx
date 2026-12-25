@@ -151,8 +151,8 @@ function DomainGap({ data, name }: { data: SiteData; name: Namer }) {
         {notReported.map((r) => (
           <p key={r.model}>
             {name(r.model)}: its drop is not reported, because it was{' '}
-            <DataText>{r.drop_reason ?? ''}</DataText>. Its model card names no SEntFiN data, so on
-            SEntFiN it is scored like the other models.
+            <DataText>{r.drop_reason ?? ''}</DataText>. On SEntFiN it is scored like the other
+            models.
           </p>
         ))}
         <p>
@@ -189,6 +189,10 @@ function Seeds({ seeds }: { seeds: NonNullable<DomainGapRow['seeds']> }) {
 
 function SentfinComparisons({ data, name }: { data: SiteData; name: Namer }) {
   const c = data.results.sentfin_comparisons;
+  const contaminated = data.results.domain_gap.rows
+    .filter((r) => r.phrasebank_status === 'contaminated')
+    .map((r) => name(r.model));
+  const many = contaminated.length > 1;
   const label = `Difference [${percent(c.confidence, 0)} CI]`;
   const table = (kind: 'main' | 'exploratory') => (
     <ResultTable
@@ -230,8 +234,11 @@ function SentfinComparisons({ data, name }: { data: SiteData; name: Namer }) {
       <p className="section__note">
         Each difference is paired by headline, with a <Level value={c.confidence} /> interval from{' '}
         <Count value={c.resamples} /> resamples (seed <Num value={c.seed} as={String} />
-        ). The main comparisons were fixed in ADR-049 before any SEntFiN run. FinBERT is
-        contaminated on the Financial PhraseBank only, so on SEntFiN it is compared.
+        ). The main comparisons were fixed in ADR-049 before any SEntFiN run.
+        {contaminated.length > 0
+          ? ` ${contaminated.join(' and ')} ${many ? 'are' : 'is'} contaminated on the ` +
+            `Financial PhraseBank only, so on SEntFiN ${many ? 'they are' : 'it is'} compared.`
+          : null}
       </p>
       <h3 className="subhead">
         Main comparisons <Kind kind="main" />
@@ -580,8 +587,8 @@ function Limits({ data }: { data: SiteData }) {
         </li>
         <li>
           Occlusion and SHAP find a word&rsquo;s weight by deleting words, as the faithfulness
-          measure does, while Integrated Gradients works from gradients. Their lead may come partly
-          from this match.
+          measure does, while Integrated Gradients works from gradients. A higher score for
+          occlusion or SHAP may come partly from this match.
         </li>
         <li>
           A headline with words deleted is not natural text, so a fall in probability may come from

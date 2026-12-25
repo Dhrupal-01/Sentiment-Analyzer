@@ -114,6 +114,27 @@ describe('the Results page', () => {
     expect(row).toHaveTextContent('not reported');
   });
 
+  it('names the models contaminated on the PhraseBank from the data, in the comparisons', () => {
+    const changed = structuredClone(data);
+    for (const r of changed.results.domain_gap.rows) {
+      if (r.phrasebank_status === 'contaminated') r.phrasebank_status = 'scored';
+      if (r.model === 'roberta') r.phrasebank_status = 'contaminated';
+    }
+    render(<ResultsPage data={changed} />);
+    const note = screen.getByText(/contaminated on the Financial PhraseBank only/);
+    expect(note).toHaveTextContent(`${name('roberta')} is contaminated`);
+    expect(note).not.toHaveTextContent(name('finbert'));
+  });
+
+  it('says nothing of contamination in the comparisons when no model is contaminated', () => {
+    const changed = structuredClone(data);
+    for (const r of changed.results.domain_gap.rows) {
+      if (r.phrasebank_status === 'contaminated') r.phrasebank_status = 'scored';
+    }
+    render(<ResultsPage data={changed} />);
+    expect(screen.queryByText(/contaminated on the Financial PhraseBank only/)).toBeNull();
+  });
+
   it('keeps the main comparisons apart from the exploratory ones', () => {
     const { container } = render(<ResultsPage data={data} />);
     const section = screen.getByRole('heading', { name: /Paired comparisons/ }).closest('section');
