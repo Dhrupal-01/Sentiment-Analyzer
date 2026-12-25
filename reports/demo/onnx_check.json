@@ -1,0 +1,57 @@
+{
+  "provenance": {
+    "git_commit": "3df6a3aceb6ba42b9a8e25f48a7a6f940a9159d1",
+    "run_mode": "real",
+    "model_id": "fine_tuned_sentfin",
+    "model_revision": "fine_tuned_sentfin@sha256:9763194f96a8b4b3d59b344cc63583a05a7e6b8bc195c926fc34d1f4349df149",
+    "created_at": "2026-12-25T12:54:23.487616+00:00",
+    "device": "cpu",
+    "libraries": {
+      "torch": "2.16.0",
+      "transformers": "5.27.1",
+      "onnx": "1.24.0",
+      "onnxscript": "0.7.2",
+      "onnxruntime": "1.32.0",
+      "numpy": "2.5.5"
+    },
+    "weights_sha256": "9763194f96a8b4b3d59b344cc63583a05a7e6b8bc195c926fc34d1f4349df149",
+    "dataset": "sentfin_single_test",
+    "dataset_sha256": "f4d2908d92f4d4cd773ebe0a3aea2024288c8170e2c32ccaa374758765eea8ed"
+  },
+  "settings": {
+    "opset": 18,
+    "quantization": "dynamic; weights int8 (QInt8); activations quantized per input",
+    "texts_per_run": 1
+  },
+  "files": {
+    "int8": {
+      "path_in_repo": "onnx/model_int8.onnx",
+      "bytes": 83223113,
+      "sha256": "c43104120381581245692bc3e90de77f8c36606cb5382784d02a6ce7691e76b7"
+    },
+    "float32_bytes": 329500055
+  },
+  "results": {
+    "headlines": 1190,
+    "pytorch": {
+      "macro_f1": 0.8968,
+      "accuracy": 0.8966,
+      "labels_as_benchmark": 1190
+    },
+    "onnx_float32": {
+      "macro_f1": 0.8968,
+      "accuracy": 0.8966,
+      "labels_as_pytorch": 1190,
+      "largest_probability_gap": 5.91683543782473e-06
+    },
+    "onnx_int8": {
+      "macro_f1": 0.8959,
+      "accuracy": 0.8958,
+      "labels_as_pytorch": 1169,
+      "largest_probability_gap": 0.6818660225077599
+    }
+  },
+  "macro_f1_drop": 0.0009,
+  "drop_limit": 0.01,
+  "passed": true
+}
