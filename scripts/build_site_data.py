@@ -433,9 +433,13 @@ def explore_set(
 
 def explanations(inputs: Inputs, order: list[str]) -> dict[str, Any]:
     """The recomputed word weights of the faithfulness sample (ADR-069), with each
-    headline's normalized comprehensiveness from the faithfulness run."""
+    headline's normalized comprehensiveness from the faithfulness run.
+
+    A headline's weights are kept only if its model passed the check of ADR-069 and its own
+    replay came within the tolerance; otherwise it keeps its scores, without highlights.
+    """
     report = inputs.json(EXPLANATIONS)
-    _require(report["passed"] is True, f"{EXPLANATIONS} did not pass its check")
+    tolerance = report["settings"]["tolerance"]
     keys = [k for k in order if k in report["models"]]
     _require(set(keys) == set(report["models"]), f"{EXPLANATIONS} holds a model not scored")
     methods = _one((tuple(report["models"][k]["methods"]) for k in keys), "method list")
@@ -443,7 +447,7 @@ def explanations(inputs: Inputs, order: list[str]) -> dict[str, Any]:
     items = []
     for key in keys:
         m = report["models"][key]
-        _require(m["check"]["passed"] and m["labels_match_run"], f"{key}: recompute check failed")
+        model_passed = m["check"]["passed"] is True and m["labels_match_run"] is True
         source = HEADLINE_RECORDS.format(model=key, set=set_key)
         _require(m["source"] == source, f"{key}: recomputed from {m['source']}, not {source}")
         run = {r["id"]: r for r in inputs.json(source)["records"]}
@@ -451,13 +455,17 @@ def explanations(inputs: Inputs, order: list[str]) -> dict[str, Any]:
         for r in m["records"]:
             record = run[r["id"]]
             _require(record["label"] == r["label"], f"{key} {r['id']}: label differs from run")
+            replayed = all(g is None or g <= tolerance for g in r["replay_gap"].values())
+            shown = model_passed and r["label_matches_run"] is True and replayed
             items.append(
                 {
                     "id": r["id"],
                     "model": key,
                     "label": r["label"],
                     "words": r["words"],
-                    "weights": {method: r["weights"][method] for method in methods},
+                    "weights": {method: r["weights"][method] for method in methods}
+                    if shown
+                    else None,
                     "comprehensiveness": {
                         method: record["methods"][method][FAITHFULNESS_METRIC] for method in methods
                     },

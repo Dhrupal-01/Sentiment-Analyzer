@@ -223,13 +223,38 @@ def test_explanations_of_a_changed_run_are_refused(tree: Path) -> None:
         site.build(tree)
 
 
-def test_a_failed_recompute_check_is_refused(tree: Path) -> None:
+def _items(data: dict[str, Any], model: str) -> list[dict[str, Any]]:
+    return [i for i in data["explore"]["explanations"]["items"] if i["model"] == model]
+
+
+def test_every_highlight_shown_passed_its_check(tree: Path) -> None:
+    items = site.build(tree)["explore"]["explanations"]["items"]
+    assert all(i["weights"] is not None for i in items)
+
+
+def test_a_model_that_failed_the_recompute_check_keeps_its_scores_without_highlights(
+    tree: Path,
+) -> None:
     def change(d: dict[str, Any]) -> None:
         d["models"]["fine_tuned"]["check"]["passed"] = False
 
     _edit(tree, site.EXPLANATIONS, change)
-    with pytest.raises(site.SiteDataError, match="recompute check failed"):
-        site.build(tree)
+    data = site.build(tree)
+    failed = _items(data, "fine_tuned")
+    assert len(failed) == 200
+    assert all(i["weights"] is None and i["comprehensiveness"]["shap"] for i in failed)
+    assert all(i["weights"] is not None for i in _items(data, "fine_tuned_sentfin"))
+
+
+def test_a_headline_whose_replay_missed_keeps_its_scores_without_highlights(tree: Path) -> None:
+    def change(d: dict[str, Any]) -> None:
+        first = d["models"]["fine_tuned_sentfin"]["records"][0]
+        first["replay_gap"]["shap"] = d["settings"]["tolerance"] * 2
+
+    _edit(tree, site.EXPLANATIONS, change)
+    items = _items(site.build(tree), "fine_tuned_sentfin")
+    assert items[0]["weights"] is None and items[0]["comprehensiveness"]
+    assert all(i["weights"] is not None for i in items[1:])
 
 
 @pytest.mark.parametrize("report", [site.ONNX_CHECK, site.BROWSER_CHECK])
