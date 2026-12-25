@@ -6,6 +6,13 @@
           check to reports/demo/onnx_check.json, and the folder to upload to Hugging Face (the
           int8 model, its config, its tokenizer files and a model card) to a gitignored
           folder. Exits 1 if macro-F1 drops by more than --drop-limit.
+  hub-check
+          Read the public Hugging Face repository the site loads the model from, at the commit
+          its main branch points to, and check that it holds only the model, its config, its
+          tokenizer files and its card, that its model file is the one the quality check
+          measured, and that the other files are the ones the browser check ran. Writes
+          reports/demo/hub_check.json, with the commit the site then loads. Exits 1 unless all
+          of that holds.
   browser-check
           Score SEntFiN single test headlines, sampled with a fixed seed, in headless Chrome
           through the site's own code (frontend/scripts/browser-check.mjs), and compare the
@@ -27,6 +34,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.request
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from importlib import metadata
@@ -73,6 +81,14 @@ BROWSER_DRIVER = "scripts/browser-check.mjs"
 LABEL_ORDER: tuple[SentimentLabel, ...] = ("positive", "neutral", "negative")
 LIBRARIES = ("torch", "transformers", "onnx", "onnxscript", "onnxruntime", "numpy")
 PROJECT_URL = "https://github.com/Dhrupal-01/Sentiment-Analyzer"
+
+# The public repository the site loads the live model from, and what it may hold.
+HUB_REPO = "Dhrupal-02/distilroberta-sentfin-onnx"
+HUB_API = "https://huggingface.co/api/models"
+HUB_REPORT = Path("reports/demo/hub_check.json")
+HUB_CARD = "README.md"
+HUB_FILES = frozenset({".gitattributes", HUB_CARD, INT8_FILE, *FILES_TO_UPLOAD})
+HUB_USER_AGENT = "news-sentiment-demo-check"
 
 
 class WeightsMismatch(Exception):
@@ -739,6 +755,89 @@ def browser_check(args: argparse.Namespace) -> int:
     return 0
 
 
+def git_blob_sha1(path: Path) -> str:
+    """The id git, and so the Hub, gives a file that is not stored with LFS."""
+    body = path.read_bytes()
+    return hashlib.sha1(b"blob %d\0" % len(body) + body).hexdigest()
+
+
+def hub_json(url: str) -> Any:
+    request = urllib.request.Request(url, headers={"User-Agent": HUB_USER_AGENT})
+    with urllib.request.urlopen(request, timeout=60) as response:
+        return json.load(response)
+
+
+def hub_problems(
+    public: bool, files: dict[str, dict[str, Any]], int8: dict[str, Any], hf_dir: Path
+) -> list[str]:
+    """What is wrong with the repository's files, against the checked model and folder."""
+    problems = []
+    if not public:
+        problems.append(f"{HUB_REPO} is not public")
+    extra, missing = sorted(set(files) - HUB_FILES), sorted(HUB_FILES - set(files))
+    if extra:
+        problems.append(f"the repository holds files it should not: {extra}")
+    if missing:
+        problems.append(f"the repository lacks {missing}")
+    model = files.get(INT8_FILE)
+    if model is not None and (
+        model.get("sha256") != int8["sha256"] or model["bytes"] != int8["bytes"]
+    ):
+        problems.append(f"{INT8_FILE} is not the file the quality check measured")
+    for name in (*FILES_TO_UPLOAD, HUB_CARD):
+        if name in files and files[name]["git_sha1"] != git_blob_sha1(hf_dir / name):
+            problems.append(f"{name} is not the file in {hf_dir} that the browser check ran")
+    return problems
+
+
+def hub_check(args: argparse.Namespace) -> int:
+    hf_dir = Path(args.hf_dir)
+    measured = json.loads(Path(args.onnx_check).read_text(encoding="utf-8"))
+    int8 = measured["files"]["int8"]
+    try:
+        info = hub_json(f"{HUB_API}/{HUB_REPO}/revision/main")
+        revision = info["sha"]
+        tree = hub_json(f"{HUB_API}/{HUB_REPO}/tree/{revision}?recursive=true")
+    except (OSError, ValueError, KeyError) as exc:
+        print(f"Error: could not read {HUB_REPO} from the Hub: {exc}", file=sys.stderr)
+        return 1
+    files = {
+        e["path"]: {
+            "bytes": e["size"],
+            "git_sha1": e["oid"],
+            **({"sha256": e["lfs"]["oid"]} if e.get("lfs") else {}),
+        }
+        for e in sorted(tree, key=lambda e: e["path"])
+        if e["type"] == "file"
+    }
+    problems = hub_problems(info.get("private") is False, files, int8, hf_dir)
+    report = {
+        "provenance": {
+            "git_commit": get_git_commit(),
+            "run_mode": "real",
+            "model_id": MODEL,
+            "model_revision": f"{MODEL}_onnx@sha256:{int8['sha256']}",
+            "created_at": datetime.now(UTC).isoformat(),
+            "onnx_sha256": int8["sha256"],
+            # The set the measured file was checked on, from the quality check.
+            "dataset": measured["provenance"]["dataset"],
+            "dataset_sha256": measured["provenance"]["dataset_sha256"],
+        },
+        "settings": {"api": HUB_API, "files_allowed": sorted(HUB_FILES)},
+        "repo": HUB_REPO,
+        "revision": revision,
+        "files": files,
+        "problems": problems,
+        "passed": not problems,
+    }
+    write_json_atomic(Path(args.report), report)
+    print(f"{HUB_REPO} at {revision}: {len(files)} files")
+    print(f"Wrote {args.report}")
+    for problem in problems:
+        print(f"Error: {problem}", file=sys.stderr)
+    return 0 if not problems else 1
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -759,6 +858,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     chk.add_argument("--seed", type=int, default=BROWSER_SEED)
     chk.add_argument("--tolerance", type=float, default=BROWSER_TOLERANCE)
     chk.add_argument("--frontend-dir", default=str(FRONTEND_DIR))
+    hub = sub.add_parser("hub-check", help="Check the public repository the site loads.")
+    hub.add_argument("--hf-dir", default=str(HF_DIR))
+    hub.add_argument("--onnx-check", default=str(REPORT))
+    hub.add_argument("--report", default=str(HUB_REPORT))
     return parser.parse_args(argv)
 
 
@@ -768,6 +871,8 @@ def main(argv: list[str] | None = None) -> int:
         return export(args)
     if args.command == "browser-check":
         return browser_check(args)
+    if args.command == "hub-check":
+        return hub_check(args)
     raise AssertionError(args.command)
 
 

@@ -737,3 +737,175 @@ def test_run_browser_says_why_when_the_driver_writes_nothing(
     monkeypatch.setattr(demo_model.shutil, "which", lambda name: None)
     with pytest.raises(demo_model.BrowserFailed, match="node is not on PATH"):
         demo_model.run_browser(tmp_path, tmp_path, [{"id": 1, "text": "x"}])
+
+
+# The Hugging Face repository the site loads the live model from.
+
+HUB_COMMIT = "c" * 40
+HUB_LOCAL = {
+    "config.json": b'{"model_type": "roberta"}',
+    "tokenizer.json": b"tokenizer",
+    "tokenizer_config.json": b"tokenizer config",
+    "README.md": b"model card",
+}
+
+
+def _blob(body: bytes) -> str:
+    return hashlib.sha1(b"blob %d\0" % len(body) + body).hexdigest()
+
+
+@pytest.fixture
+def hub_setup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    hf = tmp_path / "hf"
+    (hf / "onnx").mkdir(parents=True)
+    model = b"int8 model"
+    (hf / demo_model.INT8_FILE).write_bytes(model)
+    for name, body in HUB_LOCAL.items():
+        (hf / name).write_bytes(body)
+    sha = hashlib.sha256(model).hexdigest()
+    check = tmp_path / "onnx_check.json"
+    check.write_text(
+        json.dumps(
+            {
+                "provenance": {"dataset": "sentfin_single_test", "dataset_sha256": "d" * 64},
+                "files": {
+                    "int8": {
+                        "sha256": sha,
+                        "bytes": len(model),
+                        "path_in_repo": "onnx/model_int8.onnx",
+                    }
+                },
+            }
+        )
+    )
+    tree: list[dict[str, Any]] = [
+        {"type": "directory", "path": "onnx", "size": 0, "oid": "e" * 40},
+        {"type": "file", "path": ".gitattributes", "size": 9, "oid": _blob(b"lfs rules")},
+        {
+            "type": "file",
+            "path": demo_model.INT8_FILE,
+            "size": len(model),
+            "oid": _blob(b"pointer"),
+            "lfs": {"oid": sha, "size": len(model)},
+        },
+    ]
+    tree += [
+        {"type": "file", "path": name, "size": len(body), "oid": _blob(body)}
+        for name, body in HUB_LOCAL.items()
+    ]
+    state: dict[str, Any] = {
+        "info": {"sha": HUB_COMMIT, "private": False},
+        "tree": tree,
+        "urls": [],
+    }
+
+    def fake_hub(url: str) -> Any:
+        state["urls"].append(url)
+        if url.endswith("/revision/main"):
+            return state["info"]
+        if f"/tree/{HUB_COMMIT}?" in url:
+            return state["tree"]
+        raise AssertionError(f"unexpected request {url}")
+
+    monkeypatch.setattr(demo_model, "hub_json", fake_hub)
+    state.update(hf=hf, check=check, sha=sha, report=tmp_path / "reports" / "demo" / "h.json")
+    return state
+
+
+def _hub_check(state: dict[str, Any]) -> int:
+    return demo_model.main(
+        [
+            "hub-check",
+            "--hf-dir",
+            str(state["hf"]),
+            "--onnx-check",
+            str(state["check"]),
+            "--report",
+            str(state["report"]),
+        ]
+    )
+
+
+def test_the_hub_check_records_the_commit_that_holds_the_measured_file(
+    hub_setup: dict[str, Any],
+) -> None:
+    assert _hub_check(hub_setup) == 0
+
+    report = json.loads(hub_setup["report"].read_text())
+    assert report["passed"] is True
+    assert report["problems"] == []
+    assert report["repo"] == demo_model.HUB_REPO
+    assert report["revision"] == HUB_COMMIT
+    assert report["files"][demo_model.INT8_FILE]["sha256"] == hub_setup["sha"]
+    assert report["provenance"]["run_mode"] == "real"
+    assert report["provenance"]["onnx_sha256"] == hub_setup["sha"]
+    assert (
+        report["provenance"]["model_revision"]
+        == f"fine_tuned_sentfin_onnx@sha256:{hub_setup['sha']}"
+    )
+    # The files are read at the commit recorded, not at whatever main is later.
+    assert hub_setup["urls"][1].startswith(
+        f"{demo_model.HUB_API}/{demo_model.HUB_REPO}/tree/{HUB_COMMIT}?"
+    )
+
+
+def test_the_hub_check_fails_when_the_hub_holds_another_model_file(
+    hub_setup: dict[str, Any],
+) -> None:
+    model = next(f for f in hub_setup["tree"] if f["path"] == demo_model.INT8_FILE)
+    model["lfs"]["oid"] = "f" * 64
+
+    assert _hub_check(hub_setup) == 1
+
+    report = json.loads(hub_setup["report"].read_text())
+    assert report["passed"] is False
+    assert any("not the file the quality check measured" in p for p in report["problems"])
+
+
+def test_the_hub_check_fails_on_a_file_the_repository_should_not_hold(
+    hub_setup: dict[str, Any],
+) -> None:
+    hub_setup["tree"].append(
+        {"type": "file", "path": "model.safetensors", "size": 1, "oid": _blob(b"w")}
+    )
+
+    assert _hub_check(hub_setup) == 1
+
+    report = json.loads(hub_setup["report"].read_text())
+    assert any("model.safetensors" in p for p in report["problems"])
+
+
+def test_the_hub_check_fails_when_a_tokenizer_file_is_not_the_one_checked(
+    hub_setup: dict[str, Any],
+) -> None:
+    tokenizer = next(f for f in hub_setup["tree"] if f["path"] == "tokenizer.json")
+    tokenizer["oid"] = _blob(b"another tokenizer")
+
+    assert _hub_check(hub_setup) == 1
+
+    report = json.loads(hub_setup["report"].read_text())
+    assert any("tokenizer.json" in p for p in report["problems"])
+
+
+def test_the_hub_check_fails_on_a_repository_that_is_not_public(
+    hub_setup: dict[str, Any],
+) -> None:
+    hub_setup["info"]["private"] = True
+
+    assert _hub_check(hub_setup) == 1
+
+    report = json.loads(hub_setup["report"].read_text())
+    assert any("not public" in p for p in report["problems"])
+
+
+def test_the_hub_check_writes_nothing_when_the_hub_cannot_be_read(
+    hub_setup: dict[str, Any], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def unreachable(url: str) -> Any:
+        raise OSError("network is unreachable")
+
+    monkeypatch.setattr(demo_model, "hub_json", unreachable)
+
+    assert _hub_check(hub_setup) == 1
+    assert not hub_setup["report"].exists()
+    assert "network is unreachable" in capsys.readouterr().err
