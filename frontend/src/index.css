@@ -586,9 +586,14 @@ code {
   color: var(--ink-soft);
 }
 
-.chip:hover {
+.chip:hover:not(:disabled) {
   color: var(--ink);
   border-color: var(--rule-strong);
+}
+
+.chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .check {

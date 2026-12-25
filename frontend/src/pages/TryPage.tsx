@@ -64,8 +64,8 @@ export default function TryPage({ data, load = loadLiveModel }: { data: SiteData
           <h2 id="private">It runs on your device</h2>
           <p>
             The model runs in this page, in your browser, and sends nothing anywhere: what you type
-            never leaves your device. The only requests are the downloads of the model, from Hugging
-            Face, when you ask for them.
+            never leaves your device. When you ask for the model, your browser downloads it from
+            Hugging Face, and the code that runs it from this site. Nothing else is requested.
           </p>
         </section>
         <section className="try-fact" aria-labelledby="differs">
@@ -98,13 +98,13 @@ export default function TryPage({ data, load = loadLiveModel }: { data: SiteData
           <h2 id="download">Download the model first</h2>
           <p>
             The model file is <Num value={live.bytes} as={megabytes} /> (
-            <Count value={live.bytes} /> bytes), with a few small tokenizer files, from the public
-            repository{' '}
+            <Count value={live.bytes} /> bytes), from the public repository{' '}
             <a href={`https://huggingface.co/${live.repo}`}>
               <DataText>{live.repo}</DataText>
             </a>
-            . On mobile data, it counts against your allowance. Your browser may keep a copy, so a
-            later visit need not download it again.
+            . Its tokenizer files, and the code that runs the model, which comes from this site, add
+            several megabytes more. On mobile data, it all counts against your allowance. Your
+            browser may keep a copy, so a later visit need not download it again.
           </p>
           <button type="button" className="button button--primary" onClick={download}>
             <span>
@@ -159,7 +159,9 @@ function Analyzer({ model, data }: { model: LiveModel; data: SiteData }) {
   const [text, setText] = useState('');
   const [result, setResult] = useState<Result>({ status: 'none' });
 
+  const busy = result.status === 'running';
   const analyze = (headline: string) => {
+    if (busy) return;
     setResult({ status: 'running' });
     model.explain(headline).then(
       (explanation) => setResult({ status: 'done', explanation }),
@@ -183,6 +185,7 @@ function Analyzer({ model, data }: { model: LiveModel; data: SiteData }) {
             className="input try-input"
             rows={2}
             value={text}
+            readOnly={busy}
             onChange={(e) => setText(e.target.value)}
           />
         </label>
@@ -193,6 +196,7 @@ function Analyzer({ model, data }: { model: LiveModel; data: SiteData }) {
               key={example.id}
               type="button"
               className="chip"
+              disabled={busy}
               onClick={() => {
                 setText(example.text);
                 analyze(example.text);
@@ -205,9 +209,9 @@ function Analyzer({ model, data }: { model: LiveModel; data: SiteData }) {
         <button
           type="submit"
           className="button button--primary"
-          disabled={text.trim() === '' || result.status === 'running'}
+          disabled={text.trim() === '' || busy}
         >
-          {result.status === 'running' ? 'Analyzing' : 'Analyze'}
+          {busy ? 'Analyzing' : 'Analyze'}
         </button>
       </form>
 

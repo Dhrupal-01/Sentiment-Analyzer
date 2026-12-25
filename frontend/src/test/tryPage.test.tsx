@@ -81,6 +81,20 @@ describe('the Try page', () => {
     expect(live.macro_f1_drop).toBeLessThanOrEqual(live.drop_limit);
   });
 
+  it('says what else downloads with the model, and from where', () => {
+    const { container } = render(<TryPage data={data} load={controlledLoader().load} />);
+    const panel = screen
+      .getByRole('heading', { name: 'Download the model first' })
+      .closest('section');
+    expect(panel).toHaveTextContent(
+      'Its tokenizer files, and the code that runs the model, which comes from this site, add several megabytes more.'
+    );
+    expect(container).toHaveTextContent(
+      'When you ask for the model, your browser downloads it from Hugging Face, and the code that runs it from this site.'
+    );
+    expect(container).not.toHaveTextContent('The only requests are');
+  });
+
   it('loads the public repository’s int8 model, the file reports/demo/ measured', async () => {
     const loader = controlledLoader();
     render(<TryPage data={data} load={loader.load} />);
@@ -132,6 +146,30 @@ describe('the Try page', () => {
     await userEvent.click(screen.getByRole('button', { name: example.text }));
     expect(explain).toHaveBeenCalledWith(example.text);
     expect(screen.getByRole('textbox', { name: 'Headline' })).toHaveValue(example.text);
+  });
+
+  it('takes no other headline while one is being analyzed', async () => {
+    const loader = controlledLoader();
+    let finish: (value: LiveExplanation) => void = () => {};
+    const explain = vi.fn(
+      () =>
+        new Promise<LiveExplanation>((resolve) => {
+          finish = resolve;
+        })
+    );
+    render(<TryPage data={data} load={loader.load} />);
+    await userEvent.click(screen.getByRole('button', { name: /Download the model/ }));
+    await loader.finish(fakeModel(explain));
+    const [first, second] = live.examples;
+    if (!first || !second) throw new Error('fewer than two examples');
+    await userEvent.click(screen.getByRole('button', { name: first.text }));
+    const other = screen.getByRole('button', { name: second.text });
+    expect(other).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'Headline' })).toHaveAttribute('readonly');
+    await userEvent.click(other);
+    expect(explain).toHaveBeenCalledTimes(1);
+    await act(async () => finish(explanation));
+    expect(screen.getByRole('button', { name: second.text })).toBeEnabled();
   });
 
   it('shows why the model could not load, and lets the visitor try again', async () => {
