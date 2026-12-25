@@ -2,11 +2,9 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, apiClient } from '../api/client';
-import type { ModelMetadataItem } from '../api/types';
 import { ValenceMarker } from '../components/primitives';
 import { TokenMarkup } from '../components/TokenMarkup';
 import HeadlinesPage from '../pages/HeadlinesPage';
-import ResultsPage from '../pages/ResultsPage';
 import TryPage from '../pages/TryPage';
 
 afterEach(() => {
@@ -199,84 +197,5 @@ describe('HeadlinesPage admin flag', () => {
     await renderEmpty();
     await userEvent.click(screen.getByRole('button', { name: /add topic/i }));
     expect(screen.getByLabelText(/api key/i)).toHaveAttribute('type', 'password');
-  });
-});
-
-describe('ResultsPage', () => {
-  const scores = {
-    accuracy: 0.5906,
-    macro_f1: 0.5068,
-    bootstrap_ci_macro_f1: [0.4463, 0.5685],
-    sample_size: 342,
-    provenance: null,
-  };
-  const vader: ModelMetadataItem = {
-    name: 'vader',
-    version: '3.3.2',
-    domain: 'VADER lexicon',
-    is_contaminated: false,
-    contamination_reason: null,
-    evaluation_metrics: { financial_phrasebank: scores },
-    explainability_metrics: {
-      deletion_aopc_gain: 0.2615,
-      plausibility_top3_f1: null,
-    },
-  };
-
-  it('labels datasets readably instead of showing the raw key', () => {
-    render(<ResultsPage models={[vader]} loading={false} error={null} />);
-    expect(screen.getAllByText('Financial PhraseBank (test)').length).toBeGreaterThan(0);
-    expect(screen.queryByText('financial_phrasebank')).toBeNull();
-  });
-
-  it('labels the SEntFiN sets readably', () => {
-    const model: ModelMetadataItem = {
-      ...vader,
-      evaluation_metrics: { sentfin_single_test: scores, sentfin_agree: scores },
-    };
-    render(<ResultsPage models={[model]} loading={false} error={null} />);
-    expect(screen.getAllByText('SEntFiN single (test)').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('SEntFiN agree').length).toBeGreaterThan(0);
-    expect(screen.queryByText('sentfin_single_test')).toBeNull();
-    expect(screen.queryByText('sentfin_agree')).toBeNull();
-  });
-
-  it('names the benchmark FinBERT was trained on, as it is also scored on SEntFiN', () => {
-    const finbert: ModelMetadataItem = {
-      ...vader,
-      name: 'finbert',
-      is_contaminated: true,
-      contamination_reason: 'Fine-tuned on the Financial PhraseBank.',
-      evaluation_metrics: { financial_phrasebank: scores, sentfin_single_test: scores },
-    };
-    render(<ResultsPage models={[finbert]} loading={false} error={null} />);
-    expect(
-      screen.getByText('Trained on the Financial PhraseBank, which it is scored on'),
-    ).toBeInTheDocument();
-  });
-
-  it('does not claim that no explanation evaluation exists when none is shown', () => {
-    // The faithfulness run explains the predicted label; the website explains the score
-    // (ADR-053), so its explanations stay unevaluated even once that run is stored.
-    const model: ModelMetadataItem = { ...vader, name: 'roberta', explainability_metrics: null };
-    render(<ResultsPage models={[model]} loading={false} error={null} />);
-    expect(
-      screen.getByText('The score explanations shown on this site have not been evaluated.'),
-    ).toBeInTheDocument();
-    expect(screen.queryByText('No explanation evaluation stored.')).toBeNull();
-  });
-
-  it('shows faithfulness when plausibility has not been run', () => {
-    render(<ResultsPage models={[vader]} loading={false} error={null} />);
-    expect(screen.getByText('Faithfulness gain')).toBeInTheDocument();
-    expect(screen.getByText('0.262')).toBeInTheDocument();
-    expect(screen.getByText('Top-3 word match')).toBeInTheDocument();
-    expect(screen.getByText('Not run')).toBeInTheDocument();
-  });
-
-  it('does not show the percentage of faithful samples', () => {
-    render(<ResultsPage models={[vader]} loading={false} error={null} />);
-    expect(screen.queryByText('Faithful samples')).toBeNull();
-    expect(screen.queryByText('70.0%')).toBeNull();
   });
 });

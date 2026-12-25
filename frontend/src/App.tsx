@@ -1,7 +1,9 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Moon, Sun } from 'lucide-react';
 import { apiClient } from './api/client';
-import { Skeleton } from './components/primitives';
+import { Notice, Skeleton } from './components/primitives';
+import type { SiteData } from './data/siteData';
+import { useSiteData } from './data/useSiteData';
 import { useAsync } from './lib/data';
 import { buildHash, useHashRoute, type Page } from './lib/router';
 
@@ -53,6 +55,7 @@ function useTheme(): [Theme, () => void] {
 export function App() {
   const { route, replaceParams } = useHashRoute();
   const [theme, toggleTheme] = useTheme();
+  const site = useSiteData();
   const registry = useAsync(() => apiClient.listModels(), []);
   const health = useAsync(() => apiClient.getHealth(), []);
   const registeredModels = useMemo(
@@ -147,11 +150,7 @@ export function App() {
             />
           ) : null}
           {route.page === 'results' ? (
-            <ResultsPage
-              models={registry.data?.models ?? []}
-              loading={registry.loading}
-              error={registry.error}
-            />
+            <WithSiteData site={site}>{(data) => <ResultsPage data={data} />}</WithSiteData>
           ) : null}
         </Suspense>
       </main>
@@ -166,6 +165,33 @@ export function App() {
       </footer>
     </div>
   );
+}
+
+/** A page that needs the site's data: a placeholder while it loads, and its error if it fails. */
+function WithSiteData({
+  site,
+  children,
+}: {
+  site: ReturnType<typeof useSiteData>;
+  children: (data: SiteData) => ReactNode;
+}) {
+  if (site.status === 'loading') {
+    return (
+      <div className="page" style={{ paddingTop: 40 }}>
+        <Skeleton height={320} />
+      </div>
+    );
+  }
+  if (site.status === 'failed') {
+    return (
+      <div className="page" style={{ paddingTop: 40 }}>
+        <Notice tone="error" title="The site's data could not be read">
+          {site.error}
+        </Notice>
+      </div>
+    );
+  }
+  return <>{children(site.data)}</>;
 }
 
 export default App;

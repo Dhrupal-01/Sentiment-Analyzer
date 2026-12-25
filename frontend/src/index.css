@@ -1854,3 +1854,206 @@ code {
     margin-left: 0;
   }
 }
+
+/* ---------- Result tables (the static site) ---------- */
+
+.page-head .page-head__note {
+  font-size: var(--text-sm);
+  max-width: 75ch;
+}
+
+.subhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 26px 0 10px;
+  font-size: var(--text-lg);
+  font-weight: 650;
+}
+
+.notes {
+  margin-top: 10px;
+  max-width: 75ch;
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+}
+
+.notes > * + * {
+  margin-top: 6px;
+}
+
+.muted {
+  color: var(--ink-faint);
+}
+
+.tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 999px;
+  color: var(--ink-soft);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  vertical-align: 1px;
+}
+
+.tag[data-kind='main'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--surface);
+}
+
+.rtable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.rtable th,
+.rtable td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+.rtable thead th {
+  background: var(--surface-sunk);
+  color: var(--ink-soft);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.rtable thead th:first-child {
+  border-top-left-radius: var(--radius-md);
+}
+
+.rtable thead th:last-child {
+  border-top-right-radius: var(--radius-md);
+}
+
+.rtable tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.rtable tbody th {
+  font-weight: 600;
+}
+
+.rtable tr[data-default] > * {
+  background: color-mix(in srgb, var(--cold-tint) 60%, transparent);
+}
+
+.rtable__ceiling > * {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+.estimate {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.estimate__value {
+  font-weight: 650;
+}
+
+.estimate__ci {
+  color: var(--ink-soft);
+}
+
+.estimate__extra {
+  display: block;
+  margin-top: 3px;
+  color: var(--ink-soft);
+  font-size: var(--text-xs);
+}
+
+.more {
+  margin-top: 14px;
+}
+
+.more > summary {
+  padding: 6px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.more > .panel {
+  margin-top: 8px;
+}
+
+.limits {
+  display: grid;
+  gap: 8px;
+  max-width: 75ch;
+  margin-top: 12px;
+  padding-left: 1.2em;
+}
+
+.section .field {
+  max-width: 360px;
+  margin: 4px 0 12px;
+}
+
+/* On a phone each row of a result table becomes a card, each cell labelled by its column. */
+@media (max-width: 720px) {
+  .rtable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .rtable,
+  .rtable tbody,
+  .rtable tr,
+  .rtable th,
+  .rtable td {
+    display: block;
+    width: 100%;
+  }
+
+  .rtable tr {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .rtable tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .rtable tr[data-default] {
+    background: color-mix(in srgb, var(--cold-tint) 60%, transparent);
+  }
+
+  .rtable tr[data-default] > * {
+    background: transparent;
+  }
+
+  .rtable th,
+  .rtable td {
+    padding: 3px 0;
+    border: 0;
+  }
+
+  .rtable tbody th[scope='row'] {
+    padding-bottom: 6px;
+    font-size: var(--text-md);
+  }
+
+  .rtable td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--ink-soft);
+    font-size: var(--text-xs);
+  }
+
+  .estimate {
+    white-space: normal;
+  }
+}
