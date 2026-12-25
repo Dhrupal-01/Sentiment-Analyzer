@@ -19,11 +19,14 @@ afterEach(() => {
 
 describe('the site', () => {
   it('reads only its own data file, and no API', async () => {
-    const fetcher = serving(text);
-    render(<App fetcher={fetcher} />);
+    // Every request the page makes goes through fetch, whoever makes it.
+    const requests = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => new Response(text, { status: 200 }));
+    render(<App />);
     expect(await screen.findByRole('heading', { level: 1, name: 'Results' })).toBeTruthy();
-    expect(fetcher).toHaveBeenCalledTimes(1);
-    expect(fetcher).toHaveBeenCalledWith(SITE_DATA_URL);
+    expect(requests.mock.calls.map((call) => String(call[0]))).toEqual([SITE_DATA_URL]);
+    requests.mockRestore();
   });
 
   it('has three pages and no headlines feed or topics', async () => {
