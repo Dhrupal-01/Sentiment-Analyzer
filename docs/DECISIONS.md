@@ -1028,3 +1028,20 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
   - The runtime estimate cannot be rerun: the run chose its sample size from that estimate, and the results file records it (ADR-061). The beam check could be rerun on a T4, but that would change only the names.
 - **Alternatives Rejected**:
   - **Relabelling the records with a script**: Rejected because it would change a run's output after the fact.
+
+## ADR-068: A Static Demo on GitHub Pages Replaces the Nightly Collection
+- **Date**: 2026-12-25
+- **Status**: Replaces the old Phase 4 plan, which collected news every night and served it through the API.
+- **Decision**:
+  - **The site**: The public demo is a static site on GitHub Pages. It shows the study's headlines and results from JSON that a script generates from `reports/` and `data/`. It reads no API.
+  - **Try a headline**: The page runs DistilRoBERTa fine-tuned on SEntFiN in the visitor's browser, exported to ONNX and quantized to int8, from a public Hugging Face repository that holds only that model.
+  - **No collection**: Nothing collects news. `.github/workflows/scheduled_collection.yml` is deleted.
+  - **The backend stays**: The API, the database and the collectors keep their code and tests and still run locally. Nothing deploys them.
+- **Reasoning**:
+  - No outlet's terms allow the nightly collection (ADR-047).
+  - The owner noted that a free server host would sleep and cap memory, so the demo would be slow or would fail.
+  - A static site needs no server and no paid account.
+  - **The scheduled workflow**: It calls `/api/v1/jobs/collect-and-analyze` at the URL in the `API_BASE_URL` secret. The endpoint exists in the backend code, but no API is deployed. Every scheduled run up to 2026-12-24 failed at the step "Validate API_BASE_URL is configured", because the secret is unset.
+- **Alternatives Rejected**:
+  - **Keeping the nightly collection**: Rejected for the reasons of ADR-047.
+  - **Hosting the API on a free server**: Rejected for the owner's reason above.
