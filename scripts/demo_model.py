@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""The live demo's model: DistilRoBERTa fine-tuned on SEntFiN, as int8 ONNX (ADR-070).
+"""The live demo's model: DistilRoBERTa fine-tuned on SEntFiN, as int8 ONNX (ADR-070, 071).
 
-  export  Export the weights to ONNX, quantize them to int8 and check the int8 model's
-          macro-F1 on SEntFiN single test against the PyTorch model's. Writes the check to
-          reports/demo/onnx_check.json, and the folder to upload to Hugging Face (the int8
-          model, its config, its tokenizer files and a model card) to a gitignored folder.
-          Exits 1 if macro-F1 drops by more than --drop-limit.
+  export  Export the weights to ONNX, quantize the weights to int8 and check the int8
+          model's macro-F1 on SEntFiN single test against the PyTorch model's. Writes the
+          check to reports/demo/onnx_check.json, and the folder to upload to Hugging Face (the
+          int8 model, its config, its tokenizer files and a model card) to a gitignored
+          folder. Exits 1 if macro-F1 drops by more than --drop-limit.
 
-Every text is scored alone, in a batch of one. Dynamic quantization picks the range of each
-layer's input from the whole input, padding included, so a text batched with others could
-score differently from the same text alone, as the site scores it.
+The quantization is weight-only: the activations stay float32, so the site's onnxruntime-web
+and Python's onnxruntime compute the same graph up to float rounding. Every text is scored
+alone, in a batch of one, as the site scores it.
 """
 
 import argparse
@@ -47,6 +47,11 @@ REPORT = Path("reports/demo/onnx_check.json")
 OPSET = 18
 # The owner's limit: a larger drop stops the demo until the owner decides.
 DROP_LIMIT = 0.01
+# Symmetric int8 uses -127..127, so a weight and its negation get steps of the same size.
+INT8_MAX = 127
+LAST_AXIS = "int8_last_axis"
+# Python's ONNX path runs the graph as written, as onnxruntime-web does (ADR-071).
+SESSION_CONFIG = {"session.disable_quant_qdq": "1"}
 LABEL_ORDER: tuple[SentimentLabel, ...] = ("positive", "neutral", "negative")
 LIBRARIES = ("torch", "transformers", "onnx", "onnxscript", "onnxruntime", "numpy")
 PROJECT_URL = "https://github.com/Dhrupal-01/Sentiment-Analyzer"
@@ -167,15 +172,29 @@ class OnnxModel(SentimentModel):
         return out
 
 
+def onnx_session(model_file: Path) -> Any:
+    """An onnxruntime session that computes the graph as written (ADR-071).
+
+    By default, native onnxruntime fuses each DequantizeLinear and MatMul into a MatMulNBits
+    kernel that quantizes the activations to int8; onnxruntime-web, which the site runs,
+    does not. SESSION_CONFIG turns that fusion off, so both compute the same float graph.
+    """
+    import onnxruntime as ort
+
+    options = ort.SessionOptions()
+    for key, value in SESSION_CONFIG.items():
+        options.add_session_config_entry(key, value)
+    return ort.InferenceSession(str(model_file), options, providers=["CPUExecutionProvider"])
+
+
 def load_onnx_model(model_file: Path, folder: Path) -> OnnxModel:
     """Python's ONNX path for the model file, with the tokenizer and config in folder."""
-    import onnxruntime as ort
     from transformers import AutoTokenizer
 
     tokenizer = AutoTokenizer.from_pretrained(str(folder))
     config = json.loads((folder / "config.json").read_text(encoding="utf-8"))
     id2label = {int(k): v for k, v in config["id2label"].items()}
-    session = ort.InferenceSession(str(model_file), providers=["CPUExecutionProvider"])
+    session = onnx_session(model_file)
 
     def tokenize(text: str) -> dict[str, Any]:
         enc = tokenizer([text], truncation=True, return_tensors="np")
@@ -219,12 +238,101 @@ def export_float32(weights_dir: Path, out_file: Path) -> None:
     )
 
 
-def quantize_int8(float_file: Path, int8_file: Path) -> None:
-    """Dynamic quantization: int8 weights, activations quantized as each input arrives."""
-    from onnxruntime.quantization import QuantType, quantize_dynamic
+def _symmetric_int8(weights: Any, over: int) -> tuple[Any, Any]:
+    """The weights as int8 and one float32 scale per slice, reduced over axis `over`."""
+    import numpy as np
 
+    scale = np.abs(weights).max(axis=over) / INT8_MAX
+    scale = np.where(scale == 0, 1, scale).astype(np.float32)
+    steps = np.round(weights / np.expand_dims(scale, over))
+    return np.clip(steps, -INT8_MAX, INT8_MAX).astype(np.int8), scale
+
+
+def quantize_int8(float_file: Path, int8_file: Path) -> None:
+    """Weight-only int8: the weights are stored as int8, every activation stays float32.
+
+    Each MatMul weight gets one scale per output column and a DequantizeLinear in front of
+    its MatMul. Each embedding table gets one scale per row: the model gathers the int8 rows
+    and their scales, then multiplies them back into float32. The classification head's two
+    Gemm layers stay float32. With no activation quantized, the model computes the same on
+    every backend up to float rounding (ADR-071).
+    """
+    import numpy as np
+    import onnx
+    from onnx import TensorProto, helper, numpy_helper
+
+    model = onnx.load(str(float_file))
+    graph = model.graph
+    weights = {init.name: init for init in graph.initializer}
+
+    def is_matrix(name: str) -> bool:
+        init = weights.get(name)
+        return init is not None and len(init.dims) == 2 and init.data_type == TensorProto.FLOAT
+
+    def gather_axis(node: Any) -> int:
+        return next((a.i for a in node.attribute if a.name == "axis"), 0)
+
+    added: list[Any] = []
+    dequantized: dict[str, str] = {}
+    tables: set[str] = set()
+    nodes: list[Any] = []
+    for original in graph.node:
+        node = onnx.NodeProto()
+        node.CopyFrom(original)
+        if node.op_type == "MatMul" and is_matrix(node.input[1]):
+            name = node.input[1]
+            if name not in dequantized:
+                q, scale = _symmetric_int8(numpy_helper.to_array(weights[name]), over=0)
+                added += [
+                    numpy_helper.from_array(q, f"{name}_int8"),
+                    numpy_helper.from_array(scale, f"{name}_scale"),
+                ]
+                dequantized[name] = f"{name}_dequantized"
+                nodes.append(
+                    helper.make_node(
+                        "DequantizeLinear",
+                        [f"{name}_int8", f"{name}_scale"],
+                        [dequantized[name]],
+                        axis=1,
+                        name=f"{name}_DequantizeLinear",
+                    )
+                )
+            node.input[1] = dequantized[name]
+            nodes.append(node)
+        elif node.op_type == "Gather" and is_matrix(node.input[0]) and gather_axis(node) == 0:
+            name, ids, out = node.input[0], node.input[1], node.output[0]
+            if name not in tables:
+                q, scale = _symmetric_int8(numpy_helper.to_array(weights[name]), over=1)
+                added += [
+                    numpy_helper.from_array(q, f"{name}_int8"),
+                    numpy_helper.from_array(scale, f"{name}_scale"),
+                ]
+                tables.add(name)
+            nodes += [
+                helper.make_node("Gather", [f"{name}_int8", ids], [f"{out}_int8_rows"], axis=0),
+                helper.make_node("Gather", [f"{name}_scale", ids], [f"{out}_scales"], axis=0),
+                helper.make_node(
+                    "Unsqueeze", [f"{out}_scales", LAST_AXIS], [f"{out}_scales_per_row"]
+                ),
+                helper.make_node(
+                    "Cast", [f"{out}_int8_rows"], [f"{out}_rows"], to=TensorProto.FLOAT
+                ),
+                helper.make_node("Mul", [f"{out}_rows", f"{out}_scales_per_row"], [out]),
+            ]
+        else:
+            nodes.append(node)
+    if tables:
+        added.append(numpy_helper.from_array(np.array([-1], dtype=np.int64), LAST_AXIS))
+
+    used = {name for node in nodes for name in node.input}
+    kept = [init for init in graph.initializer if init.name in used]
+    del graph.node[:]
+    graph.node.extend(nodes)
+    del graph.initializer[:]
+    graph.initializer.extend(kept + added)
+    onnx.checker.check_model(model)
     int8_file.parent.mkdir(parents=True, exist_ok=True)
-    quantize_dynamic(str(float_file), str(int8_file), weight_type=QuantType.QInt8)
+    onnx.save(model, str(int8_file))
 
 
 def _metrics(y_true: Sequence[str], y_pred: Sequence[str]) -> dict[str, float]:
@@ -281,6 +389,10 @@ def quality(
     }
 
 
+def _session_config_text() -> str:
+    return ", ".join(f'"{k}": "{v}"' for k, v in SESSION_CONFIG.items())
+
+
 def model_card(check: dict[str, Any], licence: str) -> str:
     """The README.md of the Hugging Face repository, its numbers read from the check."""
     results = check["results"]
@@ -311,8 +423,10 @@ def model_card(check: dict[str, Any], licence: str) -> str:
             "",
             "## How it differs from the evaluated model",
             "",
-            "It is the model the project evaluated, exported to ONNX and quantized to int8 "
-            "(dynamic quantization: int8 weights, activations quantized as each input arrives). "
+            "It is the model the project evaluated, exported to ONNX with its weights "
+            "quantized to int8 (weight-only: symmetric, one scale per output column of each "
+            "linear layer and per row of the embedding tables; the classification head and "
+            "every activation stay float32). "
             f"On the {results['headlines']} headlines of SEntFiN single test, its macro-F1 is "
             f"{results['onnx_int8']['macro_f1']:.4f}, against "
             f"{results['pytorch']['macro_f1']:.4f} for the PyTorch weights: a drop of "
@@ -321,8 +435,10 @@ def model_card(check: dict[str, Any], licence: str) -> str:
             f"The file is {int8['bytes']:,} bytes, SHA-256 `{int8['sha256']}`. These numbers "
             f"are in `reports/demo/onnx_check.json` of the [project repository]({PROJECT_URL}).",
             "",
-            "Score each text alone: dynamic quantization picks the range of each layer's input "
-            "from the whole input, so a text batched with others can score differently.",
+            "These numbers are for the graph as written, as onnxruntime-web computes it. Native "
+            "onnxruntime fuses each DequantizeLinear and MatMul into a kernel that quantizes the "
+            "activations to int8, which changes the scores; to get these numbers natively, set "
+            f"the session config entry {_session_config_text()}.",
             "",
             "## Training data",
             "",
@@ -398,7 +514,12 @@ def export(args: argparse.Namespace) -> int:
         },
         "settings": {
             "opset": OPSET,
-            "quantization": "dynamic; weights int8 (QInt8); activations quantized per input",
+            "quantization": (
+                "weight-only int8: symmetric, one scale per output column of each MatMul "
+                "weight and per row of each embedding table; the two Gemm layers of the "
+                "classification head and every activation stay float32"
+            ),
+            "onnxruntime_session_config": SESSION_CONFIG,
             "texts_per_run": 1,
         },
         "files": {

@@ -1,8 +1,9 @@
 """scripts/demo_model.py export: the int8 model's check against the PyTorch model.
 
-The export itself needs onnx and onnxruntime (the demo extra), which CI does not install;
-its real output is reports/demo/onnx_check.json. These tests drive the script with fakes
-for the exporter and the two ONNX paths, so what it checks and refuses runs everywhere.
+Most of these tests drive the script with fakes for the exporter and the two ONNX paths,
+so what it checks and refuses runs without onnx. The tests of the quantization itself build
+a small real ONNX model and need onnx and onnxruntime (the demo extra): they are skipped
+where those are missing. The real output is reports/demo/onnx_check.json.
 """
 
 import hashlib
@@ -63,6 +64,135 @@ def _pred(label: SentimentLabel, p: float = 0.8) -> Prediction:
 
 
 TRUE: list[SentimentLabel] = ["positive", "neutral", "negative", "positive", "neutral", "negative"]
+
+
+TABLE = "embeddings.word_embeddings.weight"
+
+
+def _small_float_model(path: Path) -> None:
+    """A small model of the real one's shape: an embedding table, then two linear layers."""
+    onnx = pytest.importorskip("onnx")
+    import numpy as np
+    from onnx import TensorProto, helper, numpy_helper
+
+    rng = np.random.default_rng(0)
+    weights = {
+        TABLE: rng.standard_normal((50, 64)).astype(np.float32),
+        "hidden.weight": (rng.standard_normal((64, 64)) / 8).astype(np.float32),
+        "out.weight": rng.standard_normal((64, 3)).astype(np.float32),
+        "axes": np.array([1], dtype=np.int64),
+    }
+    nodes = [
+        helper.make_node("Gather", [TABLE, "input_ids"], ["embedded"], axis=0),
+        helper.make_node("ReduceMean", ["embedded", "axes"], ["pooled"], keepdims=0),
+        helper.make_node("MatMul", ["pooled", "hidden.weight"], ["hidden"]),
+        helper.make_node("Tanh", ["hidden"], ["activated"]),
+        helper.make_node("MatMul", ["activated", "out.weight"], ["logits"]),
+    ]
+    graph = helper.make_graph(
+        nodes,
+        "small",
+        [
+            helper.make_tensor_value_info("input_ids", TensorProto.INT64, [1, None]),
+            helper.make_tensor_value_info("attention_mask", TensorProto.INT64, [1, None]),
+        ],
+        [helper.make_tensor_value_info("logits", TensorProto.FLOAT, [1, 3])],
+        initializer=[numpy_helper.from_array(v, k) for k, v in weights.items()],
+    )
+    model = helper.make_model(
+        graph, opset_imports=[helper.make_opsetid("", demo_model.OPSET)], ir_version=10
+    )
+    onnx.checker.check_model(model)
+    onnx.save(model, str(path))
+
+
+FEEDS = {"input_ids": [[3, 17, 42, 8]], "attention_mask": [[1, 1, 1, 1]]}
+
+
+def _as_written(path: Path) -> Any:
+    """The logits the graph defines, by onnx's reference evaluator, op by op as written.
+
+    The evaluator implements DequantizeLinear from opset 19 only. For this graph's ops,
+    opset 19 means what 18 does (Cast-19 adds only a float8 setting), so a copy is
+    evaluated at 19.
+    """
+    import numpy as np
+    import onnx
+    from onnx.reference import ReferenceEvaluator
+
+    model = onnx.load(str(path))
+    for opset in model.opset_import:
+        if opset.domain == "":
+            opset.version = 19
+    feeds = {k: np.array(v, dtype=np.int64) for k, v in FEEDS.items()}
+    return ReferenceEvaluator(model).run(None, feeds)[0][0]
+
+
+def test_the_int8_model_keeps_its_weights_in_int8_and_its_activations_in_float(
+    tmp_path: Path,
+) -> None:
+    float_file, int8_file = tmp_path / "model.onnx", tmp_path / "onnx" / "model_int8.onnx"
+    _small_float_model(float_file)
+    import numpy as np
+    import onnx
+    from onnx import numpy_helper
+
+    demo_model.quantize_int8(float_file, int8_file)
+
+    model = onnx.load(str(int8_file))
+    weights = {i.name: numpy_helper.to_array(i) for i in model.graph.initializer}
+    big = {k: v for k, v in weights.items() if v.ndim == 2}
+    assert big, "the int8 model has no weight matrices"
+    assert all(v.dtype == np.int8 for v in big.values()), {k: v.dtype for k, v in big.items()}
+    assert sorted(v.shape for v in big.values()) == [(50, 64), (64, 3), (64, 64)]
+    ops = {n.op_type for n in model.graph.node}
+    assert not ops & {"DynamicQuantizeLinear", "MatMulInteger", "QLinearMatMul"}, ops
+    # One scale per output column of a linear layer, one per row of the table; every weight
+    # within half a step of its float value, and each slice using the full -127..127 range.
+    floats = {
+        i.name: numpy_helper.to_array(i) for i in onnx.load(str(float_file)).graph.initializer
+    }
+    for name, over in (("hidden.weight", 0), ("out.weight", 0), (TABLE, 1)):
+        steps, scale = weights[f"{name}_int8"], weights[f"{name}_scale"]
+        assert scale.shape == (floats[name].shape[1 - over],)
+        per_slice = np.expand_dims(scale, over)
+        error = np.abs(steps.astype(np.float32) * per_slice - floats[name])
+        assert (error <= per_slice / 2 * (1 + 1e-6)).all(), name
+        assert (np.abs(steps).max(axis=over) == demo_model.INT8_MAX).all(), name
+    # The graph runs, and gives the float model's logits up to that rounding.
+    float_logits, int8_logits = _as_written(float_file), _as_written(int8_file)
+    assert int8_logits.argmax() == float_logits.argmax()
+
+
+class _Tokenizer:
+    def __call__(self, texts: list[str], truncation: bool, return_tensors: str) -> Any:
+        import numpy as np
+
+        return {k: np.array(v, dtype=np.int64) for k, v in FEEDS.items()}
+
+
+def test_pythons_onnx_path_computes_the_int8_graph_as_written(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Native onnxruntime would fuse each DequantizeLinear and MatMul into a kernel that
+    quantizes the activations to int8; the browser's onnxruntime-web does not (ADR-071)."""
+    pytest.importorskip("onnxruntime")
+    transformers = pytest.importorskip("transformers")
+    float_file, int8_file = tmp_path / "model.onnx", tmp_path / "onnx" / "model_int8.onnx"
+    _small_float_model(float_file)
+    import numpy as np
+
+    demo_model.quantize_int8(float_file, int8_file)
+    config = {"id2label": {str(i): label for i, label in ID2LABEL.items()}}
+    (tmp_path / "config.json").write_text(json.dumps(config))
+    monkeypatch.setattr(transformers.AutoTokenizer, "from_pretrained", lambda f: _Tokenizer())
+
+    probabilities = demo_model.load_onnx_model(int8_file, tmp_path).probabilities("a headline")
+
+    logits = _as_written(int8_file).astype(np.float64)
+    expected = np.exp(logits - logits.max()) / np.exp(logits - logits.max()).sum()
+    gaps = [abs(probabilities[label] - expected[i]) for i, label in ID2LABEL.items()]
+    assert max(gaps) < 1e-6, gaps
 
 
 def test_the_drop_is_the_pytorch_macro_f1_minus_the_int8_one() -> None:
@@ -203,6 +333,8 @@ def test_export_writes_the_check_and_a_folder_of_only_the_files_to_upload(
     assert check["passed"] is True
     assert check["macro_f1_drop"] == 0.0
     assert check["results"]["headlines"] == len(ROWS)
+    assert check["settings"]["quantization"].startswith("weight-only int8")
+    assert check["settings"]["onnxruntime_session_config"] == demo_model.SESSION_CONFIG
     assert check["files"]["int8"] == {
         "path_in_repo": demo_model.INT8_FILE,
         "bytes": len(b"int8"),
@@ -271,6 +403,11 @@ def test_the_card_gives_the_licences_the_text_owner_and_the_checks_numbers() -> 
     for number in ("0.8954", "0.9000", "0.0046", "1180", "1190", "83,206,647", "abc"):
         assert number in card
     assert demo_model.INT8_FILE in card
+    assert "weight-only" in card
+    assert "dynamic" not in card
+    # Whoever runs the file natively needs the setting to get the card's numbers.
+    for key, value in demo_model.SESSION_CONFIG.items():
+        assert f'"{key}": "{value}"' in card
 
 
 def test_the_check_passes_the_provenance_check_of_every_report(
