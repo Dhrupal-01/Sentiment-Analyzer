@@ -25,7 +25,10 @@ export const LIVE_MODEL_OPTIONS = { dtype: 'int8', device: 'wasm' } as const;
 export interface LiveSource {
   /** A Hugging Face model id, or, with localRoot, a folder name under it. */
   modelId: string;
-  /** The commit of the repository to load, which reports/demo/hub_check.json checked. */
+  /**
+   * The commit of the repository to load, which reports/demo/hub_check.json checked. Needed for
+   * the Hub; a local folder has none.
+   */
   revision?: string;
   /** URL path of a folder of local models; the checks load from it instead of the Hub. */
   localRoot?: string;
@@ -108,8 +111,11 @@ export async function loadLiveModel(
   source: LiveSource,
   onProgress?: (progress: LoadProgress) => void
 ): Promise<LiveModel> {
-  const tf = await import('@huggingface/transformers');
   const local = source.localRoot !== undefined;
+  if (!local && !source.revision) {
+    throw new Error('The live model must be loaded at a commit of its repository.');
+  }
+  const tf = await import('@huggingface/transformers');
   tf.env.allowLocalModels = local;
   tf.env.allowRemoteModels = !local;
   if (source.localRoot !== undefined) tf.env.localModelPath = source.localRoot;

@@ -54,6 +54,18 @@ describe('loadLiveModel', () => {
     expect(hub.requests[1]?.options).toMatchObject(LIVE_MODEL_OPTIONS);
   });
 
+  it('refuses to load from the Hub without the commit to load', async () => {
+    await expect(loadLiveModel({ modelId: 'owner/repo' })).rejects.toThrow(
+      'The live model must be loaded at a commit of its repository.'
+    );
+    expect(hub.requests).toEqual([]);
+  });
+
+  it('loads a local folder, as the browser check does, without a commit', async () => {
+    await loadLiveModel({ modelId: 'folder', localRoot: '/__check/models/' });
+    expect(hub.requests.map((r) => r.options.revision)).toEqual([undefined, undefined]);
+  });
+
   it('gives the version of ONNX Runtime it ran, or says it is unknown', async () => {
     expect((await loadLiveModel({ modelId: 'owner/repo', revision: 'abc' })).versions).toEqual({
       transformers: '4.3.2',

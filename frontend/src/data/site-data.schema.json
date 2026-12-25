@@ -993,7 +993,8 @@
           "type": "string"
         },
         "revision": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
         },
         "file": {
           "type": "string"
@@ -1084,6 +1085,7 @@
       },
       "required": [
         "repo",
+        "revision",
         "file",
         "bytes",
         "sha256",

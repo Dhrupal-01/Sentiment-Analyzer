@@ -173,7 +173,7 @@ const Explanations = z.strictObject({
 const LiveModel = z.strictObject({
   repo: z.string(),
   /** The commit of the repository the site loads, from reports/demo/hub_check.json. */
-  revision: z.string().optional(),
+  revision: z.string().regex(/^[0-9a-f]{40}$/),
   file: z.string(),
   bytes: Count,
   sha256: z.string(),
