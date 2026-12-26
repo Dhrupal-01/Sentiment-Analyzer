@@ -42,35 +42,11 @@ Automated sentiment analysis of news headlines plays a critical role in media mo
 On SEntFiN's Indian financial headlines, DistilRoBERTa fine-tuned on the Financial PhraseBank did not hold up: its Macro-F1 fell from 0.959 [0.929, 0.984] to 0.758 [0.734, 0.781], a drop that mixes new headlines with different labelling rules, while DistilRoBERTa fine-tuned on SEntFiN reached 0.897 [0.879, 0.915]. The PhraseBank model's explanations did hold up on one measure, normalized comprehensiveness by deletion, on which SHAP was the most faithful method averaged over four models, though that test may favour methods that, like SHAP, work by deleting words.
 \end{abstract}
 
-\section{Introduction}
+\section{Question}
 
-Automated news sentiment analysis has emerged as a core primitive in high-stakes socio-economic systems, including macroeconomic forecasting, quantitative finance, and public opinion tracking~\cite{malo2014good}. News headlines, in particular, serve as the primary distillation of breaking events; their polarity drives rapid market re-pricing and algorithmic information dissemination.
+A sentiment model can do well on the text it was trained on and worse on text from somewhere else. The explanations it gives, a weight for each word, may also describe it less well there. This report asks whether that happens on Indian financial headlines.
 
-Despite widespread adoption, practitioners face two foundational challenges:
-\begin{enumerate}
-    \item \textbf{The Generalization Gap across Reporting Domains}: Models pre-trained or fine-tuned on curated financial press releases (e.g., regulatory filings and earnings announcements) frequently encounter distribution shifts when deployed on real-world news feeds. Journalistic reporting encompasses diverse news beats (markets, technology, climate, geopolitics) characterized by rhetorical irony, contrastive clauses, and colloquial phrasing.
-    \item \textbf{Opacity and the Alignment of Explanations}: Black-box predictions from deep bidirectional transformer encoders~\cite{liu2019roberta} cannot be audited without feature attributions. However, post-hoc explanation techniques can provide an illusion of interpretability without faithfully representing the model's actual decision logic~\cite{samek2017evaluating}.
-\end{enumerate}
-
-In this paper, we investigate two primary research questions:
-\begin{itemize}
-    \item \textbf{RQ1 (Domain Transferability)}: What is the quantifiable performance degradation when sentiment models trained on formal financial regulatory text are transferred to diverse journalistic news headlines?
-    \item \textbf{RQ2 (Explanation Faithfulness vs. Plausibility)}: Do gradient-based and game-theoretic feature attribution methods faithfully capture model sensitivity under input perturbation, and do they align with human journalistic rationales?
-\end{itemize}
-
-To address these questions, we construct an end-to-end sentiment analysis framework. We evaluate models using non-parametric percentile bootstrap confidence intervals~\cite{efron1993bootstrap} and multi-seed protocols. We evaluate explanations by deleting words in the order they rank them (AOPC)~\cite{samek2017evaluating,petsiuk2018rise}, normalized for each headline and model as Edin et al.\ propose~\cite{edin2025normalized}.
-
-\section{Related Work}
-
-\subsection{Lexicon and Transformer Sentiment Models}
-Early sentiment classification relied predominantly on handcrafted lexical resources. VADER~\cite{hutto2014vader} combines rule-based heuristic modifiers (e.g., capitalization, punctuation, and negation words) with a general-domain sentiment dictionary. While computationally lightweight, lexicon approaches suffer from out-of-vocabulary terms and syntactic insensitivity.
-
-The advent of transformer representations revolutionized text classification~\cite{liu2019roberta,sanh2019distilbert}. In financial domains, Araci~\cite{araci2019finbert} introduced FinBERT, fine-tuning BERT on financial domain corpora. In social media domains, Barbieri et al.~\cite{barbieri2020tweeteval} introduced TweetEval RoBERTa for tweet sentiment. However, fine-tuning on domain-specific corpora often results in domain brittleness when evaluated on out-of-distribution text [CITATION NEEDED: cross-domain NLP transfer brittleness].
-
-\subsection{Explainability and Faithfulness in NLP}
-Feature attribution methods attribute a scalar prediction score to individual input tokens. Sundararajan et al.~\cite{sundararajan2017axiomatic} introduced Integrated Gradients (IG), an axiomatic path-integral approach satisfying Completeness and Implementation Invariance. Lundberg and Lee~\cite{lundberg2017unified} proposed SHAP (SHapley Additive exPlanations), framing feature importance via cooperative game theory Shapley values.
-
-Crucially, recent literature emphasizes the distinction between \textit{faithfulness} (whether attributions mirror internal model mechanisms) and \textit{plausibility} (whether attributions agree with human domain intuitions)~\cite{deyoung2020eraser}. Faithfulness is typically evaluated using perturbation tests, such as Area Over the Perturbation Curve (AOPC)~\cite{samek2017evaluating,petsiuk2018rise}, where salient tokens are iteratively ablated.
+Parts of the answer are already known. Sentiment is expressed differently in different domains~\cite{blitzer2007biographies}, so a drop outside the training domain is expected. Chrysostomou and Aletras~\cite{chrysostomou2022outofdomain} measured the faithfulness of five attribution methods outside their models' training domain. Against their expectation, it was higher there than in-domain in many cases; they call this misleading and advise comparing each method with a random baseline. Under changes over time, Zhao et al.~\cite{zhao2022temporal} found that faithfulness rises or falls depending on the method. In finance, Cristescu et al.~\cite{cristescu2025finbert} fine-tuned FinBERT on US headlines and compared Integrated Gradients with LIME by deletion. So neither the question nor higher scores outside the training domain are new. This report asks it of Indian headlines, normalizes every score for the headline and the model, compares each method with random orders, and fixed its main comparisons before any run.
 
 \section{Data and Annotation}
 

@@ -15,33 +15,11 @@ On SEntFiN's Indian financial headlines, DistilRoBERTa fine-tuned on the Financi
 
 ---
 
-## 1. Introduction
+## 1. Question
 
-Automated news sentiment analysis has emerged as a core primitive in high-stakes socio-economic systems, including macroeconomic forecasting, quantitative finance, and public opinion tracking (Malo et al., 2014). News headlines, in particular, serve as the primary distillation of breaking events; their polarity drives rapid market re-pricing and algorithmic information dissemination.
+A sentiment model can do well on the text it was trained on and worse on text from somewhere else. The explanations it gives, a weight for each word, may also describe it less well there. This report asks whether that happens on Indian financial headlines.
 
-Despite widespread adoption, practitioners face two foundational challenges:
-1. **The Generalization Gap across Reporting Domains**: Models pre-trained or fine-tuned on curated financial press releases (e.g., regulatory filings and corporate earnings announcements) frequently encounter distribution shifts when deployed on real-world news feeds. Journalistic reporting encompasses diverse news beats (markets, technology, climate, geopolitics) characterized by rhetorical irony, contrastive clauses, and colloquial phrasing.
-2. **Opacity and the Alignment of Explanations**: Black-box predictions from deep bidirectional transformer encoders (Liu et al., 2019) cannot be audited without feature attributions. However, post-hoc explanation techniques can provide an illusion of interpretability without faithfully representing the model's actual decision logic (Samek et al., 2017).
-
-In this paper, we investigate two primary research questions:
-- **RQ1 (Domain Transferability)**: What is the quantifiable performance degradation when sentiment models trained on formal financial regulatory text are transferred to diverse journalistic news headlines?
-- **RQ2 (Explanation Faithfulness vs. Plausibility)**: Do gradient-based and game-theoretic feature attribution methods faithfully capture model sensitivity under input perturbation, and do they align with human journalistic rationales?
-
-To address these questions, we construct an end-to-end sentiment analysis framework. We evaluate models using non-parametric percentile bootstrap confidence intervals (Efron & Tibshirani, 1993) and multi-seed protocols. We evaluate explanations by deleting words in the order they rank them (AOPC) (Samek et al., 2017; Petsiuk et al., 2018), normalized for each headline and model as Edin et al. (2025) propose.
-
----
-
-## 2. Related Work
-
-### 2.1 Lexicon and Transformer Sentiment Models
-Early sentiment classification relied predominantly on handcrafted lexical resources. VADER (Hutto & Gilbert, 2014) combines rule-based heuristic modifiers (capitalization, punctuation, and negation words) with a general-domain sentiment dictionary. While computationally lightweight, lexicon approaches suffer from out-of-vocabulary terms and syntactic insensitivity.
-
-The advent of transformer representations revolutionized text classification (Liu et al., 2019; Sanh et al., 2019). In financial domains, Araci (2019) introduced FinBERT, fine-tuning BERT on financial domain corpora. In social media domains, Barbieri et al. (2020) introduced TweetEval RoBERTa for tweet sentiment. However, fine-tuning on domain-specific corpora often results in domain brittleness when evaluated on out-of-distribution text [CITATION NEEDED: cross-domain NLP transfer brittleness].
-
-### 2.2 Explainability and Faithfulness in NLP
-Feature attribution methods attribute a scalar prediction score to individual input tokens. Sundararajan et al. (2017) introduced Integrated Gradients (IG), an axiomatic path-integral approach satisfying Completeness and Implementation Invariance. Lundberg & Lee (2017) proposed SHAP (SHapley Additive exPlanations), framing feature importance via cooperative game theory Shapley values.
-
-Crucially, recent literature emphasizes the distinction between *faithfulness* (whether attributions mirror internal model mechanisms) and *plausibility* (whether attributions agree with human domain intuitions) (DeYoung et al., 2020). Faithfulness is typically evaluated using perturbation tests, such as Area Over the Perturbation Curve (AOPC) (Samek et al., 2017; Petsiuk et al., 2018), where salient tokens are iteratively ablated.
+Parts of the answer are already known. Sentiment is expressed differently in different domains (Blitzer et al., 2007), so a drop outside the training domain is expected. Chrysostomou and Aletras (2022) measured the faithfulness of five attribution methods outside their models' training domain. Against their expectation, it was higher there than in-domain in many cases; they call this misleading and advise comparing each method with a random baseline. Under changes over time, Zhao et al. (2022) found that faithfulness rises or falls depending on the method. In finance, Cristescu et al. (2025) fine-tuned FinBERT on US headlines and compared Integrated Gradients with LIME by deletion. So neither the question nor higher scores outside the training domain are new. This report asks it of Indian headlines, normalizes every score for the headline and the model, compares each method with random orders, and fixed its main comparisons before any run.
 
 ---
 
