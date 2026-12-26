@@ -1345,7 +1345,7 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
   - **`TRAINING.md`**: The training steps and the model trained on SEntFiN moved to `MODEL_CARD.md`.
   - **`ARCHITECTURE.md`**: The map of the code moved to `DEPLOYMENT.md`. The rest described the old dashboard.
   - **`ERROR_ANALYSIS.md`**: Its one hypothesis is in ADR-045 and its counts are in `reports/error_analysis/`.
-  - **`AUDIT.md`**: It recorded that early training results came from a simulated run and that early headlines, second-annotator labels and rationales were written by scripts. All of these were removed (pull request 1), and this entry keeps the record.
+  - **`AUDIT.md`**: It recorded that early training results came from a simulated run, that FinBERT's scores were typed into `scripts/report_figures.py`, and that early headlines, second-annotator labels and rationales were written by scripts. Pull request 1 removed these, except the headlines, which it renamed `synthetic_dev_set.jsonl` and marked as test data. It missed invented explanation results and synthetic examples in two documents; they were found and removed on 2026-12-19 (`CHANGELOG.md`). This entry keeps the record.
   - **`LABELING_GUIDE.md`**: ADR-047 dropped the headline set it was written for, so no label in this project follows it. Its own note kept it in case a set is added later; git history serves that purpose.
 - **Reasoning**: Every document must be kept true. Fewer documents with one place for each fact are easier to keep true, and easier to read.
 - **Alternatives Rejected**:
