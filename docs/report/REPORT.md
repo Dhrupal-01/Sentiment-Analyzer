@@ -1,17 +1,18 @@
-# Evaluating Cross-Domain Generalization and Feature Attribution Faithfulness in News Headline Sentiment Analysis
+# Do Sentiment Models, and the Explanations They Give, Hold Up on Indian Financial Headlines?
 
-**Author**: Dhrupalsinh Solanki  
-**Affiliation**: Department of Computer Engineering, LDRP Institute of Technology and Research, Gandhinagar, Gujarat, India  
-**Format**: Technical Report (Conference Submission Format)  
-**BibTeX Reference**: [docs/report/references.bib](references.bib)
+**Author**: Dhrupalsinh Solanki, Department of Computer Engineering, LDRP Institute of Technology and Research, Gandhinagar, Gujarat, India
+
+This is the text of the PDF report, `main.tex`, with the same numbers.
 
 ---
 
 ## Abstract
 
-Automated sentiment analysis of news headlines plays a critical role in media monitoring and economic surveillance. However, operational deployment is frequently impeded by distribution shift across reporting styles and the opacity of deep representations. In this paper, we establish an evaluation and explainability framework for news headline sentiment analysis. On the Financial PhraseBank benchmark test split ($N=342$) we evaluate two reference baselines (majority class, TF-IDF with logistic regression), a rule-based lexicon (VADER), two off-the-shelf transformers (Twitter-RoBERTa, and FinBERT, which is contaminated and reported apart) and a DistilRoBERTa model fine-tuned with three seeds, with paired-bootstrap comparisons between them. Furthermore, we implement feature attribution using Leave-One-Out Occlusion, Layer Integrated Gradients, and SHAP, and evaluate their faithfulness by normalized AOPC (Edin et al., 2025), deleting a headline's words in the order each method ranks them until none is left; on a fixed sample of 200 headlines from each of the PhraseBank and SEntFiN test sets, measured by normalized comprehensiveness, a deletion test that may favour methods built from deletions, SHAP's explanations were the most faithful on SEntFiN, ahead of occlusion and then Integrated Gradients, and all three methods explained the fine-tuned DistilRoBERTa more faithfully on SEntFiN than on PhraseBank sentences of 19 words or fewer. We then score every model on SEntFiN 1.0, Indian financial news headlines labelled for each company they name by the dataset's authors (Sinha et al., 2022), and report the drop in Macro-F1 from the PhraseBank test split to SEntFiN single test, and the accuracy per company decision on headlines whose companies have different labels. A DistilRoBERTa model fine-tuned on SEntFiN with three seeds is scored on SEntFiN only and compared with the model fine-tuned on the PhraseBank and with TF-IDF + logistic regression trained on SEntFiN. Plausibility against human rationales was not measured.
+Do sentiment models, and the explanations they give, still hold up on Indian financial headlines?
 
-On SEntFiN's Indian financial headlines, DistilRoBERTa fine-tuned on the Financial PhraseBank did not hold up: its Macro-F1 fell from 0.959 [0.929, 0.984] to 0.758 [0.734, 0.781], a drop that mixes new headlines with different labelling rules, while DistilRoBERTa fine-tuned on SEntFiN reached 0.897 [0.879, 0.915]. The PhraseBank model's explanations did hold up on one measure, normalized comprehensiveness by deletion, on which SHAP was the most faithful method averaged over four models, though that test may favour methods that, like SHAP, work by deleting words.
+On SEntFiN's Indian financial headlines, DistilRoBERTa fine-tuned on the Financial PhraseBank did not hold up: its Macro-F1 fell from 0.959 [0.929, 0.984] to 0.758 [0.734, 0.781], a drop that mixes new headlines with different labelling rules, while DistilRoBERTa fine-tuned on SEntFiN reached 0.897 [0.879, 0.915].
+
+The PhraseBank model's explanations did hold up on one measure, normalized comprehensiveness by deletion, on which SHAP was the most faithful method averaged over four models, though that test may favour methods that, like SHAP, work by deleting words.
 
 ---
 
@@ -172,6 +173,7 @@ The author's conclusions are in full in Appendix A.
 ---
 
 ## 6. Limits
+
 1. **Synthetic headlines**: A set of 300 author-written headlines tests the code only and appears in no result.
 2. **Headlines alone**: Each headline was scored without its article, the company's accounts or the market around it.
 3. **No labels of our own**: A planned set of fresh headlines labelled by two people was dropped (ADR-047), so every label comes with the two datasets. Human rationales were not collected, so agreement between them and the explanations was not measured.

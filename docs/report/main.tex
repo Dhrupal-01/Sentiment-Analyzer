@@ -1,28 +1,20 @@
-\documentclass[conference]{IEEEtran}
-\IEEEoverridecommandlockouts
+% The report. Compile it with `make report`; scripts/build_report.py also fails on what a
+% PDF hides: text outside the margins, a missing glyph, an unresolved reference, a fifth page.
+\documentclass[conference,11pt]{IEEEtran}
 
+\usepackage[T1]{fontenc}
 \usepackage{cite}
 \usepackage{amsmath,amssymb,amsfonts}
 \usepackage{array}
 \usepackage{booktabs}
+\usepackage{microtype}
 \usepackage{url}
-\usepackage{hyperref}
-
-\hypersetup{
-    colorlinks=true,
-    linkcolor=blue,
-    filecolor=magenta,      
-    urlcolor=cyan,
-    citecolor=blue,
-}
-
-\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
-    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\usepackage[hidelinks]{hyperref}
 
 % The result tables are called 1, 2 and 3 in the text, so they are numbered in arabic.
 \renewcommand{\thetable}{\arabic{table}}
 
-\title{Evaluating Cross-Domain Generalization and Feature Attribution Faithfulness in News Headline Sentiment Analysis}
+\title{Do Sentiment Models, and the Explanations They Give, Hold Up on Indian Financial Headlines?}
 
 \author{\IEEEauthorblockN{Dhrupalsinh Solanki}
 \IEEEauthorblockA{\textit{Department of Computer Engineering} \\
@@ -30,16 +22,14 @@
 Gandhinagar, Gujarat, India}
 }
 
-\date{\today}
-
 \begin{document}
 
 \maketitle
 
 \begin{abstract}
-Automated sentiment analysis of news headlines plays a critical role in media monitoring and economic surveillance. However, operational deployment is frequently impeded by distribution shift across reporting styles and the opacity of deep representations. In this paper, we establish an evaluation and explainability framework for news headline sentiment analysis. On the Financial PhraseBank benchmark test split ($N=342$) we evaluate two reference baselines (majority class, TF-IDF with logistic regression), a rule-based lexicon (VADER), two off-the-shelf transformers (Twitter-RoBERTa, and FinBERT, which is contaminated and reported apart) and a DistilRoBERTa model fine-tuned with three seeds, with paired-bootstrap comparisons between them. Furthermore, we implement feature attribution using Leave-One-Out Occlusion, Layer Integrated Gradients, and SHAP, and evaluate their faithfulness by normalized AOPC~\cite{edin2025normalized}, deleting a headline's words in the order each method ranks them until none is left; on a fixed sample of 200 headlines from each of the PhraseBank and SEntFiN test sets, measured by normalized comprehensiveness, a deletion test that may favour methods built from deletions, SHAP's explanations were the most faithful on SEntFiN, ahead of occlusion and then Integrated Gradients, and all three methods explained the fine-tuned DistilRoBERTa more faithfully on SEntFiN than on PhraseBank sentences of 19 words or fewer. We then score every model on SEntFiN 1.0, Indian financial news headlines labelled for each company they name by the dataset's authors, and report the drop in Macro-F1 from the PhraseBank test split to SEntFiN single test, and the accuracy per company decision on headlines whose companies have different labels. A DistilRoBERTa model fine-tuned on SEntFiN with three seeds is scored on SEntFiN only and compared with the model fine-tuned on the PhraseBank and with TF-IDF + logistic regression trained on SEntFiN. Plausibility against human rationales was not measured.
-
-On SEntFiN's Indian financial headlines, DistilRoBERTa fine-tuned on the Financial PhraseBank did not hold up: its Macro-F1 fell from 0.959 [0.929, 0.984] to 0.758 [0.734, 0.781], a drop that mixes new headlines with different labelling rules, while DistilRoBERTa fine-tuned on SEntFiN reached 0.897 [0.879, 0.915]. The PhraseBank model's explanations did hold up on one measure, normalized comprehensiveness by deletion, on which SHAP was the most faithful method averaged over four models, though that test may favour methods that, like SHAP, work by deleting words.
+Do sentiment models, and the explanations they give, still hold up on Indian financial headlines?
+On SEntFiN's Indian financial headlines, DistilRoBERTa fine-tuned on the Financial PhraseBank did not hold up: its Macro-F1 fell from 0.959 [0.929, 0.984] to 0.758 [0.734, 0.781], a drop that mixes new headlines with different labelling rules, while DistilRoBERTa fine-tuned on SEntFiN reached 0.897 [0.879, 0.915].
+The PhraseBank model's explanations did hold up on one measure, normalized comprehensiveness by deletion, on which SHAP was the most faithful method averaged over four models, though that test may favour methods that, like SHAP, work by deleting words.
 \end{abstract}
 
 \section{Question}
@@ -118,6 +108,8 @@ The author's conclusions are in full in Appendix~\ref{app:conclusions}.
 \section*{Acknowledgements}
 
 Code and drafting were assisted by Claude (Anthropic). The author reviewed all of it and is responsible for its content.
+% The body ends here: this label must be on page 4 or before.
+\label{end:body}
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}
@@ -151,6 +143,7 @@ The prediction recorded before any run (ADR-048), ``about 0.65'', named no model
 
 \setcounter{table}{0}
 \renewcommand{\thetable}{B\arabic{table}}
+\renewcommand{\theHtable}{B\arabic{table}}
 Tables~\ref{tab:comparisons} and~\ref{tab:sentfin_comparisons} compare the models, and Tables~\ref{tab:faithfulness_main} to~\ref{tab:faithfulness_ig_sum} the explanation methods. \texttt{docs/EXPLAINABILITY.md} gives normalized sufficiency, the headlines left out and the check of the beam search.
 
 \input{tables/table_comparisons.tex}
