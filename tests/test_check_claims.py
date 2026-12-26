@@ -729,6 +729,23 @@ def test_split_counts_in_the_docs_are_generated_from_metadata(
         assert "1,500" in (tmp_path / name).read_text(encoding="utf-8")
 
 
+def test_the_model_card_reads_the_class_counts_from_metadata(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import scripts.check_claims as check_claims
+
+    shutil.copytree(Path.cwd() / PHRASEBANK, tmp_path / PHRASEBANK)
+    monkeypatch.setattr(check_claims, "ROOT_DIR", tmp_path)
+    assert "1,391 neutral (61.4%), 570 positive (25.2%) and" in check_claims.generate_split_md()
+
+    path = tmp_path / PHRASEBANK / "metadata.json"
+    metadata = json.loads(path.read_text(encoding="utf-8"))
+    metadata["class_distribution_all"]["neutral"] = 1000
+    path.write_text(json.dumps(metadata), encoding="utf-8")
+
+    assert "1,000 neutral (44.2%)" in check_claims.generate_split_md()
+
+
 def test_data_card_lists_removed_and_near_duplicate_sentences() -> None:
     import scripts.check_claims as check_claims
 

@@ -858,10 +858,16 @@ def _removal_sentence() -> str:
 
 
 def generate_split_md() -> str:
-    """MODEL_CARD.md: sentences per split, read from metadata.json."""
-    rows, _, _, _ = _split_rows()
+    """MODEL_CARD.md: sentences per split and per class, read from metadata.json."""
+    rows, _, total, _ = _split_rows()
+    classes = _phrasebank()[0]["class_distribution_all"]
+    neutral, positive, negative = (
+        f"{classes[key]:,} {key} ({100 * classes[key] / total:.1f}%)"
+        for key in ("neutral", "positive", "negative")
+    )
+    by_class = f"By class, the subset holds {neutral}, {positive} and {negative}."
     lines = [f"- **{label} Split**: {n:,} sentences ({pct:.1f}%)" for _, label, n, pct in rows]
-    return "\n".join([*lines, "", _removal_sentence()])
+    return "\n".join([*lines, "", _removal_sentence(), "", by_class])
 
 
 def generate_split_sentences() -> str:

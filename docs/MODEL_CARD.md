@@ -31,10 +31,11 @@ This project trained two models from the same base, with the same settings. This
 - **Held-Out Test Split**: 342 sentences (15.1%)
 
 2 train sentences that also appeared in validation or test were removed from train (ADR-040), so the splits hold 2,262 of the subset's 2,264 sentences.
+
+By class, the subset holds 1,391 neutral (61.4%), 570 positive (25.2%) and 303 negative (13.4%).
 <!-- END:generated:model_card_splits -->
 
-- **Classes in the subset**: 1,391 neutral (61.4%), 570 positive (25.2%) and 303 negative (13.4%).
-- **What each split is for**: Train is for training, validation chooses the checkpoint and the seed, and test gives the final scores only.
+Train is for training, validation chooses the checkpoint and the seed, and test gives the final scores only.
 
 ---
 
