@@ -1092,11 +1092,8 @@ def test_every_number_in_the_conclusion_is_checked(
 
 SECTION_REFS = re.compile(r"\bSections?[ ~]\d+\.\d+")
 FAITHFULNESS_PROSE = {
-    "docs/report/REPORT.md": ("## 7. Explainability and Faithfulness", "\n## Discussion"),
-    "docs/report/main.tex": (
-        "\\section{Explainability and Faithfulness}",
-        "\\section{Discussion}",
-    ),
+    "docs/report/REPORT.md": ("## 3. Method", "\n## 5. Discussion"),
+    "docs/report/main.tex": ("\\section{Method}", "\\section{Discussion}"),
     "docs/EXPLAINABILITY.md": ("## 1. The Question", "\n## References"),
 }
 GENERATED = re.compile(

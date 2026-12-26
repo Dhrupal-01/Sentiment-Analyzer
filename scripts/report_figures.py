@@ -78,7 +78,7 @@ def generate_domain_gap_table(data: dict[str, Any], seeds: SeedStats | None = No
         "Macro-F1 with its 95% interval on the Financial PhraseBank test split "
         f"(N={size('financial_phrasebank')}) and on SEntFiN single test "
         f"(N={size('sentfin_single_test')}), and the drop between them. The drop marked main was "
-        "fixed as the main result before any run (ADR-049); the others are exploratory."
+        "fixed as the main result before any SEntFiN run (ADR-049); the others are exploratory."
     )
     if any("contaminated" in cell for row in rows for cell in row):
         caption += (

@@ -670,7 +670,7 @@ def readme_section(faith: dict[str, Any]) -> list[str]:
         "",
         "Normalized comprehensiveness by deletion of words (Edin et al.); the full Result "
         "Table 3 is in "
-        "[docs/report/REPORT.md](docs/report/REPORT.md#6-results).",
+        "[docs/report/REPORT.md](docs/report/REPORT.md#4-results).",
     ]
 
 
