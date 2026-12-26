@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from news_sentiment.evaluation import faithfulness_tables
+from news_sentiment.evaluation import faithfulness_tables, prose_numbers
 from news_sentiment.evaluation.comparisons import (
     CONTAMINATED_HEADING,
     render_comparisons_markdown,
@@ -539,6 +539,48 @@ def _check_prose_results(rel: Path, lines: list[str], numbers: dict[str, list[fl
                 errors.append(
                     f"{rel}:{line_no}: a number not in {where} for {', '.join(sources)} '{token}'"
                 )
+    return errors
+
+
+def _is_score_sentence(sentence: str, numbers: dict[str, list[float]]) -> bool:
+    """Whether _check_prose_results compares the numbers of this sentence with reports/."""
+    names_result = METRIC_WORDS.search(sentence) and any(
+        name in numbers for name in _models_named(sentence)
+    )
+    predicts = PREDICTION_WORD.search(sentence) and (
+        ADR_048.search(sentence) or ADR_051.search(sentence)
+    )
+    return bool(
+        names_result or predicts or CEILING_WORD.search(sentence) or BOUNDS_WORDS.search(sentence)
+    )
+
+
+def prose_number_errors(rel: Path, text: str, numbers: dict[str, list[float]]) -> list[str]:
+    """The numbers in the prose of a document that are neither a score nor a known fact."""
+    errors: list[str] = []
+    for line_no, sentence in _prose_sentences(prose_numbers.prose(text).splitlines()):
+        scores = (
+            {m.start() for m in RESULT_NUMBER.finditer(sentence)}
+            if _is_score_sentence(sentence, numbers)
+            else set()
+        )
+        for token, why in prose_numbers.unsourced_numbers(sentence, ROOT_DIR, scores.__contains__):
+            errors.append(f"{rel}:{line_no}: '{token}' {why}")
+    return errors
+
+
+def check_prose_numbers() -> list[str]:
+    """Every number in the prose of the report has a source, whole numbers included.
+
+    _check_prose_results compares the scores of a sentence with reports/. Every other number
+    must be a fact that evaluation/prose_numbers.py knows, with the value its source gives.
+    """
+    numbers, _, _ = _reported_results()
+    errors: list[str] = []
+    for path in (DOCS_DIR / "report" / "REPORT.md", DOCS_DIR / "report" / "main.tex"):
+        if path.exists():
+            text = path.read_text(encoding="utf-8")
+            errors.extend(prose_number_errors(path.relative_to(ROOT_DIR), text, numbers))
     return errors
 
 
@@ -1311,25 +1353,31 @@ def main() -> int:
 
     all_errors: list[str] = []
 
-    print("[1/4] Checking reports provenance...")
+    print("[1/5] Checking reports provenance...")
     prov_errors = check_reports_provenance()
     all_errors.extend(prov_errors)
     if not prov_errors:
         print("  ✓ All reports files have provenance.run_mode == 'real'")
 
-    print("[2/4] Comparing the results the documents cite with reports/...")
+    print("[2/5] Comparing the results the documents cite with reports/...")
     number_errors = check_model_numbers()
     all_errors.extend(number_errors)
     if not number_errors:
         print("  ✓ Every model with numbers in README, CHANGELOG and docs/ has them in reports/")
 
-    print("[3/4] Checking for local home-directory paths...")
+    print("[3/5] Checking that every number in the report's prose has a source...")
+    prose_errors = check_prose_numbers()
+    all_errors.extend(prose_errors)
+    if not prose_errors:
+        print("  ✓ Every number in the prose of docs/report/ is a score or a fact with a source")
+
+    print("[4/5] Checking for local home-directory paths...")
     path_errors = check_no_local_paths()
     all_errors.extend(path_errors)
     if not path_errors:
         print("  ✓ No /Users/, /home/ or C:\\Users paths in reports/ or docs/")
 
-    print("[4/4] Checking generated marker sections...")
+    print("[5/5] Checking generated marker sections...")
     marker_errors = check_marker_sections(update=args.update)
     all_errors.extend(marker_errors)
     if not marker_errors:
