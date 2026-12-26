@@ -1091,20 +1091,23 @@ def _removal_sentence() -> str:
 
 
 def generate_split_md() -> str:
-    """REPORT.md and MODEL_CARD.md: sentences per split, read from metadata.json."""
+    """MODEL_CARD.md: sentences per split, read from metadata.json."""
     rows, _, _, _ = _split_rows()
     lines = [f"- **{label} Split**: {n:,} sentences ({pct:.1f}%)" for _, label, n, pct in rows]
     return "\n".join([*lines, "", _removal_sentence()])
 
 
-def generate_split_tex() -> str:
-    """main.tex: sentences per split, read from metadata.json."""
-    rows, _, _, _ = _split_rows()
-    items = [
-        f"    \\item \\textbf{{{label} Split}}: {n:,} sentences ({pct:.1f}\\%)"
-        for _, label, n, pct in rows
-    ]
-    return "\n".join(["\\begin{itemize}", *items, "\\end{itemize}", _removal_sentence()])
+def generate_split_sentences() -> str:
+    """REPORT.md and main.tex: the PhraseBank split in words, read from metadata.json."""
+    counts = {key: n for key, _, n, _ in _split_rows()[0]}
+    _, used, total, removed = _split_rows()
+    seed = _phrasebank()[0]["seed"]
+    return (
+        f"The split (seed {seed}) has {counts['train']:,} sentences for training, "
+        f"{counts['val']:,} for validation and {counts['test']:,} for testing. It leaves out "
+        f"{removed} training sentences that also appeared in validation or test (ADR-040), so it "
+        f"holds {used:,} of the subset's {total:,} sentences."
+    )
 
 
 def generate_training_splits() -> str:
@@ -1260,8 +1263,8 @@ def check_marker_sections(update: bool = False) -> list[str]:
         (DOCS_DIR / "DATA_CARD.md", "data_card_sentfin", generate_data_card_sentfin),
         (DOCS_DIR / "MODEL_CARD.md", "model_card_splits", generate_split_md),
         (DOCS_DIR / "TRAINING.md", "training_splits", generate_training_splits),
-        (report, "report_splits", generate_split_md),
-        (tex, "tex_splits", generate_split_tex),
+        (report, "report_splits", generate_split_sentences),
+        (tex, "tex_splits", generate_split_sentences),
     ]
 
     for target_file, marker_name, generator_fn in sections:

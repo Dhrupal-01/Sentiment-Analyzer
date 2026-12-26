@@ -23,37 +23,15 @@ Parts of the answer are already known. Sentiment is expressed differently in dif
 
 ---
 
-## 3. Data and Annotation
+## 2. Data
 
-### 3.1 Financial PhraseBank Benchmark
-We adopt the Financial PhraseBank dataset (Malo et al., 2014) as our formal domain benchmark. To guarantee an unambiguous ground truth, we utilize the 100% agreement subset (`Sentences_AllAgree`, consisting of 2,264 sentences annotated by 16 financial experts). We partition the dataset deterministically using seed 42 into:
+**Financial PhraseBank** (Malo et al., 2014): sentences from financial news, labelled positive, neutral or negative. We use only the sentences on which every annotator agreed.
+
 <!-- BEGIN:generated:report_splits -->
-- **Train Split**: 1,582 sentences (69.9%)
-- **Validation Split**: 338 sentences (14.9%)
-- **Held-Out Test Split**: 342 sentences (15.1%)
-
-2 train sentences that also appeared in validation or test were removed from train (ADR-040), so the splits hold 2,262 of the subset's 2,264 sentences.
+The split (seed 42) has 1,582 sentences for training, 338 for validation and 342 for testing. It leaves out 2 training sentences that also appeared in validation or test (ADR-040), so it holds 2,262 of the subset's 2,264 sentences.
 <!-- END:generated:report_splits -->
 
-The split indices are permanently archived in `splits.json` to ensure reproducible evaluation. The class distribution in the test split exhibits notable imbalance: 86 Positive (25.1%), 210 Neutral (61.4%), and 46 Negative (13.5%).
-
-### 3.2 Synthetic Multi-Beat News Headline Development Set
-For pipeline testing and test suite verification, we constructed a synthetic, author-written collection of 300 headlines (`data/benchmarks/synthetic_dev_set.jsonl`). This dataset is explicitly for pipeline testing only, not an authentic human benchmark.
-
-Sampling was balanced across five synthetic topic categories:
-1. **Markets**: Equity indices, earnings releases, and monetary policy (60 headlines).
-2. **Technology**: Artificial intelligence, antitrust, and semiconductor supply chains (60 headlines).
-3. **Climate**: Energy transition, emissions targets, and extreme weather events (60 headlines).
-4. **Politics**: Legislative negotiations, elections, and fiscal policy (60 headlines).
-5. **World**: International trade, diplomacy, and global macroeconomic developments (60 headlines).
-
-### 3.3 SEntFiN 1.0: Indian Financial News Headlines
-We use SEntFiN 1.0 (Sinha et al., 2022) as a second test domain. Its authors sampled the headlines from The Economic Times, an Indian business news provider, from 2011 to 2015, and published them with their labels under the MIT licence. The headlines are The Economic Times' text; we rely on the authors' release and collect nothing from the newspaper's site (ADR-047).
-
-Three annotators labelled each company, index, sector or commodity that a headline names as positive, neutral or negative. A label describes that company, not the headline, and a regulator or government body is neutral by rule. A headline that names one company is in the set `single`, which we split within each label into train, validation and test (seed 42). A headline that names several is in `agree` when their labels are the same and in `mixed` when they differ; both are for testing only, and a `mixed` headline has no headline label (ADR-046). For `single` and `agree`, the label the companies share stands in for the headline's label. The counts are in `docs/DATA_CARD.md`, generated from `data/benchmarks/sentfin/metadata.json`.
-
-### 3.4 Labeling Protocol and Annotation Status
-Annotation schemas and Cohen's kappa verification tooling (`newsent label`, `newsent label-agreement`) are implemented in the CLI and storage layer. The planned set of fresh headlines, to be labelled independently by two people, was dropped (ADR-047 in `docs/DECISIONS.md`), so the project has no headline labels of its own: the SEntFiN labels come from its authors. Human rationale span collection remains pending human work.
+**SEntFiN 1.0** (Sinha et al., 2022): headlines from one outlet, The Economic Times, from 2011 to 2015, published with their labels by the dataset's authors under the MIT licence. We rely on that release and collect nothing from the newspaper's site (ADR-047). A label describes a company, index, sector or commodity that the headline names, not the headline itself, and a regulator or government body is neutral by rule. Headlines that name one company are the set `single`, split into 5,532 for training, 1,184 for validation and 1,190 for testing. Headlines that name several are `agree` when their labels are the same and `mixed` when they differ; both are for testing only (ADR-046). For `single` and `agree`, the label the companies share stands in for the headline's label, which is an approximation.
 
 ---
 

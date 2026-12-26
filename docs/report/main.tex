@@ -48,39 +48,14 @@ A sentiment model can do well on the text it was trained on and worse on text fr
 
 Parts of the answer are already known. Sentiment is expressed differently in different domains~\cite{blitzer2007biographies}, so a drop outside the training domain is expected. Chrysostomou and Aletras~\cite{chrysostomou2022outofdomain} measured the faithfulness of five attribution methods outside their models' training domain. Against their expectation, it was higher there than in-domain in many cases; they call this misleading and advise comparing each method with a random baseline. Under changes over time, Zhao et al.~\cite{zhao2022temporal} found that faithfulness rises or falls depending on the method. In finance, Cristescu et al.~\cite{cristescu2025finbert} fine-tuned FinBERT on US headlines and compared Integrated Gradients with LIME by deletion. So neither the question nor higher scores outside the training domain are new. This report asks it of Indian headlines, normalizes every score for the headline and the model, compares each method with random orders, and fixed its main comparisons before any run.
 
-\section{Data and Annotation}
+\section{Data}
 
-\subsection{Financial PhraseBank Benchmark}
-We adopt the Financial PhraseBank dataset~\cite{malo2014good} as our formal domain benchmark. To guarantee an unambiguous ground truth, we utilize the 100\% agreement subset (\texttt{Sentences\_AllAgree}, consisting of 2,264 sentences annotated by 16 financial experts). We partition the dataset deterministically using seed 42 into:
+\textbf{Financial PhraseBank}~\cite{malo2014good}: sentences from financial news, labelled positive, neutral or negative. We use only the sentences on which every annotator agreed.
 % BEGIN:generated:tex_splits
-\begin{itemize}
-    \item \textbf{Train Split}: 1,582 sentences (69.9\%)
-    \item \textbf{Validation Split}: 338 sentences (14.9\%)
-    \item \textbf{Held-Out Test Split}: 342 sentences (15.1\%)
-\end{itemize}
-2 train sentences that also appeared in validation or test were removed from train (ADR-040), so the splits hold 2,262 of the subset's 2,264 sentences.
+The split (seed 42) has 1,582 sentences for training, 338 for validation and 342 for testing. It leaves out 2 training sentences that also appeared in validation or test (ADR-040), so it holds 2,262 of the subset's 2,264 sentences.
 % END:generated:tex_splits
-The split indices are permanently archived in \texttt{splits.json} to ensure reproducible evaluation. The class distribution in the test split exhibits notable imbalance: 86 Positive (25.1\%), 210 Neutral (61.4\%), and 46 Negative (13.5\%).
 
-\subsection{Synthetic Multi-Beat News Headline Development Set}
-For pipeline testing and test suite verification, we constructed a synthetic, author-written collection of 300 headlines (\texttt{data/benchmarks/synthetic\_dev\_set.jsonl}). This dataset is explicitly for pipeline testing only, not an authentic human benchmark.
-
-Sampling was balanced across five synthetic topic categories:
-\begin{enumerate}
-    \item \textbf{Markets}: Equity indices, earnings releases, and monetary policy (60 headlines).
-    \item \textbf{Technology}: Artificial intelligence, antitrust, and semiconductor supply chains (60 headlines).
-    \item \textbf{Climate}: Energy transition, emissions targets, and extreme weather events (60 headlines).
-    \item \textbf{Politics}: Legislative negotiations, elections, and fiscal policy (60 headlines).
-    \item \textbf{World}: International trade, diplomacy, and global macroeconomic developments (60 headlines).
-\end{enumerate}
-
-\subsection{SEntFiN 1.0: Indian Financial News Headlines}
-We use SEntFiN 1.0~\cite{sinha2022sentfin} as a second test domain. Its authors sampled the headlines from The Economic Times, an Indian business news provider, from 2011 to 2015, and published them with their labels under the MIT licence. The headlines are The Economic Times' text; we rely on the authors' release and collect nothing from the newspaper's site (ADR-047).
-
-Three annotators labelled each company, index, sector or commodity that a headline names as positive, neutral or negative. A label describes that company, not the headline, and a regulator or government body is neutral by rule. A headline that names one company is in the set \texttt{single}, which we split within each label into train, validation and test (seed 42). A headline that names several is in \texttt{agree} when their labels are the same and in \texttt{mixed} when they differ; both are for testing only, and a \texttt{mixed} headline has no headline label (ADR-046). For \texttt{single} and \texttt{agree}, the label the companies share stands in for the headline's label. The counts are in \texttt{docs/DATA\_CARD.md}, generated from \texttt{data/benchmarks/sentfin/metadata.json}.
-
-\subsection{Labeling Protocol and Annotation Status}
-Annotation schemas and Cohen's kappa verification tooling (\texttt{newsent label}, \texttt{newsent label-agreement}) are implemented in the CLI and storage layer. The planned set of fresh headlines, to be labelled independently by two people, was dropped (ADR-047 in \texttt{docs/DECISIONS.md}), so the project has no headline labels of its own: the SEntFiN labels come from its authors. Human rationale span collection remains pending human work.
+\textbf{SEntFiN 1.0}~\cite{sinha2022sentfin}: headlines from one outlet, The Economic Times, from 2011 to 2015, published with their labels by the dataset's authors under the MIT licence. We rely on that release and collect nothing from the newspaper's site (ADR-047). A label describes a company, index, sector or commodity that the headline names, not the headline itself, and a regulator or government body is neutral by rule. Headlines that name one company are the set \texttt{single}, split into 5,532 for training, 1,184 for validation and 1,190 for testing. Headlines that name several are \texttt{agree} when their labels are the same and \texttt{mixed} when they differ; both are for testing only (ADR-046). For \texttt{single} and \texttt{agree}, the label the companies share stands in for the headline's label, which is an approximation.
 
 \section{Models and Continuous Alignment}
 
