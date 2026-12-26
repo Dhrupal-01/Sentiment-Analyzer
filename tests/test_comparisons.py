@@ -217,6 +217,8 @@ def test_latex_summary_and_audit_give_the_main_comparisons(
 def test_report_figures_tables_show_finbert_apart_and_the_comparisons(tmp_path: Path) -> None:
     from scripts.report_figures import generate_benchmark_table, generate_comparison_table
 
+    from news_sentiment.evaluation.tables import tex_escape
+
     runner = BenchmarkRunner(output_dir=tmp_path)
     json_path, _ = runner.save_reports({"financial_phrasebank": _outputs(tmp_path, RUN)})
     data = json.loads(json_path.read_text())
@@ -225,7 +227,8 @@ def test_report_figures_tables_show_finbert_apart_and_the_comparisons(tmp_path: 
     for text in generate_benchmark_table(data):
         _assert_finbert_after_heading(text)
     latex, md = generate_comparison_table(data)
-    assert f"{main['difference']:+.3f} [{main['ci_low']:+.3f}, {main['ci_high']:+.3f}]" in latex
+    shown = f"{main['difference']:+.3f} [{main['ci_low']:+.3f}, {main['ci_high']:+.3f}]"
+    assert tex_escape(shown) in latex
     assert "Twitter-RoBERTa vs TF-IDF + logistic regression" in md
     assert "FinBERT" not in latex.split("\\caption")[0] + md.split("*")[0]
 

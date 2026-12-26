@@ -9,6 +9,7 @@ model's accuracy per company decision on SEntFiN, next to the best a one-label m
 """
 
 import json
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -249,8 +250,13 @@ def sentfin_comparison_lines(
     )
 
 
+# The hyphen of a negative number, not of a range or a compound ("2011-2015", "F1-3").
+_NEGATIVE = re.compile(r"(?<![\w.\-])-(?=\d)")
+
+
 def tex_escape(text: str) -> str:
-    """Text for LaTeX: the special characters escaped, code marks dropped, dashes spelled."""
+    """Text for LaTeX: the special characters escaped, code marks dropped, dashes spelled, and
+    the hyphen of a negative number set as a minus sign."""
     for old, new in (
         ("\\", "\\textbackslash{}"),
         ("&", "\\&"),
@@ -263,7 +269,7 @@ def tex_escape(text: str) -> str:
         ("−", "$-$"),
     ):
         text = text.replace(old, new)
-    return text
+    return _NEGATIVE.sub("$-$", text)
 
 
 def domain_gap_tex_sentences(data: dict[str, Any], seeds: SeedStats | None = None) -> list[str]:

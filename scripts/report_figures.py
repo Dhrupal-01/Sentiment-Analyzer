@@ -161,7 +161,8 @@ def generate_comparison_table(data: dict[str, Any]) -> tuple[str, str]:
         if "difference" in c:
             rows.append(
                 f"{pair} & {kind} & {c['macro_f1_a']:.3f} & {c['macro_f1_b']:.3f} & "
-                f"{c['difference']:+.3f} [{c['ci_low']:+.3f}, {c['ci_high']:+.3f}] \\\\"
+                + tex_escape(f"{c['difference']:+.3f} [{c['ci_low']:+.3f}, {c['ci_high']:+.3f}]")
+                + " \\\\"
             )
         else:
             reason = c["not_run"].replace("_", "\\_")
@@ -475,7 +476,7 @@ def generate_error_taxonomy_table(data: dict[str, Any]) -> tuple[str, str]:
 
     for item in fpb_list:
         err = item.get("error_analysis", {})
-        m_name = item.get("model_name", "").upper()
+        m_name = display_name(item.get("model_name", ""))
         tot = err.get("total_errors", 0)
         c = err.get("category_counts", {})
         n_neg = c.get("negation", 0)
@@ -495,7 +496,7 @@ def generate_error_taxonomy_table(data: dict[str, Any]) -> tuple[str, str]:
 
     for item in indomain_list:
         err = item.get("error_analysis", {})
-        m_name = item.get("model_name", "").upper()
+        m_name = display_name(item.get("model_name", ""))
         tot = err.get("total_errors", 0)
         c = err.get("category_counts", {})
         n_neg = c.get("negation", 0)
