@@ -27,7 +27,7 @@ The main drop was chosen before any SEntFiN run; the others are exploratory. Fin
 
 ## Rerun it
 
-With Python 3.11 or newer, score the models that need no download and rebuild the site's data:
+With Python 3.11 or newer (no model download):
 
 ```bash
 git clone https://github.com/Dhrupal-01/Sentiment-Analyzer.git
@@ -49,7 +49,7 @@ The scores in `build/eval/evaluation_report.md` should equal the table's, and `g
 - **One outlet, older headlines**: SEntFiN's headlines are The Economic Times', from 2011 to 2015. The results say nothing about newer headlines or other outlets.
 - **Two changes in one drop**: SEntFiN labels a company, not the sentence, and regulators are neutral by rule. The drop alone cannot separate new headlines from different labelling rules.
 - **No labels of our own**: Every label comes with the two datasets, and explanations were not compared with human ones.
-- **One test of explanations**: It deletes words, which may favour occlusion and SHAP and leaves text that is not natural. Above 12 words, its bounds are unverified.
+- **One test of explanations**: It deletes words, which may favour occlusion and SHAP and leaves text that is not natural. Above 12 words, its bounds are unverified. For the PhraseBank model, random word orders also scored higher on SEntFiN.
 - **Public models**: What they were trained on is known only from their model cards.
 - **Non-commercial**: The PhraseBank and the model trained on it may not be used commercially.
 
