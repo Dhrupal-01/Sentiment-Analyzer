@@ -75,8 +75,6 @@ Train is for training, validation chooses the checkpoint and the seed, and test 
 - **FPB Test Macro-F1 without the near-duplicates of train sentences (N=339)**: 0.958 [0.925, 0.984]
 <!-- END:generated:model_card_results -->
 
-In `reports/training/metrics.csv`, a seed's test row carries the epoch and step where training stopped, but its scores come from that seed's best checkpoint, chosen on validation Macro-F1.
-
 The report ([`docs/report/REPORT.md`](report/REPORT.md)) compares this model with the others:
 
 - **Scores on both datasets and the drop**: Table 1.
@@ -109,7 +107,7 @@ The project compares this model with public ones. What they were trained on is k
 ## The Model Trained on SEntFiN
 
 - **What it is**: The same base model at the same commit, trained with the same settings on SEntFiN's `single` train split (`configs/train_sentfin.yaml`, ADR-049). SEntFiN validation chose its checkpoint and seed; SEntFiN test gave its final scores only.
-- **Results**: Tables 1 to 3 of the report.
+- **Results**: Tables 1 to 3 of the report. In `reports/training_sentfin/metrics.csv`, a seed's test row carries the epoch and step where training stopped, but its scores come from that seed's best checkpoint, chosen on validation Macro-F1.
 - **License**: Apache-2.0, like the base model. The training headlines are The Economic Times' text, which SEntFiN's authors published with their labels under the MIT licence. The model card uploaded with the weights carries that licence notice.
 - **Registry key**: `fine_tuned_sentfin`, loaded from `models/fine_tuned_sentfin/best` or from the folder `FINE_TUNED_SENTFIN_MODEL_PATH` names. The API does not offer it.
 - **Live demo**: The site runs its int8 ONNX copy in the visitor's browser ([`docs/DEPLOYMENT.md`](DEPLOYMENT.md), Section 2).
