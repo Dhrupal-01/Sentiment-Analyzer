@@ -4,6 +4,7 @@ The finding and the discussion were approved on 2026-12-26. Nothing here may be 
 make another test pass: a change needs the author's approval, and then this file changes.
 """
 
+import hashlib
 import re
 from pathlib import Path
 
@@ -71,3 +72,29 @@ def test_the_finding_is_the_approved_text(name: str) -> None:
 @pytest.mark.parametrize("name", ["docs/report/REPORT.md", "docs/report/main.tex"])
 def test_the_discussion_is_the_approved_text(name: str) -> None:
     assert " ".join(DISCUSSION) in plain(Path(name).read_text(encoding="utf-8"))
+
+
+# The author's conclusions, approved in earlier phases and moved to Appendix A word for word.
+# Only what points to a section or a table may change, so those pointers are blanked first.
+CONCLUSIONS = {
+    "docs/report/REPORT.md": ("## Appendix A: The author's conclusions\n", "\n---"),
+    "docs/report/main.tex": ("\\label{app:conclusions}\n", "\n\\section"),
+}
+CONCLUSIONS_SHA256 = "69cb943a806c798cc2045195f3e4a5000dfe01a8f06c8083905b71cc7b2a168b"
+
+
+def without_pointers(text: str) -> str:
+    pointer = r"(?:\\ref\{[^}]*\}|\d+)"
+    text = re.sub(r"\((?:Result )?Tables? [^)]*\)", "(#)", text.replace("−", "-"))
+    return re.sub(rf"(?:(?:Result )?Table|Section) {pointer}", "#", text)
+
+
+@pytest.mark.parametrize("name", list(CONCLUSIONS))
+def test_the_conclusions_are_the_approved_text_but_for_their_pointers(name: str) -> None:
+    start, end = CONCLUSIONS[name]
+    text = Path(name).read_text(encoding="utf-8").split(start, 1)[1].split(end, 1)[0]
+
+    shown = without_pointers(plain(text))
+
+    assert shown.startswith("This paper presented") and shown.endswith("higher than predicted.")
+    assert hashlib.sha256(shown.encode()).hexdigest() == CONCLUSIONS_SHA256

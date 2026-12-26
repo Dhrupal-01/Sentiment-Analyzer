@@ -1026,8 +1026,8 @@ def test_the_prediction_must_be_the_one_adr_048_records(
 
 
 CONCLUSIONS = {
-    "docs/report/REPORT.md": ("## 10. Conclusion", "\n---"),
-    "docs/report/main.tex": ("\\section{Conclusion}", "\\bibliographystyle"),
+    "docs/report/REPORT.md": ("## Appendix A: The author's conclusions", "\n---"),
+    "docs/report/main.tex": ("\\label{app:conclusions}", "\n\\section"),
 }
 
 
