@@ -230,7 +230,6 @@ def test_table_two_is_absent_without_decision_results() -> None:
 def test_generated_documents_carry_table_two_and_pass_the_number_check(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sentfin_dir_fixture: Path
 ) -> None:
-    import scripts.evaluate as evaluate
     from scripts.report_figures import generate_decision_table
 
     check_claims, data = _saved(tmp_path, monkeypatch, sentfin_dir_fixture)
@@ -239,7 +238,6 @@ def test_generated_documents_carry_table_two_and_pass_the_number_check(
     documents = {
         "readme.md": check_claims.generate_readme_results(),
         "report.md": check_claims.generate_report_table_two(),
-        "evaluation.md": evaluate.build_evaluation_docs_markdown(data),
     }
 
     for name, text in documents.items():

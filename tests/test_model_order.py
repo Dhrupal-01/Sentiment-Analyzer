@@ -87,14 +87,6 @@ def test_runner_report_follows_the_shared_order(tmp_path: Path) -> None:
     _assert_order_and_labels(BenchmarkRunner(output_dir=tmp_path).render_markdown_report(results))
 
 
-def test_evaluation_docs_follow_the_shared_order(tmp_path: Path) -> None:
-    from scripts.evaluate import build_evaluation_docs_markdown
-
-    data = {k: [asdict(o) for o in v] for k, v in _results(tmp_path).items()}
-
-    _assert_order_and_labels(build_evaluation_docs_markdown(data))
-
-
 def test_the_faithfulness_tables_follow_the_shared_order(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

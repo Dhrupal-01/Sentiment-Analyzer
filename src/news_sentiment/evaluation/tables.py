@@ -1,6 +1,6 @@
 """Result tables built from reports/eval/benchmark_results.json.
 
-Every document that shows a result table (README, docs/EVALUATION.md, docs/report/) builds it
+Every document that shows a result table (README, docs/report/) builds it
 here from the saved results, so each prints the same rows and no number is typed by hand.
 
 Result table 1 (ADR-049) gives each model's macro-F1 on the Financial PhraseBank test split

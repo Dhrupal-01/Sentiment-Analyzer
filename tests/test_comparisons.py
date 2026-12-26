@@ -122,17 +122,6 @@ def test_saved_reports_hold_the_comparisons_and_show_finbert_apart(tmp_path: Pat
     _assert_finbert_apart(md)
 
 
-def test_evaluation_docs_show_the_comparisons_and_finbert_apart(tmp_path: Path) -> None:
-    from scripts.evaluate import build_evaluation_docs_markdown
-
-    runner = BenchmarkRunner(output_dir=tmp_path)
-    json_path, _ = runner.save_reports(
-        {"financial_phrasebank": _outputs(tmp_path, ["finbert", "vader", "majority"])}
-    )
-
-    _assert_finbert_apart(build_evaluation_docs_markdown(json.loads(json_path.read_text())))
-
-
 def _assert_finbert_apart(md: str) -> None:
     """FinBERT's row sits under its own contamination heading, after every other model."""
     lines = md.splitlines()
