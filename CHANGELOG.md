@@ -21,7 +21,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `POST /api/v1/topics` requires the API key; topic queries are terms separated by `OR`.
 - `scripts/check_claims.py` compares the numbers in the README, this changelog and `docs/` with `reports/`, instead of banning specific values.
 
+- The report (2026-12-26, ADR-076 to ADR-079):
+  - It is titled with its question, and its body is four pages with three result tables.
+  - `make report` compiles it, and CI does too.
+  - Every reference was checked.
+- The README (2026-12-26, ADR-080) is under 600 words and starts with the finding.
+- `scripts/check_claims.py` also fails on any number in the README's or the report's prose that has no known source (2026-12-26, ADR-077).
+
 ### Removed
+- Six documents from `docs/` (2026-12-26, ADR-081): `ARCHITECTURE.md`, `AUDIT.md`, `ERROR_ANALYSIS.md`, `EVALUATION.md`, `LABELING_GUIDE.md` and `TRAINING.md`. What was useful moved to the documents that stay.
 - From the site (2026-12-25, ADR-074):
   - the headlines feed;
   - Compare;
