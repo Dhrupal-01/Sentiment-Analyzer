@@ -1,43 +1,29 @@
 # Model Card: Fine-Tuned DistilRoBERTa for Financial Sentiment
 
+This project trained two models from the same base, with the same settings. This card describes the one trained on the Financial PhraseBank. [The model trained on SEntFiN](#the-model-trained-on-sentfin) has a section of its own.
+
 ## Model Details
 
-- **Model Name**: DistilRoBERTa Financial Sentiment Classifier
-- **Base Architecture**: `distilbert/distilroberta-base` (6-layer, 768-hidden, 12-heads, 82M parameters)
-- **Task**: 3-Class Sentiment Sequence Classification (`negative`, `neutral`, `positive`)
-- **Language**: English (`en`)
+- **Base model**: `distilbert/distilroberta-base`
+- **Task**: One label per sentence: `negative`, `neutral` or `positive`
+- **Language**: English
 - **License**: CC BY-NC-SA 3.0, **non-commercial use only**: the weights are a derivative of the Financial PhraseBank, which carries that license. (The code is MIT, see `LICENSE`.)
-- **Model Registry Key**: `fine_tuned`
-- **Model Repository / Checkpoint**: `models/fine_tuned/best`
-- **Optional Hugging Face Hub repository**: the one named by `HF_REPO_ID` when `scripts/train.py --push-to-hub` uploads the weights (private, with a non-commercial model card)
+- **Registry key**: `fine_tuned`
+- **Weights**: `models/fine_tuned/best`, which is not in the repository. Its SHA-256 is in `reports/training/run_summary.json`.
 
 ---
 
 ## Intended Use
 
-### Primary Intended Uses
-- Automated classification of financial news headlines, earnings reports, and macroeconomic bulletins.
-- Aggregation of daily and weekly sentiment indices across equity, commodity, and financial topics.
-- Serving sentiment predictions with calibrated probabilities and continuous scores in $[-1.0, 1.0]$.
-
-### Out-of-Scope & Misuse
-- High-frequency automated trading execution without human-in-the-loop validation.
-- General consumer social media sentiment (e.g. colloquial slang, sarcasm, memes).
-- General news domains (e.g. violent crime, sports, celebrity culture) where the financial
-  training domain exhibits a measurable domain gap.
+- **For**: Research and teaching. In this project it is the model whose scores and explanations are compared between the Financial PhraseBank and SEntFiN.
+- **Not for**: Trading or investment decisions, commercial use (see License), or text that is not financial news, on which it was not tested.
+- **Its probabilities**: Whether they are calibrated was not measured, so do not read them as the chance of being right.
 
 ---
 
-## Training Data & Split Protocol
+## Training Data
 
-### Source Dataset
-- **Financial PhraseBank (`Sentences_AllAgree`)**:
-  - Malo, P., Sinha, A., Korhonen, P., Wallenius, J., & Takala, P. (2014).
-    *Good debt or bad debt: Detecting semantic orientations in economic texts*. JASIST.
-  - 100% Annotator Agreement consensus subset (2,264 sentences).
-
-### Split Partitioning Protocol
-The dataset is deterministically partitioned (seed 42) into:
+**Financial PhraseBank, `Sentences_AllAgree`** (Malo et al., 2014): the 2,264 sentences on which all annotators agreed. The split is fixed (seed 42):
 
 <!-- BEGIN:generated:model_card_splits -->
 - **Train Split**: 1,582 sentences (69.9%)
@@ -45,41 +31,31 @@ The dataset is deterministically partitioned (seed 42) into:
 - **Held-Out Test Split**: 342 sentences (15.1%)
 
 2 train sentences that also appeared in validation or test were removed from train (ADR-040), so the splits hold 2,262 of the subset's 2,264 sentences.
+
+By class, the subset holds 1,391 neutral (61.4%), 570 positive (25.2%) and 303 negative (13.4%).
 <!-- END:generated:model_card_splits -->
 
-- **Zero Test Leakage**: The held-out test split is permanently quarantined during model
-  training, hyperparameter tuning, and checkpoint selection. Checkpoints are chosen strictly
-  by Macro-F1 on the validation split (`load_best_model_at_end=True`).
-
-### Class Distribution (AllAgree)
-- `neutral`: 1,391 sentences (61.4%)
-- `positive`: 570 sentences (25.2%)
-- `negative`: 303 sentences (13.4%)
+Train is for training, validation chooses the checkpoint and the seed, and test gives the final scores only.
 
 ---
 
-## Training Setup & Hyperparameters
+## Training Settings
 
-The model is trained via `scripts/train.py` using Hugging Face `Trainer` driven by `configs/train.yaml`:
+`scripts/train.py` trains with the settings in `configs/train.yaml`, which also pins the base model's commit:
 
-| Hyperparameter | Value | Rationale |
-| :--- | :--- | :--- |
-| **Base Model** | `distilbert/distilroberta-base` | Low latency (~82M params) suitable for local/CPU serving |
-| **Optimizer** | AdamW | Standard transformer optimization |
-| **Learning Rate** | `2.0e-5` | Conservative fine-tuning rate preventing catastrophic forgetting |
-| **Learning Rate Schedule**| Linear warmup with decay | Stabilizes initial classification head weights |
-| **Warmup Ratio** | `0.1` (10% of total steps) | Prevents gradient instability in initial steps |
-| **Weight Decay** | `0.01` | L2 regularization on encoder weights |
-| **Epochs** | `4` | Sufficient convergence without overfitting on small train set |
-| **Train Batch Size** | `16` | Fits in standard 16GB GPU memory with gradient stability |
-| **Eval Batch Size** | `32` | Accelerated validation evaluation |
-| **Max Sequence Length** | `128` tokens | Covers 100% of headlines and financial phrases |
-| **Checkpoint Selection**| Best `macro_f1` on Validation | Balanced optimization across all 3 sentiment classes |
-| **Random Seeds** | `[42, 43, 44]` | Multi-seed evaluation reporting sample mean ± std |
+| Setting | Value |
+| :--- | :--- |
+| Learning rate | `2.0e-5`, with a warmup ratio of `0.1` |
+| Weight decay | `0.01` |
+| Epochs | `4` |
+| Batch size | `16` in training, `32` in evaluation |
+| Longest input | `128` tokens |
+| Checkpoint kept | The best validation Macro-F1 |
+| Seeds | `42`, `43` and `44` |
 
 ---
 
-## Multi-Seed Evaluation & Benchmark Results
+## Results
 
 <!-- BEGIN:generated:model_card_results -->
 ### Multi-Seed Variance & Validation Checkpoint Selection
@@ -99,60 +75,75 @@ The model is trained via `scripts/train.py` using Hugging Face `Trainer` driven 
 - **FPB Test Macro-F1 without the near-duplicates of train sentences (N=339)**: 0.958 [0.925, 0.984]
 <!-- END:generated:model_card_results -->
 
----
+The report ([`docs/report/REPORT.md`](report/REPORT.md)) compares this model with the others:
 
-## Cross-Domain Evaluation & The Domain Gap
-
-This model has also been scored on SEntFiN single test, Indian financial news headlines from The Economic Times labelled by SEntFiN's authors. Its drop in Macro-F1 from the Financial PhraseBank test split to SEntFiN single test is the main result fixed in ADR-049; it is in Result Table 1, with its 95% interval (`README.md`, `docs/EVALUATION.md` section 5.4). SEntFiN labels a company, not the sentence, and labels regulators neutral by rule, so the drop mixes new headlines with different labelling rules and cannot separate them.
-
-### Qualitative Hypotheses on the Domain Gap
-1. **Linguistic Framing**: Financial PhraseBank uses explicit quantitative prose
-   (*"Operating profit increased by 14%"*), whereas news headlines utilize editorial syntax,
-   irony, and ellipsis (*"Tech stocks bleed as rate fears rattle Wall Street"*).
-2. **Topic Divergence**: When evaluating outside corporate finance (e.g. political elections,
-   climate disasters, diplomatic negotiations), financial sentiment encoders suffer reduced
-   recall on non-economic conflict.
-3. **Neutral Class Skew**: The financial dataset's 61% neutral prior induces conservative
-   neutral predictions on ambiguous news headlines.
+- **Scores on both datasets and the drop**: Table 1.
+- **Headlines whose companies have different labels**: Table 2.
+- **How faithful its explanations are**: Table 3.
+- **Scores for each class, with confusion matrices**: `reports/eval/evaluation_report.md`.
 
 ---
 
-## Limitations, Biases & Ethical Considerations
+## Training Data of the Public Models
 
-1. **Class Imbalance Sensitivity**: Financial PhraseBank has fewer negative examples (13.4%),
-   leading to lower negative-class recall compared to neutral.
-2. **Entity-Level Sentiment**: The model performs sentence-level sequence classification.
-   In complex headlines involving multiple entities (e.g., *"Apple sues Qualcomm"*),
-   the prediction does not differentiate between the subject and the object.
-3. **Journalistic Objectivity Bias**: Tragic events reported neutrally (e.g. earthquake casualties)
-   can be misclassified as negative due to keyword sentiment carry-over.
+The project compares this model with public ones. What they were trained on is known only from what their model cards say, and it cannot be checked. None of the cards mentions SEntFiN, which does not show that its headlines are absent:
+
+- **FinBERT** ([model card](https://huggingface.co/ProsusAI/finbert)): further pre-trained on a subset of the Reuters TRC2 corpus and trained for sentiment on the Financial PhraseBank; the card does not say which PhraseBank subset. Its labelled data, as the card gives it, is the PhraseBank.
+- **Twitter-RoBERTa** ([model card](https://huggingface.co/cardiffnlp/twitter-roberta-base-sentiment-latest)): trained on tweets from January 2018 to December 2021 and fine-tuned for sentiment on TweetEval. Its labelled data, as the card gives it, is tweets.
+- **DistilRoBERTa** ([model card](https://huggingface.co/distilbert/distilroberta-base)): the base of both fine-tuned models, pre-trained on OpenWebTextCorpus, which is unlabelled web text and could hold news headlines. Its only labelled data is what we fine-tune it on.
+- **VADER** ([repository](https://github.com/cjhutto/vaderSentiment)): a lexicon whose word scores were rated by people, with no labelled training set of sentences.
 
 ---
 
-## How to Use
+## Limitations
 
-### Loading via Model Registry
+1. **Fewer negative sentences**: They are the smallest class of the training data.
+2. **One label per sentence**: The model cannot give two companies in one headline different labels (Table 2 of the report).
+3. **Other headlines**: Its Macro-F1 dropped on SEntFiN. SEntFiN labels a company, not the sentence, and labels regulators neutral by rule, so the drop mixes new headlines with different labelling rules and cannot separate them.
+4. **Comparisons without a direction word (a hypothesis)**: Some of its few errors on the PhraseBank test split compare this year's figure with last year's while no word says which way it went. The pattern was found after seeing the errors. SEntFiN has too few such headlines to test it, so we make no claim (ADR-045).
+
+---
+
+## The Model Trained on SEntFiN
+
+- **What it is**: The same base model at the same commit, trained with the same settings on SEntFiN's `single` train split (`configs/train_sentfin.yaml`, ADR-049). SEntFiN validation chose its checkpoint and seed; SEntFiN test gave its final scores only.
+- **Results**: Tables 1 to 3 of the report. In `reports/training_sentfin/metrics.csv`, a seed's test row carries the epoch and step where training stopped, but its scores come from that seed's best checkpoint, chosen on validation Macro-F1.
+- **License**: Apache-2.0, like the base model. The training headlines are The Economic Times' text, which SEntFiN's authors published with their labels under the MIT licence. The model card uploaded with the weights carries that licence notice.
+- **Registry key**: `fine_tuned_sentfin`, loaded from `models/fine_tuned_sentfin/best` or from the folder `FINE_TUNED_SENTFIN_MODEL_PATH` names. The API does not offer it.
+- **Live demo**: The site runs its int8 ONNX copy in the visitor's browser ([`docs/DEPLOYMENT.md`](DEPLOYMENT.md), Section 2).
+
+---
+
+## Training the Models Again
+
+Both notebooks run on a free Google Colab GPU:
+
+1. Open [colab.research.google.com](https://colab.research.google.com) and upload `notebooks/02_finetune.ipynb` (PhraseBank) or `notebooks/04_finetune_sentfin.ipynb` (SEntFiN).
+2. Choose a T4 GPU under **Runtime → Change runtime type**.
+3. Optional: to upload the weights to Hugging Face, add these secrets in the left sidebar. Without them the upload is skipped.
+   - `HF_TOKEN`: a write token.
+   - `HF_REPO_ID`: the repository of the PhraseBank model. Notebook 04 downloads that model from it, to score both; without it, unzip notebook 02's weights into `models/fine_tuned/best`, or that model is recorded as not run.
+   - `HF_SENTFIN_REPO_ID` (notebook 04): the repository of the SEntFiN model, which must be another one.
+4. Choose **Runtime → Run all**. The notebook trains three seeds, scores the models, rewrites the report's tables and the generated sections of the docs, and checks them.
+5. Download the two zip files. The results go into a new branch; the weights are never committed.
+
+On your own GPU:
+
+```bash
+python scripts/train.py --config configs/train.yaml          # the PhraseBank model
+python scripts/train.py --config configs/train_sentfin.yaml  # the SEntFiN model
+```
+
+`--push-to-hub` uploads the best checkpoint after the results are saved. It creates the repository as private, and skips the upload when the token or the repository is missing.
+
+---
+
+## Loading the Model
+
 ```python
 from news_sentiment.models.registry import get_model
 
-# Loads fine-tuned model checkpoint from models/fine_tuned/best
-model = get_model("fine_tuned")
-prediction = model.predict_one("Federal Reserve holds interest rates steady amid steady inflation")
-
-print(prediction.label)  # "neutral"
-print(prediction.score)  # float in [-1.0, 1.0]
-print(prediction.probabilities)  # {"positive": ..., "neutral": ..., "negative": ...}
-```
-
-### Loading via Hugging Face Transformers
-```python
-from transformers import AutoModelForSequenceClassification, AutoTokenizer, pipeline
-
-model_dir = "models/fine_tuned/best"
-tokenizer = AutoTokenizer.from_pretrained(model_dir)
-model = AutoModelForSequenceClassification.from_pretrained(model_dir)
-
-nlp = pipeline("text-classification", model=model, tokenizer=tokenizer)
-result = nlp("Alphabet announces record cloud revenue growth")
-print(result)
+model = get_model("fine_tuned")  # needs the weights in models/fine_tuned/best
+prediction = model.predict_one("Your headline here")
+print(prediction.label, prediction.score, prediction.probabilities)
 ```

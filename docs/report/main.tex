@@ -1,35 +1,20 @@
-\documentclass[conference]{IEEEtran}
-\IEEEoverridecommandlockouts
+% The report. Compile it with `make report`; scripts/build_report.py also fails on what a
+% PDF hides: text outside the margins, a missing glyph, an unresolved reference, a fifth page.
+\documentclass[conference,11pt]{IEEEtran}
 
+\usepackage[T1]{fontenc}
 \usepackage{cite}
 \usepackage{amsmath,amssymb,amsfonts}
-\usepackage{algorithmic}
-\usepackage{graphicx}
-\usepackage{textcomp}
-\usepackage{xcolor}
+\usepackage{array}
 \usepackage{booktabs}
-\usepackage{multirow}
-\usepackage{pgfplots}
-\usepackage{pgfplotstable}
-\usepackage{tikz}
-\usepackage{subcaption}
+\usepackage{microtype}
 \usepackage{url}
-\usepackage{hyperref}
+\usepackage[hidelinks]{hyperref}
 
-\pgfplotsset{compat=1.18} 
+% The result tables are called 1, 2 and 3 in the text, so they are numbered in arabic.
+\renewcommand{\thetable}{\arabic{table}}
 
-\hypersetup{
-    colorlinks=true,
-    linkcolor=blue,
-    filecolor=magenta,      
-    urlcolor=cyan,
-    citecolor=blue,
-}
-
-\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
-    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
-
-\title{Evaluating Cross-Domain Generalization and Feature Attribution Faithfulness in News Headline Sentiment Analysis}
+\title{Do Sentiment Models, and the Explanations They Give, Hold Up on Indian Financial Headlines?}
 
 \author{\IEEEauthorblockN{Dhrupalsinh Solanki}
 \IEEEauthorblockA{\textit{Department of Computer Engineering} \\
@@ -37,318 +22,135 @@
 Gandhinagar, Gujarat, India}
 }
 
-\date{\today}
-
 \begin{document}
 
 \maketitle
 
 \begin{abstract}
-Automated sentiment analysis of news headlines plays a critical role in media monitoring and economic surveillance. However, operational deployment is frequently impeded by distribution shift across reporting styles and the opacity of deep representations. In this paper, we establish an evaluation and explainability framework for news headline sentiment analysis. On the Financial PhraseBank benchmark test split ($N=342$) we evaluate two reference baselines (majority class, TF-IDF with logistic regression), a rule-based lexicon (VADER), two off-the-shelf transformers (Twitter-RoBERTa, and FinBERT, which is contaminated and reported apart) and a DistilRoBERTa model fine-tuned with three seeds, with paired-bootstrap comparisons between them. Furthermore, we implement feature attribution using Leave-One-Out Occlusion, Layer Integrated Gradients, and SHAP, and evaluate their faithfulness by normalized AOPC~\cite{edin2025normalized}, deleting a headline's words in the order each method ranks them until none is left; on a fixed sample of 200 headlines from each of the PhraseBank and SEntFiN test sets, measured by normalized comprehensiveness, a deletion test that may favour methods built from deletions, SHAP's explanations were the most faithful on SEntFiN, ahead of occlusion and then Integrated Gradients, and all three methods explained the fine-tuned DistilRoBERTa more faithfully on SEntFiN than on PhraseBank sentences of 19 words or fewer. We then score every model on SEntFiN 1.0, Indian financial news headlines labelled for each company they name by the dataset's authors, and report the drop in Macro-F1 from the PhraseBank test split to SEntFiN single test, and the accuracy per company decision on headlines whose companies have different labels. A DistilRoBERTa model fine-tuned on SEntFiN with three seeds is scored on SEntFiN only and compared with the model fine-tuned on the PhraseBank and with TF-IDF + logistic regression trained on SEntFiN. Plausibility against human rationales remains pending.
+Do sentiment models, and the explanations they give, still hold up on Indian financial headlines?
+On SEntFiN's Indian financial headlines, DistilRoBERTa fine-tuned on the Financial PhraseBank did not hold up: its Macro-F1 fell from 0.959 [0.929, 0.984] to 0.758 [0.734, 0.781], a drop that mixes new headlines with different labelling rules, while DistilRoBERTa fine-tuned on SEntFiN reached 0.897 [0.879, 0.915].
+The PhraseBank model's explanations did hold up on one measure, normalized comprehensiveness by deletion, on which SHAP was the most faithful method averaged over four models, though that test may favour methods that, like SHAP, work by deleting words.
 \end{abstract}
 
-\section{Introduction}
+\section{Question}
 
-Automated news sentiment analysis has emerged as a core primitive in high-stakes socio-economic systems, including macroeconomic forecasting, quantitative finance, and public opinion tracking~\cite{malo2014good}. News headlines, in particular, serve as the primary distillation of breaking events; their polarity drives rapid market re-pricing and algorithmic information dissemination.
+A sentiment model can do well on the text it was trained on and worse on text from somewhere else. The explanations it gives, a weight for each word, may also describe it less well there. This report asks whether that happens on Indian financial headlines.
 
-Despite widespread adoption, practitioners face two foundational challenges:
-\begin{enumerate}
-    \item \textbf{The Generalization Gap across Reporting Domains}: Models pre-trained or fine-tuned on curated financial press releases (e.g., regulatory filings and earnings announcements) frequently encounter distribution shifts when deployed on real-world news feeds. Journalistic reporting encompasses diverse news beats (markets, technology, climate, geopolitics) characterized by rhetorical irony, contrastive clauses, and colloquial phrasing.
-    \item \textbf{Opacity and the Alignment of Explanations}: Black-box predictions from deep bidirectional transformer encoders~\cite{liu2019roberta} cannot be audited without feature attributions. However, post-hoc explanation techniques can provide an illusion of interpretability without faithfully representing the model's actual decision logic~\cite{samek2017evaluating}.
-\end{enumerate}
+Parts of the answer are already known. Sentiment is expressed differently in different domains~\cite{blitzer2007biographies}, so a drop outside the training domain is expected. Chrysostomou and Aletras~\cite{chrysostomou2022outofdomain} measured the faithfulness of five attribution methods outside their models' training domain. Against their expectation, it was higher there than in-domain in many cases; they call this misleading and advise comparing each method with a random baseline. Under changes over time, Zhao et al.~\cite{zhao2022temporal} found that faithfulness rises or falls depending on the method. In finance, Cristescu et al.~\cite{cristescu2025finbert} fine-tuned FinBERT on US headlines and compared Integrated Gradients with LIME by deletion. So neither the question nor higher scores outside the training domain are new. This report asks it of Indian headlines, normalizes every score for the headline and the model, and compares each method with random orders.
 
-In this paper, we investigate two primary research questions:
-\begin{itemize}
-    \item \textbf{RQ1 (Domain Transferability)}: What is the quantifiable performance degradation when sentiment models trained on formal financial regulatory text are transferred to diverse journalistic news headlines?
-    \item \textbf{RQ2 (Explanation Faithfulness vs. Plausibility)}: Do gradient-based and game-theoretic feature attribution methods faithfully capture model sensitivity under input perturbation, and do they align with human journalistic rationales?
-\end{itemize}
+\section{Data}
 
-To address these questions, we construct an end-to-end sentiment analysis framework. We evaluate models using non-parametric percentile bootstrap confidence intervals~\cite{efron1993bootstrap} and multi-seed protocols. We evaluate explanations by deleting words in the order they rank them (AOPC)~\cite{samek2017evaluating,petsiuk2018rise}, normalized for each headline and model as Edin et al.\ propose~\cite{edin2025normalized}.
-
-\section{Related Work}
-
-\subsection{Lexicon and Transformer Sentiment Models}
-Early sentiment classification relied predominantly on handcrafted lexical resources. VADER~\cite{hutto2014vader} combines rule-based heuristic modifiers (e.g., capitalization, punctuation, and negation words) with a general-domain sentiment dictionary. While computationally lightweight, lexicon approaches suffer from out-of-vocabulary terms and syntactic insensitivity.
-
-The advent of transformer representations revolutionized text classification~\cite{liu2019roberta,sanh2019distilbert}. In financial domains, Araci~\cite{araci2019finbert} introduced FinBERT, fine-tuning BERT on financial domain corpora. In social media domains, Barbieri et al.~\cite{barbieri2020tweeteval} introduced TweetEval RoBERTa for tweet sentiment. However, fine-tuning on domain-specific corpora often results in domain brittleness when evaluated on out-of-distribution text [CITATION NEEDED: cross-domain NLP transfer brittleness].
-
-\subsection{Explainability and Faithfulness in NLP}
-Feature attribution methods attribute a scalar prediction score to individual input tokens. Sundararajan et al.~\cite{sundararajan2017axiomatic} introduced Integrated Gradients (IG), an axiomatic path-integral approach satisfying Completeness and Implementation Invariance. Lundberg and Lee~\cite{lundberg2017unified} proposed SHAP (SHapley Additive exPlanations), framing feature importance via cooperative game theory Shapley values.
-
-Crucially, recent literature emphasizes the distinction between \textit{faithfulness} (whether attributions mirror internal model mechanisms) and \textit{plausibility} (whether attributions agree with human domain intuitions)~\cite{deyoung2020eraser}. Faithfulness is typically evaluated using perturbation tests, such as Area Over the Perturbation Curve (AOPC)~\cite{samek2017evaluating,petsiuk2018rise}, where salient tokens are iteratively ablated.
-
-\section{Data and Annotation}
-
-\subsection{Financial PhraseBank Benchmark}
-We adopt the Financial PhraseBank dataset~\cite{malo2014good} as our formal domain benchmark. To guarantee an unambiguous ground truth, we utilize the 100\% agreement subset (\texttt{Sentences\_AllAgree}, consisting of 2,264 sentences annotated by 16 financial experts). We partition the dataset deterministically using seed 42 into:
+\textbf{Financial PhraseBank}~\cite{malo2014good}: sentences from financial news, labelled positive, neutral or negative. We use only those on which every annotator agreed.
 % BEGIN:generated:tex_splits
-\begin{itemize}
-    \item \textbf{Train Split}: 1,582 sentences (69.9\%)
-    \item \textbf{Validation Split}: 338 sentences (14.9\%)
-    \item \textbf{Held-Out Test Split}: 342 sentences (15.1\%)
-\end{itemize}
-2 train sentences that also appeared in validation or test were removed from train (ADR-040), so the splits hold 2,262 of the subset's 2,264 sentences.
+The split (seed 42) has 1,582 sentences for training, 338 for validation and 342 for testing. It leaves out 2 training sentences that also appeared in validation or test (ADR-040), so it holds 2,262 of the subset's 2,264 sentences.
 % END:generated:tex_splits
-The split indices are permanently archived in \texttt{splits.json} to ensure reproducible evaluation. The class distribution in the test split exhibits notable imbalance: 86 Positive (25.1\%), 210 Neutral (61.4\%), and 46 Negative (13.5\%).
 
-\subsection{Synthetic Multi-Beat News Headline Development Set}
-For pipeline testing and test suite verification, we constructed a synthetic, author-written collection of 300 headlines (\texttt{data/benchmarks/synthetic\_dev\_set.jsonl}). This dataset is explicitly for pipeline testing only, not an authentic human benchmark.
+\textbf{SEntFiN 1.0}~\cite{sinha2022sentfin}: headlines from one outlet, The Economic Times, from 2011 to 2015, published with their labels by the dataset's authors under the MIT licence. We rely on that release and collect nothing from the newspaper's site (ADR-047). A label describes a company, index, sector or commodity that the headline names, not the headline itself, and a regulator or government body is neutral by rule. Headlines that name one company are the set \texttt{single}, split into 5,532 for training, 1,184 for validation and 1,190 for testing. Headlines that name several are \texttt{agree} when their labels are the same and \texttt{mixed} when they differ; both are for testing only (ADR-046). For \texttt{single} and \texttt{agree}, the label the companies share stands in for the headline's label, which is an approximation.
 
-Sampling was balanced across five synthetic topic categories:
-\begin{enumerate}
-    \item \textbf{Markets}: Equity indices, earnings releases, and monetary policy (60 headlines).
-    \item \textbf{Technology}: Artificial intelligence, antitrust, and semiconductor supply chains (60 headlines).
-    \item \textbf{Climate}: Energy transition, emissions targets, and extreme weather events (60 headlines).
-    \item \textbf{Politics}: Legislative negotiations, elections, and fiscal policy (60 headlines).
-    \item \textbf{World}: International trade, diplomacy, and global macroeconomic developments (60 headlines).
-\end{enumerate}
+\section{Method}
 
-\subsection{SEntFiN 1.0: Indian Financial News Headlines}
-We use SEntFiN 1.0~\cite{sinha2022sentfin} as a second test domain. Its authors sampled the headlines from The Economic Times, an Indian business news provider, from 2011 to 2015, and published them with their labels under the MIT licence. The headlines are The Economic Times' text; we rely on the authors' release and collect nothing from the newspaper's site (ADR-047).
+\textbf{Models.} The majority baseline always predicts neutral. TF-IDF + logistic regression is a bag-of-words baseline trained on our PhraseBank training split. VADER~\cite{hutto2014vader} is a lexicon with rules. Twitter-RoBERTa~\cite{loureiro2022timelms} is a RoBERTa~\cite{liu2019roberta} model trained on tweets. FinBERT~\cite{araci2019finbert} was fine-tuned on the PhraseBank, so its score there is contaminated: it is marked, left out of every comparison there, and its drop is not reported (ADR-049). The fine-tuned DistilRoBERTa starts from DistilRoBERTa, a RoBERTa distilled as Sanh et al.~\cite{sanh2019distilbert} describe, and is trained on our PhraseBank training split. Two more models, TF-IDF + logistic regression (SEntFiN) and DistilRoBERTa fine-tuned on SEntFiN, repeat the two trained models on SEntFiN's \texttt{single} training split and are scored on SEntFiN only. Each fine-tuned model is the best of three seeds on validation, never on test.
 
-Three annotators labelled each company, index, sector or commodity that a headline names as positive, neutral or negative. A label describes that company, not the headline, and a regulator or government body is neutral by rule. A headline that names one company is in the set \texttt{single}, which we split within each label into train, validation and test (seed 42). A headline that names several is in \texttt{agree} when their labels are the same and in \texttt{mixed} when they differ; both are for testing only, and a \texttt{mixed} headline has no headline label (ADR-046). For \texttt{single} and \texttt{agree}, the label the companies share stands in for the headline's label. The counts are in \texttt{docs/DATA\_CARD.md}, generated from \texttt{data/benchmarks/sentfin/metadata.json}.
+\textbf{Scores.} We report Macro-F1, the mean of the F1 of the three labels, with a 95\% confidence interval from a percentile bootstrap~\cite{efron1993bootstrap}. Two models are compared by a paired bootstrap on the same headlines. The drop from one test set to the other resamples each set on its own, because they hold different sentences. The main comparisons were fixed before the runs they judge (ADR-039, ADR-049, ADR-052); everything else is exploratory, and no correction for multiple comparisons is applied.
 
-\subsection{Labeling Protocol and Annotation Status}
-Annotation schemas and Cohen's kappa verification tooling (\texttt{newsent label}, \texttt{newsent label-agreement}) are implemented in the CLI and storage layer. The planned set of fresh headlines, to be labelled independently by two people, was dropped (ADR-047 in \texttt{docs/DECISIONS.md}), so the project has no headline labels of its own: the SEntFiN labels come from its authors. Human rationale span collection remains pending human work.
+\textbf{Explanations.} Each method explains the probability of the label the model predicts. Occlusion gives a word the fall in that probability when the word is deleted. Integrated Gradients~\cite{sundararajan2017axiomatic} adds up gradients along a path from a baseline of padding tokens to the headline, here a sum over 50 steps. SHAP~\cite{lundberg2017unified} estimates each word's Shapley value from sampled permutations of deletions. The last two are approximations.
 
-\section{Models and Continuous Alignment}
-
-We establish evaluation interfaces for eight sentiment models:
-\begin{enumerate}
-    \item \textbf{Majority baseline}: Always predicts neutral, the most common Financial PhraseBank class. It is the floor any model has to clear, and is used in evaluation only.
-    \item \textbf{TF-IDF + logistic regression}: Word and bigram TF-IDF features with a class-balanced logistic regression, trained on our Financial PhraseBank train split only.
-    \item \textbf{VADER (Rule-Based Baseline)}: A lexicon model evaluating valence intensity and rule-based modifications~\cite{hutto2014vader}. Predictions use standard thresholds: Positive if compound $\ge 0.05$, Negative if compound $\le -0.05$, else Neutral.
-    \item \textbf{Twitter-RoBERTa}: \texttt{cardiffnlp/twitter-roberta-base-sentiment-latest}, a RoBERTa-base encoder of about 125M parameters trained on social media text~\cite{barbieri2020tweeteval}, at a pinned revision.
-    \item \textbf{FinBERT}: \texttt{ProsusAI/finbert}, a BERT model fine-tuned for financial sentiment~\cite{araci2019finbert}, at a pinned revision. It was fine-tuned on Financial PhraseBank, so its result there is contaminated: it is reported apart and left out of every comparison on the PhraseBank. It is contaminated on the PhraseBank only, so on SEntFiN it is compared like the other models, and its drop from the PhraseBank to SEntFiN is not reported (ADR-049).
-    \item \textbf{Fine-Tuned DistilRoBERTa}: \texttt{distilbert/distilroberta-base} fine-tuning on our Financial PhraseBank train split across three seeds with validation Macro-F1 checkpoint selection.
-    \item \textbf{TF-IDF + logistic regression (SEntFiN)}: The same pipeline as model 2, trained on SEntFiN \texttt{single} train: the baseline for the models trained on SEntFiN.
-    \item \textbf{DistilRoBERTa fine-tuned on SEntFiN}: The base model, revision and hyperparameters of model 6, fine-tuned on SEntFiN \texttt{single} train with three seeds; each checkpoint and the seed are chosen on SEntFiN validation (\texttt{configs/train\_sentfin.yaml}). It was trained on a GPU with \texttt{notebooks/04\_finetune\_sentfin.ipynb}; each seed's scores are in \texttt{reports/training\_sentfin/run\_summary.json}.
-\end{enumerate}
-Models 7 and 8 are scored on SEntFiN only.
-Models are compared with a paired bootstrap of the Macro-F1 difference on the same test sentences. The main comparisons, fixed before any run (ADR-039), are Twitter-RoBERTa against TF-IDF + logistic regression, the fine-tuned model against TF-IDF + logistic regression, and VADER against the majority baseline; every other pair is exploratory.
-
-On SEntFiN single test, the main comparisons, fixed before any model ran on SEntFiN (ADR-049), are the model fine-tuned on the PhraseBank against TF-IDF + logistic regression, the model fine-tuned on SEntFiN against the one fine-tuned on the PhraseBank, and the model fine-tuned on SEntFiN against TF-IDF + logistic regression (SEntFiN). The drop of the model fine-tuned on the PhraseBank is the main domain-gap result. Every other pair, every other drop and every result on \texttt{agree} and \texttt{mixed} is exploratory.
-
-\subsection{Continuous Score Alignment}
-To enable direct comparison between rule-based compound scores and transformer outputs, we map transformer softmax probabilities to a signed directional continuous score $S(T) \in [-1.0, 1.0]$:
-\begin{equation}
-    S(T) = P(\text{positive}) - P(\text{negative})
-    \label{eq:score}
-\end{equation}
-Here, $P(\text{neutral})$ acts as an implicit dampener: high neutral probability forces both $P(\text{pos})$ and $P(\text{neg})$ to be small, driving $S(T)$ toward 0.0.
-
-\section{Evaluation Setup}
-
-\subsection{Statistical Evaluation Metrics}
-Because class distributions are imbalanced in Financial PhraseBank (61.4\% neutral), standard accuracy masks majority-class collapse. We report unweighted Macro-F1:
-\begin{equation}
-    \text{Macro-F1} = \frac{1}{3} \sum_{c \in \{\text{pos}, \text{neu}, \text{neg}\}} F1_c
-\end{equation}
-To evaluate sampling variance without parametric normality assumptions, we compute 95\% confidence intervals via non-parametric empirical percentile bootstrap ($B=1,000$ resamples with replacement, seed 42)~\cite{efron1993bootstrap}.
-
-\subsection{Contamination Protocol}
-Our evaluation runner includes a contamination inspection check to verify training data separation across evaluated architectures. FinBERT is the only model whose model card names a benchmark we test on, the Financial PhraseBank. What each public model's card says about its training data, and whether SEntFiN could be in it, is a limitation (Section~\ref{sec:limitations}), not a result.
-
-\subsection{Domain Generalization Gap}
-Cross-domain degradation is defined as:
-\begin{equation}
-    \Delta_{\text{domain}} = \text{Macro-F1}_{\text{FPB}} - \text{Macro-F1}_{\text{SEntFiN}}
-\end{equation}
-where the PhraseBank score is on its test split and the SEntFiN score on SEntFiN single test. The two test sets hold different sentences, so the 95\% interval of the drop comes from bootstrap resamples that draw each set on its own (ADR-049). The drop mixes new headlines with different labelling rules (Section~\ref{sec:limitations}).
-
-\input{tables/table_benchmark.tex}
-
-\section{Empirical Results}
-
-Table~\ref{tab:benchmark} presents benchmark results on Financial PhraseBank.
-
-\subsection{Financial PhraseBank Performance}
-% BEGIN:generated:tex_benchmark_summary
-On the Financial PhraseBank test split ($N=342$), Majority baseline achieved 61.4\% accuracy and a Macro-F1 of $0.254$ [95\% CI: $0.239, 0.266$].
-On the Financial PhraseBank test split ($N=342$), TF-IDF + logistic regression achieved 88.6\% accuracy and a Macro-F1 of $0.826$ [95\% CI: $0.766, 0.875$].
-On the Financial PhraseBank test split ($N=342$), VADER achieved 59.1\% accuracy and a Macro-F1 of $0.507$ [95\% CI: $0.446, 0.569$].
-On the Financial PhraseBank test split ($N=342$), Twitter-RoBERTa achieved 72.2\% accuracy and a Macro-F1 of $0.587$ [95\% CI: $0.510, 0.655$].
-On the Financial PhraseBank test split ($N=342$), Fine-tuned DistilRoBERTa achieved 97.4\% accuracy and a Macro-F1 of $0.959$ [95\% CI: $0.929, 0.984$].
-Fine-tuned DistilRoBERTa is seed 42 of seeds 42, 43, 44, chosen on validation Macro-F1; over the 3 seeds, Fine-tuned DistilRoBERTa's test Macro-F1 is $0.961 \pm 0.012$ (mean $\pm$ standard deviation).
-Without the test sentences that are near-duplicates of train sentences ($N=339$), Fine-tuned DistilRoBERTa's Macro-F1 is $0.958$ [95\% CI: $0.925, 0.984$].
-FinBERT was trained on Financial PhraseBank, so its result is contaminated and left out of every comparison: 97.4\% accuracy and a Macro-F1 of $0.960$ [95\% CI: $0.933, 0.983$].
-Differences are A minus B, from a paired bootstrap of 10,000 resamples of the same test sentences.
-In the main comparison of Twitter-RoBERTa with TF-IDF + logistic regression, the Macro-F1 difference is $-0.238$ [95\% CI: $-0.337, -0.141$].
-In the main comparison of Fine-tuned DistilRoBERTa with TF-IDF + logistic regression, the Macro-F1 difference is $+0.133$ [95\% CI: $+0.075, +0.194$].
-In the main comparison of VADER with Majority baseline, the Macro-F1 difference is $+0.253$ [95\% CI: $+0.189, +0.317$].
-On SEntFiN single test ($N=1190$), Majority baseline achieved 34.1\% accuracy and a Macro-F1 of $0.170$ [95\% CI: $0.158, 0.180$].
-The drop of Majority baseline from the PhraseBank test split to SEntFiN single test (exploratory) is $+0.084$ [95\% CI: $+0.068, +0.100$].
-On SEntFiN single test ($N=1190$), TF-IDF + logistic regression achieved 47.5\% accuracy and a Macro-F1 of $0.420$ [95\% CI: $0.391, 0.450$].
-The drop of TF-IDF + logistic regression from the PhraseBank test split to SEntFiN single test (exploratory) is $+0.406$ [95\% CI: $+0.341, +0.463$].
-On SEntFiN single test ($N=1190$), VADER achieved 51.8\% accuracy and a Macro-F1 of $0.518$ [95\% CI: $0.489, 0.545$].
-The drop of VADER from the PhraseBank test split to SEntFiN single test (exploratory) is $-0.011$ [95\% CI: $-0.078, +0.056$].
-On SEntFiN single test ($N=1190$), Twitter-RoBERTa achieved 61.4\% accuracy and a Macro-F1 of $0.609$ [95\% CI: $0.581, 0.637$].
-The drop of Twitter-RoBERTa from the PhraseBank test split to SEntFiN single test (exploratory) is $-0.021$ [95\% CI: $-0.098, +0.049$].
-On SEntFiN single test ($N=1190$), Fine-tuned DistilRoBERTa achieved 75.6\% accuracy and a Macro-F1 of $0.758$ [95\% CI: $0.734, 0.781$].
-The drop of Fine-tuned DistilRoBERTa from the PhraseBank test split to SEntFiN single test (main) is $+0.201$ [95\% CI: $+0.163, +0.236$].
-On SEntFiN single test ($N=1190$), FinBERT achieved 74.4\% accuracy and a Macro-F1 of $0.746$ [95\% CI: $0.719, 0.769$].
-The drop of FinBERT is not reported: it was trained on the Financial PhraseBank.
-On SEntFiN single test ($N=1190$), TF-IDF + logistic regression (SEntFiN) achieved 80.5\% accuracy and a Macro-F1 of $0.805$ [95\% CI: $0.782, 0.827$].
-On SEntFiN single test ($N=1190$), DistilRoBERTa fine-tuned on SEntFiN achieved 89.7\% accuracy and a Macro-F1 of $0.897$ [95\% CI: $0.879, 0.915$].
-DistilRoBERTa fine-tuned on SEntFiN is seed 42 of seeds 42, 43, 44, chosen on SEntFiN validation Macro-F1; over the 3 seeds, its SEntFiN single test Macro-F1 is $0.890 \pm 0.011$ (mean $\pm$ standard deviation).
-Each drop comes from 10,000 resamples that draw each test set on its own.
-In the main comparison on SEntFiN single test of Fine-tuned DistilRoBERTa with TF-IDF + logistic regression, the Macro-F1 difference is $+0.339$ [95\% CI: $+0.304, +0.373$].
-In the main comparison on SEntFiN single test of DistilRoBERTa fine-tuned on SEntFiN with Fine-tuned DistilRoBERTa, the Macro-F1 difference is $+0.139$ [95\% CI: $+0.116, +0.162$].
-In the main comparison on SEntFiN single test of DistilRoBERTa fine-tuned on SEntFiN with TF-IDF + logistic regression (SEntFiN), the Macro-F1 difference is $+0.092$ [95\% CI: $+0.068, +0.115$].
-% END:generated:tex_benchmark_summary
-Table~\ref{tab:comparisons} gives the paired-bootstrap comparisons, including those of the fine-tuned model.
-
-\input{tables/table_comparisons.tex}
-
-\input{tables/table_multiseed.tex}
-
-\subsection{Multi-Seed Stability and Domain Generalization Gap}
-Table~\ref{tab:multiseed} gives the fine-tuned model's validation and test results for each of its three seeds, with their mean and standard deviation; the seed in Table~\ref{tab:benchmark} was chosen on validation Macro-F1. Table~\ref{tab:domain_gap} gives each model's Macro-F1 on both test sets and the drop between them, and Figure~\ref{fig:domain_gap} plots both scores for each model whose drop is reported. Table~\ref{tab:mixed} gives the accuracy per company decision on SEntFiN, next to the best score a model that gives one label per headline could reach.
-
-\input{tables/table_domain_gap.tex}
-
-\input{figures/fig_domain_gap.tex}
-
-\input{tables/table_mixed.tex}
-
-\section{Explainability and Faithfulness}
-
-\subsection{Explainability Methods}
-We evaluate three feature attribution algorithms:
-\begin{enumerate}
-    \item \textbf{Leave-One-Out Occlusion}: Computes marginal valence delta $w_i = S(T) - S(T \setminus \{t_i\})$.
-    \item \textbf{Layer Integrated Gradients (IG)}: Approximates the path integral of gradients on the word embeddings along the straight line from a baseline $x'$, in which every token except the special tokens is replaced by the padding token, to input $x$~\cite{sundararajan2017axiomatic}, by a sum over 50 steps; the error of that sum is measured per headline and model, and reported as exploratory (ADR-066). Tokenizer pieces are mapped onto words by character offsets:
-    \begin{equation}
-        \text{IG}_i(x) = (x_i - x'_i) \int_0^1 \frac{\partial F(x' + \alpha(x - x'))}{\partial x_i} d\alpha
-    \end{equation}
-    \item \textbf{SHAP}: Estimates Shapley values with one player per word from sampled permutations, using shap's Permutation explainer over a binary word mask with a fixed seed. The estimates sum exactly to the score of the text minus the score of the empty text~\cite{lundberg2017unified}, but each is an approximation, made from fewer permutations the longer the headline.
-\end{enumerate}
-
-Where deep models cannot be loaded, explainers record an explicit approximation flag (\texttt{is\_approximation: true}, \texttt{approximation\_of: "occlusion"}).
-
-\input{tables/table_faithfulness.tex}
-
-\subsection{Faithfulness by Normalized AOPC}
-\label{sec:faithfulness}
-Each method explains the probability of the label the model predicts (ADR-053). For a headline $x$ of $N$ words, an order deletes the words one at a time until none is left, and $S_k$ is the set gone after $k$ steps. Its AOPC~\cite{samek2017evaluating} is the mean fall in that probability:
+\textbf{Faithfulness.} A faithful explanation ranks the words that drive the model first. To test that, we delete the $N$ words of a headline $x$ one at a time, highest weight first, and take the mean fall in the probability $f$, the AOPC~\cite{samek2017evaluating}, with $S_k$ the words gone after $k$ steps:
 \begin{equation}
     \text{AOPC} = \frac{1}{N} \sum_{k=1}^{N} \big[f(x) - f(x \setminus S_k)\big]
 \end{equation}
-The difference is signed, so a deletion that raises the probability counts against the method. Deleting the words with the highest weights first measures \textbf{comprehensiveness}, where higher is better; deleting the lowest first measures \textbf{sufficiency}, where lower is better.
-
-A raw AOPC cannot be compared from one headline or model to another, so each is set between the worst and the best AOPC of any order for that headline and model~\cite{edin2025normalized}:
+Deleting the most important words first measures \emph{comprehensiveness}~\cite{deyoung2020eraser}. Raw scores cannot be compared across headlines or models, so we normalize each one as Edin et al.~\cite{edin2025normalized} propose, between the worst and the best AOPC of any order for that headline and model:
 \begin{equation}
     \text{normalized} = \frac{\text{AOPC} - \text{worst}}{\text{best} - \text{worst}}
 \end{equation}
-On headlines of 12 words or fewer an exact search finds both bounds; above that a beam search of width 10 finds them, and its bounds are unverified (ADR-055, ADR-063). On headlines of 10 words or fewer the beam runs as well, to be checked against the exact bounds: the check fails if it misses them by more than a hundredth. The width was chosen on validation headlines by a rule fixed before that check (ADR-063), and the notebook writes that check to \texttt{reports/explainability/beam\_check\_val.json}. An order already scored that lies beyond a bound moves the bound out to it, so every score lies between 0 and 1. A headline whose bounds are equal, such as a one-word headline, has no score and is counted apart. Ten seeded random orders per headline show what a method with no information would score (ADR-056).
+So 0 is the worst order and 1 the best. An exact search finds both bounds on headlines of 12 words or fewer; above that a beam search of width 10 does (ADR-063). Ten random orders per headline show what a method with no information scores. The four transformers are tested on a fixed sample of 200 headlines per set. Because PhraseBank sentences are longer, the comparison between the sets uses only those of 19 words or fewer, the length of the longest SEntFiN test headline. See \texttt{docs/EXPLAINABILITY.md} for an example.
 
-The models are Twitter-RoBERTa, FinBERT, the fine-tuned DistilRoBERTa and DistilRoBERTa fine-tuned on SEntFiN. The sets are the PhraseBank test split, its sentences no longer than the longest SEntFiN single test headline, and SEntFiN single test (ADR-057). The six main comparisons and the author's predictions were fixed before any run (ADR-052, ADR-051); every other result is exploratory. Section 4 of \texttt{docs/EXPLAINABILITY.md} explains the metric in plain language, with a worked example. The results give each set's share of headlines with exact bounds, and, as an exploratory check, repeat comparisons 4 to 6 on those headlines only. The limits of Section~\ref{sec:limitations}, items 7 to 9, apply to every faithfulness number.
+\section{Results}
 
-% BEGIN:generated:tex_faithfulness_summary
-Table~\ref{tab:faithfulness} gives normalized comprehensiveness for every model and method. The six main comparisons fixed before the run (ADR-052) are as follows. 1. SHAP $-$ Integrated Gradients, SEntFiN single test (averaged over the four models): +0.155 [+0.137, +0.174]; the interval excludes zero. 2. Occlusion $-$ Integrated Gradients, SEntFiN single test (averaged over the four models): +0.036 [+0.013, +0.058]; the interval excludes zero. 3. Occlusion $-$ SHAP, SEntFiN single test (averaged over the four models): -0.119 [-0.139, -0.101]; the interval excludes zero. 4. Occlusion: PhraseBank, 19 words or fewer $-$ SEntFiN single test (Fine-tuned DistilRoBERTa): -0.214 [-0.292, -0.140]; the interval excludes zero. 5. Integrated Gradients: PhraseBank, 19 words or fewer $-$ SEntFiN single test (Fine-tuned DistilRoBERTa): -0.154 [-0.238, -0.071]; the interval excludes zero. 6. SHAP: PhraseBank, 19 words or fewer $-$ SEntFiN single test (Fine-tuned DistilRoBERTa): -0.206 [-0.272, -0.140]; the interval excludes zero. Exploratory, comparisons 4 to 6 again on the headlines with exact bounds only (12 words or fewer, ADR-063): 4. Occlusion: PhraseBank, 19 words or fewer $-$ SEntFiN single test (Fine-tuned DistilRoBERTa): -0.148 [-0.262, -0.036]; the interval excludes zero. 5. Integrated Gradients: PhraseBank, 19 words or fewer $-$ SEntFiN single test (Fine-tuned DistilRoBERTa): -0.125 [-0.246, -0.008]; the interval excludes zero. 6. SHAP: PhraseBank, 19 words or fewer $-$ SEntFiN single test (Fine-tuned DistilRoBERTa): -0.121 [-0.205, -0.036]; the interval excludes zero. The error of Integrated Gradients' sum, relative to the change of the explained probability along its path, is exploratory (ADR-066); a large error points to too few steps rather than to a weak method. Its median and the share of headlines above 5\% are as follows. Twitter-RoBERTa's sum error: PhraseBank test median 0.753\% and 15.7\% above; PhraseBank, 19 words or fewer median 0.758\% and 14.4\% above; SEntFiN single test median 0.732\% and 13.5\% above. Fine-tuned DistilRoBERTa's sum error: PhraseBank test median 0.026\% and 39.3\% above; PhraseBank, 19 words or fewer median 0.020\% and 27.4\% above; SEntFiN single test median 4.565\% and 49.5\% above. FinBERT's sum error: PhraseBank test median 3.589\% and 42.7\% above; PhraseBank, 19 words or fewer median 3.385\% and 40.4\% above; SEntFiN single test median 2.134\% and 36.5\% above. DistilRoBERTa fine-tuned on SEntFiN's sum error: PhraseBank test median 0.001\% and 5.8\% above; PhraseBank, 19 words or fewer median 0.000\% and 6.2\% above; SEntFiN single test median 0.006\% and 12.0\% above.
-% END:generated:tex_faithfulness_summary
+Tables~\ref{tab:domain_gap}, \ref{tab:mixed} and~\ref{tab:faithfulness} hold the results; every paired comparison is in Appendix~\ref{app:comparisons}.
+% BEGIN:generated:tex_main_results
+In the main comparisons on SEntFiN single test (ADR-049), the Macro-F1 difference is +0.339 [+0.304, +0.373] for Fine-tuned DistilRoBERTa minus TF-IDF + logistic regression, +0.139 [+0.116, +0.162] for DistilRoBERTa fine-tuned on SEntFiN minus Fine-tuned DistilRoBERTa and +0.092 [+0.068, +0.115] for DistilRoBERTa fine-tuned on SEntFiN minus TF-IDF + logistic regression (SEntFiN).
+Averaged over the four models on SEntFiN single test, normalized comprehensiveness differs by +0.155 [+0.137, +0.174] for SHAP $-$ Integrated Gradients, +0.036 [+0.013, +0.058] for occlusion $-$ Integrated Gradients and $-$0.119 [$-$0.139, $-$0.101] for occlusion $-$ SHAP (ADR-052).
+For Fine-tuned DistilRoBERTa, normalized comprehensiveness on PhraseBank sentences of 19 words or fewer minus that on SEntFiN single test is $-$0.214 [$-$0.292, $-$0.140] with occlusion, $-$0.154 [$-$0.238, $-$0.071] with Integrated Gradients and $-$0.206 [$-$0.272, $-$0.140] with SHAP.
+For Fine-tuned DistilRoBERTa, the normalized comprehensiveness of random orders is higher on SEntFiN too, 0.390 [0.354, 0.424] against 0.278 [0.245, 0.313], so part of each rise is not evidence for the method (exploratory).
+% END:generated:tex_main_results
 
-\subsection{Plausibility against Human Rationales}
-Token-level overlap against authentic human headline rationales remains pending real human annotations, as summarized in Table~\ref{tab:plausibility} and Figure~\ref{fig:plausibility}.
+\input{tables/table_domain_gap.tex}
+\input{tables/table_mixed.tex}
+\input{tables/table_faithfulness.tex}
 
-\input{figures/fig_plausibility.tex}
-\input{tables/table_plausibility.tex}
+\section{Discussion}
 
-\subsection{Inter-Method Agreement}
-Not measured: Section~\ref{sec:faithfulness} compares the methods by faithfulness, not by how far their word weights agree.
+\textbf{Main results.} The fine-tuned DistilRoBERTa did not hold up on SEntFiN's Indian financial headlines: its Macro-F1 dropped by +0.201 [+0.163, +0.236] from the PhraseBank test split to SEntFiN single test. Local training data changed the picture: DistilRoBERTa fine-tuned on SEntFiN led the fine-tuned DistilRoBERTa there by +0.139 [+0.116, +0.162] in Macro-F1, though it learned SEntFiN's labelling rules along with its headlines. On one measure, normalized comprehensiveness by deletion, the fine-tuned DistilRoBERTa's explanations did hold up: all three methods explained it more faithfully on SEntFiN than on PhraseBank sentences of 19 words or fewer. Averaged over the four models, SHAP's explanations were the most faithful on SEntFiN, occlusion's next and Integrated Gradients' least. A faithful explanation follows what the model does, whether the model is right or wrong.
 
-\section{Error Analysis}
+\textbf{Exploratory results.} TF-IDF + logistic regression did not hold up either: its Macro-F1 dropped by +0.406 [+0.341, +0.463]. VADER and Twitter-RoBERTa, weak on both test sets, showed no measurable drop. On mixed headlines, the one-label format, not only the models, sets the limit. Every explanation method scored above random word orders for every model and set, but occlusion's lead over Integrated Gradients did not hold for each model on its own.
 
-Table~\ref{tab:error_taxonomy} categorizes misclassifications across linguistic failure modes on Financial PhraseBank.
+\textbf{What the results do not show.} SEntFiN's headlines come from one outlet, The Economic Times, between 2011 and 2015, so they may not stand for Indian financial headlines in general or today. SEntFiN changes both the headlines and the labelling rules, so these drops cannot be put down to Indian headlines alone. The two sets also differ in length, possibly in the labels the model predicts, and in how many of their bounds are exact, so the results do not show that Indian headlines themselves make explanations more faithful. Occlusion and SHAP delete words, as the metric does, so their lead over Integrated Gradients may come partly from that match, and part of Integrated Gradients' lower score may come from too few steps (exploratory). Headlines with words deleted are not natural text, and beam bounds above 12 words are unverified. Every faithfulness result comes from a fixed sample of 200 headlines per set.
 
-\input{tables/table_error_taxonomy.tex}
+\textbf{Predictions recorded before the runs.} The prediction for SEntFiN (ADR-048), ``about 0.65'', named no model or metric; read as the main result, the outcome was higher. Of the four faithfulness predictions (ADR-051), prediction 4 was right and prediction 2 was wrong, both on main comparisons. On exploratory results, prediction 1 was right and prediction 3 was neither confirmed nor refuted.
 
-\subsection{Factual Findings across Failure Modes}
-% BEGIN:generated:tex_error_findings
-\begin{enumerate}
-    \item \textbf{Domain Terminology}: On Financial PhraseBank, domain terms accounted for 4 of Majority baseline's 132 misclassifications (3.0\%).
-    \item \textbf{Negation and Inversion}: Syntactic negations accounted for 1 error.
-    \item \textbf{Neutral Reporting of Negative Events}: Factual financial disclosures accounted for 0 errors.
-    \item \textbf{Residual Category (Other)}: 118 of the 132 errors matched no category rule.
-    \item \textbf{Domain Terminology}: On Financial PhraseBank, domain terms accounted for 2 of TF-IDF + logistic regression's 39 misclassifications (5.1\%).
-    \item \textbf{Negation and Inversion}: Syntactic negations accounted for 1 error.
-    \item \textbf{Neutral Reporting of Negative Events}: Factual financial disclosures accounted for 0 errors.
-    \item \textbf{Residual Category (Other)}: 34 of the 39 errors matched no category rule.
-    \item \textbf{Domain Terminology}: On Financial PhraseBank, domain terms accounted for 23 of VADER's 140 misclassifications (16.4\%).
-    \item \textbf{Negation and Inversion}: Syntactic negations accounted for 3 errors.
-    \item \textbf{Neutral Reporting of Negative Events}: Factual financial disclosures accounted for 1 error.
-    \item \textbf{Residual Category (Other)}: 107 of the 140 errors matched no category rule.
-    \item \textbf{Domain Terminology}: On Financial PhraseBank, domain terms accounted for 1 of Twitter-RoBERTa's 95 misclassifications (1.1\%).
-    \item \textbf{Negation and Inversion}: Syntactic negations accounted for 0 errors.
-    \item \textbf{Neutral Reporting of Negative Events}: Factual financial disclosures accounted for 0 errors.
-    \item \textbf{Residual Category (Other)}: 88 of the 95 errors matched no category rule.
-    \item \textbf{Domain Terminology}: On Financial PhraseBank, domain terms accounted for 0 of Fine-tuned DistilRoBERTa's 9 misclassifications (0.0\%).
-    \item \textbf{Negation and Inversion}: Syntactic negations accounted for 0 errors.
-    \item \textbf{Neutral Reporting of Negative Events}: Factual financial disclosures accounted for 0 errors.
-    \item \textbf{Residual Category (Other)}: 9 of the 9 errors matched no category rule.
-    \item \textbf{Domain Terminology}: On Financial PhraseBank, domain terms accounted for 1 of FinBERT's 9 misclassifications (11.1\%).
-    \item \textbf{Negation and Inversion}: Syntactic negations accounted for 1 error.
-    \item \textbf{Neutral Reporting of Negative Events}: Factual financial disclosures accounted for 0 errors.
-    \item \textbf{Residual Category (Other)}: 7 of the 9 errors matched no category rule.
-\end{enumerate}
-% END:generated:tex_error_findings
+The author's conclusions are in full in Appendix~\ref{app:conclusions}.
 
-\subsection{Discussion of Error Patterns}
-\noindent\fbox{%
-\parbox{0.96\columnwidth}{%
-\textbf{[YOUR INTERPRETATION]}: \textit{Insert your qualitative interpretation regarding why the residual `Other' category dominates error distributions on financial statements.}
-}%
-}
-
-\section{Limitations}
+\section{Limits}
 \label{sec:limitations}
 
-We explicitly highlight the following methodological constraints:
 \begin{enumerate}
-    \item \textbf{Synthetic Development Set}: The 300-headline in-domain set is synthetic and author-written for pipeline testing, and appears in no result. The headline labels in our results come from SEntFiN's authors; the project has none of its own.
-    \item \textbf{Single-Sentence Isolation}: Headlines were evaluated in isolation without access to full article text, financial statements, or market context.
-    \item \textbf{Missing Annotations}: The planned double-labeled set of fresh headlines was dropped (ADR-047), so this project has no human headline labels of its own. Human rationale annotations remain pending real human execution.
-    \item \textbf{Two Changes in One Drop}: The drop from the PhraseBank to SEntFiN mixes two changes: the headlines are new, and SEntFiN labels by different rules. Its labels describe a company, not the sentence, and a regulator or government body is labelled neutral by rule~\cite{sinha2022sentfin}. The drop alone cannot separate the two.
-    \item \textbf{One Outlet, Older Headlines}: SEntFiN's headlines come from one outlet, The Economic Times, from 2011 to 2015. The results say nothing about newer headlines or other outlets (ADR-047).
-    \item \textbf{Training Data of Public Models}: We know the public models' training data only from what their model cards say, and we cannot check it. None of the cards mentions SEntFiN, which does not show that its headlines are absent:
-    \begin{itemize}
-        \item \textbf{FinBERT} (model card: \url{https://huggingface.co/ProsusAI/finbert}): further pre-trained on a subset of the Reuters TRC2 corpus and trained for sentiment on the Financial PhraseBank; the card does not say which PhraseBank subset. Its labelled data, as the card gives it, is the PhraseBank.
-        \item \textbf{Twitter-RoBERTa} (model card: \url{https://huggingface.co/cardiffnlp/twitter-roberta-base-sentiment-latest}): trained on tweets from January 2018 to December 2021 and fine-tuned for sentiment on TweetEval. Its labelled data, as the card gives it, is tweets.
-        \item \textbf{DistilRoBERTa} (model card: \url{https://huggingface.co/distilbert/distilroberta-base}): the base of models 6 and 8, pre-trained on OpenWebTextCorpus, which is unlabelled web text and could hold news headlines. Its only labelled data is what we fine-tune it on.
-        \item \textbf{VADER} (repository: \url{https://github.com/cjhutto/vaderSentiment}): a lexicon whose word scores were rated by people, with no labelled training set of sentences.
-    \end{itemize}
-    \item \textbf{Deletion Favours Methods That Delete}: Occlusion and SHAP find a word's weight by deleting it, alone or with others, and normalized AOPC deletes words too. They are scored on the kind of change they were built from, while Integrated Gradients works from gradients, which deletion never tests. A higher score for occlusion or SHAP may come partly from this match.
-    \item \textbf{Headlines with Words Deleted Are Not Natural Text}: After a few deletions the model reads word strings unlike anything it was trained on. A fall in probability may come from the broken text rather than from the meaning of the words that went.
-    \item \textbf{Beam Bounds above 12 Words Are Unverified}: A beam bound is reached by a real order, so it lies inside the true range and can only make that range too narrow. That stretches the normalized scores of the headline, but keeps the sign of a difference between two methods on it, since both are divided by the same range. A mean over headlines can still move, because a headline whose range is too narrow counts for more in it (ADR-063).
+    \item \textbf{Synthetic headlines}: A set of 300 author-written headlines tests the code only and appears in no result.
+    \item \textbf{Headlines alone}: Each headline was scored without its article, the company's accounts or the market around it.
+    \item \textbf{No labels of our own}: A planned set of fresh headlines labelled by two people was dropped (ADR-047), so every label comes with the two datasets. Human rationales were not collected, so agreement between them and the explanations was not measured.
+    \item \textbf{Two changes in one drop}: SEntFiN's headlines are new to the model, and its labels follow different rules: they describe a company, not the sentence, and a regulator or government body is neutral by rule. The drop alone cannot separate the two.
+    \item \textbf{One outlet, older headlines}: SEntFiN's headlines come from The Economic Times, from 2011 to 2015. The results say nothing about newer headlines or other outlets.
+    \item \textbf{Training data of public models}: We know it only from their model cards and cannot check it. No card mentions SEntFiN, which does not show that its headlines are absent; DistilRoBERTa's base was trained on web text that could hold news headlines (\texttt{docs/MODEL\_CARD.md}).
+    \item \textbf{Deletion favours methods that delete}: Occlusion and SHAP find a word's weight by deleting it, and the score deletes words too, while Integrated Gradients works from gradients, which deletion never tests. A higher score for occlusion or SHAP may come partly from this match.
+    \item \textbf{Broken text}: A headline with words deleted is not natural text and is unlike anything the model was trained on~\cite{hase2021ood}. A fall in probability may come from the broken text rather than from the meaning of the words that went.
+    \item \textbf{Unverified beam bounds}: Above 12 words, nothing checks the bounds, and on short headlines the beam failed its check against the exact ones. A beam bound lies inside the true range, so it can only make that range too narrow. That stretches a headline's scores but keeps the sign of a difference between two methods on it; a mean over headlines can still move (ADR-063).
 \end{enumerate}
 
-\section{Conclusion}
+\section*{Acknowledgements}
 
-This paper presented an evaluation and explainability framework for news headline sentiment analysis. We reported Financial PhraseBank results for two reference baselines, a lexicon, two pre-trained transformers and a model fine-tuned with three seeds, with paired-bootstrap comparisons between them (Tables~\ref{tab:benchmark} and~\ref{tab:comparisons}), and measured by normalized AOPC how faithful three feature attribution methods are to four transformers on both test sets (Table~\ref{tab:faithfulness}). We also scored every model, the one fine-tuned on SEntFiN included, on SEntFiN's Indian financial headlines (Tables~\ref{tab:domain_gap} and~\ref{tab:mixed}). Plausibility against human rationales was not measured.
+Code and drafting were assisted by Claude (Anthropic). The author reviewed all of it and is responsible for its content.
+% The body ends here: this label must be on page 4 or before.
+\label{end:body}
 
-Of the two models this project trained on the Financial PhraseBank, neither the fine-tuned DistilRoBERTa nor TF-IDF + logistic regression held up on SEntFiN's Indian financial headlines. VADER and Twitter-RoBERTa, weak on both test sets, showed no measurable drop. Because SEntFiN changes both the headlines and the labelling rules (a label for each company, regulators neutral by rule), these drops cannot be put down to Indian headlines alone. In the main result, the fine-tuned DistilRoBERTa's Macro-F1 fell from 0.959 [0.929, 0.984] on the PhraseBank test split to 0.758 [0.734, 0.781] on SEntFiN single test, a drop of +0.201 [+0.163, +0.236]. The Macro-F1 of TF-IDF + logistic regression dropped by +0.406 [+0.341, +0.463] (exploratory), yet the fine-tuned DistilRoBERTa still led TF-IDF + logistic regression on SEntFiN by +0.339 [+0.304, +0.373] in Macro-F1. The Macro-F1 drops of VADER (-0.011 [-0.078, +0.056]) and Twitter-RoBERTa (-0.021 [-0.098, +0.049]) have intervals that include zero (exploratory).
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\appendices
+\section{The author's conclusions}
+\label{app:conclusions}
+
+This paper presented an evaluation and explainability framework for news headline sentiment analysis. We reported Financial PhraseBank results for two reference baselines, a lexicon, two pre-trained transformers and a model fine-tuned with three seeds, with paired-bootstrap comparisons between them (Tables~\ref{tab:domain_gap} and~\ref{tab:comparisons}), and measured by normalized AOPC how faithful three feature attribution methods are to four transformers on both test sets (Table~\ref{tab:faithfulness}). We also scored every model, the one fine-tuned on SEntFiN included, on SEntFiN's Indian financial headlines (Tables~\ref{tab:domain_gap} and~\ref{tab:mixed}). Plausibility against human rationales was not measured.
+
+Of the two models this project trained on the Financial PhraseBank, neither the fine-tuned DistilRoBERTa nor TF-IDF + logistic regression held up on SEntFiN's Indian financial headlines. VADER and Twitter-RoBERTa, weak on both test sets, showed no measurable drop. Because SEntFiN changes both the headlines and the labelling rules (a label for each company, regulators neutral by rule), these drops cannot be put down to Indian headlines alone. In the main result, the fine-tuned DistilRoBERTa's Macro-F1 fell from 0.959 [0.929, 0.984] on the PhraseBank test split to 0.758 [0.734, 0.781] on SEntFiN single test, a drop of +0.201 [+0.163, +0.236]. The Macro-F1 of TF-IDF + logistic regression dropped by +0.406 [+0.341, +0.463] (exploratory), yet the fine-tuned DistilRoBERTa still led TF-IDF + logistic regression on SEntFiN by +0.339 [+0.304, +0.373] in Macro-F1. The Macro-F1 drops of VADER ($-$0.011 [$-$0.078, +0.056]) and Twitter-RoBERTa ($-$0.021 [$-$0.098, +0.049]) have intervals that include zero (exploratory).
 
 Local training data changed the picture. DistilRoBERTa fine-tuned on SEntFiN, trained on SEntFiN single train, reached a Macro-F1 of 0.897 [0.879, 0.915] on SEntFiN single test (0.890 $\pm$ 0.011 over its three seeds). On that test set, DistilRoBERTa fine-tuned on SEntFiN led the fine-tuned DistilRoBERTa by +0.139 [+0.116, +0.162] in Macro-F1, and led TF-IDF + logistic regression (SEntFiN) by +0.092 [+0.068, +0.115] in Macro-F1, though it learned SEntFiN's labelling rules along with its headlines. TF-IDF + logistic regression (SEntFiN) also led the fine-tuned DistilRoBERTa, by +0.047 [+0.019, +0.075] in Macro-F1 (exploratory).
 
-On mixed headlines, whose companies carry different labels, a single label per headline can reach an accuracy per company decision of at most 0.554, the ceiling in Result Table 2. The best-scoring model, DistilRoBERTa fine-tuned on SEntFiN, reached an accuracy per company decision of 0.505 [0.496, 0.513] (exploratory), so on these headlines the one-label format, not only the models, sets the limit.
+On mixed headlines, whose companies carry different labels, a single label per headline can reach an accuracy per company decision of at most 0.554, the ceiling in Table~\ref{tab:mixed}. The best-scoring model, DistilRoBERTa fine-tuned on SEntFiN, reached an accuracy per company decision of 0.505 [0.496, 0.513] (exploratory), so on these headlines the one-label format, not only the models, sets the limit.
 
 The explanation half of the research question now has an answer on one measure, normalized comprehensiveness by deletion: the fine-tuned DistilRoBERTa's explanations held up on Indian headlines, and SHAP's explanations were the most faithful there.
 
-In the main comparisons on SEntFiN single test, averaged over the four models, normalized comprehensiveness differed by +0.155 [+0.137, +0.174] for SHAP $-$ Integrated Gradients, by +0.036 [+0.013, +0.058] for occlusion $-$ Integrated Gradients and by -0.119 [-0.139, -0.101] for occlusion $-$ SHAP. Every interval excludes zero, so by this measure, on Indian headlines, SHAP's explanations were the most faithful, occlusion's next and Integrated Gradients' least. For the fine-tuned DistilRoBERTa, normalized comprehensiveness on PhraseBank sentences of 19 words or fewer minus that on SEntFiN single test was -0.214 [-0.292, -0.140] with occlusion, -0.154 [-0.238, -0.071] with Integrated Gradients and -0.206 [-0.272, -0.140] with SHAP, so all three methods explained it more faithfully on Indian headlines, although its Macro-F1 fell there. A faithful explanation follows what the model does, whether the model is right or wrong. The two sets differ in more than where the headlines come from: in length within 19 words, possibly in the labels the model predicts, and in how many of their bounds are exact, so this result does not show that Indian headlines themselves make explanations more faithful.
+In the main comparisons on SEntFiN single test, averaged over the four models, normalized comprehensiveness differed by +0.155 [+0.137, +0.174] for SHAP $-$ Integrated Gradients, by +0.036 [+0.013, +0.058] for occlusion $-$ Integrated Gradients and by $-$0.119 [$-$0.139, $-$0.101] for occlusion $-$ SHAP. Every interval excludes zero, so by this measure, on Indian headlines, SHAP's explanations were the most faithful, occlusion's next and Integrated Gradients' least. For the fine-tuned DistilRoBERTa, normalized comprehensiveness on PhraseBank sentences of 19 words or fewer minus that on SEntFiN single test was $-$0.214 [$-$0.292, $-$0.140] with occlusion, $-$0.154 [$-$0.238, $-$0.071] with Integrated Gradients and $-$0.206 [$-$0.272, $-$0.140] with SHAP, so all three methods explained it more faithfully on Indian headlines, although its Macro-F1 fell there. A faithful explanation follows what the model does, whether the model is right or wrong. The two sets differ in more than where the headlines come from: in length within 19 words, possibly in the labels the model predicts, and in how many of their bounds are exact, so this result does not show that Indian headlines themselves make explanations more faithful.
 
-The author's four predictions were recorded before the run (ADR-051). Prediction 4 of ADR-051, that SHAP, occlusion and Integrated Gradients would rank in that order on SEntFiN single test averaged over the four models, was right: main comparisons 1 to 3 give that order. Prediction 2 of ADR-051 was wrong: it predicted that the fine-tuned DistilRoBERTa's normalized comprehensiveness with SHAP would be lower on SEntFiN single test than on PhraseBank sentences of 19 words or fewer, by about 0.05, but main comparison 6 was -0.206 [-0.272, -0.140], so it was higher on SEntFiN. Predictions 1 and 3 name exploratory results. Prediction 1 of ADR-051 predicted about 0.6 for the fine-tuned DistilRoBERTa's normalized comprehensiveness with SHAP on the PhraseBank test split, and it was right: the result was 0.604 [0.535, 0.680]. Prediction 3 of ADR-051 predicted that, with SHAP on SEntFiN single test, the normalized comprehensiveness of DistilRoBERTa fine-tuned on SEntFiN would lie within 0.05 of the fine-tuned DistilRoBERTa's; their difference was +0.025 [-0.007, +0.059], inside 0.05 at its mean, but its interval reaches past 0.05, so the result neither confirms nor refutes it.
+The author's four predictions were recorded before the run (ADR-051). Prediction 4 of ADR-051, that SHAP, occlusion and Integrated Gradients would rank in that order on SEntFiN single test averaged over the four models, was right: main comparisons 1 to 3 give that order. Prediction 2 of ADR-051 was wrong: it predicted that the fine-tuned DistilRoBERTa's normalized comprehensiveness with SHAP would be lower on SEntFiN single test than on PhraseBank sentences of 19 words or fewer, by about 0.05, but main comparison 6 was $-$0.206 [$-$0.272, $-$0.140], so it was higher on SEntFiN. Predictions 1 and 3 name exploratory results. Prediction 1 of ADR-051 predicted about 0.6 for the fine-tuned DistilRoBERTa's normalized comprehensiveness with SHAP on the PhraseBank test split, and it was right: the result was 0.604 [0.535, 0.680]. Prediction 3 of ADR-051 predicted that, with SHAP on SEntFiN single test, the normalized comprehensiveness of DistilRoBERTa fine-tuned on SEntFiN would lie within 0.05 of the fine-tuned DistilRoBERTa's; their difference was +0.025 [$-$0.007, +0.059], inside 0.05 at its mean, but its interval reaches past 0.05, so the result neither confirms nor refutes it.
 
-Among the exploratory results, every method scored above random word orders for every model and set, and not only on average: the interval of each paired difference from random orders excludes zero. The order of main comparison 2 did not hold for each model on its own: for DistilRoBERTa fine-tuned on SEntFiN, occlusion $-$ Integrated Gradients on SEntFiN single test was -0.065 [-0.103, -0.029] in normalized comprehensiveness.
+Among the exploratory results, every method scored above random word orders for every model and set, and not only on average: the interval of each paired difference from random orders excludes zero. The order of main comparison 2 did not hold for each model on its own: for DistilRoBERTa fine-tuned on SEntFiN, occlusion $-$ Integrated Gradients on SEntFiN single test was $-$0.065 [$-$0.103, $-$0.029] in normalized comprehensiveness.
 
 The limits of Section~\ref{sec:limitations} bear on all of these results. Occlusion and SHAP find a word's weight by deleting words, as the metric does, so their lead over Integrated Gradients may come partly from that match (item 7); prediction 4 rested on that same reason, so its success cannot tell a better method from a better-matched one. Headlines with words deleted are not natural text, so a fall in probability may come from the broken text rather than from the meaning of the words that went (item 8). Integrated Gradients' sum error was large for some models (exploratory, ADR-066): the share of SEntFiN single test headlines above its limit was 49.5\% for the fine-tuned DistilRoBERTa and 36.5\% for FinBERT, so part of Integrated Gradients' lower score may come from too few steps rather than from the method. Beam bounds above 12 words are unverified, and the beam missed the exact bounds by more than 0.01 on some short headlines, so that check failed (item 9). Exact bounds cover 75.0\% of the SEntFiN headlines but 26.7\% of the short PhraseBank sentences, yet main comparisons 4 to 6 kept their sign, with intervals that exclude zero, on the headlines with exact bounds only (exploratory). Every result comes from a fixed sample of 200 headlines per set, not from the whole test sets (ADR-061).
 
 The prediction recorded before any run (ADR-048), ``about 0.65'', named no model or metric. Read as the main result, the fine-tuned DistilRoBERTa's Macro-F1 on SEntFiN single test, the outcome was 0.758 [0.734, 0.781]. That interval lies wholly above the 0.65 predicted in ADR-048, so the outcome was higher than predicted.
 
-\section*{Acknowledgements}
+\section{Comparisons and Checks}
+\label{app:comparisons}
 
-Code and drafting were assisted by Claude (Anthropic). The author reviewed all of it and is responsible for its content.
+\setcounter{table}{0}
+\renewcommand{\thetable}{B\arabic{table}}
+\renewcommand{\theHtable}{B\arabic{table}}
+Tables~\ref{tab:comparisons} and~\ref{tab:sentfin_comparisons} compare the models, and Tables~\ref{tab:faithfulness_main} to~\ref{tab:faithfulness_ig_sum} the explanation methods. \texttt{docs/EXPLAINABILITY.md} gives normalized sufficiency, the headlines left out and the check of the beam search.
 
-\bibliographystyle{IEEEtran}
-\bibliography{references}
+\input{tables/table_comparisons.tex}
+\input{tables/table_sentfin_comparisons.tex}
+\input{tables/table_faithfulness_main.tex}
+\input{tables/table_faithfulness_differences.tex}
+\input{tables/table_faithfulness_ig_sum.tex}
 
 \end{document}

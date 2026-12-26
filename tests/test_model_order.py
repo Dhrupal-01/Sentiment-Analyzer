@@ -1,11 +1,8 @@
 """Every report table lists the models in one shared order, with honest training labels."""
 
-import json
 import subprocess
 import sys
-from dataclasses import asdict
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -87,56 +84,25 @@ def test_runner_report_follows_the_shared_order(tmp_path: Path) -> None:
     _assert_order_and_labels(BenchmarkRunner(output_dir=tmp_path).render_markdown_report(results))
 
 
-def test_evaluation_docs_follow_the_shared_order(tmp_path: Path) -> None:
-    from scripts.evaluate import build_evaluation_docs_markdown
-
-    data = {k: [asdict(o) for o in v] for k, v in _results(tmp_path).items()}
-
-    _assert_order_and_labels(build_evaluation_docs_markdown(data))
-
-
-def test_report_figures_tables_follow_the_shared_order(tmp_path: Path) -> None:
-    from scripts.report_figures import generate_benchmark_table
-
-    data = {k: [asdict(o) for o in v] for k, v in _results(tmp_path).items()}
-    latex, md = generate_benchmark_table(data)
-    _assert_order_and_labels(latex)
-    _assert_order_and_labels(md)
-
-
 def test_the_faithfulness_tables_follow_the_shared_order(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from scripts.report_figures import generate_faithfulness_table
 
+    from news_sentiment.evaluation.faithfulness_tables import report_table_three
     from tests.faithfulness_fakes import fake_run
 
     # Run in the reverse of MODEL_ORDER: the results file lists fine_tuned first
     faith = fake_run(tmp_path, monkeypatch, names=("fine_tuned", "roberta"))
     assert list(faith["models"]) == ["fine_tuned", "roberta"]
 
-    for text in generate_faithfulness_table(faith):
+    for text in (generate_faithfulness_table(faith), report_table_three(faith)):
         lines = [line for line in text.splitlines() if line.startswith("|") or " & " in line]
         first = {
             key: next(i for i, line in enumerate(lines) if DISPLAY_NAMES[key] in line)
             for key in ("roberta", "fine_tuned")
         }
         assert first["roberta"] < first["fine_tuned"], text
-
-
-def test_check_claims_tables_follow_the_shared_order(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    import scripts.check_claims as check_claims
-
-    data: dict[str, Any] = {k: [asdict(o) for o in v] for k, v in _results(tmp_path).items()}
-    data["provenance"] = {"run_mode": "real"}
-    (tmp_path / "eval").mkdir()
-    (tmp_path / "eval" / "benchmark_results.json").write_text(json.dumps(data))
-    monkeypatch.setattr(check_claims, "REPORTS_DIR", tmp_path)
-
-    _assert_order_and_labels(check_claims.generate_readme_results())
-    _assert_order_and_labels(check_claims.generate_report_benchmark())
 
 
 def test_models_trained_on_sentfin_are_named_and_labelled() -> None:

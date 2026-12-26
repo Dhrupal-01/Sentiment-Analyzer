@@ -63,5 +63,8 @@ frontend/.cache/
 .DS_Store
 Thumbs.db
 
+# The compiled report: `make report` writes it to build/report/, and CI keeps it as an artifact.
+docs/report/*.pdf
+
 # Private defense notes
 prep/

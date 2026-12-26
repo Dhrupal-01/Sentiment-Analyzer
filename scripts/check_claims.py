@@ -19,23 +19,21 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from news_sentiment.evaluation import faithfulness_tables
-from news_sentiment.evaluation.comparisons import (
-    CONTAMINATED_HEADING,
-    render_comparisons_markdown,
-)
+from news_sentiment.evaluation import faithfulness_tables, prose_numbers
 from news_sentiment.evaluation.faithfulness import RANDOM
 from news_sentiment.evaluation.faithfulness_stats import BEAM_TOLERANCE, POOLED
+from news_sentiment.evaluation.report_tables import appendix_tables, main_results
 from news_sentiment.evaluation.tables import (
-    DECISION_SET_TITLES,
     SEEDED_SENTFIN_MODEL,
+    SeedStats,
     decision_table,
     domain_gap_table,
-    domain_gap_tex_sentences,
-    has_sentfin,
-    sentfin_comparison_lines,
+    readme_table,
+    run_seed_stats,
+    sentfin_seed_stats,
+    tex_escape,
 )
-from news_sentiment.models.catalog import DISPLAY_NAMES, ordered, training_label
+from news_sentiment.models.catalog import ordered
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 REPORTS_DIR = ROOT_DIR / "reports"
@@ -283,7 +281,7 @@ def _reported_results() -> tuple[dict[str, list[float]], set[tuple[str, str]], s
         summary = load_json(summary_file)
         if summary.get("provenance", {}).get("run_mode") == "real":
             numbers.setdefault("fine_tuned", []).extend(_numbers_in(summary))
-    sentfin_seeds = _sentfin_seed_stats()
+    sentfin_seeds = sentfin_seed_stats(REPORTS_DIR, _benchmark())
     if sentfin_seeds:
         numbers.setdefault(SEEDED_SENTFIN_MODEL, []).extend(
             [sentfin_seeds["mean"], sentfin_seeds["std"]]
@@ -538,6 +536,51 @@ def _check_prose_results(rel: Path, lines: list[str], numbers: dict[str, list[fl
     return errors
 
 
+def _is_score_sentence(sentence: str, numbers: dict[str, list[float]]) -> bool:
+    """Whether _check_prose_results compares the numbers of this sentence with reports/."""
+    names_result = METRIC_WORDS.search(sentence) and any(
+        name in numbers for name in _models_named(sentence)
+    )
+    predicts = PREDICTION_WORD.search(sentence) and (
+        ADR_048.search(sentence) or ADR_051.search(sentence)
+    )
+    return bool(
+        names_result or predicts or CEILING_WORD.search(sentence) or BOUNDS_WORDS.search(sentence)
+    )
+
+
+def prose_number_errors(rel: Path, text: str, numbers: dict[str, list[float]]) -> list[str]:
+    """The numbers in the prose of a document that are neither a score nor a known fact."""
+    errors = [
+        f"{rel}:{line_no}: this table is not generated (see evaluation/prose_numbers.py)"
+        for line_no in prose_numbers.typed_tables(text)
+    ]
+    for line_no, sentence in _prose_sentences(prose_numbers.prose(text).splitlines()):
+        scores = (
+            {m.start() for m in RESULT_NUMBER.finditer(sentence)}
+            if _is_score_sentence(sentence, numbers)
+            else set()
+        )
+        for token, why in prose_numbers.unsourced_numbers(sentence, ROOT_DIR, scores.__contains__):
+            errors.append(f"{rel}:{line_no}: '{token}' {why}")
+    return errors
+
+
+def check_prose_numbers() -> list[str]:
+    """Every number in the prose of the README and the report has a source, whole ones too.
+
+    _check_prose_results compares the scores of a sentence with reports/. Every other number
+    must be a fact that evaluation/prose_numbers.py knows, with the value its source gives.
+    """
+    numbers, _, _ = _reported_results()
+    errors: list[str] = []
+    for path in (README_FILE, DOCS_DIR / "report/REPORT.md", DOCS_DIR / "report/main.tex"):
+        if path.exists():
+            text = path.read_text(encoding="utf-8")
+            errors.extend(prose_number_errors(path.relative_to(ROOT_DIR), text, numbers))
+    return errors
+
+
 def check_model_numbers() -> list[str]:
     """Compare the results the documents cite with reports/.
 
@@ -620,82 +663,8 @@ def check_no_local_paths() -> list[str]:
 
 
 def generate_readme_results() -> str:
-    """Generate the markdown content between <!-- BEGIN:generated:results --> markers."""
-    bench_file = REPORTS_DIR / "eval" / "benchmark_results.json"
-    faith_file = REPORTS_DIR / "explainability" / "faithfulness_results.json"
-
-    bench_data = load_json(bench_file) if bench_file.exists() else {}
-    faith_data = load_json(faith_file) if faith_file.exists() else {}
-
-    lines: list[str] = []
-
-    # 1. Benchmark Results
-    lines.append("### Benchmark Results (Financial PhraseBank Test Split)")
-    lines.append("")
-    extra = _extra_columns()
-    header = [
-        "| Model | Training | Accuracy | Macro-F1 (95% CI) |"
-        + "".join(f" {t} |" for t, _ in extra),
-        "| :--- | :--- | :---: | :---: |" + " :---: |" * len(extra),
-    ]
-
-    def row(item: dict[str, Any]) -> str:
-        m = item["metrics"]
-        lo, hi = m["bootstrap_ci_macro_f1"]
-        name = item["model_name"]
-        training = "Contaminated" if _is_contaminated(item) else training_label(name)
-        return (
-            f"| **{_model_name(name)}** | {training} | {m['accuracy'] * 100:.1f}% | "
-            f"{m['macro_f1']:.3f} [{lo:.3f}, {hi:.3f}] |"
-            + "".join(f" {cell(name)} |" for _, cell in extra)
-        )
-
-    fpb_items = _fpb_results() if bench_data else []
-    if fpb_items:
-        lines.extend(_benchmark_tables(header, row))
-        notes = _extra_column_notes()
-        if notes:
-            lines.extend(line for note in notes for line in ("", note))
-    else:
-        lines.extend([*header, "| *Pending real evaluation runs* | --- | --- | --- |"])
-    if fpb_items and "comparisons" in bench_data:
-        lines.extend(["", "### Comparisons (Financial PhraseBank Test Split)", ""])
-        lines.extend(_comparison_lines())
-    if has_sentfin(bench_data):
-        lines.extend(["", "### Result Table 1: Financial PhraseBank and SEntFiN Single Test", ""])
-        lines.extend(domain_gap_table(bench_data, seeds=_sentfin_seed_stats()))
-        lines.extend(["", "### Comparisons (SEntFiN Single Test)", ""])
-        lines.extend(sentfin_comparison_lines(bench_data))
-    table_two = decision_table(bench_data)
-    if table_two:
-        lines.extend(
-            ["", "### Result Table 2: Headlines Whose Companies Have Different Labels", ""]
-        )
-        lines.extend(table_two)
-
-    lines.append("")
-
-    # 2. Explanation faithfulness: the six main comparisons, or the pending line
-    lines.append("### Explanation Faithfulness: The Six Main Comparisons (ADR-052)")
-    lines.append("")
-    lines.extend(faithfulness_tables.readme_section(faith_data))
-    lines.append("")
-
-    # 3. Not run, as the reports record it
-    lines.append("### Not Run")
-    sources = [("Evaluation", bench_data, "reports/eval/benchmark_results.json")]
-    # A file without normalized AOPC results holds the old run, whose list is not shown (ADR-062)
-    if faithfulness_tables.has_results(faith_data):
-        sources.append(
-            ("Faithfulness", faith_data, "reports/explainability/faithfulness_results.json")
-        )
-    for label, data, rel in sources:
-        not_run = data.get("not_run") or {}
-        if not_run:
-            lines.extend(["", f"{label} (`{rel}`):"])
-            lines.extend(f"- `{name}`: {reason}" for name, reason in sorted(not_run.items()))
-
-    return "\n".join(lines)
+    """README.md: each model's Macro-F1 on both test sets, and the drop."""
+    return "\n".join(readme_table(_benchmark()))
 
 
 def generate_model_card_results() -> str:
@@ -789,61 +758,6 @@ def generate_model_card_results() -> str:
     return "\n".join(lines)
 
 
-def generate_training_results() -> str:
-    """Generate markdown content between <!-- BEGIN:generated:training_results --> markers."""
-    summary_file = REPORTS_DIR / "training" / "run_summary.json"
-    pending_msg = (
-        "*Real multi-seed training metrics pending execution via `notebooks/02_finetune.ipynb`.*"
-    )
-    if not summary_file.exists():
-        return pending_msg
-
-    try:
-        data = load_json(summary_file)
-    except Exception:
-        return pending_msg
-
-    if data.get("provenance", {}).get("run_mode") != "real" and data.get("mode") != "real":
-        return pending_msg
-
-    lines: list[str] = [
-        "### Multi-Seed Training Metrics (Financial PhraseBank)",
-        "",
-        "| Seed | Val Macro-F1 | Val Acc | Test Macro-F1 | Test Acc | Checkpoint |",
-        "| :---: | :---: | :---: | :---: | :---: | :--- |",
-    ]
-
-    for r in data.get("per_seed_results", []):
-        seed = r.get("seed", "")
-        v_f1 = f"{r.get('val_macro_f1', 0.0):.4f}"
-        v_acc = f"{r.get('val_accuracy', 0.0) * 100:.1f}%"
-        t_f1 = f"{r.get('test_macro_f1', 0.0):.4f}"
-        t_acc = f"{r.get('test_accuracy', 0.0) * 100:.1f}%"
-        ckpt = r.get("checkpoint_path", "")
-        lines.append(f"| {seed} | {v_f1} | {v_acc} | {t_f1} | {t_acc} | `{ckpt}` |")
-
-    v = data.get("validation_metrics", {})
-    t = data.get("financial_phrasebank_test_metrics", {})
-    v_mean = f"{v.get('macro_f1_mean', 0.0):.3f} ± {v.get('macro_f1_std', 0.0):.3f}"
-    v_acc_m = f"{v.get('accuracy_mean', 0.0) * 100:.1f}% ± {v.get('accuracy_std', 0.0) * 100:.1f}%"
-    t_mean = f"{t.get('macro_f1_mean', 0.0):.3f} ± {t.get('macro_f1_std', 0.0):.3f}"
-    t_acc_m = f"{t.get('accuracy_mean', 0.0) * 100:.1f}% ± {t.get('accuracy_std', 0.0) * 100:.1f}%"
-    lines.append(
-        f"| **Summary ($\\mu \\pm \\sigma$)** | **{v_mean}** | **{v_acc_m}** | "
-        f"**{t_mean}** | **{t_acc_m}** | `models/fine_tuned/best` |"
-    )
-
-    return "\n".join(lines)
-
-
-MODEL_NAMES = DISPLAY_NAMES
-ERRORS_PENDING = "*Pending real evaluation runs.*"
-
-
-def _model_name(key: str) -> str:
-    return MODEL_NAMES.get(key, key)
-
-
 def _benchmark() -> dict[str, Any]:
     path = REPORTS_DIR / "eval" / "benchmark_results.json"
     return load_json(path) if path.exists() else {}
@@ -861,49 +775,13 @@ def _fpb_results() -> list[dict[str, Any]]:
     return [by_name[name] for name in ordered(by_name)]
 
 
-def _is_contaminated(item: dict[str, Any]) -> bool:
-    return bool(item.get("contamination", {}).get("is_contaminated"))
-
-
-def _run_seed_stats(
-    folder: str, test_key: str, model: str, items: list[dict[str, Any]]
-) -> dict[str, Any] | None:
-    """A training run's seeds and test Macro-F1 mean and std, from
-    reports/<folder>/run_summary.json, if its best weights are the model scored in items (same
-    SHA-256); otherwise None, so statistics of one run are never shown next to the score of
-    other weights."""
-    path = REPORTS_DIR / folder / "run_summary.json"
-    summary = load_json(path) if path.exists() else {}
-    test = summary.get(test_key)
-    sha = summary.get("best_checkpoint_sha256")
-    if summary.get("provenance", {}).get("run_mode") != "real" or not test or not sha:
-        return None
-    item = next((i for i in items if i.get("model_name") == model), None)
-    if not item or item.get("model_version") != f"{model}@sha256:{sha}":
-        return None
-    return {
-        "best_seed": summary["best_seed"],
-        "seeds": list(summary["seeds"]),
-        "mean": test["macro_f1_mean"],
-        "std": test["macro_f1_std"],
-    }
-
-
-def _seed_stats() -> dict[str, Any] | None:
+def _seed_stats() -> SeedStats | None:
     """The seed statistics of the model fine-tuned on the PhraseBank (reports/training/)."""
-    return _run_seed_stats(
-        "training", "financial_phrasebank_test_metrics", "fine_tuned", _fpb_results()
-    )
-
-
-def _sentfin_seed_stats() -> dict[str, Any] | None:
-    """The seed statistics of the model fine-tuned on SEntFiN (reports/training_sentfin/),
-    shown in result table 1 next to its best seed's SEntFiN single test score."""
-    return _run_seed_stats(
-        "training_sentfin",
-        "sentfin_single_test_metrics",
-        SEEDED_SENTFIN_MODEL,
-        list(_benchmark().get("sentfin_single_test") or []),
+    return run_seed_stats(
+        REPORTS_DIR / "training" / "run_summary.json",
+        "financial_phrasebank_test_metrics",
+        "fine_tuned",
+        _fpb_results(),
     )
 
 
@@ -912,151 +790,37 @@ def _near_duplicate_scores() -> dict[str, dict[str, Any]]:
     return dict((_benchmark().get("without_near_duplicates") or {}).get("models", {}))
 
 
-def _extra_columns() -> list[tuple[str, Any]]:
-    """Benchmark-table columns for the seed statistics and the near-duplicate-free scores,
-    each only when reports/ hold its data: (title, cell function of the model key)."""
-    columns: list[tuple[str, Any]] = []
-    stats = _seed_stats()
-    if stats:
-
-        def seed_cell(key: str) -> str:
-            return f"{stats['mean']:.3f} ± {stats['std']:.3f}" if key == "fine_tuned" else "—"
-
-        columns.append((f"Macro-F1, {len(stats['seeds'])} seeds (μ ± σ)", seed_cell))
-    near = _near_duplicate_scores()
-    if near:
-
-        def near_cell(key: str) -> str:
-            scores = near.get(key)
-            if not scores:
-                return "—"
-            lo, hi = scores["bootstrap_ci_macro_f1"]
-            return f"{scores['macro_f1']:.3f} [{lo:.3f}, {hi:.3f}]"
-
-        n = next(iter(near.values()))["sample_size"]
-        columns.append((f"Macro-F1 without near-duplicates (N={n})", near_cell))
-    return columns
+def generate_report_main_results() -> str:
+    """REPORT.md: the main comparisons in words, a sentence for each family."""
+    # One paragraph per sentence: the number check works per sentence, and it reads better
+    return "\n\n".join(main_results(_benchmark(), _faithfulness()))
 
 
-def _extra_column_notes() -> list[str]:
-    """What the extra columns mean, in one italic line each."""
-    notes: list[str] = []
-    stats = _seed_stats()
-    if stats:
-        seeds = ", ".join(str(s) for s in stats["seeds"])
-        notes.append(
-            f"*{_model_name('fine_tuned')} is seed {stats['best_seed']} of seeds {seeds}, "
-            "chosen on validation Macro-F1; the test split played no part in the choice. Its "
-            f"seeds column is the mean ± standard deviation of the test Macro-F1 of all "
-            f"{len(stats['seeds'])} seeds.*"
-        )
-    excluded = (_benchmark().get("without_near_duplicates") or {}).get("excluded_item_ids", [])
-    if _near_duplicate_scores():
-        notes.append(
-            f"*The near-duplicates column leaves out the {len(excluded)} test sentences that "
-            "`splits.json` lists as near-duplicates of train sentences (ADR-040).*"
-        )
-    return notes
+def generate_tex_main_results() -> str:
+    """main.tex: the same sentences as REPORT.md, one per line."""
+    return "\n".join(tex_escape(s) for s in main_results(_benchmark(), _faithfulness()))
 
 
-def _benchmark_tables(header: list[str], row: Any) -> list[str]:
-    """The results table, then the contaminated model's rows under their own heading."""
-    items = _fpb_results()
-    clean = [row(i) for i in items if not _is_contaminated(i)]
-    contaminated = [row(i) for i in items if _is_contaminated(i)]
-    lines = [*header, *clean]
-    if contaminated:
-        lines.extend(["", CONTAMINATED_HEADING, "", *header, *contaminated])
-    return lines
+def generate_report_table_one() -> str:
+    """REPORT.md, Table 1: the PhraseBank and SEntFiN scores and the drop."""
+    bench = _benchmark()
+    return "\n".join(domain_gap_table(bench, seeds=sentfin_seed_stats(REPORTS_DIR, bench)))
 
 
-def _comparisons() -> list[dict[str, Any]]:
-    return list(_benchmark().get("comparisons") or [])
+def generate_report_table_two() -> str:
+    """REPORT.md, Table 2: accuracy per company decision and the ceiling."""
+    return "\n".join(decision_table(_benchmark()))
 
 
-def _comparison_lines() -> list[str]:
-    return render_comparisons_markdown(_comparisons(), name=_model_name)
+def generate_report_table_three() -> str:
+    """REPORT.md, Table 3: normalized comprehensiveness."""
+    return faithfulness_tables.report_table_three(_faithfulness())
 
 
-def _error_findings(item: dict[str, Any], latex: bool = False) -> list[str]:
-    """The four factual error findings for one model, as list items without numbering."""
-    ea = item["error_analysis"]
-    total = ea["total_errors"]
-    counts = ea["category_counts"]
-    name = _model_name(item["model_name"])
-    pct = 100 * counts.get("domain_terms", 0) / total if total else 0.0
-    pct_str = f"{pct:.1f}\\%" if latex else f"{pct:.1f}%"
-
-    def bold(text: str) -> str:
-        return f"\\textbf{{{text}}}" if latex else f"**{text}**"
-
-    def errors(n: int) -> str:
-        return f"{n} error" if n == 1 else f"{n} errors"
-
-    return [
-        f"{bold('Domain Terminology')}: On Financial PhraseBank, domain terms accounted for "
-        f"{counts.get('domain_terms', 0)} of {name}'s {total} misclassifications ({pct_str}).",
-        f"{bold('Negation and Inversion')}: Syntactic negations accounted for "
-        f"{errors(counts.get('negation', 0))}.",
-        f"{bold('Neutral Reporting of Negative Events')}: Factual financial disclosures "
-        f"accounted for {errors(counts.get('neutral_reporting_of_negative_events', 0))}.",
-        f"{bold('Residual Category (Other)')}: {counts.get('other', 0)} of the {total} errors "
-        "matched no category rule.",
-    ]
-
-
-def generate_report_benchmark() -> str:
-    """REPORT.md Table 1: benchmark results on Financial PhraseBank."""
-    items = _fpb_results()
-    if not items:
-        return ERRORS_PENDING
-    extra = _extra_columns()
-    header = [
-        "| Model | Accuracy | Macro-F1 (95% CI) |"
-        + "".join(f" {t} |" for t, _ in extra)
-        + " Status |",
-        "| :--- | :---: | :---: |" + " :---: |" * len(extra) + " :--- |",
-    ]
-
-    def row(item: dict[str, Any]) -> str:
-        m = item["metrics"]
-        lo, hi = m["bootstrap_ci_macro_f1"]
-        status = "Contaminated" if _is_contaminated(item) else training_label(item["model_name"])
-        cells = "".join(f" {cell(item['model_name'])} |" for _, cell in extra)
-        return (
-            f"| {_model_name(item['model_name'])} | {m['accuracy'] * 100:.1f}% | "
-            f"{m['macro_f1']:.3f} [{lo:.3f}, {hi:.3f}] |{cells} {status} |"
-        )
-
-    lines = _benchmark_tables(header, row)
-    n = items[0]["metrics"]["sample_size"]
-    lines.extend(
-        [
-            "",
-            f"*Table 1: Benchmark Performance on Financial PhraseBank (test, $N={n}$). Macro-F1 "
-            "is reported with 95% empirical percentile bootstrap confidence intervals "
-            "($B=1,000$). Models not listed were not run.*",
-        ]
-    )
-    notes = _extra_column_notes()
-    if notes:
-        lines.extend(line for note in notes for line in ("", note))
-    if "comparisons" in _benchmark():
-        lines.extend(["", *_comparison_lines()])
-    if has_sentfin(_benchmark()):
-        lines.extend(["", "#### Result Table 1: Domain Gap", ""])
-        lines.extend(domain_gap_table(_benchmark(), seeds=_sentfin_seed_stats()))
-        lines.extend(["", "#### Comparisons on SEntFiN Single Test", ""])
-        lines.extend(sentfin_comparison_lines(_benchmark()))
-    table_two = decision_table(_benchmark())
-    if table_two:
-        lines.extend(["", "#### Result Table 2: Conflicting Headlines", "", *table_two])
-    return "\n".join(lines)
-
-
-def generate_report_faithfulness() -> str:
-    """REPORT.md Table 3: normalized comprehensiveness and the main comparisons."""
-    return faithfulness_tables.report_section(_faithfulness())
+def generate_report_appendix() -> str:
+    """REPORT.md, Appendix B: every paired comparison."""
+    tables = appendix_tables(_benchmark(), _faithfulness())
+    return "\n\n".join("\n".join(t.markdown(f"B{i}")) for i, t in enumerate(tables, start=1))
 
 
 def generate_explainability_worked_example() -> str:
@@ -1067,192 +831,6 @@ def generate_explainability_worked_example() -> str:
 def generate_explainability_results() -> str:
     """docs/EXPLAINABILITY.md: Table 3, sufficiency, the method differences and the checks."""
     return faithfulness_tables.explainability_results(_faithfulness())
-
-
-def generate_report_errors() -> str:
-    """REPORT.md Table 5 and the factual findings that follow it."""
-    items = [i for i in _fpb_results() if i.get("error_analysis")]
-    if not items:
-        return ERRORS_PENDING
-    lines = [
-        "| Evaluation Set | Total Errors | Negation | Domain Terms | Sarcasm | Mixed "
-        "| Neutral/Neg | Other |",
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
-    ]
-    for item in items:
-        ea = item["error_analysis"]
-        c = ea["category_counts"]
-        lines.append(
-            f"| {_model_name(item['model_name'])} (FPB) | {ea['total_errors']} | "
-            f"{c.get('negation', 0)} | {c.get('domain_terms', 0)} | {c.get('sarcasm', 0)} | "
-            f"{c.get('mixed_sentiment', 0)} | "
-            f"{c.get('neutral_reporting_of_negative_events', 0)} | {c.get('other', 0)} |"
-        )
-    n = items[0]["metrics"]["sample_size"]
-    lines.extend(
-        [
-            "",
-            f"*Table 5: Classification Error Distribution on Financial PhraseBank ($N={n}$).*",
-            "",
-            "### 8.1 Factual Findings across Failure Modes",
-        ]
-    )
-    for item in items:
-        if len(items) > 1:
-            lines.extend(["", f"**{_model_name(item['model_name'])}**", ""])
-        lines.extend(f"{i}. {f}" for i, f in enumerate(_error_findings(item), start=1))
-    return "\n".join(lines)
-
-
-def generate_tex_benchmark_summary() -> str:
-    """main.tex: the sentence giving each model's Financial PhraseBank result."""
-    items = _fpb_results()
-    if not items:
-        return "Financial PhraseBank evaluations remain pending real runs."
-    sentences = []
-    for item in items:
-        m = item["metrics"]
-        lo, hi = m["bootstrap_ci_macro_f1"]
-        result = (
-            f"{m['accuracy'] * 100:.1f}\\% accuracy and a Macro-F1 of ${m['macro_f1']:.3f}$ "
-            f"[95\\% CI: ${lo:.3f}, {hi:.3f}$]"
-        )
-        name = _model_name(item["model_name"])
-        if _is_contaminated(item):
-            sentences.append(
-                f"{name} was trained on Financial PhraseBank, so its result is contaminated and "
-                f"left out of every comparison: {result}."
-            )
-        else:
-            sentences.append(
-                f"On the Financial PhraseBank test split ($N={m['sample_size']}$), {name} "
-                f"achieved {result}."
-            )
-        stats = _seed_stats()
-        near = _near_duplicate_scores().get(item["model_name"])
-        if item["model_name"] == "fine_tuned" and stats:
-            seeds = ", ".join(str(s) for s in stats["seeds"])
-            sentences.append(
-                f"{name} is seed {stats['best_seed']} of seeds {seeds}, chosen on validation "
-                f"Macro-F1; over the {len(stats['seeds'])} seeds, {name}'s test Macro-F1 is "
-                f"${stats['mean']:.3f} \\pm {stats['std']:.3f}$ (mean $\\pm$ standard deviation)."
-            )
-        if item["model_name"] == "fine_tuned" and near:
-            n_lo, n_hi = near["bootstrap_ci_macro_f1"]
-            sentences.append(
-                f"Without the test sentences that are near-duplicates of train sentences "
-                f"($N={near['sample_size']}$), {name}'s Macro-F1 is ${near['macro_f1']:.3f}$ "
-                f"[95\\% CI: ${n_lo:.3f}, {n_hi:.3f}$]."
-            )
-    main = [c for c in _comparisons() if c["kind"] == "main"]
-    run = [c for c in main if "difference" in c]
-    if run:
-        sentences.append(
-            f"Differences are A minus B, from a paired bootstrap of {run[0]['n_resamples']:,} "
-            "resamples of the same test sentences."
-        )
-    for c in main:
-        pair = f"{_model_name(c['model_a'])} with {_model_name(c['model_b'])}"
-        if "difference" in c:
-            sentences.append(
-                f"In the main comparison of {pair}, the Macro-F1 difference is "
-                f"${c['difference']:+.3f}$ [95\\% CI: ${c['ci_low']:+.3f}, {c['ci_high']:+.3f}$]."
-            )
-        else:
-            reason = c["not_run"].replace("_", "\\_")
-            sentences.append(f"The main comparison of {pair} was not run: {reason}.")
-    sentences.extend(domain_gap_tex_sentences(_benchmark(), seeds=_sentfin_seed_stats()))
-    # One sentence per line: LaTeX reads a newline as a space, and the number check works
-    # per line, so a sentence about a model that was not run never shares a line with numbers.
-    return "\n".join(sentences)
-
-
-def generate_tex_faithfulness_summary() -> str:
-    """main.tex: the six main faithfulness comparisons, a sentence each."""
-    return faithfulness_tables.tex_summary(_faithfulness())
-
-
-def generate_tex_error_findings() -> str:
-    """main.tex: the enumerated factual error findings."""
-    items = [i for i in _fpb_results() if i.get("error_analysis")]
-    if not items:
-        return "Error analysis remains pending real evaluation runs."
-    lines = ["\\begin{enumerate}"]
-    for item in items:
-        lines.extend(f"    \\item {f}" for f in _error_findings(item, latex=True))
-    lines.append("\\end{enumerate}")
-    return "\n".join(lines)
-
-
-def generate_audit_numbers() -> str:
-    """AUDIT.md: every result number the documents cite, with the file it comes from."""
-    bench_src = "`reports/eval/benchmark_results.json` | `scripts/evaluate.py`"
-    docs = "`README.md`, `docs/EVALUATION.md`, `docs/report/`"
-    lines = [
-        "| Claimed Metric | Source Document | Value | Traceable Artifact Source "
-        "| Generating Script |",
-        "|---|---|:---:|---|---|",
-    ]
-    for item in _fpb_results():
-        name = _model_name(item["model_name"])
-        m = item["metrics"]
-        lo, hi = m["bootstrap_ci_macro_f1"]
-        lines.append(
-            f"| FPB Test Accuracy ({name}) | {docs} | {m['accuracy'] * 100:.1f}% | {bench_src} |"
-        )
-        lines.append(
-            f"| FPB Test Macro-F1 ({name}) | {docs} | {m['macro_f1']:.3f} [{lo:.3f}, {hi:.3f}] | "
-            f"{bench_src} |"
-        )
-        if item.get("error_analysis"):
-            lines.append(
-                f"| FPB Test Errors ({name}) | `docs/EVALUATION.md`, `docs/report/` | "
-                f"{item['error_analysis']['total_errors']} | {bench_src} |"
-            )
-    for c in _comparisons():
-        if "difference" in c:
-            pair = f"{_model_name(c['model_a'])} vs {_model_name(c['model_b'])}"
-            lines.append(
-                f"| Macro-F1 difference ({pair}) | `README.md`, `docs/report/` | "
-                f"{c['difference']:+.3f} [{c['ci_low']:+.3f}, {c['ci_high']:+.3f}] | {bench_src} |"
-            )
-    bench = _benchmark()
-    sentfin = [e for e in bench.get("sentfin_single_test") or [] if e.get("metrics")]
-    for item in sentfin:
-        name = _model_name(item["model_name"])
-        m = item["metrics"]
-        lo, hi = m["bootstrap_ci_macro_f1"]
-        lines.append(
-            f"| SEntFiN Single Test Macro-F1 ({name}) | {docs} | "
-            f"{m['macro_f1']:.3f} [{lo:.3f}, {hi:.3f}] | {bench_src} |"
-        )
-    drops = (bench.get("phrasebank_to_sentfin_drop") or {}).get("models", {})
-    for key in ordered(drops):
-        d = drops[key]
-        if "difference" in d:
-            lines.append(
-                f"| Drop, PhraseBank to SEntFiN ({_model_name(key)}) | {docs} | "
-                f"{d['difference']:+.3f} [{d['ci_low']:+.3f}, {d['ci_high']:+.3f}] | {bench_src} |"
-            )
-    if sentfin:
-        for c in bench.get("sentfin_comparisons") or []:
-            if "difference" in c:
-                pair = f"{_model_name(c['model_a'])} vs {_model_name(c['model_b'])}"
-                lines.append(
-                    f"| SEntFiN Macro-F1 difference ({pair}) | `README.md`, `docs/report/` | "
-                    f"{c['difference']:+.3f} [{c['ci_low']:+.3f}, {c['ci_high']:+.3f}] | "
-                    f"{bench_src} |"
-                )
-    decision_sets = (bench.get("sentfin_decision_accuracy") or {}).get("sets", {})
-    for set_key, title in DECISION_SET_TITLES.items():
-        for model_key in ordered(decision_sets.get(set_key, {}).get("models", {})):
-            v = decision_sets[set_key]["models"][model_key]
-            lines.append(
-                f"| SEntFiN Decision Accuracy, {title} ({_model_name(model_key)}) | {docs} | "
-                f"{v['accuracy']:.3f} [{v['ci_low']:.3f}, {v['ci_high']:.3f}] | {bench_src} |"
-            )
-    lines.extend(faithfulness_tables.audit_rows(_faithfulness()))
-    return "\n".join(lines)
 
 
 def _phrasebank() -> tuple[dict[str, Any], dict[str, Any]]:
@@ -1280,33 +858,28 @@ def _removal_sentence() -> str:
 
 
 def generate_split_md() -> str:
-    """REPORT.md and MODEL_CARD.md: sentences per split, read from metadata.json."""
-    rows, _, _, _ = _split_rows()
+    """MODEL_CARD.md: sentences per split and per class, read from metadata.json."""
+    rows, _, total, _ = _split_rows()
+    classes = _phrasebank()[0]["class_distribution_all"]
+    neutral, positive, negative = (
+        f"{classes[key]:,} {key} ({100 * classes[key] / total:.1f}%)"
+        for key in ("neutral", "positive", "negative")
+    )
+    by_class = f"By class, the subset holds {neutral}, {positive} and {negative}."
     lines = [f"- **{label} Split**: {n:,} sentences ({pct:.1f}%)" for _, label, n, pct in rows]
-    return "\n".join([*lines, "", _removal_sentence()])
+    return "\n".join([*lines, "", _removal_sentence(), "", by_class])
 
 
-def generate_split_tex() -> str:
-    """main.tex: sentences per split, read from metadata.json."""
-    rows, _, _, _ = _split_rows()
-    items = [
-        f"    \\item \\textbf{{{label} Split}}: {n:,} sentences ({pct:.1f}\\%)"
-        for _, label, n, pct in rows
-    ]
-    return "\n".join(["\\begin{itemize}", *items, "\\end{itemize}", _removal_sentence()])
-
-
-def generate_training_splits() -> str:
-    """TRAINING.md: the split files and what each is used for."""
+def generate_split_sentences() -> str:
+    """REPORT.md and main.tex: the PhraseBank split in words, read from metadata.json."""
     counts = {key: n for key, _, n, _ in _split_rows()[0]}
-    base = "data/benchmarks/financial_phrasebank"
-    return "\n".join(
-        [
-            f"   - `{base}/train.jsonl` ({counts['train']:,} sentences): Training only.",
-            f"   - `{base}/val.jsonl` ({counts['val']:,} sentences): Checkpoint selection only.",
-            f"   - `{base}/test.jsonl` ({counts['test']:,} sentences): Held-out benchmark test "
-            "set. **Never touched during training or hyperparameter tuning**.",
-        ]
+    _, used, total, removed = _split_rows()
+    seed = _phrasebank()[0]["seed"]
+    return (
+        f"The split (seed {seed}) has {counts['train']:,} sentences for training, "
+        f"{counts['val']:,} for validation and {counts['test']:,} for testing. It leaves out "
+        f"{removed} training sentences that also appeared in validation or test (ADR-040), so it "
+        f"holds {used:,} of the subset's {total:,} sentences."
     )
 
 
@@ -1431,26 +1004,23 @@ def check_marker_sections(update: bool = False) -> list[str]:
     sections = [
         (README_FILE, "results", generate_readme_results),
         (DOCS_DIR / "MODEL_CARD.md", "model_card_results", generate_model_card_results),
-        (DOCS_DIR / "TRAINING.md", "training_results", generate_training_results),
-        (DOCS_DIR / "AUDIT.md", "audit_numbers", generate_audit_numbers),
         (
             DOCS_DIR / "EXPLAINABILITY.md",
             "explainability_worked_example",
             generate_explainability_worked_example,
         ),
         (DOCS_DIR / "EXPLAINABILITY.md", "explainability_results", generate_explainability_results),
-        (report, "report_benchmark", generate_report_benchmark),
-        (report, "report_faithfulness", generate_report_faithfulness),
-        (report, "report_errors", generate_report_errors),
-        (tex, "tex_benchmark_summary", generate_tex_benchmark_summary),
-        (tex, "tex_faithfulness_summary", generate_tex_faithfulness_summary),
-        (tex, "tex_error_findings", generate_tex_error_findings),
+        (report, "report_main_results", generate_report_main_results),
+        (report, "report_table_1", generate_report_table_one),
+        (report, "report_table_2", generate_report_table_two),
+        (report, "report_table_3", generate_report_table_three),
+        (report, "report_appendix", generate_report_appendix),
+        (tex, "tex_main_results", generate_tex_main_results),
         (DOCS_DIR / "DATA_CARD.md", "data_card_splits", generate_data_card_splits),
         (DOCS_DIR / "DATA_CARD.md", "data_card_sentfin", generate_data_card_sentfin),
         (DOCS_DIR / "MODEL_CARD.md", "model_card_splits", generate_split_md),
-        (DOCS_DIR / "TRAINING.md", "training_splits", generate_training_splits),
-        (report, "report_splits", generate_split_md),
-        (tex, "tex_splits", generate_split_tex),
+        (report, "report_splits", generate_split_sentences),
+        (tex, "tex_splits", generate_split_sentences),
     ]
 
     for target_file, marker_name, generator_fn in sections:
@@ -1497,25 +1067,31 @@ def main() -> int:
 
     all_errors: list[str] = []
 
-    print("[1/4] Checking reports provenance...")
+    print("[1/5] Checking reports provenance...")
     prov_errors = check_reports_provenance()
     all_errors.extend(prov_errors)
     if not prov_errors:
         print("  ✓ All reports files have provenance.run_mode == 'real'")
 
-    print("[2/4] Comparing the results the documents cite with reports/...")
+    print("[2/5] Comparing the results the documents cite with reports/...")
     number_errors = check_model_numbers()
     all_errors.extend(number_errors)
     if not number_errors:
         print("  ✓ Every model with numbers in README, CHANGELOG and docs/ has them in reports/")
 
-    print("[3/4] Checking for local home-directory paths...")
+    print("[3/5] Checking that every number in the README's and the report's prose has a source...")
+    prose_errors = check_prose_numbers()
+    all_errors.extend(prose_errors)
+    if not prose_errors:
+        print("  ✓ Every number in the prose of README.md and docs/report/ has a source")
+
+    print("[4/5] Checking for local home-directory paths...")
     path_errors = check_no_local_paths()
     all_errors.extend(path_errors)
     if not path_errors:
         print("  ✓ No /Users/, /home/ or C:\\Users paths in reports/ or docs/")
 
-    print("[4/4] Checking generated marker sections...")
+    print("[5/5] Checking generated marker sections...")
     marker_errors = check_marker_sections(update=args.update)
     all_errors.extend(marker_errors)
     if not marker_errors:

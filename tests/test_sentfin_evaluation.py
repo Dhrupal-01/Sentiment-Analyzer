@@ -210,8 +210,6 @@ def _evaluate_argv(tmp_path: Path, *extra: str) -> list[str]:
         "fixed",
         "--output-dir",
         str(tmp_path),
-        "--docs-path",
-        str(tmp_path / "EVALUATION.md"),
         *extra,
     ]
 

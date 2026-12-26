@@ -1,7 +1,6 @@
 """The synthetic dev set must never be evaluated or reported as in-domain news."""
 
 import sys
-from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -205,33 +204,12 @@ def test_runner_skips_in_domain_without_explicit_source(
     assert len(results["financial_phrasebank"]) == 1
 
 
-def test_evaluation_docs_have_no_prewritten_findings(tmp_path: Path) -> None:
-    from scripts.evaluate import build_evaluation_docs_markdown
-
-    results = {k: [asdict(o) for o in v] for k, v in _evaluations(tmp_path).items()}
-    doc = build_evaluation_docs_markdown(results, training_summary=_training_summary())
-
-    _assert_no_prewritten_findings(doc)
-    assert "In-domain headlines (N=5)" in doc
-
-
 def test_runner_markdown_has_no_prewritten_findings(tmp_path: Path) -> None:
     runner = BenchmarkRunner(output_dir=tmp_path)
     md = runner.render_markdown_report(_evaluations(tmp_path), _training_summary())
 
     _assert_no_prewritten_findings(md)
     assert "In-domain headlines (N=5)" in md
-
-
-def test_report_figures_have_no_prewritten_findings(tmp_path: Path) -> None:
-    from scripts.report_figures import generate_benchmark_table, generate_multiseed_table
-
-    results = {k: [asdict(o) for o in v] for k, v in _evaluations(tmp_path).items()}
-    bench_latex, bench_md = generate_benchmark_table(results)
-    seed_latex, seed_md = generate_multiseed_table(_training_summary())
-
-    for text in (bench_latex, bench_md, seed_latex, seed_md):
-        _assert_no_prewritten_findings(text)
 
 
 # --------------------------------------------------------------------------------------
@@ -307,18 +285,6 @@ def test_train_main_omits_in_domain_rows(
     _assert_no_in_domain_rows(capsys.readouterr().out)
 
 
-def test_evaluation_docs_omit_in_domain_rows_when_null(tmp_path: Path) -> None:
-    from scripts.evaluate import build_evaluation_docs_markdown
-
-    evaluations = _evaluations(tmp_path)
-    del evaluations["in_domain"]
-    results = {k: [asdict(o) for o in v] for k, v in evaluations.items()}
-    doc = build_evaluation_docs_markdown(results, training_summary=_summary_without_in_domain())
-
-    _assert_no_in_domain_rows(doc)
-    assert "Seed `42`" in doc
-
-
 def test_runner_markdown_omits_in_domain_rows_when_null(tmp_path: Path) -> None:
     evaluations = _evaluations(tmp_path)
     del evaluations["in_domain"]
@@ -346,17 +312,6 @@ def test_model_card_omits_in_domain_rows_when_null(
 
     _assert_no_in_domain_rows(card)
     assert "FPB Test Macro-F1" in card
-
-
-def test_multiseed_table_omits_in_domain_columns_when_null() -> None:
-    from scripts.report_figures import generate_multiseed_table
-
-    latex, md = generate_multiseed_table(_summary_without_in_domain())
-
-    for text in (latex, md):
-        _assert_no_in_domain_rows(text)
-        assert "in-domain" not in text.lower()
-    assert "Seed 42" in md
 
 
 # --------------------------------------------------------------------------------------
@@ -510,7 +465,7 @@ def test_evaluate_main_records_every_model_it_did_not_run(
         sys,
         "argv",
         ["evaluate.py", "--models", "fixed,broken", "--output-dir", str(tmp_path)]
-        + ["--docs-path", str(tmp_path / "EVALUATION.md"), "--no-sentfin"],
+        + ["--no-sentfin"],
     )
 
     assert evaluate.main() == 0
@@ -571,7 +526,7 @@ def test_not_run_reasons_contain_no_local_paths(
         sys,
         "argv",
         ["evaluate.py", "--models", "fixed,broken", "--output-dir", str(tmp_path)]
-        + ["--docs-path", str(tmp_path / "EVALUATION.md"), "--no-sentfin"],
+        + ["--no-sentfin"],
     )
 
     assert evaluate.main() == 0
@@ -598,19 +553,13 @@ def test_explainability_docs_describe_the_methods_as_implemented() -> None:
 
 def test_evaluation_markdown_lists_every_model_that_did_not_run(tmp_path: Path) -> None:
     """A results table without the models that never ran must say that they never ran."""
-    from scripts.evaluate import build_evaluation_docs_markdown
-
     not_run = {"roberta": "not requested in this run", "fine_tuned": "Could not load: x"}
-    results = {k: [asdict(o) for o in v] for k, v in _evaluations(tmp_path).items()}
-    results["not_run"] = not_run
-    doc = build_evaluation_docs_markdown(results)
     md = BenchmarkRunner(output_dir=tmp_path).render_markdown_report(
         _evaluations(tmp_path), not_run=not_run
     )
 
-    for text in (doc, md):
-        assert "- `fine_tuned`: Could not load: x" in text
-        assert "- `roberta`: not requested in this run" in text
+    assert "- `fine_tuned`: Could not load: x" in md
+    assert "- `roberta`: not requested in this run" in md
 
 
 def test_no_synthetic_sentence_appears_in_the_docs() -> None:
@@ -632,19 +581,3 @@ def test_no_synthetic_sentence_appears_in_the_docs() -> None:
 
     assert sentences
     assert found == []
-
-
-def test_evaluation_docs_give_the_split_counts_from_metadata() -> None:
-    """The split protocol in EVALUATION.md is read from metadata.json, not typed in."""
-    import json
-    from pathlib import Path
-
-    from scripts.evaluate import build_evaluation_docs_markdown
-
-    meta = Path("data/benchmarks/financial_phrasebank/metadata.json")
-    counts = json.loads(meta.read_text())["split_counts"]
-    doc = build_evaluation_docs_markdown({})
-
-    assert f"Train ({counts['train']:,} sentences)" in doc
-    assert f"Validation ({counts['val']:,} sentences)" in doc
-    assert f"Test ({counts['test']:,} sentences)" in doc

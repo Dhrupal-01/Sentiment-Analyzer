@@ -1,0 +1,28 @@
+\begin{table*}[t]
+\centering
+\caption{Differences between methods in normalized comprehensiveness, paired by headline (10,000 resamples). The averages over the models on SEntFiN single test are main comparisons 1 to 3 of ADR-052; every other difference is exploratory.}
+\label{tab:faithfulness_differences}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.18\textwidth}>{\raggedright\arraybackslash}p{0.16\textwidth}ccc}
+\toprule
+Model & Difference & PhraseBank test & PhraseBank, 19 words or fewer & SEntFiN single test \\
+\midrule
+Twitter-RoBERTa & SHAP $-$ Integrated Gradients & +0.196 [+0.168, +0.225] & +0.213 [+0.186, +0.239] & +0.188 [+0.162, +0.214] \\
+Twitter-RoBERTa & Occlusion $-$ Integrated Gradients & +0.170 [+0.138, +0.201] & +0.133 [+0.100, +0.167] & +0.113 [+0.088, +0.137] \\
+Twitter-RoBERTa & Occlusion $-$ SHAP & $-$0.026 [$-$0.048, $-$0.005] & $-$0.080 [$-$0.108, $-$0.054] & $-$0.075 [$-$0.098, $-$0.052] \\
+Fine-tuned DistilRoBERTa & SHAP $-$ Integrated Gradients & +0.048 [+0.028, +0.070] & +0.107 [+0.078, +0.137] & +0.159 [+0.121, +0.199] \\
+Fine-tuned DistilRoBERTa & Occlusion $-$ Integrated Gradients & $-$0.069 [$-$0.120, $-$0.022] & $-$0.024 [$-$0.066, +0.017] & +0.036 [$-$0.015, +0.087] \\
+Fine-tuned DistilRoBERTa & Occlusion $-$ SHAP & $-$0.117 [$-$0.164, $-$0.072] & $-$0.131 [$-$0.170, $-$0.095] & $-$0.123 [$-$0.160, $-$0.089] \\
+FinBERT & SHAP $-$ Integrated Gradients & +0.128 [+0.098, +0.160] & +0.127 [+0.098, +0.155] & +0.136 [+0.109, +0.163] \\
+FinBERT & Occlusion $-$ Integrated Gradients & +0.006 [$-$0.044, +0.054] & +0.030 [$-$0.013, +0.071] & +0.059 [+0.029, +0.090] \\
+FinBERT & Occlusion $-$ SHAP & $-$0.122 [$-$0.167, $-$0.081] & $-$0.097 [$-$0.136, $-$0.060] & $-$0.076 [$-$0.102, $-$0.050] \\
+DistilRoBERTa fine-tuned on SEntFiN & SHAP $-$ Integrated Gradients & +0.126 [+0.096, +0.158] & +0.159 [+0.124, +0.195] & +0.138 [+0.110, +0.167] \\
+DistilRoBERTa fine-tuned on SEntFiN & Occlusion $-$ Integrated Gradients & $-$0.039 [$-$0.068, $-$0.010] & $-$0.017 [$-$0.052, +0.018] & $-$0.065 [$-$0.103, $-$0.029] \\
+DistilRoBERTa fine-tuned on SEntFiN & Occlusion $-$ SHAP & $-$0.164 [$-$0.202, $-$0.128] & $-$0.177 [$-$0.216, $-$0.137] & $-$0.203 [$-$0.243, $-$0.166] \\
+Averaged over the four models & SHAP $-$ Integrated Gradients & +0.125 [+0.109, +0.140] & +0.151 [+0.134, +0.169] & +0.155 [+0.137, +0.174] \\
+Averaged over the four models & Occlusion $-$ Integrated Gradients & +0.017 [$-$0.008, +0.041] & +0.030 [+0.006, +0.054] & +0.036 [+0.013, +0.058] \\
+Averaged over the four models & Occlusion $-$ SHAP & $-$0.107 [$-$0.130, $-$0.086] & $-$0.121 [$-$0.140, $-$0.102] & $-$0.119 [$-$0.139, $-$0.101] \\
+\bottomrule
+\end{tabular}
+\end{table*}

@@ -453,6 +453,24 @@ def test_table_one_gives_both_test_sets_and_the_drop(
     assert "Constant baseline (always neutral)" in _row(lines, "Majority baseline")
 
 
+def test_the_readme_table_is_table_one_without_the_training_column(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from news_sentiment.evaluation.tables import domain_gap_cells
+    from news_sentiment.models.catalog import MODEL_ORDER
+
+    check_claims, data = _claims(tmp_path, monkeypatch)
+
+    head, _, *rows = check_claims.generate_readme_results().splitlines()
+
+    assert head == "| Model | PhraseBank test | SEntFiN test | Drop |"
+    cells = [[cell.strip() for cell in row.strip("|").split("|")] for row in rows]
+    assert cells == [[name, *scores] for _, (name, _, *scores) in domain_gap_cells(data)]
+    keys = [key for key, _ in domain_gap_cells(data)]
+    assert keys == [key for key in MODEL_ORDER if key in keys]
+    assert any("(contaminated)" in row for row in rows if row.startswith("| FinBERT |"))
+
+
 def test_table_one_notes_say_how_the_drop_was_resampled_and_who_is_apart(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -478,29 +496,23 @@ def test_table_one_is_absent_without_sentfin_results() -> None:
 def test_generated_documents_carry_table_one_and_pass_the_number_check(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import scripts.evaluate as evaluate
     from scripts.report_figures import generate_domain_gap_table
+
+    from news_sentiment.evaluation.tables import tex_escape
 
     check_claims, data = _claims(tmp_path, monkeypatch)
     drop = data["phrasebank_to_sentfin_drop"]["models"]["fine_tuned"]
     shown = f"{drop['difference']:+.3f} [{drop['ci_low']:+.3f}, {drop['ci_high']:+.3f}]"
-    tex_shown = f"${drop['difference']:+.3f}$ [95\\% CI: ${drop['ci_low']:+.3f}, "
-    latex, md = generate_domain_gap_table(data)
+    latex = generate_domain_gap_table(data)
     documents = {
         "readme.md": check_claims.generate_readme_results(),
-        "report.md": check_claims.generate_report_benchmark(),
-        "audit.md": check_claims.generate_audit_numbers(),
-        "evaluation.md": evaluate.build_evaluation_docs_markdown(data),
-        "table.md": md,
+        "report.md": check_claims.generate_report_table_one(),
         "table.tex": latex,
-        "summary.tex": check_claims.generate_tex_benchmark_summary(),
     }
 
     for name, text in documents.items():
-        assert (tex_shown if name == "summary.tex" else shown) in text, name
+        assert (tex_escape(shown) if name.endswith(".tex") else shown) in text, name
         (tmp_path / "docs" / name).write_text(text + "\n", encoding="utf-8")
-    assert "### Comparisons (SEntFiN Single Test)" in documents["readme.md"]
-    assert "fixed in ADR-049" in documents["readme.md"]
     assert check_claims.check_model_numbers() == []
 
 
@@ -535,6 +547,9 @@ def _seeds_cell(row: str) -> str:
 def test_table_one_shows_the_sentfin_model_seed_mean_and_std_next_to_its_best_seed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from scripts.report_figures import generate_domain_gap_table
+
+    from news_sentiment.evaluation.tables import sentfin_seed_stats
     from news_sentiment.models.catalog import display_name
 
     check_claims, data = _claims(tmp_path, monkeypatch, sentfin_model=True)
@@ -542,25 +557,20 @@ def test_table_one_shows_the_sentfin_model_seed_mean_and_std_next_to_its_best_se
     best = next(o for o in data["sentfin_single_test"] if o["model_name"] == "fine_tuned_sentfin")
     name = display_name("fine_tuned_sentfin")
 
-    for doc in (check_claims.generate_readme_results(), check_claims.generate_report_benchmark()):
-        # Result table 1 only: the PhraseBank benchmark table before it has rows of its own.
-        lines = doc.split("Result Table 1")[1].splitlines()
-        assert (
-            "| SEntFiN single test (N=12) | SEntFiN single test, 3 seeds (μ ± σ) | Drop, "
-            in next(line for line in lines if "Financial PhraseBank test (N=" in line)
-        )
-        assert f"| {_cell(best)} | 0.778 ± 0.012 | — |" in _row(lines, name)
-        assert _seeds_cell(_row(lines, "Fine-tuned DistilRoBERTa")) == "—"
-        assert _seeds_cell(_row(lines, "TF-IDF + logistic regression (SEntFiN)")) == "—"
-        assert (
-            f"*{name} is seed 43 of seeds 42, 43, 44, chosen on SEntFiN validation Macro-F1; "
-            "SEntFiN test played no part in the choice." in doc
-        )
+    doc = check_claims.generate_report_table_one()
+    lines = doc.splitlines()
     assert (
-        f"{name} is seed 43 of seeds 42, 43, 44, chosen on SEntFiN validation Macro-F1; over the "
-        "3 seeds, its SEntFiN single test Macro-F1 is $0.778 \\pm 0.012$"
-        in check_claims.generate_tex_benchmark_summary()
+        "| SEntFiN single test (N=12) | SEntFiN single test, 3 seeds (μ ± σ) | Drop, " in lines[0]
     )
+    assert f"| {_cell(best)} | 0.778 ± 0.012 | — |" in _row(lines, name)
+    assert _seeds_cell(_row(lines, "Fine-tuned DistilRoBERTa")) == "—"
+    assert _seeds_cell(_row(lines, "TF-IDF + logistic regression (SEntFiN)")) == "—"
+    assert (
+        f"*{name} is seed 43 of seeds 42, 43, 44, chosen on SEntFiN validation Macro-F1; "
+        "SEntFiN test played no part in the choice." in doc
+    )
+    latex = generate_domain_gap_table(data, seeds=sentfin_seed_stats(tmp_path / "reports", data))
+    assert f"Over its 3 seeds, {name} scores 0.778 $\\pm$ 0.012 on SEntFiN single test." in latex
 
 
 def test_sentfin_seed_mean_and_std_pass_the_number_check_and_others_do_not(
@@ -568,12 +578,8 @@ def test_sentfin_seed_mean_and_std_pass_the_number_check_and_others_do_not(
 ) -> None:
     check_claims, _ = _claims(tmp_path, monkeypatch, sentfin_model=True)
     _seed_summary(tmp_path)
-    for name, text in {
-        "readme.md": check_claims.generate_readme_results(),
-        "report.md": check_claims.generate_report_benchmark(),
-        "summary.tex": check_claims.generate_tex_benchmark_summary(),
-    }.items():
-        (tmp_path / "docs" / name).write_text(text + "\n", encoding="utf-8")
+    text = check_claims.generate_report_table_one()
+    (tmp_path / "docs" / "report.md").write_text(text + "\n", encoding="utf-8")
 
     assert check_claims.check_model_numbers() == []
     errors = _error_lines(
@@ -597,147 +603,13 @@ def test_sentfin_seed_stats_are_left_out_unless_the_summary_is_of_the_scored_wei
     if summary is not None:
         _seed_summary(tmp_path, **summary)
 
-    assert "seeds (μ ± σ)" not in check_claims.generate_readme_results()
-    assert "seeds (μ ± σ)" not in check_claims.generate_report_benchmark()
-    assert "SEntFiN validation" not in check_claims.generate_tex_benchmark_summary()
+    assert "seeds (μ ± σ)" not in check_claims.generate_report_table_one()
 
 
 def test_report_figures_writes_no_domain_gap_table_without_sentfin() -> None:
     from scripts.report_figures import generate_domain_gap_table
 
-    assert generate_domain_gap_table({"financial_phrasebank": []}) == ("", "")
-
-
-# --------------------------------------------------------------------------------------
-# docs/EVALUATION.md says what was run on real headlines, and nothing is left "pending"
-# --------------------------------------------------------------------------------------
-
-
-def _intro(doc: str) -> str:
-    return doc.split("## 2.")[0]
-
-
-def test_evaluation_doc_names_sentfin_once_models_ran_on_it(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    import scripts.evaluate as evaluate
-
-    _, data = _claims(tmp_path, monkeypatch)
-    doc = evaluate.build_evaluation_docs_markdown(data)
-
-    assert "SEntFiN" in _intro(doc)
-    assert "Result Table 1" in _intro(doc)
-    assert "None has been run yet" not in doc
-    assert "pending" not in doc.lower()
-
-
-def test_evaluation_doc_gives_the_reason_sentfin_was_not_run() -> None:
-    import scripts.evaluate as evaluate
-
-    reason = "not requested in this run (--no-sentfin given)"
-    doc = evaluate.build_evaluation_docs_markdown(
-        {"financial_phrasebank": [], "not_run": {"sentfin": reason}}
-    )
-
-    assert f"Not run: {reason}." in _intro(doc)
-    assert "Result Table 1" not in _intro(doc)
-
-
-def test_evaluation_doc_says_the_in_domain_set_was_dropped() -> None:
-    import scripts.evaluate as evaluate
-
-    doc = evaluate.build_evaluation_docs_markdown({"financial_phrasebank": []})
-
-    assert "ADR-047" in _intro(doc)
-    assert "None has been run yet" not in doc
-
-
-def test_evaluation_doc_says_finbert_is_contaminated_on_the_phrasebank_only() -> None:
-    """ADR-049: on SEntFiN it takes part in the comparisons; its drop is not reported."""
-    import scripts.evaluate as evaluate
-
-    doc = evaluate.build_evaluation_docs_markdown({"financial_phrasebank": []})
-    notice = next(line for line in doc.splitlines() if "Contamination Notice" in line)
-
-    assert "left out of every comparison on the Financial PhraseBank" in notice
-    assert "ADR-049" in notice
-
-
-def test_evaluation_doc_describes_sentfin_and_its_labels() -> None:
-    import scripts.evaluate as evaluate
-
-    doc = evaluate.build_evaluation_docs_markdown({"financial_phrasebank": []})
-    section = doc.split("### 2.3 SEntFiN 1.0")[1].split("\n## ")[0]
-
-    assert "doi.org/10.1002/asi.24634" in section
-    assert "MIT" in section
-    assert "The Economic Times" in section
-    assert "a company, not the headline" in section
-    assert "docs/DATA_CARD.md" in section
-
-
-def test_evaluation_doc_without_a_training_summary_says_nothing_is_pending() -> None:
-    import scripts.evaluate as evaluate
-
-    doc = evaluate.build_evaluation_docs_markdown({"financial_phrasebank": []})
-
-    assert "pending" not in doc.lower()
-
-
-# --------------------------------------------------------------------------------------
-# The domain-gap figure: both test sets, for each model whose drop is reported
-# --------------------------------------------------------------------------------------
-
-
-def _figure(data: dict[str, Any]) -> str:
-    from scripts.report_figures import generate_tikz_figures
-
-    return generate_tikz_figures({}, {}, data)["fig_domain_gap.tex"]
-
-
-def test_domain_gap_figure_plots_both_test_sets_for_each_reported_drop(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _, data = _claims(tmp_path, monkeypatch)
-    figure = _figure(data)
-    plot = figure.split("\\caption")[0]
-
-    for name, display in (("majority", "Majority baseline"), ("fine_tuned", "Fine-tuned")):
-        fpb = next(o for o in data["financial_phrasebank"] if o["model_name"] == name)
-        sentfin = next(o for o in data["sentfin_single_test"] if o["model_name"] == name)
-        assert f"{display}" in plot
-        assert f", {fpb['metrics']['macro_f1']:.3f})" in plot
-        assert f", {sentfin['metrics']['macro_f1']:.3f})" in plot
-    assert "FinBERT" not in plot
-    assert "(SEntFiN)" not in plot
-    assert "SEntFiN single test" in plot
-    assert "pending" not in figure.lower()
-    assert "\\label{fig:domain_gap}" in figure
-
-
-def test_domain_gap_figure_without_sentfin_gives_the_reason() -> None:
-    reason = "not requested in this run (--no-sentfin given)"
-    figure = _figure({"financial_phrasebank": [], "not_run": {"sentfin": reason}})
-
-    assert "Not run: not requested in this run" in figure
-    assert "pending" not in figure.lower()
-    assert "\\label{fig:domain_gap}" in figure
-
-
-def test_tex_sentence_for_a_model_not_run_ends_with_one_full_stop(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A saved reason that ends with a full stop gets no second one."""
-    from news_sentiment.evaluation.tables import domain_gap_tex_sentences
-
-    _, data = _claims(tmp_path, monkeypatch)
-    data["not_run"] = {"fine_tuned_sentfin": "Could not load: no weights."}
-
-    sentences = domain_gap_tex_sentences(data)
-
-    assert "DistilRoBERTa fine-tuned on SEntFiN was not run: Could not load: no weights." in (
-        sentences
-    )
+    assert generate_domain_gap_table({"financial_phrasebank": []}) == ""
 
 
 def test_result_table_one_spans_both_columns_like_the_benchmark_table(
@@ -747,7 +619,7 @@ def test_result_table_one_spans_both_columns_like_the_benchmark_table(
     from scripts.report_figures import generate_domain_gap_table
 
     _, data = _claims(tmp_path, monkeypatch)
-    latex = generate_domain_gap_table(data)[0]
+    latex = generate_domain_gap_table(data)
 
     assert latex.startswith("\\begin{table*}[t]")
-    assert latex.endswith("\\end{table*}")
+    assert latex.endswith("\\end{table*}\n")

@@ -122,17 +122,6 @@ def test_saved_reports_hold_the_comparisons_and_show_finbert_apart(tmp_path: Pat
     _assert_finbert_apart(md)
 
 
-def test_evaluation_docs_show_the_comparisons_and_finbert_apart(tmp_path: Path) -> None:
-    from scripts.evaluate import build_evaluation_docs_markdown
-
-    runner = BenchmarkRunner(output_dir=tmp_path)
-    json_path, _ = runner.save_reports(
-        {"financial_phrasebank": _outputs(tmp_path, ["finbert", "vader", "majority"])}
-    )
-
-    _assert_finbert_apart(build_evaluation_docs_markdown(json.loads(json_path.read_text())))
-
-
 def _assert_finbert_apart(md: str) -> None:
     """FinBERT's row sits under its own contamination heading, after every other model."""
     lines = md.splitlines()
@@ -172,16 +161,7 @@ def _main(data: dict[str, Any], a: str, b: str) -> dict[str, Any]:
     return next(c for c in data["comparisons"] if (c["model_a"], c["model_b"]) == (a, b))
 
 
-def _assert_finbert_after_heading(text: str, finbert: str = "FinBERT") -> None:
-    lines = text.splitlines()
-    heading = next(i for i, line in enumerate(lines) if "Contaminated:" in line)
-    rows = [i for i, line in enumerate(lines) if finbert in line and ("|" in line or "&" in line)]
-    others = [i for i, line in enumerate(lines) if "VADER" in line and ("|" in line or "&" in line)]
-    assert rows and others
-    assert others[0] < heading < rows[0]
-
-
-def test_readme_and_report_show_finbert_apart_and_the_comparisons(
+def test_the_report_shows_the_comparisons_without_finbert(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     check_claims, data = _reports(tmp_path, monkeypatch)
@@ -192,42 +172,10 @@ def test_readme_and_report_show_finbert_apart_and_the_comparisons(
         f"[{main['ci_low']:+.3f}, {main['ci_high']:+.3f}] |"
     )
 
-    for text in (check_claims.generate_readme_results(), check_claims.generate_report_benchmark()):
-        _assert_finbert_after_heading(text)
-        assert row in text
-        assert "not run: fine_tuned was not evaluated in this run" in text
-        assert not any("FinBERT vs" in line or "vs FinBERT" in line for line in text.splitlines())
-
-
-def test_latex_summary_and_audit_give_the_main_comparisons(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    check_claims, data = _reports(tmp_path, monkeypatch)
-    main = _main(data, "vader", "majority")
-
-    tex = check_claims.generate_tex_benchmark_summary()
-    audit = check_claims.generate_audit_numbers()
-
-    assert f"${main['difference']:+.3f}$ [95\\% CI: ${main['ci_low']:+.3f}, " in tex
-    assert "contaminated" in tex.split("FinBERT")[1].split(".")[0].lower()
-    assert "| Macro-F1 difference (VADER vs Majority baseline) |" in audit
-    assert f"{main['difference']:+.3f} [{main['ci_low']:+.3f}, {main['ci_high']:+.3f}]" in audit
-
-
-def test_report_figures_tables_show_finbert_apart_and_the_comparisons(tmp_path: Path) -> None:
-    from scripts.report_figures import generate_benchmark_table, generate_comparison_table
-
-    runner = BenchmarkRunner(output_dir=tmp_path)
-    json_path, _ = runner.save_reports({"financial_phrasebank": _outputs(tmp_path, RUN)})
-    data = json.loads(json_path.read_text())
-    main = _main(data, "roberta", "tfidf_logreg")
-
-    for text in generate_benchmark_table(data):
-        _assert_finbert_after_heading(text)
-    latex, md = generate_comparison_table(data)
-    assert f"{main['difference']:+.3f} [{main['ci_low']:+.3f}, {main['ci_high']:+.3f}]" in latex
-    assert "Twitter-RoBERTa vs TF-IDF + logistic regression" in md
-    assert "FinBERT" not in latex.split("\\caption")[0] + md.split("*")[0]
+    text = check_claims.generate_report_appendix()
+    assert row in text
+    assert "not run: fine_tuned was not evaluated in this run" in text
+    assert not any("FinBERT vs" in line or "vs FinBERT" in line for line in text.splitlines())
 
 
 def test_comparison_numbers_in_documents_must_come_from_reports(
@@ -243,16 +191,3 @@ def test_comparison_numbers_in_documents_must_come_from_reports(
     errors = check_claims.check_model_numbers()
 
     assert [e.split(":")[1] for e in errors] == ["2"]
-
-
-def test_the_generated_latex_summary_passes_the_number_check(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A main comparison that was not run names fine_tuned; no number may share its line."""
-    check_claims, _ = _reports(tmp_path, monkeypatch)
-    (tmp_path / "docs").mkdir()
-    summary = check_claims.generate_tex_benchmark_summary()
-    (tmp_path / "docs" / "x.tex").write_text(summary + "\n", encoding="utf-8")
-
-    assert "fine\\_tuned was not evaluated" in summary
-    assert check_claims.check_model_numbers() == []

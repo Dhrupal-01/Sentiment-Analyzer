@@ -12,10 +12,10 @@ help:
 	@echo "  make lint            Run ruff check, ruff format check, and mypy"
 	@echo "  make format          Format code with ruff"
 	@echo "  make test            Run unit and integration tests with coverage"
-	@echo "  make eval            Run benchmark evaluations and update documentation"
+	@echo "  make eval            Score the models and write reports/eval/"
 	@echo "  make explain         Run the faithfulness evaluation (normalized AOPC) with the"
 	@echo "                       sample the T4 estimate ESTIMATE=... decides (ADR-061)"
-	@echo "  make report          Generate report figures/tables and compile LaTeX PDF"
+	@echo "  make report          Write the report tables and compile build/report/main.pdf"
 	@echo "  make run-api         Start FastAPI development server with reload"
 	@echo "  make frontend-test   Run frontend Vitest component tests"
 	@echo "  make frontend-lint   Run frontend ESLint checks"
@@ -54,8 +54,7 @@ explain:
 
 report:
 	$(PYTHON) scripts/report_figures.py
-	tectonic docs/report/main.tex
-	cp docs/report/main.pdf docs/report/report.pdf
+	$(PYTHON) scripts/build_report.py
 
 run-api:
 	$(BIN)uvicorn news_sentiment.api.main:app --host 127.0.0.1 --port 8000 --reload

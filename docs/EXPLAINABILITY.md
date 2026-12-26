@@ -333,5 +333,5 @@ Only `target="score"` explanations are cached; the evaluation's are never stored
 ## References
 
 Edin, J., Motzfeldt, A. G., Christensen, C. L., Ruotsalo, T., Maaløe, L., and Maistro, M.
-(2025). Normalized AOPC: Fixing Misleading Faithfulness Metrics for Feature Attribution
-Explainability. ACL 2025 (main conference). arXiv:2408.08137.
+(2025). Normalized AOPC: Fixing Misleading Faithfulness Metrics for Feature Attributions
+Explainability. ACL 2025, pages 1715–1730. arXiv:2408.08137.

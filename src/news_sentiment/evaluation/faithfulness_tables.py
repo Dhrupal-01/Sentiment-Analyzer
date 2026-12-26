@@ -443,66 +443,119 @@ def ig_sum_lines(faith: dict[str, Any]) -> list[str]:
     return [*lines, "", caption]
 
 
-def _tex_ig_sum(faith: dict[str, Any]) -> list[str]:
-    check = faith["results"].get("ig_sum")
-    if not check:
-        return []
-    titles = _set_titles(faith)
-    sentences = [
-        "The error of Integrated Gradients' sum, relative to the change of the explained "
-        "probability along its path, is exploratory (ADR-066); a large error points to too few "
-        f"steps rather than to a weak method. Its median and the share of headlines above "
-        f"{check['limit']:.0%} are as follows."
-    ]
-    for model in _models(faith):
-        by_set = check["models"].get(model)
-        if by_set is not None:
-            parts = []
-            for k in SET_KEYS:
-                median, share, undefined = _ig_parts(by_set[k])
-                parts.append(f"{titles[k]} median {median} and {share} above{undefined}")
-            sentences.append(f"{display_name(model)}'s sum error: " + "; ".join(parts) + ".")
-    return [tex_escape(sentence) for sentence in sentences]
+def main_comparisons(faith: dict[str, Any]) -> tuple[list[str], str]:
+    """The six main comparisons, then 4 to 6 again on exact bounds only: a table and its note."""
+    _, comparisons = _intervals(faith)
+    exact = []
+    for line in exact_only_table(faith)[2:]:
+        what, rest = line.split(" |", 1)
+        exact.append(f"{what}, exact bounds only |{rest}")
+    note = (
+        "The six main comparisons in normalized comprehensiveness, fixed before any run "
+        "(ADR-052), then, exploratory, comparisons 4 to 6 on the headlines with exact bounds "
+        f"only ({faith['config']['exact_bounds_words']} words or fewer, ADR-063). Each interval "
+        f"comes from {comparisons:,} resamples: comparisons 1 to 3 are paired by headline, and 4 "
+        "to 6 resample each set on its own."
+    )
+    return [*main_table(faith), *exact], note
 
 
-def report_section(faith: dict[str, Any]) -> str:
-    """REPORT.md, Table 3: comprehensiveness, the method differences, the main comparisons."""
+def method_differences(faith: dict[str, Any]) -> tuple[list[str], str]:
+    """The differences between methods for each model and set: a table and its note."""
+    _, comparisons = _intervals(faith)
+    note = (
+        "Differences between methods in normalized comprehensiveness, paired by headline "
+        f"({comparisons:,} resamples). The averages over the models on "
+        f"{_set_titles(faith)[SENTFIN_KEY]} are main comparisons 1 to 3 of ADR-052; every other "
+        "difference is exploratory."
+    )
+    return method_difference_table(faith, "comprehensiveness"), note
+
+
+def ig_sum_error(faith: dict[str, Any]) -> tuple[list[str], str]:
+    """The error of Integrated Gradients' sum: a table and its note, empty when IG did not run."""
+    lines = ig_sum_lines(faith)
+    if not lines:
+        return [], ""
+    limit = faith["results"]["ig_sum"]["limit"]
+    note = (
+        "The error of Integrated Gradients' sum (exploratory, ADR-066): the median over headlines "
+        "of the gap between the sum of the weights and the change of the explained probability "
+        f"along the path, relative to that change, then the share of headlines above {limit:.0%}. "
+        "A large error points to too few steps rather than to a weak method."
+    )
+    return [line for line in lines if line.startswith("|")], note
+
+
+def report_table_three(faith: dict[str, Any]) -> str:
+    """REPORT.md, Table 3: normalized comprehensiveness and the share of exact bounds."""
     if not has_results(faith):
         return PENDING
-    _, comparisons = _intervals(faith)
-    lines = [
-        *score_table(faith, "comprehensiveness"),
-        "",
-        _caption(faith, "comprehensiveness"),
-        "",
-        *exact_share_table(faith),
-        "",
-        _exact_share_caption(faith),
-        "",
-        *method_difference_table(faith, "comprehensiveness"),
-        "",
-        "*Paired differences between methods in normalized comprehensiveness, by headline, "
-        f"with a 95% CI from {comparisons:,} resamples. Bold: a main comparison of ADR-052; "
-        "every other result is exploratory.*",
-        "",
-        *main_table(faith),
-        "",
-        "*The six main comparisons fixed in ADR-052 before any run. Comparisons 4 to 6 resample "
-        f"the two sets on their own ({comparisons:,} resamples).*",
-        "",
-        *exact_only_table(faith),
-        "",
-        _exact_only_caption(faith),
-        "",
-        *_then_blank(ig_sum_lines(faith)),
-        "Headlines left out because all their deletion orders score alike:",
-        "",
-        *exclusion_table(faith),
-        "",
-        *check_lines(faith),
+    return "\n".join(
+        [
+            *score_table(faith, "comprehensiveness"),
+            "",
+            _caption(faith, "comprehensiveness"),
+            "",
+            *exact_share_table(faith),
+            "",
+            _exact_share_caption(faith),
+        ]
+    )
+
+
+def _values(faith: dict[str, Any], shown: list[tuple[int, str]], joined: str) -> str:
+    """The value of each main comparison, by its number, joined to what it is of."""
+    parts = []
+    for number, what in shown:
+        c = _comparison(faith, id=f"main_{number}")
+        ran = c is not None and not c.get("not_run") and c.get("mean") is not None
+        value = _cell(c, signed=True) if ran else "not available"
+        parts.append(f"{value} {joined} {what}")
+    return f"{', '.join(parts[:-1])} and {parts[-1]}"
+
+
+def _random_between_sets(faith: dict[str, Any]) -> str:
+    """What random orders score on the two sets of main comparisons 4 to 6.
+
+    A score that differs between the sets for random orders too is not evidence for a method,
+    so the reader of those comparisons must see it.
+    """
+    scores = faith["results"]["scores"].get(MAIN_MODEL, {})
+    short, sentfin = (
+        (scores.get(key, {}).get(RANDOM) or {}).get("comprehensiveness")
+        for key in (SHORT_KEY, SENTFIN_KEY)
+    )
+    if not short or not sentfin or short["mean"] >= sentfin["mean"]:
+        return ""
+    return (
+        f"For {display_name(MAIN_MODEL)}, the normalized comprehensiveness of random orders is "
+        f"higher on SEntFiN too, {_cell(sentfin)} against {_cell(short)}, so part of each rise "
+        "is not evidence for the method (exploratory)."
+    )
+
+
+def main_sentences(faith: dict[str, Any]) -> list[str]:
+    """The six main comparisons of ADR-052, a sentence for each kind, and what random orders
+    score on the sets that the second kind compares."""
+    if not has_results(faith):
+        return [PENDING.strip("*")]
+    titles = _set_titles(faith)
+    names = {k: v if v.isupper() else v[0].lower() + v[1:] for k, v in METHOD_TITLES.items()}
+    names["integrated_gradients"] = METHOD_TITLES["integrated_gradients"]
+    pairs = [(i, f"{names[a]} − {names[b]}") for i, (a, b) in enumerate(MAIN_METHOD_PAIRS, 1)]
+    sets = [(i, names[method]) for i, method in enumerate(MAIN_SET_METHODS, 4)]
+    pooled = _label(faith, POOLED)
+    limit = faith["sets"][SHORT_KEY]["max_space_words"]
+    sentences = [
+        f"{pooled} on {titles[SENTFIN_KEY]}, normalized comprehensiveness differs by "
+        f"{_values(faith, pairs, 'for')} (ADR-052).",
+        f"For {display_name(MAIN_MODEL)}, normalized comprehensiveness on PhraseBank sentences "
+        f"of {limit} words or fewer minus that on {titles[SENTFIN_KEY]} is "
+        f"{_values(faith, sets, 'with')}.",
+        _random_between_sets(faith),
     ]
-    extra = not_run_lines(faith)
-    return "\n".join([*lines, *([""] + extra if extra else [])])
+    return [sentence for sentence in sentences if sentence]
 
 
 def _then_blank(lines: list[str]) -> list[str]:
@@ -631,19 +684,6 @@ def _bounds_sentence(example: dict[str, Any]) -> str:
     )
 
 
-def readme_section(faith: dict[str, Any]) -> list[str]:
-    """README: the six main comparisons, with a pointer to the full table."""
-    if not has_results(faith):
-        return [PENDING]
-    return [
-        *main_table(faith),
-        "",
-        "Normalized comprehensiveness by deletion of words (Edin et al.); the full Result "
-        "Table 3 is in "
-        "[docs/report/REPORT.md](docs/report/REPORT.md#7-explainability-and-faithfulness).",
-    ]
-
-
 def tex_table(faith: dict[str, Any]) -> str:
     """docs/report/tables/table_faithfulness.tex: Table 3 across both columns."""
     if not has_results(faith):
@@ -663,14 +703,14 @@ def tex_table(faith: dict[str, Any]) -> str:
     return (
         "\\begin{table*}[t]\n"
         "\\centering\n"
-        f"\\caption{{Normalized comprehensiveness by deletion of words (0 is the worst order for "
-        f"the headline and model, 1 the best), mean over headlines with a 95\\% CI from "
-        f"{single:,} bootstrap resamples. {tex_escape(_sample_note(faith))} "
+        f"\\caption{{Normalized comprehensiveness by deletion of words (0 is the worst order, 1 "
+        f"the best), mean over headlines with a 95\\% CI from {single:,} bootstrap resamples. "
+        f"{tex_escape(_sample_note(faith))} "
         f"{tex_escape(_bounds_note(faith))} {tex_escape(_share_note(faith))}"
         f"{tex_escape(_approximation_note(faith))}}}\n"
         "\\label{tab:faithfulness}\n"
         "\\footnotesize\n"
-        "\\setlength{\\tabcolsep}{4pt}\n"
+        "\\setlength{\\tabcolsep}{3pt}\n"
         "\\begin{tabular}{llccc}\n"
         "\\toprule\n"
         "Model & Method & " + " & ".join(titles[k] for k in SET_KEYS) + " \\\\\n"
@@ -690,80 +730,3 @@ def _share_note(faith: dict[str, Any]) -> str:
         for k in SET_KEYS
     ]
     return f"Headlines with exact bounds: {'; '.join(parts)}."
-
-
-def _tex_sentences(rows: list[str]) -> list[str]:
-    """One sentence per row of main_table or exact_only_table."""
-    sentences = []
-    for line in rows:
-        what, model, value, excludes = (c.strip() for c in line.strip("|").split("|"))
-        model = model[0].lower() + model[1:] if model.startswith("Averaged") else model
-        if value == "not run":
-            sentences.append(f"{tex_escape(what)} ({tex_escape(model)}): not run.")
-        else:
-            # no interval (the table's dash) gets no verdict
-            verdict = {"yes": "; the interval excludes zero", "no": "; the interval includes zero"}
-            sentences.append(
-                f"{tex_escape(what)} ({tex_escape(model)}): {tex_escape(value)}"
-                f"{verdict.get(excludes, '')}."
-            )
-    return sentences
-
-
-def tex_summary(faith: dict[str, Any]) -> str:
-    """main.tex: the six main comparisons in a sentence each, then comparisons 4 to 6 on
-    exact bounds only, then the error of IG's sum where IG ran."""
-    if not has_results(faith):
-        return tex_escape(PENDING.strip("*"))
-    sentences = [
-        "Table~\\ref{tab:faithfulness} gives normalized comprehensiveness for every model and "
-        "method. The six main comparisons fixed before the run (ADR-052) are as follows.",
-        *_tex_sentences(main_table(faith)[2:]),
-        "Exploratory, comparisons 4 to 6 again on the headlines with exact bounds only "
-        f"({faith['config']['exact_bounds_words']} words or fewer, ADR-063):",
-        *_tex_sentences(exact_only_table(faith)[2:]),
-        *_tex_ig_sum(faith),
-    ]
-    return " ".join(sentences)
-
-
-def audit_rows(faith: dict[str, Any]) -> list[str]:
-    """AUDIT.md: every faithfulness number the documents cite, with its source."""
-    if not has_results(faith):
-        return []
-    src = f"{FAITH_FILE} | `scripts/faithfulness.py`"
-    docs = "`README.md`, `docs/EXPLAINABILITY.md`, `docs/report/`"
-    titles = _set_titles(faith)
-    rows = []
-    for line in main_table(faith)[2:]:
-        what, model, value, _ = (c.strip() for c in line.strip("|").split("|"))
-        if value != "not run":
-            rows.append(f"| Main comparison {what} ({model}) | {docs} | {value} | {src} |")
-    report = "`docs/EXPLAINABILITY.md`, `docs/report/`"
-    for line in exact_only_table(faith)[2:]:
-        what, model, value, _ = (c.strip() for c in line.strip("|").split("|"))
-        if value != "not run":
-            rows.append(
-                f"| Exploratory, exact bounds only, {what} ({model}) | {report} | {value} | {src} |"
-            )
-    share = faith["results"]["exact_bounds"]
-    for k in SET_KEYS:
-        v = share[k]
-        if v["share"] is not None:
-            rows.append(
-                f"| Headlines with exact bounds ({titles[k]}) | {report} | "
-                f"{v['exact']} of {v['headlines']} ({v['share']:.1%}) | {src} |"
-            )
-    scores = faith["results"]["scores"]
-    for model in [*_models(faith), POOLED]:
-        for method in _methods(faith):
-            for k in SET_KEYS:
-                r = scores[model][k][method]["comprehensiveness"]
-                if r["mean"] is not None:
-                    rows.append(
-                        f"| Normalized comprehensiveness ({_label(faith, model)}, "
-                        f"{METHOD_TITLES.get(method, method)}, {titles[k]}) | {docs} | "
-                        f"{_cell(r)} | "
-                        f"{src} |"
-                    )
-    return rows

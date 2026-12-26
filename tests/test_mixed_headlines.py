@@ -230,17 +230,13 @@ def test_table_two_is_absent_without_decision_results() -> None:
 def test_generated_documents_carry_table_two_and_pass_the_number_check(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sentfin_dir_fixture: Path
 ) -> None:
-    import scripts.evaluate as evaluate
     from scripts.report_figures import generate_decision_table
 
     check_claims, data = _saved(tmp_path, monkeypatch, sentfin_dir_fixture)
     ceiling = "| Ceiling: best one-label model |"
-    latex, md = generate_decision_table(data)
+    latex = generate_decision_table(data)
     documents = {
-        "readme.md": check_claims.generate_readme_results(),
-        "report.md": check_claims.generate_report_benchmark(),
-        "evaluation.md": evaluate.build_evaluation_docs_markdown(data),
-        "table.md": md,
+        "report.md": check_claims.generate_report_table_two(),
     }
 
     for name, text in documents.items():
@@ -248,9 +244,6 @@ def test_generated_documents_carry_table_two_and_pass_the_number_check(
         (tmp_path / "docs" / name).write_text(text + "\n", encoding="utf-8")
     assert "Ceiling: best one-label model & 1.000" in latex
     (tmp_path / "docs" / "table.tex").write_text(latex + "\n", encoding="utf-8")
-    audit = check_claims.generate_audit_numbers()
-    assert "| SEntFiN Decision Accuracy, Mixed (Fine-tuned DistilRoBERTa) |" in audit
-    (tmp_path / "docs" / "audit.md").write_text(audit + "\n", encoding="utf-8")
     assert check_claims.check_model_numbers() == []
 
 
@@ -278,7 +271,7 @@ def test_result_table_two_spans_both_columns_like_the_benchmark_table(
     from scripts.report_figures import generate_decision_table
 
     _, data = _saved(tmp_path, monkeypatch, sentfin_dir_fixture)
-    latex = generate_decision_table(data)[0]
+    latex = generate_decision_table(data)
 
     assert latex.startswith("\\begin{table*}[t]")
-    assert latex.endswith("\\end{table*}")
+    assert latex.endswith("\\end{table*}\n")

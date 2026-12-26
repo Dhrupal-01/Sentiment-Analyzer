@@ -9,13 +9,12 @@ from typing import Any
 import pytest
 
 from news_sentiment.evaluation import faithfulness_tables as tables
+from news_sentiment.evaluation.tables import tex_escape
 from tests.faithfulness_fakes import fake_run
 
 GENERATED_DOCS = (
     "README.md",
     "docs/MODEL_CARD.md",
-    "docs/TRAINING.md",
-    "docs/AUDIT.md",
     "docs/DATA_CARD.md",
     "docs/report/REPORT.md",
     "docs/report/main.tex",
@@ -108,10 +107,10 @@ def test_check_claims_fails_on_local_home_paths(
     assert "clean.md" not in joined
 
 
-def test_report_audit_and_latex_numbers_are_generated_from_reports(
+def test_report_readme_and_latex_numbers_are_generated_from_reports(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A changed result in reports/ makes REPORT.md, main.tex and AUDIT.md stale until --update."""
+    """A changed result in reports/ makes every document that shows it stale until --update."""
     import scripts.check_claims as check_claims
 
     repo = Path.cwd()
@@ -123,8 +122,7 @@ def test_report_audit_and_latex_numbers_are_generated_from_reports(
     bench_path = tmp_path / "reports" / "eval" / "benchmark_results.json"
     bench = json.loads(bench_path.read_text(encoding="utf-8"))
     vader = bench["financial_phrasebank"][0]
-    vader["metrics"]["accuracy"] = 0.6123
-    vader["error_analysis"]["total_errors"] = 133
+    vader["metrics"].update(accuracy=0.6123, macro_f1=0.6123)
     bench_path.write_text(json.dumps(bench), encoding="utf-8")
     # A normalized AOPC results file, written by the real script on made-up headlines
     faith = fake_run(tmp_path, monkeypatch)
@@ -134,7 +132,6 @@ def test_report_audit_and_latex_numbers_are_generated_from_reports(
         "README.md",
         "docs/report/REPORT.md",
         "docs/report/main.tex",
-        "docs/AUDIT.md",
         "docs/EXPLAINABILITY.md",
     ):
         assert name in stale
@@ -145,18 +142,14 @@ def test_report_audit_and_latex_numbers_are_generated_from_reports(
     readme = (tmp_path / "README.md").read_text(encoding="utf-8")
     report = (tmp_path / "docs/report/REPORT.md").read_text(encoding="utf-8")
     tex = (tmp_path / "docs/report/main.tex").read_text(encoding="utf-8")
-    audit = (tmp_path / "docs/AUDIT.md").read_text(encoding="utf-8")
     explain = (tmp_path / "docs/EXPLAINABILITY.md").read_text(encoding="utf-8")
-    for text, accuracy in ((report, "61.2%"), (tex, "61.2\\%"), (audit, "61.2%")):
-        assert accuracy in text
-        assert "133" in text
+    assert "| 0.612 [" in report and "0.612 [" in readme
     assert tables.explainability_results(faith) in explain
     assert tables.worked_example_section(faith) in explain
-    assert "\n".join(tables.readme_section(faith)) in readme
-    assert tables.report_section(faith) in report
-    assert tables.tex_summary(faith) in tex
-    assert tables.audit_rows(faith) and all(row in audit for row in tables.audit_rows(faith))
-    for text in (readme, report, tex, audit, explain):
+    assert tables.report_table_three(faith) in report
+    for sentence in tables.main_sentences(faith):
+        assert sentence in report and tex_escape(sentence) in tex
+    for text in (readme, report, tex, explain):
         assert tables.PENDING not in text and "% Faithful" not in text
 
 
@@ -184,7 +177,7 @@ def test_every_generated_faithfulness_number_passes_the_number_check(
     # A wrong number in a generated section is still caught
     report = tmp_path / "docs/report/REPORT.md"
     text = report.read_text(encoding="utf-8")
-    first = re.compile(r"\d\.\d{3}").search(text, text.index("BEGIN:generated:report_faithfulness"))
+    first = re.compile(r"\d\.\d{3}").search(text, text.index("BEGIN:generated:report_table_3"))
     assert first is not None
     report.write_text(text[: first.start()] + "9.999" + text[first.end() :], encoding="utf-8")
     assert _on_generated_lines(check_claims.check_model_numbers(), tmp_path) != []
@@ -223,38 +216,14 @@ def test_the_old_faithfulness_run_is_shown_nowhere(
     path.write_text(json.dumps(old), encoding="utf-8")
     _use_tree(monkeypatch, check_claims, tmp_path)
 
-    readme = check_claims.generate_readme_results()
-
-    assert tables.PENDING in readme
     for text in (
-        readme,
-        check_claims.generate_report_faithfulness(),
-        check_claims.generate_tex_faithfulness_summary(),
-        check_claims.generate_audit_numbers(),
+        check_claims.generate_report_table_three(),
+        check_claims.generate_report_main_results(),
+        check_claims.generate_tex_main_results(),
+        check_claims.generate_report_appendix(),
     ):
         assert "0.2725" not in text and "73.3" not in text
         assert "% Faithful" not in text and "Percent Faithful" not in text
-    assert "- `finbert`" not in readme  # the old run's models not run
-
-
-def test_readme_lists_the_models_reports_record_as_not_run(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The README's not-run list comes from not_run in reports/, with each reason."""
-    import scripts.check_claims as check_claims
-
-    repo = Path.cwd()
-    shutil.copytree(repo / "reports", tmp_path / "reports")
-    _use_tree(monkeypatch, check_claims, tmp_path)
-    bench_path = tmp_path / "reports" / "eval" / "benchmark_results.json"
-    bench = json.loads(bench_path.read_text(encoding="utf-8"))
-    bench["not_run"] = {"roberta": "Could not load: no weights"}
-    bench_path.write_text(json.dumps(bench), encoding="utf-8")
-
-    readme = check_claims.generate_readme_results()
-
-    assert "- `roberta`: Could not load: no weights" in readme
-    assert "PyTorch/transformers" not in readme
 
 
 def test_latex_end_markers_comment_out_nothing() -> None:
@@ -748,7 +717,6 @@ def test_split_counts_in_the_docs_are_generated_from_metadata(
     for name in (
         "docs/DATA_CARD.md",
         "docs/MODEL_CARD.md",
-        "docs/TRAINING.md",
         "docs/report/REPORT.md",
         "docs/report/main.tex",
     ):
@@ -757,8 +725,25 @@ def test_split_counts_in_the_docs_are_generated_from_metadata(
     check_claims.check_marker_sections(update=True)
 
     assert check_claims.check_marker_sections(update=False) == []
-    for name in ("docs/DATA_CARD.md", "docs/TRAINING.md", "docs/report/main.tex"):
+    for name in ("docs/DATA_CARD.md", "docs/MODEL_CARD.md", "docs/report/main.tex"):
         assert "1,500" in (tmp_path / name).read_text(encoding="utf-8")
+
+
+def test_the_model_card_reads_the_class_counts_from_metadata(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import scripts.check_claims as check_claims
+
+    shutil.copytree(Path.cwd() / PHRASEBANK, tmp_path / PHRASEBANK)
+    monkeypatch.setattr(check_claims, "ROOT_DIR", tmp_path)
+    assert "1,391 neutral (61.4%), 570 positive (25.2%) and" in check_claims.generate_split_md()
+
+    path = tmp_path / PHRASEBANK / "metadata.json"
+    metadata = json.loads(path.read_text(encoding="utf-8"))
+    metadata["class_distribution_all"]["neutral"] = 1000
+    path.write_text(json.dumps(metadata), encoding="utf-8")
+
+    assert "1,000 neutral (44.2%)" in check_claims.generate_split_md()
 
 
 def test_data_card_lists_removed_and_near_duplicate_sentences() -> None:
@@ -848,48 +833,6 @@ def _reports_tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> object:
     return check_claims
 
 
-def _row(text: str, model: str) -> str:
-    return next(line for line in text.splitlines() if line.startswith(f"| **{model}**"))
-
-
-def test_results_table_gives_the_seed_mean_and_std_next_to_the_best_seed(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    check_claims = _reports_tree(tmp_path, monkeypatch)
-    summary = json.loads((tmp_path / "reports/training/run_summary.json").read_text())
-    test = summary["financial_phrasebank_test_metrics"]
-
-    readme = check_claims.generate_readme_results()
-    row = _row(readme, "Fine-tuned DistilRoBERTa")
-
-    assert f"{test['macro_f1_mean']:.3f} ± {test['macro_f1_std']:.3f}" in row
-    assert f"seed {summary['best_seed']}" in readme
-    assert "chosen on validation Macro-F1" in readme
-    assert "± " not in _row(readme, "VADER")  # only the fine-tuned model has seeds
-
-
-def test_results_table_gives_scores_without_the_test_near_duplicates(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    check_claims = _reports_tree(tmp_path, monkeypatch)
-    bench = json.loads((tmp_path / "reports/eval/benchmark_results.json").read_text())
-    section = bench["without_near_duplicates"]
-
-    readme = check_claims.generate_readme_results()
-    report = check_claims.generate_report_benchmark()
-
-    n = section["models"]["fine_tuned"]["sample_size"]
-    assert f"without near-duplicates (N={n})" in readme
-    for name, scores in section["models"].items():
-        lo, hi = scores["bootstrap_ci_macro_f1"]
-        cell = f"{scores['macro_f1']:.3f} [{lo:.3f}, {hi:.3f}]"
-        display = check_claims._model_name(name)
-        assert cell in _row(readme, display)
-        assert cell in next(
-            line for line in report.splitlines() if line.startswith(f"| {display} |")
-        )
-
-
 def test_seed_statistics_need_the_evaluated_weights(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -900,25 +843,20 @@ def test_seed_statistics_need_the_evaluated_weights(
     summary["best_checkpoint_sha256"] = "0" * 64
     summary_path.write_text(json.dumps(summary))
 
-    row = _row(check_claims.generate_readme_results(), "Fine-tuned DistilRoBERTa")
-
-    assert "±" not in row
-    assert "chosen on validation" not in check_claims.generate_readme_results()
+    assert "chosen on validation" not in check_claims.generate_model_card_results()
 
 
-def test_the_tex_summary_and_model_card_give_the_seed_choice_and_near_duplicate_score(
+def test_the_model_card_gives_the_seed_choice_and_near_duplicate_score(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     check_claims = _reports_tree(tmp_path, monkeypatch)
     bench = json.loads((tmp_path / "reports/eval/benchmark_results.json").read_text())
     scores = bench["without_near_duplicates"]["models"]["fine_tuned"]
 
-    tex = check_claims.generate_tex_benchmark_summary()
     card = check_claims.generate_model_card_results()
 
-    for text in (tex, card):
-        assert "chosen on validation Macro-F1" in text
-        assert f"{scores['macro_f1']:.3f}" in text
+    assert "chosen on validation Macro-F1" in card
+    assert f"{scores['macro_f1']:.3f}" in card
 
 
 def test_documents_may_cite_the_scores_without_near_duplicates(
@@ -1029,8 +967,8 @@ def test_the_prediction_must_be_the_one_adr_048_records(
 
 
 CONCLUSIONS = {
-    "docs/report/REPORT.md": ("## 10. Conclusion", "\n---"),
-    "docs/report/main.tex": ("\\section{Conclusion}", "\\bibliographystyle"),
+    "docs/report/REPORT.md": ("## Appendix A: The author's conclusions", "\n---"),
+    "docs/report/main.tex": ("\\label{app:conclusions}", "\n\\section"),
 }
 
 
@@ -1095,11 +1033,8 @@ def test_every_number_in_the_conclusion_is_checked(
 
 SECTION_REFS = re.compile(r"\bSections?[ ~]\d+\.\d+")
 FAITHFULNESS_PROSE = {
-    "docs/report/REPORT.md": ("## 7. Explainability and Faithfulness", "\n## 8."),
-    "docs/report/main.tex": (
-        "\\section{Explainability and Faithfulness}",
-        "\\section{Error Analysis}",
-    ),
+    "docs/report/REPORT.md": ("## 3. Method", "\n## 5. Discussion"),
+    "docs/report/main.tex": ("\\section{Method}", "\\section{Discussion}"),
     "docs/EXPLAINABILITY.md": ("## 1. The Question", "\n## References"),
 }
 GENERATED = re.compile(
