@@ -17,12 +17,12 @@ def _field(entry: str, name: str) -> str:
     return re.sub(r"[{}]", "", match[1])
 
 
-def test_every_citation_has_an_entry() -> None:
+def test_every_citation_has_an_entry_and_every_entry_is_cited() -> None:
     tex = (REPORT / "main.tex").read_text(encoding="utf-8")
     cited = {key for keys in re.findall(r"\\cite\{([^}]+)\}", tex) for key in keys.split(",")}
 
     assert cited
-    assert cited <= set(_entries())
+    assert cited == set(_entries())
 
 
 def test_the_markdown_report_lists_the_same_works() -> None:
