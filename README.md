@@ -54,7 +54,3 @@ The scores in `build/eval/evaluation_report.md` should equal the table's, and `g
 - **Non-commercial**: The PhraseBank and the model trained on it may not be used commercially.
 
 The report lists [every limit](docs/report/REPORT.md#6-limits).
-
-## AI assistance
-
-Code and drafting were assisted by Claude (Anthropic). The author reviewed all of it and is responsible for its content.
