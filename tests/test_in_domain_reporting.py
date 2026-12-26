@@ -224,13 +224,12 @@ def test_runner_markdown_has_no_prewritten_findings(tmp_path: Path) -> None:
 
 
 def test_report_figures_have_no_prewritten_findings(tmp_path: Path) -> None:
-    from scripts.report_figures import generate_benchmark_table, generate_multiseed_table
+    from scripts.report_figures import generate_benchmark_table
 
     results = {k: [asdict(o) for o in v] for k, v in _evaluations(tmp_path).items()}
     bench_latex, bench_md = generate_benchmark_table(results)
-    seed_latex, seed_md = generate_multiseed_table(_training_summary())
 
-    for text in (bench_latex, bench_md, seed_latex, seed_md):
+    for text in (bench_latex, bench_md):
         _assert_no_prewritten_findings(text)
 
 
@@ -346,17 +345,6 @@ def test_model_card_omits_in_domain_rows_when_null(
 
     _assert_no_in_domain_rows(card)
     assert "FPB Test Macro-F1" in card
-
-
-def test_multiseed_table_omits_in_domain_columns_when_null() -> None:
-    from scripts.report_figures import generate_multiseed_table
-
-    latex, md = generate_multiseed_table(_summary_without_in_domain())
-
-    for text in (latex, md):
-        _assert_no_in_domain_rows(text)
-        assert "in-domain" not in text.lower()
-    assert "Seed 42" in md
 
 
 # --------------------------------------------------------------------------------------

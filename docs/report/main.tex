@@ -3,20 +3,9 @@
 
 \usepackage{cite}
 \usepackage{amsmath,amssymb,amsfonts}
-\usepackage{algorithmic}
-\usepackage{graphicx}
-\usepackage{textcomp}
-\usepackage{xcolor}
 \usepackage{booktabs}
-\usepackage{multirow}
-\usepackage{pgfplots}
-\usepackage{pgfplotstable}
-\usepackage{tikz}
-\usepackage{subcaption}
 \usepackage{url}
 \usepackage{hyperref}
-
-\pgfplotsset{compat=1.18} 
 
 \hypersetup{
     colorlinks=true,
@@ -202,14 +191,10 @@ Table~\ref{tab:comparisons} gives the paired-bootstrap comparisons, including th
 
 \input{tables/table_comparisons.tex}
 
-\input{tables/table_multiseed.tex}
-
-\subsection{Multi-Seed Stability and Domain Generalization Gap}
-Table~\ref{tab:multiseed} gives the fine-tuned model's validation and test results for each of its three seeds, with their mean and standard deviation; the seed in Table~\ref{tab:benchmark} was chosen on validation Macro-F1. Table~\ref{tab:domain_gap} gives each model's Macro-F1 on both test sets and the drop between them, and Figure~\ref{fig:domain_gap} plots both scores for each model whose drop is reported. Table~\ref{tab:mixed} gives the accuracy per company decision on SEntFiN, next to the best score a model that gives one label per headline could reach.
+\subsection{Domain Generalization Gap}
+The seed of the fine-tuned model in Table~\ref{tab:benchmark} was chosen on validation Macro-F1. Table~\ref{tab:domain_gap} gives each model's Macro-F1 on both test sets and the drop between them. Table~\ref{tab:mixed} gives the accuracy per company decision on SEntFiN, next to the best score a model that gives one label per headline could reach.
 
 \input{tables/table_domain_gap.tex}
-
-\input{figures/fig_domain_gap.tex}
 
 \input{tables/table_mixed.tex}
 
@@ -249,15 +234,6 @@ The models are Twitter-RoBERTa, FinBERT, the fine-tuned DistilRoBERTa and Distil
 % BEGIN:generated:tex_faithfulness_summary
 Table~\ref{tab:faithfulness} gives normalized comprehensiveness for every model and method. The six main comparisons fixed before the run (ADR-052) are as follows. 1. SHAP $-$ Integrated Gradients, SEntFiN single test (averaged over the four models): +0.155 [+0.137, +0.174]; the interval excludes zero. 2. Occlusion $-$ Integrated Gradients, SEntFiN single test (averaged over the four models): +0.036 [+0.013, +0.058]; the interval excludes zero. 3. Occlusion $-$ SHAP, SEntFiN single test (averaged over the four models): $-$0.119 [$-$0.139, $-$0.101]; the interval excludes zero. 4. Occlusion: PhraseBank, 19 words or fewer $-$ SEntFiN single test (Fine-tuned DistilRoBERTa): $-$0.214 [$-$0.292, $-$0.140]; the interval excludes zero. 5. Integrated Gradients: PhraseBank, 19 words or fewer $-$ SEntFiN single test (Fine-tuned DistilRoBERTa): $-$0.154 [$-$0.238, $-$0.071]; the interval excludes zero. 6. SHAP: PhraseBank, 19 words or fewer $-$ SEntFiN single test (Fine-tuned DistilRoBERTa): $-$0.206 [$-$0.272, $-$0.140]; the interval excludes zero. Exploratory, comparisons 4 to 6 again on the headlines with exact bounds only (12 words or fewer, ADR-063): 4. Occlusion: PhraseBank, 19 words or fewer $-$ SEntFiN single test (Fine-tuned DistilRoBERTa): $-$0.148 [$-$0.262, $-$0.036]; the interval excludes zero. 5. Integrated Gradients: PhraseBank, 19 words or fewer $-$ SEntFiN single test (Fine-tuned DistilRoBERTa): $-$0.125 [$-$0.246, $-$0.008]; the interval excludes zero. 6. SHAP: PhraseBank, 19 words or fewer $-$ SEntFiN single test (Fine-tuned DistilRoBERTa): $-$0.121 [$-$0.205, $-$0.036]; the interval excludes zero. The error of Integrated Gradients' sum, relative to the change of the explained probability along its path, is exploratory (ADR-066); a large error points to too few steps rather than to a weak method. Its median and the share of headlines above 5\% are as follows. Twitter-RoBERTa's sum error: PhraseBank test median 0.753\% and 15.7\% above; PhraseBank, 19 words or fewer median 0.758\% and 14.4\% above; SEntFiN single test median 0.732\% and 13.5\% above. Fine-tuned DistilRoBERTa's sum error: PhraseBank test median 0.026\% and 39.3\% above; PhraseBank, 19 words or fewer median 0.020\% and 27.4\% above; SEntFiN single test median 4.565\% and 49.5\% above. FinBERT's sum error: PhraseBank test median 3.589\% and 42.7\% above; PhraseBank, 19 words or fewer median 3.385\% and 40.4\% above; SEntFiN single test median 2.134\% and 36.5\% above. DistilRoBERTa fine-tuned on SEntFiN's sum error: PhraseBank test median 0.001\% and 5.8\% above; PhraseBank, 19 words or fewer median 0.000\% and 6.2\% above; SEntFiN single test median 0.006\% and 12.0\% above.
 % END:generated:tex_faithfulness_summary
-
-\subsection{Plausibility against Human Rationales}
-Token-level overlap against authentic human headline rationales remains pending real human annotations, as summarized in Table~\ref{tab:plausibility} and Figure~\ref{fig:plausibility}.
-
-\input{figures/fig_plausibility.tex}
-\input{tables/table_plausibility.tex}
-
-\subsection{Inter-Method Agreement}
-Not measured: Section~\ref{sec:faithfulness} compares the methods by faithfulness, not by how far their word weights agree.
 
 \section{Discussion}
 

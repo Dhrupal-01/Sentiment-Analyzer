@@ -245,9 +245,6 @@ The following table details benchmark results extracted directly from `reports/e
 *All results in this table are exploratory (ADR-049).*
 <!-- END:generated:report_benchmark -->
 
-### 6.2 Multi-Seed Stability and Domain Generalization Gap
-The fine-tuned model was trained with seeds 42, 43 and 44; the seed in Table 1 was chosen on validation Macro-F1. Table 1 also gives the mean and standard deviation over the three seeds, and `docs/report/markdown_tables/table_multiseed.md` gives each seed's validation and test results. Result Table 1 in Section 6.1 gives each model's Macro-F1 on both test sets and the drop between them, and Result Table 2 gives the accuracy per company decision on SEntFiN, next to the best score a model that gives one label per headline could reach.
-
 ---
 
 ## 7. Explainability and Faithfulness
@@ -386,12 +383,6 @@ Not run:
 - `tfidf_logreg_sentfin`: not requested in this run
 - `vader`: not requested in this run
 <!-- END:generated:report_faithfulness -->
-
-### 7.3 Plausibility against Human Rationales
-*Pending real human rationale annotations.*
-
-### 7.4 Inter-Method Agreement
-*Not measured: Section 7.2 compares the methods by faithfulness, not by how far their word weights agree.*
 
 ---
 
