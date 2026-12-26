@@ -125,7 +125,7 @@ def test_the_main_results_name_a_comparison_without_a_value(faith: dict[str, Any
     """IG did not run on the fake models, and no value is made up for it."""
     comparisons = {c["id"]: c for c in faith["results"]["comparisons"] if c["kind"] == "main"}
 
-    methods, sets = tables.main_sentences(faith)
+    methods, sets = tables.main_sentences(faith)[:2]
 
     assert "not available for SHAP − Integrated Gradients" in methods
     assert f"{_cell(comparisons['main_3'], '+')} for occlusion − SHAP" in methods
@@ -417,3 +417,22 @@ def test_the_latex_table_is_set_small_enough_for_the_page(faith: dict[str, Any])
 
     assert "\\footnotesize\n\\setlength{\\tabcolsep}{3pt}\n" in tex
     assert "\\small" not in tex
+
+
+def test_a_rise_of_random_orders_between_the_sets_is_said(faith: dict[str, Any]) -> None:
+    """Main comparisons 4 to 6 compare two sets, and random orders can differ there too."""
+    scores = faith["results"]["scores"]["fine_tuned"]
+    short, sentfin = (
+        scores[key]["random"]["comprehensiveness"]
+        for key in ("financial_phrasebank_short", "sentfin_single_test")
+    )
+    short.update(mean=0.3, ci_low=0.2, ci_high=0.4)
+    sentfin.update(mean=0.5, ci_low=0.4, ci_high=0.6)
+
+    said = tables.main_sentences(faith)[-1]
+
+    assert "normalized comprehensiveness of random orders is higher on SEntFiN too" in said
+    assert "0.500 [0.400, 0.600] against 0.300 [0.200, 0.400]" in said
+
+    sentfin.update(mean=0.3)
+    assert not any("random orders" in s for s in tables.main_sentences(faith))

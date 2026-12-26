@@ -20,13 +20,13 @@ The PhraseBank model's explanations did hold up on one measure, normalized compr
 
 A sentiment model can do well on the text it was trained on and worse on text from somewhere else. The explanations it gives, a weight for each word, may also describe it less well there. This report asks whether that happens on Indian financial headlines.
 
-Parts of the answer are already known. Sentiment is expressed differently in different domains (Blitzer et al., 2007), so a drop outside the training domain is expected. Chrysostomou and Aletras (2022) measured the faithfulness of five attribution methods outside their models' training domain. Against their expectation, it was higher there than in-domain in many cases; they call this misleading and advise comparing each method with a random baseline. Under changes over time, Zhao et al. (2022) found that faithfulness rises or falls depending on the method. In finance, Cristescu et al. (2025) fine-tuned FinBERT on US headlines and compared Integrated Gradients with LIME by deletion. So neither the question nor higher scores outside the training domain are new. This report asks it of Indian headlines, normalizes every score for the headline and the model, compares each method with random orders, and fixed its main comparisons before the runs they judge.
+Parts of the answer are already known. Sentiment is expressed differently in different domains (Blitzer et al., 2007), so a drop outside the training domain is expected. Chrysostomou and Aletras (2022) measured the faithfulness of five attribution methods outside their models' training domain. Against their expectation, it was higher there than in-domain in many cases; they call this misleading and advise comparing each method with a random baseline. Under changes over time, Zhao et al. (2022) found that faithfulness rises or falls depending on the method. In finance, Cristescu et al. (2025) fine-tuned FinBERT on US headlines and compared Integrated Gradients with LIME by deletion. So neither the question nor higher scores outside the training domain are new. This report asks it of Indian headlines, normalizes every score for the headline and the model, and compares each method with random orders.
 
 ---
 
 ## 2. Data
 
-**Financial PhraseBank** (Malo et al., 2014): sentences from financial news, labelled positive, neutral or negative. We use only the sentences on which every annotator agreed.
+**Financial PhraseBank** (Malo et al., 2014): sentences from financial news, labelled positive, neutral or negative. We use only those on which every annotator agreed.
 
 <!-- BEGIN:generated:report_splits -->
 The split (seed 42) has 1,582 sentences for training, 338 for validation and 342 for testing. It leaves out 2 training sentences that also appeared in validation or test (ADR-040), so it holds 2,262 of the subset's 2,264 sentences.
@@ -44,7 +44,7 @@ The split (seed 42) has 1,582 sentences for training, 338 for validation and 342
 
 **Explanations.** Each method explains the probability of the label the model predicts. Occlusion gives a word the fall in that probability when the word is deleted. Integrated Gradients (Sundararajan et al., 2017) adds up gradients along a path from a baseline of padding tokens to the headline, here a sum over 50 steps. SHAP (Lundberg and Lee, 2017) estimates each word's Shapley value from sampled permutations of deletions. The last two are approximations.
 
-**Faithfulness.** A faithful explanation ranks the words that drive the model first. To test that, we delete the $N$ words of a headline $x$ one at a time, highest weight first, and take the mean fall in the probability $f$, the AOPC (Samek et al., 2017), where $S_k$ is the set of words gone after $k$ steps:
+**Faithfulness.** A faithful explanation ranks the words that drive the model first. To test that, we delete the $N$ words of a headline $x$ one at a time, highest weight first, and take the mean fall in the probability $f$, the AOPC (Samek et al., 2017), with $S_k$ the words gone after $k$ steps:
 
 $$\text{AOPC} = \frac{1}{N} \sum_{k=1}^{N} \big[f(x) - f(x \setminus S_k)\big]$$
 
@@ -52,7 +52,7 @@ Deleting the most important words first measures *comprehensiveness* (DeYoung et
 
 $$\text{normalized} = \frac{\text{AOPC} - \text{worst}}{\text{best} - \text{worst}}$$
 
-So 0 is the worst order and 1 the best. An exact search finds both bounds on headlines of 12 words or fewer; above that a beam search of width 10 does (ADR-063). Ten random orders per headline show what a method with no information scores. The four transformers are tested on a fixed sample of 200 headlines per set. Because PhraseBank sentences are longer, the comparison between the sets uses only those of 19 words or fewer, the length of the longest SEntFiN test headline. `docs/EXPLAINABILITY.md` works through one headline.
+So 0 is the worst order and 1 the best. An exact search finds both bounds on headlines of 12 words or fewer; above that a beam search of width 10 does (ADR-063). Ten random orders per headline show what a method with no information scores. The four transformers are tested on a fixed sample of 200 headlines per set. Because PhraseBank sentences are longer, the comparison between the sets uses only those of 19 words or fewer, the length of the longest SEntFiN test headline. See `docs/EXPLAINABILITY.md` for an example.
 
 ---
 
@@ -66,6 +66,8 @@ In the main comparisons on SEntFiN single test (ADR-049), the Macro-F1 differenc
 Averaged over the four models on SEntFiN single test, normalized comprehensiveness differs by +0.155 [+0.137, +0.174] for SHAP − Integrated Gradients, +0.036 [+0.013, +0.058] for occlusion − Integrated Gradients and -0.119 [-0.139, -0.101] for occlusion − SHAP (ADR-052).
 
 For Fine-tuned DistilRoBERTa, normalized comprehensiveness on PhraseBank sentences of 19 words or fewer minus that on SEntFiN single test is -0.214 [-0.292, -0.140] with occlusion, -0.154 [-0.238, -0.071] with Integrated Gradients and -0.206 [-0.272, -0.140] with SHAP.
+
+For Fine-tuned DistilRoBERTa, the normalized comprehensiveness of random orders is higher on SEntFiN too, 0.390 [0.354, 0.424] against 0.278 [0.245, 0.313], so part of each rise is not evidence for the method (exploratory).
 <!-- END:generated:report_main_results -->
 
 ### Table 1: Macro-F1 on the PhraseBank and SEntFiN, and the Drop

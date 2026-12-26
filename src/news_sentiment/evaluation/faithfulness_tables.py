@@ -515,8 +515,29 @@ def _values(faith: dict[str, Any], shown: list[tuple[int, str]], joined: str) ->
     return f"{', '.join(parts[:-1])} and {parts[-1]}"
 
 
+def _random_between_sets(faith: dict[str, Any]) -> str:
+    """What random orders score on the two sets of main comparisons 4 to 6.
+
+    A score that differs between the sets for random orders too is not evidence for a method,
+    so the reader of those comparisons must see it.
+    """
+    scores = faith["results"]["scores"].get(MAIN_MODEL, {})
+    short, sentfin = (
+        (scores.get(key, {}).get(RANDOM) or {}).get("comprehensiveness")
+        for key in (SHORT_KEY, SENTFIN_KEY)
+    )
+    if not short or not sentfin or short["mean"] >= sentfin["mean"]:
+        return ""
+    return (
+        f"For {display_name(MAIN_MODEL)}, the normalized comprehensiveness of random orders is "
+        f"higher on SEntFiN too, {_cell(sentfin)} against {_cell(short)}, so part of each rise "
+        "is not evidence for the method (exploratory)."
+    )
+
+
 def main_sentences(faith: dict[str, Any]) -> list[str]:
-    """The six main comparisons of ADR-052, a sentence for each kind."""
+    """The six main comparisons of ADR-052, a sentence for each kind, and what random orders
+    score on the sets that the second kind compares."""
     if not has_results(faith):
         return [PENDING.strip("*")]
     titles = _set_titles(faith)
@@ -526,13 +547,15 @@ def main_sentences(faith: dict[str, Any]) -> list[str]:
     sets = [(i, names[method]) for i, method in enumerate(MAIN_SET_METHODS, 4)]
     pooled = _label(faith, POOLED)
     limit = faith["sets"][SHORT_KEY]["max_space_words"]
-    return [
+    sentences = [
         f"{pooled} on {titles[SENTFIN_KEY]}, normalized comprehensiveness differs by "
         f"{_values(faith, pairs, 'for')} (ADR-052).",
         f"For {display_name(MAIN_MODEL)}, normalized comprehensiveness on PhraseBank sentences "
         f"of {limit} words or fewer minus that on {titles[SENTFIN_KEY]} is "
         f"{_values(faith, sets, 'with')}.",
+        _random_between_sets(faith),
     ]
+    return [sentence for sentence in sentences if sentence]
 
 
 def _then_blank(lines: list[str]) -> list[str]:
