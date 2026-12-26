@@ -35,7 +35,6 @@ def test_without_normalized_aopc_results_every_section_says_it_is_pending(
         tables.worked_example_section(old),
         " ".join(tables.main_sentences(old)),
         tables.tex_table(old),
-        "\n".join(tables.readme_section(old)),
     ):
         assert "has not been run" in text
         assert "0.1" not in text and "50.0" not in text
@@ -239,7 +238,6 @@ def test_every_number_in_the_sections_is_a_value_in_the_results(faith: dict[str,
         "\n".join(tables.main_comparisons(faith)[0]),
         "\n".join(tables.method_differences(faith)[0]),
         tables.tex_table(faith),
-        "\n".join(tables.readme_section(faith)),
     ]
     for text in texts:
         for line in text.splitlines():

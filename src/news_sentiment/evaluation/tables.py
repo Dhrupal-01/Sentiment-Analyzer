@@ -239,6 +239,16 @@ def domain_gap_table(
     return lines
 
 
+def readme_table(data: dict[str, Any]) -> list[str]:
+    """The README's results table: result table 1 without the training and seeds columns."""
+    rows = domain_gap_cells(data)
+    if not rows:
+        return []
+    cells = [["Model", "PhraseBank test", "SEntFiN test", "Drop"], [":---", *[":---:"] * 3]]
+    cells += [[name, *scores] for _, (name, _, *scores) in rows]
+    return ["| " + " | ".join(row) + " |" for row in cells]
+
+
 def sentfin_comparison_lines(
     data: dict[str, Any], name: Callable[[str], str] = display_name
 ) -> list[str]:

@@ -1,4 +1,4 @@
-"""Every number in the prose of the report has a source, and an invented one fails the check."""
+"""Every number in the README's and the report's prose has a source, and an invented one fails."""
 
 import re
 from pathlib import Path
@@ -8,7 +8,7 @@ import scripts.check_claims as check_claims
 
 from news_sentiment.evaluation import prose_numbers
 
-DOCUMENTS = ("docs/report/REPORT.md", "docs/report/main.tex")
+DOCUMENTS = ("README.md", "docs/report/REPORT.md", "docs/report/main.tex")
 NUMBERS, _, _ = check_claims._reported_results()
 
 
@@ -31,7 +31,7 @@ def test_every_number_in_the_prose_changed_to_an_impossible_value_is_caught(name
     tokens = list(prose_numbers.NUMBER.finditer(shown))
 
     assert _errors(name, text) == []
-    assert len(tokens) > 100
+    assert len(tokens) > (100 if name.startswith("docs/") else 10)
     for match in tokens:
         # As many digits as before, so that a year stays a year. No pointer points to 0.
         digit = "0" if len(match.group()) == 1 and match.group() != "0" else "9"
@@ -53,6 +53,7 @@ def test_no_number_hides_among_the_identifiers() -> None:
     numbered = {s for s in skipped if re.search(r"\d", s)}
     known = re.compile(
         r"ADR-0\d\d|F1|SEntFiN 1\.0|\((?:[A-Z][^()]*, )?20\d\d\)|\((?:[A-Z][^()]*, )?1994\)"
+        r"|\]\([^)]*\)|https://\S+|Python 3\.11"  # link targets, and a version
         r"|\\cite\{[a-z]+\d{4}[a-z]+\}|\$S_k\$|\\setcounter\{table\}\{0\}"
     )
 

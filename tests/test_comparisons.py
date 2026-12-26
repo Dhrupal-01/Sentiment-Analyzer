@@ -161,16 +161,7 @@ def _main(data: dict[str, Any], a: str, b: str) -> dict[str, Any]:
     return next(c for c in data["comparisons"] if (c["model_a"], c["model_b"]) == (a, b))
 
 
-def _assert_finbert_after_heading(text: str, finbert: str = "FinBERT") -> None:
-    lines = text.splitlines()
-    heading = next(i for i, line in enumerate(lines) if "Contaminated:" in line)
-    rows = [i for i, line in enumerate(lines) if finbert in line and ("|" in line or "&" in line)]
-    others = [i for i, line in enumerate(lines) if "VADER" in line and ("|" in line or "&" in line)]
-    assert rows and others
-    assert others[0] < heading < rows[0]
-
-
-def test_readme_and_report_show_finbert_apart_and_the_comparisons(
+def test_the_report_shows_the_comparisons_without_finbert(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     check_claims, data = _reports(tmp_path, monkeypatch)
@@ -181,11 +172,10 @@ def test_readme_and_report_show_finbert_apart_and_the_comparisons(
         f"[{main['ci_low']:+.3f}, {main['ci_high']:+.3f}] |"
     )
 
-    _assert_finbert_after_heading(check_claims.generate_readme_results())
-    for text in (check_claims.generate_readme_results(), check_claims.generate_report_appendix()):
-        assert row in text
-        assert "not run: fine_tuned was not evaluated in this run" in text
-        assert not any("FinBERT vs" in line or "vs FinBERT" in line for line in text.splitlines())
+    text = check_claims.generate_report_appendix()
+    assert row in text
+    assert "not run: fine_tuned was not evaluated in this run" in text
+    assert not any("FinBERT vs" in line or "vs FinBERT" in line for line in text.splitlines())
 
 
 def test_comparison_numbers_in_documents_must_come_from_reports(

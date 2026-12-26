@@ -1,11 +1,8 @@
 """Every report table lists the models in one shared order, with honest training labels."""
 
-import json
 import subprocess
 import sys
-from dataclasses import asdict
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -106,20 +103,6 @@ def test_the_faithfulness_tables_follow_the_shared_order(
             for key in ("roberta", "fine_tuned")
         }
         assert first["roberta"] < first["fine_tuned"], text
-
-
-def test_check_claims_tables_follow_the_shared_order(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    import scripts.check_claims as check_claims
-
-    data: dict[str, Any] = {k: [asdict(o) for o in v] for k, v in _results(tmp_path).items()}
-    data["provenance"] = {"run_mode": "real"}
-    (tmp_path / "eval").mkdir()
-    (tmp_path / "eval" / "benchmark_results.json").write_text(json.dumps(data))
-    monkeypatch.setattr(check_claims, "REPORTS_DIR", tmp_path)
-
-    _assert_order_and_labels(check_claims.generate_readme_results())
 
 
 def test_models_trained_on_sentfin_are_named_and_labelled() -> None:

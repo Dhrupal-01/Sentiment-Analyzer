@@ -661,19 +661,6 @@ def _bounds_sentence(example: dict[str, Any]) -> str:
     )
 
 
-def readme_section(faith: dict[str, Any]) -> list[str]:
-    """README: the six main comparisons, with a pointer to the full table."""
-    if not has_results(faith):
-        return [PENDING]
-    return [
-        *main_table(faith),
-        "",
-        "Normalized comprehensiveness by deletion of words (Edin et al.); the full Result "
-        "Table 3 is in "
-        "[docs/report/REPORT.md](docs/report/REPORT.md#4-results).",
-    ]
-
-
 def tex_table(faith: dict[str, Any]) -> str:
     """docs/report/tables/table_faithfulness.tex: Table 3 across both columns."""
     if not has_results(faith):

@@ -20,10 +20,6 @@ from pathlib import Path
 from typing import Any
 
 from news_sentiment.evaluation import faithfulness_tables, prose_numbers
-from news_sentiment.evaluation.comparisons import (
-    CONTAMINATED_HEADING,
-    render_comparisons_markdown,
-)
 from news_sentiment.evaluation.faithfulness import RANDOM
 from news_sentiment.evaluation.faithfulness_stats import BEAM_TOLERANCE, POOLED
 from news_sentiment.evaluation.report_tables import appendix_tables, main_results
@@ -32,13 +28,12 @@ from news_sentiment.evaluation.tables import (
     SeedStats,
     decision_table,
     domain_gap_table,
-    has_sentfin,
+    readme_table,
     run_seed_stats,
-    sentfin_comparison_lines,
     sentfin_seed_stats,
     tex_escape,
 )
-from news_sentiment.models.catalog import DISPLAY_NAMES, ordered, training_label
+from news_sentiment.models.catalog import ordered
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 REPORTS_DIR = ROOT_DIR / "reports"
@@ -569,14 +564,14 @@ def prose_number_errors(rel: Path, text: str, numbers: dict[str, list[float]]) -
 
 
 def check_prose_numbers() -> list[str]:
-    """Every number in the prose of the report has a source, whole numbers included.
+    """Every number in the prose of the README and the report has a source, whole ones too.
 
     _check_prose_results compares the scores of a sentence with reports/. Every other number
     must be a fact that evaluation/prose_numbers.py knows, with the value its source gives.
     """
     numbers, _, _ = _reported_results()
     errors: list[str] = []
-    for path in (DOCS_DIR / "report" / "REPORT.md", DOCS_DIR / "report" / "main.tex"):
+    for path in (README_FILE, DOCS_DIR / "report/REPORT.md", DOCS_DIR / "report/main.tex"):
         if path.exists():
             text = path.read_text(encoding="utf-8")
             errors.extend(prose_number_errors(path.relative_to(ROOT_DIR), text, numbers))
@@ -665,84 +660,8 @@ def check_no_local_paths() -> list[str]:
 
 
 def generate_readme_results() -> str:
-    """Generate the markdown content between <!-- BEGIN:generated:results --> markers."""
-    bench_file = REPORTS_DIR / "eval" / "benchmark_results.json"
-    faith_file = REPORTS_DIR / "explainability" / "faithfulness_results.json"
-
-    bench_data = load_json(bench_file) if bench_file.exists() else {}
-    faith_data = load_json(faith_file) if faith_file.exists() else {}
-
-    lines: list[str] = []
-
-    # 1. Benchmark Results
-    lines.append("### Benchmark Results (Financial PhraseBank Test Split)")
-    lines.append("")
-    extra = _extra_columns()
-    header = [
-        "| Model | Training | Accuracy | Macro-F1 (95% CI) |"
-        + "".join(f" {t} |" for t, _ in extra),
-        "| :--- | :--- | :---: | :---: |" + " :---: |" * len(extra),
-    ]
-
-    def row(item: dict[str, Any]) -> str:
-        m = item["metrics"]
-        lo, hi = m["bootstrap_ci_macro_f1"]
-        name = item["model_name"]
-        training = "Contaminated" if _is_contaminated(item) else training_label(name)
-        return (
-            f"| **{_model_name(name)}** | {training} | {m['accuracy'] * 100:.1f}% | "
-            f"{m['macro_f1']:.3f} [{lo:.3f}, {hi:.3f}] |"
-            + "".join(f" {cell(name)} |" for _, cell in extra)
-        )
-
-    fpb_items = _fpb_results() if bench_data else []
-    if fpb_items:
-        lines.extend(_benchmark_tables(header, row))
-        notes = _extra_column_notes()
-        if notes:
-            lines.extend(line for note in notes for line in ("", note))
-    else:
-        lines.extend([*header, "| *Pending real evaluation runs* | --- | --- | --- |"])
-    if fpb_items and "comparisons" in bench_data:
-        lines.extend(["", "### Comparisons (Financial PhraseBank Test Split)", ""])
-        lines.extend(_comparison_lines())
-    if has_sentfin(bench_data):
-        lines.extend(["", "### Result Table 1: Financial PhraseBank and SEntFiN Single Test", ""])
-        lines.extend(
-            domain_gap_table(bench_data, seeds=sentfin_seed_stats(REPORTS_DIR, _benchmark()))
-        )
-        lines.extend(["", "### Comparisons (SEntFiN Single Test)", ""])
-        lines.extend(sentfin_comparison_lines(bench_data))
-    table_two = decision_table(bench_data)
-    if table_two:
-        lines.extend(
-            ["", "### Result Table 2: Headlines Whose Companies Have Different Labels", ""]
-        )
-        lines.extend(table_two)
-
-    lines.append("")
-
-    # 2. Explanation faithfulness: the six main comparisons, or the pending line
-    lines.append("### Explanation Faithfulness: The Six Main Comparisons (ADR-052)")
-    lines.append("")
-    lines.extend(faithfulness_tables.readme_section(faith_data))
-    lines.append("")
-
-    # 3. Not run, as the reports record it
-    lines.append("### Not Run")
-    sources = [("Evaluation", bench_data, "reports/eval/benchmark_results.json")]
-    # A file without normalized AOPC results holds the old run, whose list is not shown (ADR-062)
-    if faithfulness_tables.has_results(faith_data):
-        sources.append(
-            ("Faithfulness", faith_data, "reports/explainability/faithfulness_results.json")
-        )
-    for label, data, rel in sources:
-        not_run = data.get("not_run") or {}
-        if not_run:
-            lines.extend(["", f"{label} (`{rel}`):"])
-            lines.extend(f"- `{name}`: {reason}" for name, reason in sorted(not_run.items()))
-
-    return "\n".join(lines)
+    """README.md: each model's Macro-F1 on both test sets, and the drop."""
+    return "\n".join(readme_table(_benchmark()))
 
 
 def generate_model_card_results() -> str:
@@ -836,14 +755,6 @@ def generate_model_card_results() -> str:
     return "\n".join(lines)
 
 
-MODEL_NAMES = DISPLAY_NAMES
-ERRORS_PENDING = "*Pending real evaluation runs.*"
-
-
-def _model_name(key: str) -> str:
-    return MODEL_NAMES.get(key, key)
-
-
 def _benchmark() -> dict[str, Any]:
     path = REPORTS_DIR / "eval" / "benchmark_results.json"
     return load_json(path) if path.exists() else {}
@@ -861,10 +772,6 @@ def _fpb_results() -> list[dict[str, Any]]:
     return [by_name[name] for name in ordered(by_name)]
 
 
-def _is_contaminated(item: dict[str, Any]) -> bool:
-    return bool(item.get("contamination", {}).get("is_contaminated"))
-
-
 def _seed_stats() -> SeedStats | None:
     """The seed statistics of the model fine-tuned on the PhraseBank (reports/training/)."""
     return run_seed_stats(
@@ -878,72 +785,6 @@ def _seed_stats() -> SeedStats | None:
 def _near_duplicate_scores() -> dict[str, dict[str, Any]]:
     """Each model's scores without the test near-duplicates of train sentences, if recorded."""
     return dict((_benchmark().get("without_near_duplicates") or {}).get("models", {}))
-
-
-def _extra_columns() -> list[tuple[str, Any]]:
-    """Benchmark-table columns for the seed statistics and the near-duplicate-free scores,
-    each only when reports/ hold its data: (title, cell function of the model key)."""
-    columns: list[tuple[str, Any]] = []
-    stats = _seed_stats()
-    if stats:
-
-        def seed_cell(key: str) -> str:
-            return f"{stats['mean']:.3f} ± {stats['std']:.3f}" if key == "fine_tuned" else "—"
-
-        columns.append((f"Macro-F1, {len(stats['seeds'])} seeds (μ ± σ)", seed_cell))
-    near = _near_duplicate_scores()
-    if near:
-
-        def near_cell(key: str) -> str:
-            scores = near.get(key)
-            if not scores:
-                return "—"
-            lo, hi = scores["bootstrap_ci_macro_f1"]
-            return f"{scores['macro_f1']:.3f} [{lo:.3f}, {hi:.3f}]"
-
-        n = next(iter(near.values()))["sample_size"]
-        columns.append((f"Macro-F1 without near-duplicates (N={n})", near_cell))
-    return columns
-
-
-def _extra_column_notes() -> list[str]:
-    """What the extra columns mean, in one italic line each."""
-    notes: list[str] = []
-    stats = _seed_stats()
-    if stats:
-        seeds = ", ".join(str(s) for s in stats["seeds"])
-        notes.append(
-            f"*{_model_name('fine_tuned')} is seed {stats['best_seed']} of seeds {seeds}, "
-            "chosen on validation Macro-F1; the test split played no part in the choice. Its "
-            f"seeds column is the mean ± standard deviation of the test Macro-F1 of all "
-            f"{len(stats['seeds'])} seeds.*"
-        )
-    excluded = (_benchmark().get("without_near_duplicates") or {}).get("excluded_item_ids", [])
-    if _near_duplicate_scores():
-        notes.append(
-            f"*The near-duplicates column leaves out the {len(excluded)} test sentences that "
-            "`splits.json` lists as near-duplicates of train sentences (ADR-040).*"
-        )
-    return notes
-
-
-def _benchmark_tables(header: list[str], row: Any) -> list[str]:
-    """The results table, then the contaminated model's rows under their own heading."""
-    items = _fpb_results()
-    clean = [row(i) for i in items if not _is_contaminated(i)]
-    contaminated = [row(i) for i in items if _is_contaminated(i)]
-    lines = [*header, *clean]
-    if contaminated:
-        lines.extend(["", CONTAMINATED_HEADING, "", *header, *contaminated])
-    return lines
-
-
-def _comparisons() -> list[dict[str, Any]]:
-    return list(_benchmark().get("comparisons") or [])
-
-
-def _comparison_lines() -> list[str]:
-    return render_comparisons_markdown(_comparisons(), name=_model_name)
 
 
 def generate_report_main_results() -> str:
@@ -1229,11 +1070,11 @@ def main() -> int:
     if not number_errors:
         print("  ✓ Every model with numbers in README, CHANGELOG and docs/ has them in reports/")
 
-    print("[3/5] Checking that every number in the report's prose has a source...")
+    print("[3/5] Checking that every number in the README's and the report's prose has a source...")
     prose_errors = check_prose_numbers()
     all_errors.extend(prose_errors)
     if not prose_errors:
-        print("  ✓ Every number in the prose of docs/report/ is a score or a fact with a source")
+        print("  ✓ Every number in the prose of README.md and docs/report/ has a source")
 
     print("[4/5] Checking for local home-directory paths...")
     path_errors = check_no_local_paths()

@@ -453,6 +453,24 @@ def test_table_one_gives_both_test_sets_and_the_drop(
     assert "Constant baseline (always neutral)" in _row(lines, "Majority baseline")
 
 
+def test_the_readme_table_is_table_one_without_the_training_column(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from news_sentiment.evaluation.tables import domain_gap_cells
+    from news_sentiment.models.catalog import MODEL_ORDER
+
+    check_claims, data = _claims(tmp_path, monkeypatch)
+
+    head, _, *rows = check_claims.generate_readme_results().splitlines()
+
+    assert head == "| Model | PhraseBank test | SEntFiN test | Drop |"
+    cells = [[cell.strip() for cell in row.strip("|").split("|")] for row in rows]
+    assert cells == [[name, *scores] for _, (name, _, *scores) in domain_gap_cells(data)]
+    keys = [key for key, _ in domain_gap_cells(data)]
+    assert keys == [key for key in MODEL_ORDER if key in keys]
+    assert any("(contaminated)" in row for row in rows if row.startswith("| FinBERT |"))
+
+
 def test_table_one_notes_say_how_the_drop_was_resampled_and_who_is_apart(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -495,8 +513,6 @@ def test_generated_documents_carry_table_one_and_pass_the_number_check(
     for name, text in documents.items():
         assert (tex_escape(shown) if name.endswith(".tex") else shown) in text, name
         (tmp_path / "docs" / name).write_text(text + "\n", encoding="utf-8")
-    assert "### Comparisons (SEntFiN Single Test)" in documents["readme.md"]
-    assert "fixed in ADR-049" in documents["readme.md"]
     assert check_claims.check_model_numbers() == []
 
 
@@ -541,20 +557,18 @@ def test_table_one_shows_the_sentfin_model_seed_mean_and_std_next_to_its_best_se
     best = next(o for o in data["sentfin_single_test"] if o["model_name"] == "fine_tuned_sentfin")
     name = display_name("fine_tuned_sentfin")
 
-    for doc in (check_claims.generate_readme_results(), check_claims.generate_report_table_one()):
-        # Result table 1 only: the PhraseBank benchmark table before it has rows of its own.
-        lines = doc.split("Result Table 1")[-1].splitlines()
-        assert (
-            "| SEntFiN single test (N=12) | SEntFiN single test, 3 seeds (μ ± σ) | Drop, "
-            in next(line for line in lines if "Financial PhraseBank test (N=" in line)
-        )
-        assert f"| {_cell(best)} | 0.778 ± 0.012 | — |" in _row(lines, name)
-        assert _seeds_cell(_row(lines, "Fine-tuned DistilRoBERTa")) == "—"
-        assert _seeds_cell(_row(lines, "TF-IDF + logistic regression (SEntFiN)")) == "—"
-        assert (
-            f"*{name} is seed 43 of seeds 42, 43, 44, chosen on SEntFiN validation Macro-F1; "
-            "SEntFiN test played no part in the choice." in doc
-        )
+    doc = check_claims.generate_report_table_one()
+    lines = doc.splitlines()
+    assert (
+        "| SEntFiN single test (N=12) | SEntFiN single test, 3 seeds (μ ± σ) | Drop, " in lines[0]
+    )
+    assert f"| {_cell(best)} | 0.778 ± 0.012 | — |" in _row(lines, name)
+    assert _seeds_cell(_row(lines, "Fine-tuned DistilRoBERTa")) == "—"
+    assert _seeds_cell(_row(lines, "TF-IDF + logistic regression (SEntFiN)")) == "—"
+    assert (
+        f"*{name} is seed 43 of seeds 42, 43, 44, chosen on SEntFiN validation Macro-F1; "
+        "SEntFiN test played no part in the choice." in doc
+    )
     latex = generate_domain_gap_table(data, seeds=sentfin_seed_stats(tmp_path / "reports", data))
     assert f"Over its 3 seeds, {name} scores 0.778 $\\pm$ 0.012 on SEntFiN single test." in latex
 
@@ -564,11 +578,8 @@ def test_sentfin_seed_mean_and_std_pass_the_number_check_and_others_do_not(
 ) -> None:
     check_claims, _ = _claims(tmp_path, monkeypatch, sentfin_model=True)
     _seed_summary(tmp_path)
-    for name, text in {
-        "readme.md": check_claims.generate_readme_results(),
-        "report.md": check_claims.generate_report_table_one(),
-    }.items():
-        (tmp_path / "docs" / name).write_text(text + "\n", encoding="utf-8")
+    text = check_claims.generate_report_table_one()
+    (tmp_path / "docs" / "report.md").write_text(text + "\n", encoding="utf-8")
 
     assert check_claims.check_model_numbers() == []
     errors = _error_lines(
@@ -592,7 +603,6 @@ def test_sentfin_seed_stats_are_left_out_unless_the_summary_is_of_the_scored_wei
     if summary is not None:
         _seed_summary(tmp_path, **summary)
 
-    assert "seeds (μ ± σ)" not in check_claims.generate_readme_results()
     assert "seeds (μ ± σ)" not in check_claims.generate_report_table_one()
 
 

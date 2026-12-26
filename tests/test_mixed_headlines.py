@@ -236,7 +236,6 @@ def test_generated_documents_carry_table_two_and_pass_the_number_check(
     ceiling = "| Ceiling: best one-label model |"
     latex = generate_decision_table(data)
     documents = {
-        "readme.md": check_claims.generate_readme_results(),
         "report.md": check_claims.generate_report_table_two(),
     }
 
