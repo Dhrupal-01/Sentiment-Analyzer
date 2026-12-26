@@ -104,4 +104,29 @@ make run-api   # http://127.0.0.1:8000/docs
 
 `ACTIVE_MODELS` (for example `ACTIVE_MODELS='["vader"]'`) limits which models the API loads, which keeps its memory use down.
 
+The `newsent` command does the same work without the API. `newsent --help` lists every command:
+
+```bash
+newsent topics add "markets" --query "stocks OR economy OR inflation"
+newsent collect --source gdelt --limit 50   # headlines for every active topic
+newsent analyze --model vader               # label the stored headlines
+newsent explain "Tech stocks rally as market confidence improves" --model vader --method occlusion
+newsent compare --topic markets             # how often the models agree
+```
+
 **No scheduled collection**: The GitHub Actions workflow that called a deployed API every day is deleted (ADR-068). `newsent collect` and `scripts/scheduled_collection.sh` still run by hand. No outlet's terms allow collecting news every night (ADR-047), so check a source's terms before you collect from it.
+
+---
+
+## 4. Where the code is
+
+| Folder | What it does |
+| :--- | :--- |
+| `src/news_sentiment/models/` | The models behind one interface, `SentimentModel`, and the registry that loads them |
+| `src/news_sentiment/explain/` | The three explanation methods: occlusion, Integrated Gradients and SHAP |
+| `src/news_sentiment/evaluation/` | Scores, intervals, comparisons, faithfulness, and the tables of every document |
+| `src/news_sentiment/sources/` | The collectors: GDELT, RSS and NewsAPI |
+| `src/news_sentiment/storage/` | The database (SQLAlchemy, with Alembic migrations) |
+| `src/news_sentiment/api/`, `src/news_sentiment/cli.py` | The API and the `newsent` command |
+| `scripts/` | The scripts that train, evaluate, write `reports/` and build the site's data |
+| `frontend/` | The static site (React and TypeScript, built with Vite) |
