@@ -23,7 +23,7 @@ WORDS = {
     )
 }
 _WORD = "|".join(WORDS)
-NUMBER = re.compile(r"(?<![\w.])[+-]?\d[\d,]*(?:\.\d+)?(?!\w)")
+NUMBER = re.compile(r"(?<![\w.])[+-]?\d[\d,]*(?:\.\d+)?")
 
 # What holds digits but states no number: blanked before the numbers are looked for.
 _IDENTIFIERS = re.compile(
@@ -41,7 +41,7 @@ _COMMENT_OR_BLOCK = re.compile(
     r"|(?m:^%[^\n]*$)",  # DOTALL: a dot would run past the end of the comment
     re.DOTALL,
 )
-_TABLE_ROW = re.compile(r"(?m)^\s*\|.*$")
+_TABLE_ROW = re.compile(r"(?m)^\s*\|.*$|\\begin\{tabular\}")
 # The number of a heading or of a list item
 _ENUMERATOR = re.compile(r"(?m)^(\s*(?:#+ )?)\d+\.(?= )")
 
@@ -154,9 +154,8 @@ FACTS = (
     _fact(r"\b(WORD) random orders", _config("random_orders"), "faithfulness_results.json"),
     _fact(r"\b(WORD) seeds", _seeds, "run_summary.json"),
     _fact(
-        r"\b(WORD) (?:models|transformers)(?= |,|\.|;)",
-        # The four transformers of the faithfulness run, or the two that this project trained
-        lambda root: [float(len(_faith(root)["results"]["pooled_models"])), 2.0],
+        r"\b(?:over (?:the )?(WORD) models|(WORD) transformers)\b",
+        lambda root: [float(len(_faith(root)["results"]["pooled_models"]))],
         "faithfulness_results.json, pooled_models",
     ),
     _fact(
@@ -186,6 +185,13 @@ def prose(text: str) -> str:
     for not_prose in (_COMMENT_OR_BLOCK, _TABLE_ROW, _ENUMERATOR):
         text = not_prose.sub(_blank, text)
     return text
+
+
+def typed_tables(text: str) -> list[int]:
+    """The lines of a document that start a table outside its generated sections."""
+    kept = _COMMENT_OR_BLOCK.sub(_blank, text)
+    lines = [kept[: m.start()].count("\n") + 1 for m in _TABLE_ROW.finditer(kept)]
+    return [line for line in lines if line - 1 not in lines]
 
 
 def _value(token: str) -> float:

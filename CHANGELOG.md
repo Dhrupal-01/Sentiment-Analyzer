@@ -26,7 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `make report` compiles it, and CI does too.
   - Every reference was checked.
 - The README (2026-12-26, ADR-080) is under 600 words and starts with the finding.
-- `scripts/check_claims.py` also fails on any number in the README's or the report's prose that has no known source (2026-12-26, ADR-077).
+- `scripts/check_claims.py` also fails on a number in the README's or the report's prose that has no known source, and on a table there that no script wrote (2026-12-26, ADR-077, which lists what it does not catch).
 
 ### Removed
 - Six documents from `docs/` (2026-12-26, ADR-081): `ARCHITECTURE.md`, `AUDIT.md`, `ERROR_ANALYSIS.md`, `EVALUATION.md`, `LABELING_GUIDE.md` and `TRAINING.md`. What was useful moved to the documents that stay.

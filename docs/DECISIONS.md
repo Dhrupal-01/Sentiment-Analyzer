@@ -1293,7 +1293,13 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
 - **Decision**: In `README.md`, `docs/report/REPORT.md` and `docs/report/main.tex`, a number in the prose that is not a score must match a known phrase in `src/news_sentiment/evaluation/prose_numbers.py`. Each phrase names its source, such as a file in `reports/`, a dataset's `metadata.json` or the code's own setting, and the number must equal the value there. Any other number is an error.
   - A test changes every number in the three documents, one at a time, to an impossible value and expects an error each time.
   - Another test compares the prose of `REPORT.md` with that of `main.tex`.
-- **Reasoning**: A number without a source now fails as soon as it is typed, and a source that changes makes its sentence fail.
+  - A table outside the generated sections of these documents is an error.
+- **What it does not catch**:
+  - a number written as a word, unless a known phrase holds it;
+  - a real score of the right model given for the wrong test set or metric;
+  - numbers in code or maths;
+  - numbers in the other documents' prose that no sentence ties to a model and a metric. In `MODEL_CARD.md` and `DATA_CARD.md` the counts of the two datasets are generated, but the settings are typed.
+- **Reasoning**: Most typed numbers now fail as soon as they are typed, and a source that changes makes its sentence fail. A reviewer must still read the cases above.
 - **Alternatives Rejected**:
   - **Allowing any number that appears somewhere in `reports/`**: Rejected. The files hold thousands of numbers, so almost any small one would pass.
   - **Generating every sentence with a number**: Rejected. The author's approved text is written by hand and must stay word for word.

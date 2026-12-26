@@ -122,3 +122,25 @@ def test_both_versions_of_the_report_say_the_same() -> None:
 
     assert generated["REPORT.md"] == generated["main.tex"]
     assert len(generated["main.tex"]) > 100
+
+
+@pytest.mark.parametrize(
+    ("name", "table"),
+    [
+        ("README.md", "| Crowd | 0.98 |"),
+        ("docs/report/REPORT.md", "| Crowd | 0.98 |"),
+        ("docs/report/main.tex", "\\begin{tabular}{lc}\nCrowd & 0.98 \\\\\n\\end{tabular}"),
+    ],
+)
+def test_a_table_outside_the_generated_sections_is_an_error(name: str, table: str) -> None:
+    text = Path(name).read_text(encoding="utf-8")
+    end = text.rindex("\\end{document}") if name.endswith(".tex") else len(text)
+
+    errors = _errors(name, text[:end] + f"\n{table}\n" + text[end:])
+
+    assert [e for e in errors if "table is not generated" in e]
+
+
+@pytest.mark.parametrize("claim", ["It is 40x faster.", "It read 31K headlines.", "The 3rd run."])
+def test_a_number_with_letters_after_it_is_still_a_number(claim: str) -> None:
+    assert _errors("docs/x.md", claim + "\n")

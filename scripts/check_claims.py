@@ -551,7 +551,10 @@ def _is_score_sentence(sentence: str, numbers: dict[str, list[float]]) -> bool:
 
 def prose_number_errors(rel: Path, text: str, numbers: dict[str, list[float]]) -> list[str]:
     """The numbers in the prose of a document that are neither a score nor a known fact."""
-    errors: list[str] = []
+    errors = [
+        f"{rel}:{line_no}: this table is not generated (see evaluation/prose_numbers.py)"
+        for line_no in prose_numbers.typed_tables(text)
+    ]
     for line_no, sentence in _prose_sentences(prose_numbers.prose(text).splitlines()):
         scores = (
             {m.start() for m in RESULT_NUMBER.finditer(sentence)}
