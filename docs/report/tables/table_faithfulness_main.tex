@@ -1,0 +1,22 @@
+\begin{table*}[t]
+\centering
+\caption{The six main comparisons in normalized comprehensiveness, fixed before any run (ADR-052), then, exploratory, comparisons 4 to 6 on the headlines with exact bounds only (12 words or fewer, ADR-063). Each interval comes from 10,000 resamples: comparisons 1 to 3 are paired by headline, and 4 to 6 resample each set on its own.}
+\label{tab:faithfulness_main}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.36\textwidth}>{\raggedright\arraybackslash}p{0.2\textwidth}cc}
+\toprule
+Main comparison (ADR-052) & Model & Difference [95\% CI] & CI excludes zero \\
+\midrule
+1. SHAP $-$ Integrated Gradients, SEntFiN single test & Averaged over the four models & +0.155 [+0.137, +0.174] & yes \\
+2. Occlusion $-$ Integrated Gradients, SEntFiN single test & Averaged over the four models & +0.036 [+0.013, +0.058] & yes \\
+3. Occlusion $-$ SHAP, SEntFiN single test & Averaged over the four models & $-$0.119 [$-$0.139, $-$0.101] & yes \\
+4. Occlusion: PhraseBank, 19 words or fewer $-$ SEntFiN single test & Fine-tuned DistilRoBERTa & $-$0.214 [$-$0.292, $-$0.140] & yes \\
+5. Integrated Gradients: PhraseBank, 19 words or fewer $-$ SEntFiN single test & Fine-tuned DistilRoBERTa & $-$0.154 [$-$0.238, $-$0.071] & yes \\
+6. SHAP: PhraseBank, 19 words or fewer $-$ SEntFiN single test & Fine-tuned DistilRoBERTa & $-$0.206 [$-$0.272, $-$0.140] & yes \\
+4. Occlusion: PhraseBank, 19 words or fewer $-$ SEntFiN single test, exact bounds only & Fine-tuned DistilRoBERTa & $-$0.148 [$-$0.262, $-$0.036] & yes \\
+5. Integrated Gradients: PhraseBank, 19 words or fewer $-$ SEntFiN single test, exact bounds only & Fine-tuned DistilRoBERTa & $-$0.125 [$-$0.246, $-$0.008] & yes \\
+6. SHAP: PhraseBank, 19 words or fewer $-$ SEntFiN single test, exact bounds only & Fine-tuned DistilRoBERTa & $-$0.121 [$-$0.205, $-$0.036] & yes \\
+\bottomrule
+\end{tabular}
+\end{table*}

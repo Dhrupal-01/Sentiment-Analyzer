@@ -1,0 +1,17 @@
+\begin{table*}[t]
+\centering
+\caption{The error of Integrated Gradients' sum (exploratory, ADR-066): the median over headlines of the gap between the sum of the weights and the change of the explained probability along the path, relative to that change, then the share of headlines above 5\%. A large error points to too few steps rather than to a weak method.}
+\label{tab:faithfulness_ig_sum}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccc}
+\toprule
+Model & PhraseBank test & PhraseBank, 19 words or fewer & SEntFiN single test \\
+\midrule
+Twitter-RoBERTa & 0.753\% $\cdot$ 15.7\% & 0.758\% $\cdot$ 14.4\% & 0.732\% $\cdot$ 13.5\% \\
+Fine-tuned DistilRoBERTa & 0.026\% $\cdot$ 39.3\% & 0.020\% $\cdot$ 27.4\% & 4.565\% $\cdot$ 49.5\% \\
+FinBERT & 3.589\% $\cdot$ 42.7\% & 3.385\% $\cdot$ 40.4\% & 2.134\% $\cdot$ 36.5\% \\
+DistilRoBERTa fine-tuned on SEntFiN & 0.001\% $\cdot$ 5.8\% & 0.000\% $\cdot$ 6.2\% & 0.006\% $\cdot$ 12.0\% \\
+\bottomrule
+\end{tabular}
+\end{table*}

@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 
 from news_sentiment.evaluation import faithfulness_tables as tables
+from news_sentiment.evaluation.tables import tex_escape
 from tests.faithfulness_fakes import fake_run
 
 GENERATED_DOCS = (
@@ -123,7 +124,7 @@ def test_report_audit_and_latex_numbers_are_generated_from_reports(
     bench_path = tmp_path / "reports" / "eval" / "benchmark_results.json"
     bench = json.loads(bench_path.read_text(encoding="utf-8"))
     vader = bench["financial_phrasebank"][0]
-    vader["metrics"]["accuracy"] = 0.6123
+    vader["metrics"].update(accuracy=0.6123, macro_f1=0.6123)
     vader["error_analysis"]["total_errors"] = 133
     bench_path.write_text(json.dumps(bench), encoding="utf-8")
     # A normalized AOPC results file, written by the real script on made-up headlines
@@ -147,14 +148,14 @@ def test_report_audit_and_latex_numbers_are_generated_from_reports(
     tex = (tmp_path / "docs/report/main.tex").read_text(encoding="utf-8")
     audit = (tmp_path / "docs/AUDIT.md").read_text(encoding="utf-8")
     explain = (tmp_path / "docs/EXPLAINABILITY.md").read_text(encoding="utf-8")
-    for text, accuracy in ((report, "61.2%"), (tex, "61.2\\%"), (audit, "61.2%")):
-        assert accuracy in text
+    assert "61.2%" in audit and "| 0.612 [" in report
     assert "| 133 |" in audit
     assert tables.explainability_results(faith) in explain
     assert tables.worked_example_section(faith) in explain
     assert "\n".join(tables.readme_section(faith)) in readme
-    assert tables.report_section(faith) in report
-    assert tables.tex_summary(faith) in tex
+    assert tables.report_table_three(faith) in report
+    for sentence in tables.main_sentences(faith):
+        assert sentence in report and tex_escape(sentence) in tex
     assert tables.audit_rows(faith) and all(row in audit for row in tables.audit_rows(faith))
     for text in (readme, report, tex, audit, explain):
         assert tables.PENDING not in text and "% Faithful" not in text
@@ -184,7 +185,7 @@ def test_every_generated_faithfulness_number_passes_the_number_check(
     # A wrong number in a generated section is still caught
     report = tmp_path / "docs/report/REPORT.md"
     text = report.read_text(encoding="utf-8")
-    first = re.compile(r"\d\.\d{3}").search(text, text.index("BEGIN:generated:report_faithfulness"))
+    first = re.compile(r"\d\.\d{3}").search(text, text.index("BEGIN:generated:report_table_3"))
     assert first is not None
     report.write_text(text[: first.start()] + "9.999" + text[first.end() :], encoding="utf-8")
     assert _on_generated_lines(check_claims.check_model_numbers(), tmp_path) != []
@@ -228,8 +229,10 @@ def test_the_old_faithfulness_run_is_shown_nowhere(
     assert tables.PENDING in readme
     for text in (
         readme,
-        check_claims.generate_report_faithfulness(),
-        check_claims.generate_tex_faithfulness_summary(),
+        check_claims.generate_report_table_three(),
+        check_claims.generate_report_main_results(),
+        check_claims.generate_tex_main_results(),
+        check_claims.generate_report_appendix(),
         check_claims.generate_audit_numbers(),
     ):
         assert "0.2725" not in text and "73.3" not in text
@@ -876,7 +879,6 @@ def test_results_table_gives_scores_without_the_test_near_duplicates(
     section = bench["without_near_duplicates"]
 
     readme = check_claims.generate_readme_results()
-    report = check_claims.generate_report_benchmark()
 
     n = section["models"]["fine_tuned"]["sample_size"]
     assert f"without near-duplicates (N={n})" in readme
@@ -885,9 +887,6 @@ def test_results_table_gives_scores_without_the_test_near_duplicates(
         cell = f"{scores['macro_f1']:.3f} [{lo:.3f}, {hi:.3f}]"
         display = check_claims._model_name(name)
         assert cell in _row(readme, display)
-        assert cell in next(
-            line for line in report.splitlines() if line.startswith(f"| {display} |")
-        )
 
 
 def test_seed_statistics_need_the_evaluated_weights(
@@ -906,19 +905,17 @@ def test_seed_statistics_need_the_evaluated_weights(
     assert "chosen on validation" not in check_claims.generate_readme_results()
 
 
-def test_the_tex_summary_and_model_card_give_the_seed_choice_and_near_duplicate_score(
+def test_the_model_card_gives_the_seed_choice_and_near_duplicate_score(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     check_claims = _reports_tree(tmp_path, monkeypatch)
     bench = json.loads((tmp_path / "reports/eval/benchmark_results.json").read_text())
     scores = bench["without_near_duplicates"]["models"]["fine_tuned"]
 
-    tex = check_claims.generate_tex_benchmark_summary()
     card = check_claims.generate_model_card_results()
 
-    for text in (tex, card):
-        assert "chosen on validation Macro-F1" in text
-        assert f"{scores['macro_f1']:.3f}" in text
+    assert "chosen on validation Macro-F1" in card
+    assert f"{scores['macro_f1']:.3f}" in card
 
 
 def test_documents_may_cite_the_scores_without_near_duplicates(

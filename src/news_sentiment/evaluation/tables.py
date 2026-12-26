@@ -11,6 +11,7 @@ model's accuracy per company decision on SEntFiN, next to the best a one-label m
 import json
 import re
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from news_sentiment.evaluation.comparisons import render_comparisons_markdown
@@ -267,75 +268,11 @@ def tex_escape(text: str) -> str:
         ("`", ""),
         ("—", "---"),
         ("−", "$-$"),
+        ("±", "$\\pm$"),
+        ("·", "$\\cdot$"),
     ):
         text = text.replace(old, new)
     return _NEGATIVE.sub("$-$", text)
-
-
-def domain_gap_tex_sentences(data: dict[str, Any], seeds: SeedStats | None = None) -> list[str]:
-    """main.tex: one sentence per line for each SEntFiN result, then the main comparisons.
-
-    A line holds the numbers of the models it names only, so the number check can read it.
-    With seeds, the model fine-tuned on SEntFiN also gets its seed mean and std.
-    """
-    sentfin = _scored(data, SENTFIN_TEST_KEY)
-    if not sentfin:
-        return []
-    drops = (data.get(DROP_KEY) or {}).get("models", {})
-    sentences = []
-    for key in ordered(sentfin):
-        m = sentfin[key]["metrics"]
-        lo, hi = m["bootstrap_ci_macro_f1"]
-        name = tex_escape(display_name(key))
-        sentences.append(
-            f"On SEntFiN single test ($N={m['sample_size']}$), {name} achieved "
-            f"{m['accuracy'] * 100:.1f}\\% accuracy and a Macro-F1 of ${m['macro_f1']:.3f}$ "
-            f"[95\\% CI: ${lo:.3f}, {hi:.3f}$]."
-        )
-        if seeds and key == SEEDED_SENTFIN_MODEL:
-            sentences.append(
-                f"{tex_escape(_seed_choice(seeds))}; over the {len(seeds['seeds'])} seeds, "
-                "its SEntFiN single test Macro-F1 is "
-                f"${seeds['mean']:.3f} \\pm {seeds['std']:.3f}$ (mean $\\pm$ standard deviation)."
-            )
-        drop = drops.get(key) or {}
-        if "difference" in drop:
-            kind = "main" if key in MAIN_DROPS else "exploratory"
-            sentences.append(
-                f"The drop of {name} from the PhraseBank test split to SEntFiN single test "
-                f"({kind}) is ${drop['difference']:+.3f}$ "
-                f"[95\\% CI: ${drop['ci_low']:+.3f}, {drop['ci_high']:+.3f}$]."
-            )
-        elif "not_reported" in drop:
-            sentences.append(
-                f"The drop of {name} is not reported: it was trained on the Financial PhraseBank."
-            )
-    run = next((d for d in drops.values() if "n_resamples" in d), None)
-    if run:
-        sentences.append(
-            f"Each drop comes from {run['n_resamples']:,} resamples that draw each test set on "
-            "its own."
-        )
-    for key, reason in sorted(_not_run_models(data).items()):
-        reason = tex_escape(reason).rstrip(".")
-        sentences.append(f"{tex_escape(display_name(key))} was not run: {reason}.")
-    for c in data.get("sentfin_comparisons") or []:
-        if c["kind"] != "main":
-            continue
-        a, b = (tex_escape(display_name(c[k])) for k in ("model_a", "model_b"))
-        pair = f"{a} with {b}"
-        if "difference" in c:
-            sentences.append(
-                f"In the main comparison on SEntFiN single test of {pair}, the Macro-F1 "
-                f"difference is ${c['difference']:+.3f}$ "
-                f"[95\\% CI: ${c['ci_low']:+.3f}, {c['ci_high']:+.3f}$]."
-            )
-        else:
-            sentences.append(
-                f"The main comparison on SEntFiN single test of {pair} was not run: "
-                f"{tex_escape(c['not_run']).rstrip('.')}."
-            )
-    return sentences
 
 
 DECISIONS_KEY = "sentfin_decision_accuracy"
@@ -410,3 +347,38 @@ def decision_table(data: dict[str, Any], name: Callable[[str], str] | None = Non
     for note in decision_notes(data):
         lines.extend(["", f"*{note}*"])
     return lines
+
+
+def run_seed_stats(
+    summary_path: Path, test_key: str, model: str, items: list[dict[str, Any]]
+) -> SeedStats | None:
+    """A training run's seeds and test Macro-F1 mean and std, from its run_summary.json, if its
+    best weights are the model scored in items (same SHA-256); otherwise None, so statistics of
+    one run are never shown next to the score of other weights."""
+    if not summary_path.exists():
+        return None
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    test = summary.get(test_key)
+    sha = summary.get("best_checkpoint_sha256")
+    if summary.get("provenance", {}).get("run_mode") != "real" or not test or not sha:
+        return None
+    item = next((i for i in items if i.get("model_name") == model), None)
+    if not item or item.get("model_version") != f"{model}@sha256:{sha}":
+        return None
+    return {
+        "best_seed": summary["best_seed"],
+        "seeds": list(summary["seeds"]),
+        "mean": test["macro_f1_mean"],
+        "std": test["macro_f1_std"],
+    }
+
+
+def sentfin_seed_stats(reports_dir: Path, data: dict[str, Any]) -> SeedStats | None:
+    """The seed statistics of the model fine-tuned on SEntFiN (reports/training_sentfin/),
+    shown in result table 1 next to its best seed's SEntFiN single test score."""
+    return run_seed_stats(
+        reports_dir / "training_sentfin" / "run_summary.json",
+        "sentfin_single_test_metrics",
+        SEEDED_SENTFIN_MODEL,
+        list(data.get(SENTFIN_TEST_KEY) or []),
+    )

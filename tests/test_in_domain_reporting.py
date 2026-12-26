@@ -223,16 +223,6 @@ def test_runner_markdown_has_no_prewritten_findings(tmp_path: Path) -> None:
     assert "In-domain headlines (N=5)" in md
 
 
-def test_report_figures_have_no_prewritten_findings(tmp_path: Path) -> None:
-    from scripts.report_figures import generate_benchmark_table
-
-    results = {k: [asdict(o) for o in v] for k, v in _evaluations(tmp_path).items()}
-    bench_latex, bench_md = generate_benchmark_table(results)
-
-    for text in (bench_latex, bench_md):
-        _assert_no_prewritten_findings(text)
-
-
 # --------------------------------------------------------------------------------------
 # Item 6: with no in-domain set, write null and leave the rows out everywhere
 # --------------------------------------------------------------------------------------

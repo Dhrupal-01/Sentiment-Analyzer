@@ -30,10 +30,10 @@ def test_without_normalized_aopc_results_every_section_says_it_is_pending(
 ) -> None:
     """In PR A reports/ still hold the old VADER run: none of its numbers is shown."""
     for text in (
-        tables.report_section(old),
+        tables.report_table_three(old),
         tables.explainability_results(old),
         tables.worked_example_section(old),
-        tables.tex_summary(old),
+        " ".join(tables.main_sentences(old)),
         tables.tex_table(old),
         "\n".join(tables.readme_section(old)),
     ):
@@ -82,7 +82,7 @@ def test_a_partial_run_says_so_in_every_caption(faith: dict[str, Any]) -> None:
 
     assert "partial run" in note and "first 2 headlines" in note
     assert "partial run" in tables.tex_table(faith)
-    assert "partial run" in tables.report_section(faith)
+    assert "partial run" in tables.report_table_three(faith)
 
 
 def test_an_undefined_score_is_a_dash(faith: dict[str, Any]) -> None:
@@ -123,17 +123,17 @@ def test_a_main_comparison_that_ran_without_a_score_is_not_called_not_run(
     assert "not run" not in row and "no headline had a score" in row
 
 
-def test_main_tex_gives_no_interval_to_a_comparison_without_a_score(
-    faith: dict[str, Any],
-) -> None:
-    """With no score there is no interval, so main.tex must not say it includes zero."""
-    main_4 = next(c for c in faith["results"]["comparisons"] if c["id"] == "main_4")
-    main_4.update(mean=None, ci_low=None, ci_high=None, ci_excludes_zero=None)
+def test_the_main_results_name_a_comparison_without_a_value(faith: dict[str, Any]) -> None:
+    """IG did not run on the fake models, and no value is made up for it."""
+    comparisons = {c["id"]: c for c in faith["results"]["comparisons"] if c["kind"] == "main"}
 
-    text = tables.tex_summary(faith)
+    methods, sets = tables.main_sentences(faith)
 
-    assert "(no headline had a score)." in text
-    assert "(no headline had a score); the interval" not in text
+    assert "not available for SHAP − Integrated Gradients" in methods
+    assert f"{_cell(comparisons['main_3'], '+')} for occlusion − SHAP" in methods
+    assert f"{_cell(comparisons['main_4'], '+')} with occlusion" in sets
+    assert "not available with Integrated Gradients" in sets
+    assert "PhraseBank sentences of 3 words or fewer" in sets
 
 
 @pytest.mark.parametrize(
@@ -174,10 +174,10 @@ def test_the_results_and_every_caption_of_table_3_label_the_approximations(
 
     assert faith["approximations"] == {"shap": APPROXIMATIONS["shap"]}
     note = f"SHAP is an approximation: {APPROXIMATIONS['shap']}."
-    assert note in tables.report_section(faith)
+    assert note in tables.report_table_three(faith)
     assert tables.explainability_results(faith).count(note) == 2  # with sufficiency
     assert tex_escape(note) in tables.tex_table(faith)
-    assert "Occlusion is an approximation" not in tables.report_section(faith)
+    assert "Occlusion is an approximation" not in tables.explainability_results(faith)
 
 
 IG_CELLS = {  # SteppedIG: 2% per word, and the one-word headline is undefined
@@ -196,28 +196,22 @@ def test_the_error_of_igs_sum_is_shown_per_model_and_set_after_the_main_comparis
     check = faith["results"]["ig_sum"]["models"]
     assert check["roberta"]["sentfin_single_test"]["median"] == pytest.approx(0.04)
     assert check["roberta"]["sentfin_single_test"]["share_above"] == pytest.approx(1 / 3)
-    report = tables.report_section(faith)
+    lines, note = tables.ig_sum_error(faith)
     explain = tables.explainability_results(faith)
-    tex = tables.tex_summary(faith)
 
     cells = " | ".join(IG_CELLS[k] for k in IG_CELLS)
     for name in ("Twitter-RoBERTa", "Fine-tuned DistilRoBERTa"):
         row = f"| {name} | {cells} |"
-        assert row in report and row in explain
-        assert report.index("| 6.") < report.index(row)
-        assert f"{name}'s sum error: PhraseBank test median 6.000\\% and 100.0\\% above" in tex
-    for text in (report, explain):
+        assert row in lines and row in explain
+        assert explain.index("| 6.") < explain.index(row)
+    for text in (note, explain):
         assert "exploratory, ADR-066" in text and "above 5%" in text
 
 
 def test_without_integrated_gradients_no_sum_error_is_shown(faith: dict[str, Any]) -> None:
     assert faith["results"]["ig_sum"] is None
-    for text in (
-        tables.report_section(faith),
-        tables.explainability_results(faith),
-        tables.tex_summary(faith),
-    ):
-        assert "sum error" not in text
+    assert tables.ig_sum_error(faith) == ([], "")
+    assert "ADR-066" not in tables.explainability_results(faith)
 
 
 def test_the_check_names_the_word_limit_of_the_run(faith: dict[str, Any]) -> None:
@@ -239,10 +233,12 @@ def test_every_number_in_the_sections_is_a_value_in_the_results(faith: dict[str,
         + check_claims._numbers_in(faith["sets"])
     )
     texts = [
-        tables.report_section(faith),
+        tables.report_table_three(faith),
         tables.explainability_results(faith),
         tables.worked_example_section(faith),
-        tables.tex_summary(faith),
+        " ".join(tables.main_sentences(faith)),
+        "\n".join(tables.main_comparisons(faith)[0]),
+        "\n".join(tables.method_differences(faith)[0]),
         tables.tex_table(faith),
         "\n".join(tables.readme_section(faith)),
         "\n".join(tables.audit_rows(faith)),
@@ -256,7 +252,7 @@ def test_every_number_in_the_sections_is_a_value_in_the_results(faith: dict[str,
 def test_the_exclusions_and_the_beam_check_are_reported(faith: dict[str, Any]) -> None:
     """Headline 4 ("up") has one word, so its bounds are equal for both models; it is short
     enough to be in the short PhraseBank set as well."""
-    text = tables.report_section(faith)
+    text = tables.explainability_results(faith)
     check = faith["results"]["beam_check"]
 
     assert "| Twitter-RoBERTa | 1 | 1 | 0 |" in text
@@ -266,7 +262,7 @@ def test_the_exclusions_and_the_beam_check_are_reported(faith: dict[str, Any]) -
 
 
 def test_the_models_not_run_are_named_with_their_reason(faith: dict[str, Any]) -> None:
-    text = tables.report_section(faith)
+    text = tables.explainability_results(faith)
 
     assert "`vader`: not requested in this run" in text
 
@@ -337,7 +333,7 @@ def test_the_share_of_exact_bounds_is_shown_next_to_table_three(faith: dict[str,
     """Every made-up headline has 4 words or fewer, so every bound is exact."""
     share = faith["results"]["exact_bounds"]
     lines = tables.exact_share_table(faith)
-    text = tables.report_section(faith)
+    text = tables.report_table_three(faith)
 
     assert lines[0] == "| Set | Headlines with exact bounds | Share of the set |"
     pb = share[PB]
@@ -345,8 +341,7 @@ def test_the_share_of_exact_bounds_is_shown_next_to_table_three(faith: dict[str,
     assert "\n".join(lines) in text
     assert "\n".join(lines) in tables.explainability_results(faith)
     caption = tables._caption(faith, "comprehensiveness")
-    differences = tables.method_difference_table(faith, "comprehensiveness")[0]
-    assert text.index(caption) < text.index(lines[0]) < text.index(differences)
+    assert text.index(caption) < text.index(lines[0])
 
 
 def test_the_bounds_are_named_in_every_caption_of_table_three(faith: dict[str, Any]) -> None:
@@ -372,10 +367,10 @@ def test_comparisons_4_to_6_on_exact_bounds_only_are_shown_as_exploratory(
     assert _cell(only["occlusion"], "+") in rows[0]
     assert "not run" in rows[1]
     assert _cell(only["shap"], "+") in rows[2]
-    for text in (tables.report_section(faith), tables.explainability_results(faith)):
-        assert "\n".join(lines) in text
-    assert "exact bounds only" in tables.tex_summary(faith)
-    assert _cell(only["shap"], "+") in tables.tex_summary(faith)
+    assert "\n".join(lines) in tables.explainability_results(faith)
+    report = "\n".join(tables.main_comparisons(faith)[0])
+    assert "exact bounds only" in report
+    assert _cell(only["shap"], "+") in report
 
 
 def test_a_failed_beam_check_is_reported_as_failed_with_its_gaps(faith: dict[str, Any]) -> None:
@@ -436,5 +431,5 @@ def test_the_latex_table_is_set_small_enough_for_the_page(faith: dict[str, Any])
     narrower columns fits, as a tectonic build of main.tex showed."""
     tex = tables.tex_table(faith)
 
-    assert "\\footnotesize\n\\setlength{\\tabcolsep}{4pt}\n" in tex
+    assert "\\footnotesize\n\\setlength{\\tabcolsep}{3pt}\n" in tex
     assert "\\small" not in tex

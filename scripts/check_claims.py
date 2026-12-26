@@ -26,14 +26,18 @@ from news_sentiment.evaluation.comparisons import (
 )
 from news_sentiment.evaluation.faithfulness import RANDOM
 from news_sentiment.evaluation.faithfulness_stats import BEAM_TOLERANCE, POOLED
+from news_sentiment.evaluation.report_tables import appendix_tables, main_results
 from news_sentiment.evaluation.tables import (
     DECISION_SET_TITLES,
     SEEDED_SENTFIN_MODEL,
+    SeedStats,
     decision_table,
     domain_gap_table,
-    domain_gap_tex_sentences,
     has_sentfin,
+    run_seed_stats,
     sentfin_comparison_lines,
+    sentfin_seed_stats,
+    tex_escape,
 )
 from news_sentiment.models.catalog import DISPLAY_NAMES, ordered, training_label
 
@@ -283,7 +287,7 @@ def _reported_results() -> tuple[dict[str, list[float]], set[tuple[str, str]], s
         summary = load_json(summary_file)
         if summary.get("provenance", {}).get("run_mode") == "real":
             numbers.setdefault("fine_tuned", []).extend(_numbers_in(summary))
-    sentfin_seeds = _sentfin_seed_stats()
+    sentfin_seeds = sentfin_seed_stats(REPORTS_DIR, _benchmark())
     if sentfin_seeds:
         numbers.setdefault(SEEDED_SENTFIN_MODEL, []).extend(
             [sentfin_seeds["mean"], sentfin_seeds["std"]]
@@ -663,7 +667,9 @@ def generate_readme_results() -> str:
         lines.extend(_comparison_lines())
     if has_sentfin(bench_data):
         lines.extend(["", "### Result Table 1: Financial PhraseBank and SEntFiN Single Test", ""])
-        lines.extend(domain_gap_table(bench_data, seeds=_sentfin_seed_stats()))
+        lines.extend(
+            domain_gap_table(bench_data, seeds=sentfin_seed_stats(REPORTS_DIR, _benchmark()))
+        )
         lines.extend(["", "### Comparisons (SEntFiN Single Test)", ""])
         lines.extend(sentfin_comparison_lines(bench_data))
     table_two = decision_table(bench_data)
@@ -865,45 +871,13 @@ def _is_contaminated(item: dict[str, Any]) -> bool:
     return bool(item.get("contamination", {}).get("is_contaminated"))
 
 
-def _run_seed_stats(
-    folder: str, test_key: str, model: str, items: list[dict[str, Any]]
-) -> dict[str, Any] | None:
-    """A training run's seeds and test Macro-F1 mean and std, from
-    reports/<folder>/run_summary.json, if its best weights are the model scored in items (same
-    SHA-256); otherwise None, so statistics of one run are never shown next to the score of
-    other weights."""
-    path = REPORTS_DIR / folder / "run_summary.json"
-    summary = load_json(path) if path.exists() else {}
-    test = summary.get(test_key)
-    sha = summary.get("best_checkpoint_sha256")
-    if summary.get("provenance", {}).get("run_mode") != "real" or not test or not sha:
-        return None
-    item = next((i for i in items if i.get("model_name") == model), None)
-    if not item or item.get("model_version") != f"{model}@sha256:{sha}":
-        return None
-    return {
-        "best_seed": summary["best_seed"],
-        "seeds": list(summary["seeds"]),
-        "mean": test["macro_f1_mean"],
-        "std": test["macro_f1_std"],
-    }
-
-
-def _seed_stats() -> dict[str, Any] | None:
+def _seed_stats() -> SeedStats | None:
     """The seed statistics of the model fine-tuned on the PhraseBank (reports/training/)."""
-    return _run_seed_stats(
-        "training", "financial_phrasebank_test_metrics", "fine_tuned", _fpb_results()
-    )
-
-
-def _sentfin_seed_stats() -> dict[str, Any] | None:
-    """The seed statistics of the model fine-tuned on SEntFiN (reports/training_sentfin/),
-    shown in result table 1 next to its best seed's SEntFiN single test score."""
-    return _run_seed_stats(
-        "training_sentfin",
-        "sentfin_single_test_metrics",
-        SEEDED_SENTFIN_MODEL,
-        list(_benchmark().get("sentfin_single_test") or []),
+    return run_seed_stats(
+        REPORTS_DIR / "training" / "run_summary.json",
+        "financial_phrasebank_test_metrics",
+        "fine_tuned",
+        _fpb_results(),
     )
 
 
@@ -978,58 +952,37 @@ def _comparison_lines() -> list[str]:
     return render_comparisons_markdown(_comparisons(), name=_model_name)
 
 
-def generate_report_benchmark() -> str:
-    """REPORT.md Table 1: benchmark results on Financial PhraseBank."""
-    items = _fpb_results()
-    if not items:
-        return ERRORS_PENDING
-    extra = _extra_columns()
-    header = [
-        "| Model | Accuracy | Macro-F1 (95% CI) |"
-        + "".join(f" {t} |" for t, _ in extra)
-        + " Status |",
-        "| :--- | :---: | :---: |" + " :---: |" * len(extra) + " :--- |",
-    ]
-
-    def row(item: dict[str, Any]) -> str:
-        m = item["metrics"]
-        lo, hi = m["bootstrap_ci_macro_f1"]
-        status = "Contaminated" if _is_contaminated(item) else training_label(item["model_name"])
-        cells = "".join(f" {cell(item['model_name'])} |" for _, cell in extra)
-        return (
-            f"| {_model_name(item['model_name'])} | {m['accuracy'] * 100:.1f}% | "
-            f"{m['macro_f1']:.3f} [{lo:.3f}, {hi:.3f}] |{cells} {status} |"
-        )
-
-    lines = _benchmark_tables(header, row)
-    n = items[0]["metrics"]["sample_size"]
-    lines.extend(
-        [
-            "",
-            f"*Table 1: Benchmark Performance on Financial PhraseBank (test, $N={n}$). Macro-F1 "
-            "is reported with 95% empirical percentile bootstrap confidence intervals "
-            "($B=1,000$). Models not listed were not run.*",
-        ]
-    )
-    notes = _extra_column_notes()
-    if notes:
-        lines.extend(line for note in notes for line in ("", note))
-    if "comparisons" in _benchmark():
-        lines.extend(["", *_comparison_lines()])
-    if has_sentfin(_benchmark()):
-        lines.extend(["", "#### Result Table 1: Domain Gap", ""])
-        lines.extend(domain_gap_table(_benchmark(), seeds=_sentfin_seed_stats()))
-        lines.extend(["", "#### Comparisons on SEntFiN Single Test", ""])
-        lines.extend(sentfin_comparison_lines(_benchmark()))
-    table_two = decision_table(_benchmark())
-    if table_two:
-        lines.extend(["", "#### Result Table 2: Conflicting Headlines", "", *table_two])
-    return "\n".join(lines)
+def generate_report_main_results() -> str:
+    """REPORT.md: the main comparisons in words, a sentence for each family."""
+    # One paragraph per sentence: the number check works per sentence, and it reads better
+    return "\n\n".join(main_results(_benchmark(), _faithfulness()))
 
 
-def generate_report_faithfulness() -> str:
-    """REPORT.md Table 3: normalized comprehensiveness and the main comparisons."""
-    return faithfulness_tables.report_section(_faithfulness())
+def generate_tex_main_results() -> str:
+    """main.tex: the same sentences as REPORT.md, one per line."""
+    return "\n".join(tex_escape(s) for s in main_results(_benchmark(), _faithfulness()))
+
+
+def generate_report_table_one() -> str:
+    """REPORT.md, Table 1: the PhraseBank and SEntFiN scores and the drop."""
+    bench = _benchmark()
+    return "\n".join(domain_gap_table(bench, seeds=sentfin_seed_stats(REPORTS_DIR, bench)))
+
+
+def generate_report_table_two() -> str:
+    """REPORT.md, Table 2: accuracy per company decision and the ceiling."""
+    return "\n".join(decision_table(_benchmark()))
+
+
+def generate_report_table_three() -> str:
+    """REPORT.md, Table 3: normalized comprehensiveness."""
+    return faithfulness_tables.report_table_three(_faithfulness())
+
+
+def generate_report_appendix() -> str:
+    """REPORT.md, Appendix B: every paired comparison."""
+    tables = appendix_tables(_benchmark(), _faithfulness())
+    return "\n\n".join("\n".join(t.markdown(f"B{i}")) for i, t in enumerate(tables, start=1))
 
 
 def generate_explainability_worked_example() -> str:
@@ -1040,74 +993,6 @@ def generate_explainability_worked_example() -> str:
 def generate_explainability_results() -> str:
     """docs/EXPLAINABILITY.md: Table 3, sufficiency, the method differences and the checks."""
     return faithfulness_tables.explainability_results(_faithfulness())
-
-
-def generate_tex_benchmark_summary() -> str:
-    """main.tex: the sentence giving each model's Financial PhraseBank result."""
-    items = _fpb_results()
-    if not items:
-        return "Financial PhraseBank evaluations remain pending real runs."
-    sentences = []
-    for item in items:
-        m = item["metrics"]
-        lo, hi = m["bootstrap_ci_macro_f1"]
-        result = (
-            f"{m['accuracy'] * 100:.1f}\\% accuracy and a Macro-F1 of ${m['macro_f1']:.3f}$ "
-            f"[95\\% CI: ${lo:.3f}, {hi:.3f}$]"
-        )
-        name = _model_name(item["model_name"])
-        if _is_contaminated(item):
-            sentences.append(
-                f"{name} was trained on Financial PhraseBank, so its result is contaminated and "
-                f"left out of every comparison: {result}."
-            )
-        else:
-            sentences.append(
-                f"On the Financial PhraseBank test split ($N={m['sample_size']}$), {name} "
-                f"achieved {result}."
-            )
-        stats = _seed_stats()
-        near = _near_duplicate_scores().get(item["model_name"])
-        if item["model_name"] == "fine_tuned" and stats:
-            seeds = ", ".join(str(s) for s in stats["seeds"])
-            sentences.append(
-                f"{name} is seed {stats['best_seed']} of seeds {seeds}, chosen on validation "
-                f"Macro-F1; over the {len(stats['seeds'])} seeds, {name}'s test Macro-F1 is "
-                f"${stats['mean']:.3f} \\pm {stats['std']:.3f}$ (mean $\\pm$ standard deviation)."
-            )
-        if item["model_name"] == "fine_tuned" and near:
-            n_lo, n_hi = near["bootstrap_ci_macro_f1"]
-            sentences.append(
-                f"Without the test sentences that are near-duplicates of train sentences "
-                f"($N={near['sample_size']}$), {name}'s Macro-F1 is ${near['macro_f1']:.3f}$ "
-                f"[95\\% CI: ${n_lo:.3f}, {n_hi:.3f}$]."
-            )
-    main = [c for c in _comparisons() if c["kind"] == "main"]
-    run = [c for c in main if "difference" in c]
-    if run:
-        sentences.append(
-            f"Differences are A minus B, from a paired bootstrap of {run[0]['n_resamples']:,} "
-            "resamples of the same test sentences."
-        )
-    for c in main:
-        pair = f"{_model_name(c['model_a'])} with {_model_name(c['model_b'])}"
-        if "difference" in c:
-            sentences.append(
-                f"In the main comparison of {pair}, the Macro-F1 difference is "
-                f"${c['difference']:+.3f}$ [95\\% CI: ${c['ci_low']:+.3f}, {c['ci_high']:+.3f}$]."
-            )
-        else:
-            reason = c["not_run"].replace("_", "\\_")
-            sentences.append(f"The main comparison of {pair} was not run: {reason}.")
-    sentences.extend(domain_gap_tex_sentences(_benchmark(), seeds=_sentfin_seed_stats()))
-    # One sentence per line: LaTeX reads a newline as a space, and the number check works
-    # per line, so a sentence about a model that was not run never shares a line with numbers.
-    return "\n".join(sentences)
-
-
-def generate_tex_faithfulness_summary() -> str:
-    """main.tex: the six main faithfulness comparisons, a sentence each."""
-    return faithfulness_tables.tex_summary(_faithfulness())
 
 
 def generate_audit_numbers() -> str:
@@ -1365,10 +1250,12 @@ def check_marker_sections(update: bool = False) -> list[str]:
             generate_explainability_worked_example,
         ),
         (DOCS_DIR / "EXPLAINABILITY.md", "explainability_results", generate_explainability_results),
-        (report, "report_benchmark", generate_report_benchmark),
-        (report, "report_faithfulness", generate_report_faithfulness),
-        (tex, "tex_benchmark_summary", generate_tex_benchmark_summary),
-        (tex, "tex_faithfulness_summary", generate_tex_faithfulness_summary),
+        (report, "report_main_results", generate_report_main_results),
+        (report, "report_table_1", generate_report_table_one),
+        (report, "report_table_2", generate_report_table_two),
+        (report, "report_table_3", generate_report_table_three),
+        (report, "report_appendix", generate_report_appendix),
+        (tex, "tex_main_results", generate_tex_main_results),
         (DOCS_DIR / "DATA_CARD.md", "data_card_splits", generate_data_card_splits),
         (DOCS_DIR / "DATA_CARD.md", "data_card_sentfin", generate_data_card_sentfin),
         (DOCS_DIR / "MODEL_CARD.md", "model_card_splits", generate_split_md),

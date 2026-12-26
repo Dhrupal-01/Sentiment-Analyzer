@@ -286,7 +286,7 @@ Every metric reported in this project is reproducible via `make eval` and `scrip
 | 5. Integrated Gradients: PhraseBank, 19 words or fewer − SEntFiN single test | Fine-tuned DistilRoBERTa | -0.154 [-0.238, -0.071] | yes |
 | 6. SHAP: PhraseBank, 19 words or fewer − SEntFiN single test | Fine-tuned DistilRoBERTa | -0.206 [-0.272, -0.140] | yes |
 
-Normalized comprehensiveness by deletion of words (Edin et al.); the full Result Table 3 is in [docs/report/REPORT.md](docs/report/REPORT.md#7-explainability-and-faithfulness).
+Normalized comprehensiveness by deletion of words (Edin et al.); the full Result Table 3 is in [docs/report/REPORT.md](docs/report/REPORT.md#6-results).
 
 ### Not Run
 

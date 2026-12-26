@@ -1,11 +1,12 @@
 \begin{table*}[t]
 \centering
-\footnotesize
-\caption{Result table 2: accuracy per company decision on SEntFiN, next to the best a one-label model could score. Accuracy per company decision: each company label is one decision, and a headline's label is right for the companies that have it. The ceiling is the share of decisions that the best single label for each headline gets right; no model that gives one label per headline can score higher. 95\% CI from 1,000 bootstrap resamples of whole headlines (seed 42), because the decisions of one headline share its label. The last column holds the mixed headlines whose companies include both a positive and a negative label. It is part of the mixed column, so its interval rests on fewer headlines. All results in this table are exploratory (ADR-049).}
+\caption{Accuracy per company decision on SEntFiN, with 95\% intervals from resamples of whole headlines. Each company label is one decision. The ceiling is the best score that one label per headline can reach. The last column is the part of mixed whose companies include both a positive and a negative label. Every result here is exploratory (ADR-049).}
 \label{tab:mixed}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
 \begin{tabular}{lcccc}
 \toprule
-\textbf{Model} & \textbf{SEntFiN single test (1190 headlines, 1190 decisions)} & \textbf{Agree (1608 headlines, 3659 decisions)} & \textbf{Mixed (1226 headlines, 2806 decisions)} & \textbf{Mixed, positive and negative (156 headlines, 371 decisions)} \\
+Model & \shortstack{SEntFiN single test\\1190 headlines,\\1190 decisions} & \shortstack{Agree\\1608 headlines,\\3659 decisions} & \shortstack{Mixed\\1226 headlines,\\2806 decisions} & \shortstack{Mixed, positive and negative\\156 headlines,\\371 decisions} \\
 \midrule
 Ceiling: best one-label model & 1.000 & 1.000 & 0.554 & 0.534 \\
 Majority baseline & 0.341 [0.312, 0.369] & 0.450 [0.425, 0.476] & 0.416 [0.405, 0.427] & 0.032 [0.016, 0.049] \\

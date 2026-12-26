@@ -1,9 +1,9 @@
 \begin{table*}[t]
 \centering
-\caption{Normalized comprehensiveness by deletion of words (0 is the worst order for the headline and model, 1 the best), mean over headlines with a 95\% CI from 1,000 bootstrap resamples. Headlines: PhraseBank test: 200; PhraseBank, 19 words or fewer: 146; SEntFiN single test: 200, from a fixed sample of 200 headlines per set (seed 42). The PhraseBank test column weights the short and the long sentences by their share of the whole split (ADR-057). Bounds: exact on headlines of 12 words or fewer; above that, those of a beam search of width 10, moved out to every order scored for the headline, and unverified (ADR-063). Headlines with exact bounds: PhraseBank test, 39 of 200 (11.4\%); PhraseBank, 19 words or fewer, 39 of 146 (26.7\%); SEntFiN single test, 150 of 200 (75.0\%). Integrated Gradients is an approximation: its integral along the path is a sum over a fixed number of steps. SHAP is an approximation: its Shapley values are estimated from sampled permutations.}
+\caption{Normalized comprehensiveness by deletion of words (0 is the worst order, 1 the best), mean over headlines with a 95\% CI from 1,000 bootstrap resamples. Headlines: PhraseBank test: 200; PhraseBank, 19 words or fewer: 146; SEntFiN single test: 200, from a fixed sample of 200 headlines per set (seed 42). The PhraseBank test column weights the short and the long sentences by their share of the whole split (ADR-057). Bounds: exact on headlines of 12 words or fewer; above that, those of a beam search of width 10, moved out to every order scored for the headline, and unverified (ADR-063). Headlines with exact bounds: PhraseBank test, 39 of 200 (11.4\%); PhraseBank, 19 words or fewer, 39 of 146 (26.7\%); SEntFiN single test, 150 of 200 (75.0\%). Integrated Gradients is an approximation: its integral along the path is a sum over a fixed number of steps. SHAP is an approximation: its Shapley values are estimated from sampled permutations.}
 \label{tab:faithfulness}
 \footnotesize
-\setlength{\tabcolsep}{4pt}
+\setlength{\tabcolsep}{3pt}
 \begin{tabular}{llccc}
 \toprule
 Model & Method & PhraseBank test & PhraseBank, 19 words or fewer & SEntFiN single test \\
