@@ -39,7 +39,6 @@ def test_without_normalized_aopc_results_every_section_says_it_is_pending(
     ):
         assert "has not been run" in text
         assert "0.1" not in text and "50.0" not in text
-    assert tables.audit_rows(old) == []
 
 
 def test_table_three_has_a_row_per_model_and_method_and_a_column_per_set(
@@ -241,7 +240,6 @@ def test_every_number_in_the_sections_is_a_value_in_the_results(faith: dict[str,
         "\n".join(tables.method_differences(faith)[0]),
         tables.tex_table(faith),
         "\n".join(tables.readme_section(faith)),
-        "\n".join(tables.audit_rows(faith)),
     ]
     for text in texts:
         for line in text.splitlines():
@@ -412,18 +410,6 @@ def test_the_worked_example_names_the_exact_search_for_exact_bounds(faith: dict[
 
     assert "exact search" in text
     assert "beam search found" not in text
-
-
-def test_the_audit_lists_the_exact_only_comparisons_and_the_shares(faith: dict[str, Any]) -> None:
-    rows = "\n".join(tables.audit_rows(faith))
-    shap = next(
-        c
-        for c in faith["results"]["comparisons"]
-        if c.get("type") == "sets_exact_bounds" and c["method"] == "shap"
-    )
-
-    assert "Exploratory, exact bounds only, 6. SHAP" in rows and _cell(shap, "+") in rows
-    assert "| Headlines with exact bounds (SEntFiN single test) |" in rows
 
 
 def test_the_latex_table_is_set_small_enough_for_the_page(faith: dict[str, Any]) -> None:

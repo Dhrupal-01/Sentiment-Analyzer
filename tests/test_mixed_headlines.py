@@ -245,9 +245,6 @@ def test_generated_documents_carry_table_two_and_pass_the_number_check(
         (tmp_path / "docs" / name).write_text(text + "\n", encoding="utf-8")
     assert "Ceiling: best one-label model & 1.000" in latex
     (tmp_path / "docs" / "table.tex").write_text(latex + "\n", encoding="utf-8")
-    audit = check_claims.generate_audit_numbers()
-    assert "| SEntFiN Decision Accuracy, Mixed (Fine-tuned DistilRoBERTa) |" in audit
-    (tmp_path / "docs" / "audit.md").write_text(audit + "\n", encoding="utf-8")
     assert check_claims.check_model_numbers() == []
 
 

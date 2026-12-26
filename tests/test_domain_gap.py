@@ -489,7 +489,6 @@ def test_generated_documents_carry_table_one_and_pass_the_number_check(
     documents = {
         "readme.md": check_claims.generate_readme_results(),
         "report.md": check_claims.generate_report_table_one(),
-        "audit.md": check_claims.generate_audit_numbers(),
         "table.tex": latex,
     }
 

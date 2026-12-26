@@ -15,8 +15,6 @@ from tests.faithfulness_fakes import fake_run
 GENERATED_DOCS = (
     "README.md",
     "docs/MODEL_CARD.md",
-    "docs/TRAINING.md",
-    "docs/AUDIT.md",
     "docs/DATA_CARD.md",
     "docs/report/REPORT.md",
     "docs/report/main.tex",
@@ -109,10 +107,10 @@ def test_check_claims_fails_on_local_home_paths(
     assert "clean.md" not in joined
 
 
-def test_report_audit_and_latex_numbers_are_generated_from_reports(
+def test_report_readme_and_latex_numbers_are_generated_from_reports(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A changed result in reports/ makes REPORT.md, main.tex and AUDIT.md stale until --update."""
+    """A changed result in reports/ makes every document that shows it stale until --update."""
     import scripts.check_claims as check_claims
 
     repo = Path.cwd()
@@ -125,7 +123,6 @@ def test_report_audit_and_latex_numbers_are_generated_from_reports(
     bench = json.loads(bench_path.read_text(encoding="utf-8"))
     vader = bench["financial_phrasebank"][0]
     vader["metrics"].update(accuracy=0.6123, macro_f1=0.6123)
-    vader["error_analysis"]["total_errors"] = 133
     bench_path.write_text(json.dumps(bench), encoding="utf-8")
     # A normalized AOPC results file, written by the real script on made-up headlines
     faith = fake_run(tmp_path, monkeypatch)
@@ -135,7 +132,6 @@ def test_report_audit_and_latex_numbers_are_generated_from_reports(
         "README.md",
         "docs/report/REPORT.md",
         "docs/report/main.tex",
-        "docs/AUDIT.md",
         "docs/EXPLAINABILITY.md",
     ):
         assert name in stale
@@ -146,18 +142,15 @@ def test_report_audit_and_latex_numbers_are_generated_from_reports(
     readme = (tmp_path / "README.md").read_text(encoding="utf-8")
     report = (tmp_path / "docs/report/REPORT.md").read_text(encoding="utf-8")
     tex = (tmp_path / "docs/report/main.tex").read_text(encoding="utf-8")
-    audit = (tmp_path / "docs/AUDIT.md").read_text(encoding="utf-8")
     explain = (tmp_path / "docs/EXPLAINABILITY.md").read_text(encoding="utf-8")
-    assert "61.2%" in audit and "| 0.612 [" in report
-    assert "| 133 |" in audit
+    assert "| 0.612 [" in report and "0.612 [" in readme
     assert tables.explainability_results(faith) in explain
     assert tables.worked_example_section(faith) in explain
     assert "\n".join(tables.readme_section(faith)) in readme
     assert tables.report_table_three(faith) in report
     for sentence in tables.main_sentences(faith):
         assert sentence in report and tex_escape(sentence) in tex
-    assert tables.audit_rows(faith) and all(row in audit for row in tables.audit_rows(faith))
-    for text in (readme, report, tex, audit, explain):
+    for text in (readme, report, tex, explain):
         assert tables.PENDING not in text and "% Faithful" not in text
 
 
@@ -233,7 +226,6 @@ def test_the_old_faithfulness_run_is_shown_nowhere(
         check_claims.generate_report_main_results(),
         check_claims.generate_tex_main_results(),
         check_claims.generate_report_appendix(),
-        check_claims.generate_audit_numbers(),
     ):
         assert "0.2725" not in text and "73.3" not in text
         assert "% Faithful" not in text and "Percent Faithful" not in text
@@ -751,7 +743,6 @@ def test_split_counts_in_the_docs_are_generated_from_metadata(
     for name in (
         "docs/DATA_CARD.md",
         "docs/MODEL_CARD.md",
-        "docs/TRAINING.md",
         "docs/report/REPORT.md",
         "docs/report/main.tex",
     ):
@@ -760,7 +751,7 @@ def test_split_counts_in_the_docs_are_generated_from_metadata(
     check_claims.check_marker_sections(update=True)
 
     assert check_claims.check_marker_sections(update=False) == []
-    for name in ("docs/DATA_CARD.md", "docs/TRAINING.md", "docs/report/main.tex"):
+    for name in ("docs/DATA_CARD.md", "docs/MODEL_CARD.md", "docs/report/main.tex"):
         assert "1,500" in (tmp_path / name).read_text(encoding="utf-8")
 
 

@@ -28,7 +28,6 @@ from news_sentiment.evaluation.faithfulness import RANDOM
 from news_sentiment.evaluation.faithfulness_stats import BEAM_TOLERANCE, POOLED
 from news_sentiment.evaluation.report_tables import appendix_tables, main_results
 from news_sentiment.evaluation.tables import (
-    DECISION_SET_TITLES,
     SEEDED_SENTFIN_MODEL,
     SeedStats,
     decision_table,
@@ -837,53 +836,6 @@ def generate_model_card_results() -> str:
     return "\n".join(lines)
 
 
-def generate_training_results() -> str:
-    """Generate markdown content between <!-- BEGIN:generated:training_results --> markers."""
-    summary_file = REPORTS_DIR / "training" / "run_summary.json"
-    pending_msg = (
-        "*Real multi-seed training metrics pending execution via `notebooks/02_finetune.ipynb`.*"
-    )
-    if not summary_file.exists():
-        return pending_msg
-
-    try:
-        data = load_json(summary_file)
-    except Exception:
-        return pending_msg
-
-    if data.get("provenance", {}).get("run_mode") != "real" and data.get("mode") != "real":
-        return pending_msg
-
-    lines: list[str] = [
-        "### Multi-Seed Training Metrics (Financial PhraseBank)",
-        "",
-        "| Seed | Val Macro-F1 | Val Acc | Test Macro-F1 | Test Acc | Checkpoint |",
-        "| :---: | :---: | :---: | :---: | :---: | :--- |",
-    ]
-
-    for r in data.get("per_seed_results", []):
-        seed = r.get("seed", "")
-        v_f1 = f"{r.get('val_macro_f1', 0.0):.4f}"
-        v_acc = f"{r.get('val_accuracy', 0.0) * 100:.1f}%"
-        t_f1 = f"{r.get('test_macro_f1', 0.0):.4f}"
-        t_acc = f"{r.get('test_accuracy', 0.0) * 100:.1f}%"
-        ckpt = r.get("checkpoint_path", "")
-        lines.append(f"| {seed} | {v_f1} | {v_acc} | {t_f1} | {t_acc} | `{ckpt}` |")
-
-    v = data.get("validation_metrics", {})
-    t = data.get("financial_phrasebank_test_metrics", {})
-    v_mean = f"{v.get('macro_f1_mean', 0.0):.3f} ± {v.get('macro_f1_std', 0.0):.3f}"
-    v_acc_m = f"{v.get('accuracy_mean', 0.0) * 100:.1f}% ± {v.get('accuracy_std', 0.0) * 100:.1f}%"
-    t_mean = f"{t.get('macro_f1_mean', 0.0):.3f} ± {t.get('macro_f1_std', 0.0):.3f}"
-    t_acc_m = f"{t.get('accuracy_mean', 0.0) * 100:.1f}% ± {t.get('accuracy_std', 0.0) * 100:.1f}%"
-    lines.append(
-        f"| **Summary ($\\mu \\pm \\sigma$)** | **{v_mean}** | **{v_acc_m}** | "
-        f"**{t_mean}** | **{t_acc_m}** | `models/fine_tuned/best` |"
-    )
-
-    return "\n".join(lines)
-
-
 MODEL_NAMES = DISPLAY_NAMES
 ERRORS_PENDING = "*Pending real evaluation runs.*"
 
@@ -1037,77 +989,6 @@ def generate_explainability_results() -> str:
     return faithfulness_tables.explainability_results(_faithfulness())
 
 
-def generate_audit_numbers() -> str:
-    """AUDIT.md: every result number the documents cite, with the file it comes from."""
-    bench_src = "`reports/eval/benchmark_results.json` | `scripts/evaluate.py`"
-    docs = "`README.md`, `docs/EVALUATION.md`, `docs/report/`"
-    lines = [
-        "| Claimed Metric | Source Document | Value | Traceable Artifact Source "
-        "| Generating Script |",
-        "|---|---|:---:|---|---|",
-    ]
-    for item in _fpb_results():
-        name = _model_name(item["model_name"])
-        m = item["metrics"]
-        lo, hi = m["bootstrap_ci_macro_f1"]
-        lines.append(
-            f"| FPB Test Accuracy ({name}) | {docs} | {m['accuracy'] * 100:.1f}% | {bench_src} |"
-        )
-        lines.append(
-            f"| FPB Test Macro-F1 ({name}) | {docs} | {m['macro_f1']:.3f} [{lo:.3f}, {hi:.3f}] | "
-            f"{bench_src} |"
-        )
-        if item.get("error_analysis"):
-            lines.append(
-                f"| FPB Test Errors ({name}) | `docs/EVALUATION.md` | "
-                f"{item['error_analysis']['total_errors']} | {bench_src} |"
-            )
-    for c in _comparisons():
-        if "difference" in c:
-            pair = f"{_model_name(c['model_a'])} vs {_model_name(c['model_b'])}"
-            lines.append(
-                f"| Macro-F1 difference ({pair}) | `README.md`, `docs/report/` | "
-                f"{c['difference']:+.3f} [{c['ci_low']:+.3f}, {c['ci_high']:+.3f}] | {bench_src} |"
-            )
-    bench = _benchmark()
-    sentfin = [e for e in bench.get("sentfin_single_test") or [] if e.get("metrics")]
-    for item in sentfin:
-        name = _model_name(item["model_name"])
-        m = item["metrics"]
-        lo, hi = m["bootstrap_ci_macro_f1"]
-        lines.append(
-            f"| SEntFiN Single Test Macro-F1 ({name}) | {docs} | "
-            f"{m['macro_f1']:.3f} [{lo:.3f}, {hi:.3f}] | {bench_src} |"
-        )
-    drops = (bench.get("phrasebank_to_sentfin_drop") or {}).get("models", {})
-    for key in ordered(drops):
-        d = drops[key]
-        if "difference" in d:
-            lines.append(
-                f"| Drop, PhraseBank to SEntFiN ({_model_name(key)}) | {docs} | "
-                f"{d['difference']:+.3f} [{d['ci_low']:+.3f}, {d['ci_high']:+.3f}] | {bench_src} |"
-            )
-    if sentfin:
-        for c in bench.get("sentfin_comparisons") or []:
-            if "difference" in c:
-                pair = f"{_model_name(c['model_a'])} vs {_model_name(c['model_b'])}"
-                lines.append(
-                    f"| SEntFiN Macro-F1 difference ({pair}) | `README.md`, `docs/report/` | "
-                    f"{c['difference']:+.3f} [{c['ci_low']:+.3f}, {c['ci_high']:+.3f}] | "
-                    f"{bench_src} |"
-                )
-    decision_sets = (bench.get("sentfin_decision_accuracy") or {}).get("sets", {})
-    for set_key, title in DECISION_SET_TITLES.items():
-        for model_key in ordered(decision_sets.get(set_key, {}).get("models", {})):
-            v = decision_sets[set_key]["models"][model_key]
-            lines.append(
-                f"| SEntFiN Decision Accuracy, {title} ({_model_name(model_key)}) | {docs} | "
-                f"{v['accuracy']:.3f} [{v['ci_low']:.3f}, {v['ci_high']:.3f}] | {bench_src} |"
-            )
-    lines.extend(faithfulness_tables.audit_rows(_faithfulness()))
-    return "\n".join(lines)
-
-
 def _phrasebank() -> tuple[dict[str, Any], dict[str, Any]]:
     """The PhraseBank split's metadata.json and splits.json."""
     directory = ROOT_DIR / "data" / "benchmarks" / "financial_phrasebank"
@@ -1149,20 +1030,6 @@ def generate_split_sentences() -> str:
         f"{counts['val']:,} for validation and {counts['test']:,} for testing. It leaves out "
         f"{removed} training sentences that also appeared in validation or test (ADR-040), so it "
         f"holds {used:,} of the subset's {total:,} sentences."
-    )
-
-
-def generate_training_splits() -> str:
-    """TRAINING.md: the split files and what each is used for."""
-    counts = {key: n for key, _, n, _ in _split_rows()[0]}
-    base = "data/benchmarks/financial_phrasebank"
-    return "\n".join(
-        [
-            f"   - `{base}/train.jsonl` ({counts['train']:,} sentences): Training only.",
-            f"   - `{base}/val.jsonl` ({counts['val']:,} sentences): Checkpoint selection only.",
-            f"   - `{base}/test.jsonl` ({counts['test']:,} sentences): Held-out benchmark test "
-            "set. **Never touched during training or hyperparameter tuning**.",
-        ]
     )
 
 
@@ -1287,8 +1154,6 @@ def check_marker_sections(update: bool = False) -> list[str]:
     sections = [
         (README_FILE, "results", generate_readme_results),
         (DOCS_DIR / "MODEL_CARD.md", "model_card_results", generate_model_card_results),
-        (DOCS_DIR / "TRAINING.md", "training_results", generate_training_results),
-        (DOCS_DIR / "AUDIT.md", "audit_numbers", generate_audit_numbers),
         (
             DOCS_DIR / "EXPLAINABILITY.md",
             "explainability_worked_example",
@@ -1304,7 +1169,6 @@ def check_marker_sections(update: bool = False) -> list[str]:
         (DOCS_DIR / "DATA_CARD.md", "data_card_splits", generate_data_card_splits),
         (DOCS_DIR / "DATA_CARD.md", "data_card_sentfin", generate_data_card_sentfin),
         (DOCS_DIR / "MODEL_CARD.md", "model_card_splits", generate_split_md),
-        (DOCS_DIR / "TRAINING.md", "training_splits", generate_training_splits),
         (report, "report_splits", generate_split_sentences),
         (tex, "tex_splits", generate_split_sentences),
     ]
