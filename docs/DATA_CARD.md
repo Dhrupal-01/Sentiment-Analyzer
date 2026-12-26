@@ -1,4 +1,4 @@
-# Data Card: News Headline Sentiment & Rationale Benchmark
+# Data Card: The Two Datasets and the Synthetic Test Set
 
 **Version**: 1.0.0  
 **Authors**: Dhrupal  
@@ -9,7 +9,7 @@
 
 ## 1. Dataset Summary
 
-This repository references three dataset resources:
+The results use two public datasets, the Financial PhraseBank and SEntFiN. A third, synthetic set only tests the code:
 
 1. **Synthetic News Headline Development Set** (`data/benchmarks/synthetic_dev_set.jsonl`):
    - **Sample Count**: 300 author-written headlines.
@@ -81,21 +81,14 @@ Each line of `train.jsonl`, `val.jsonl`, `test.jsonl` (the split of `single`), `
 
 ---
 
-## 3. Annotation Protocol & Planned Work
+## 3. Labels of Our Own
 
-### A. Annotation Tooling & Protocols
-Tooling and database schemas for annotation are provided in the CLI:
-- `newsent label`: Interactive CLI for single-annotator labeling.
-- `newsent label-agreement`: Computes inter-annotator agreement metrics.
-
-### B. Status
-- The development set in `data/benchmarks/synthetic_dev_set.jsonl` is synthetic and author-written for pipeline verification only.
-- The planned set of fresh headlines, to be labelled by two people, was dropped (ADR-047). No headline set uses this tooling now.
+There are none. A planned set of fresh headlines labelled by two people was dropped (ADR-047), so every label in a result comes with one of the two datasets. The commands written for it, `newsent label` and `newsent label-agreement`, still work, but no set uses them. Human rationales were not collected either.
 
 ---
 
 ## 4. Intended Use
 
-- **Primary Use**: Pipeline testing, CI test execution, and verification of inference, explainability, and database schemas.
-- **Limitation**: Not an authentic benchmark; results on the synthetic development set do not represent real-world generalization performance.
-- **SEntFiN**: `train` and `val` are for training and model selection. `test`, `agree` and `mixed` are for testing only.
+- **Financial PhraseBank and SEntFiN `single`**: `train` and `val` are for training and choosing a model. `test` is for testing only.
+- **SEntFiN `agree` and `mixed`**: For testing only.
+- **Synthetic development set**: For testing the code. It is not a benchmark, and no result table may use it.
