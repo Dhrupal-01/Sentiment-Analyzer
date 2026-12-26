@@ -5,6 +5,10 @@ on:
     tags:
       - 'v*'
 
+# Attaching the wheel to the release needs write access.
+permissions:
+  contents: write
+
 jobs:
   validate-and-release:
     name: Build & Release Package
@@ -20,15 +24,17 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Set up Node.js 20
+      - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Validate Fast Backend Tests
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev]"
+          # As in the CI Pipeline: tests that need these extras fail in CI without them
+          pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[dev,ml,explain,demo]"
           pytest -m 'not slow'
 
       - name: Build Frontend Distribution
