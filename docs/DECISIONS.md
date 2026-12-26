@@ -1268,3 +1268,79 @@ Checked on 2026-12-21. Each sentence is quoted from the linked page.
 - **Alternatives Rejected**:
   - **Checking the downloaded file's SHA-256 in the browser**: Rejected. transformers.js fetches the file itself, so the page would have to download it a second time, or fetch it in its place, to hash it. A pinned commit gives the same guarantee before anything downloads.
   - **Typing the commit into the site's code**: Rejected. A script reads it from the Hub and checks it, as every other value the site shows comes from a report.
+
+## ADR-076: The Report Is Four Pages With Three Result Tables, and the Rest Is in Appendices
+- **Date**: 2026-12-26
+- **Problem**: The report was a long system description with many tables, and its answer to the question was hard to find.
+- **Decision**:
+  - **Title**: The question, "Do Sentiment Models, and the Explanations They Give, Hold Up on Indian Financial Headlines?". The abstract is the author's approved finding.
+  - **Body**: Question, Data, Method, Results, Discussion and Limits, in at most four pages at 11 pt with the margins unchanged. The author chose 11 pt and the limit, which leaves out the references and the appendices.
+  - **Results**: Three tables: both datasets and the drop, headlines with mixed labels, and faithfulness.
+  - **Appendix A**: The author's conclusions of the earlier phases, word for word. Only pointers to a section or a table changed. `tests/test_approved_text.py` pins them with a hash, and pins the finding and the discussion as text.
+  - **Appendix B**: Every paired comparison and the check of Integrated Gradients' sum, because the discussion and the conclusions quote them.
+  - **Limits**: The same nine limits in the same order, in fewer words. What each public model's card says about its training data moved to `docs/MODEL_CARD.md`.
+  - **Removed**: The error analysis, the plausibility section, the per-seed table, the accuracy and near-duplicate columns, the figures and the separate Markdown tables. Their results stay in `reports/`.
+- **Reasoning**:
+  - The three tables carry every main result, so a reader can check the answer without the rest.
+  - The plausibility section described a study that was not done. The limits now say that human rationales were not collected.
+- **Alternatives Rejected**:
+  - **Moving the conclusions into a decision record**: Rejected by the author, who wanted them in the report.
+  - **Keeping the comparisons out of the report**: Rejected. The approved text quotes numbers that a reader must be able to look up.
+
+## ADR-077: Every Number in the README's and the Report's Prose Needs a Source
+- **Date**: 2026-12-26
+- **Problem**: `scripts/check_claims.py` compared scores with `reports/`, but only decimals and percentages, and only in sentences that name a model and a metric. A typed sample size, year or number of steps passed unchecked.
+- **Decision**: In `README.md`, `docs/report/REPORT.md` and `docs/report/main.tex`, a number in the prose that is not a score must match a known phrase in `src/news_sentiment/evaluation/prose_numbers.py`. Each phrase names its source, such as a file in `reports/`, a dataset's `metadata.json` or the code's own setting, and the number must equal the value there. Any other number is an error.
+  - A test changes every number in the three documents, one at a time, to an impossible value and expects an error each time.
+  - Another test compares the prose of `REPORT.md` with that of `main.tex`.
+- **Reasoning**: A number without a source now fails as soon as it is typed, and a source that changes makes its sentence fail.
+- **Alternatives Rejected**:
+  - **Allowing any number that appears somewhere in `reports/`**: Rejected. The files hold thousands of numbers, so almost any small one would pass.
+  - **Generating every sentence with a number**: Rejected. The author's approved text is written by hand and must stay word for word.
+
+## ADR-078: The PDF Is Compiled With a Pinned Tectonic and Is Not Committed
+- **Date**: 2026-12-26
+- **Decision**:
+  - `make report` writes the tables and compiles `docs/report/main.tex` with Tectonic into `build/report/main.pdf`, which git ignores.
+  - `scripts/build_report.py` fails on a LaTeX error, text that overflows its box, a missing character, an undefined reference, or a body longer than four pages. The body ends at the label `end:body`.
+  - CI compiles the report with Tectonic 0.17.0, whose archive is checked against a fixed SHA-256, and keeps the PDF as the artifact `report-pdf`. The release's PDF comes from there.
+  - `release.yml`, which runs on a `v*` tag, now installs the extras the tests need, uses Node 22 and may write the release. Without these it would have failed.
+- **Reasoning**: A committed PDF goes stale without anyone noticing. A pinned compiler gives the same page breaks each time.
+- **Alternatives Rejected**:
+  - **TeX Live in CI**: Rejected. It is a much larger download, and it would not be the compiler used locally.
+
+## ADR-079: Every Reference Was Opened, and Work on Explanations Outside the Training Domain Is Cited
+- **Date**: 2026-12-26
+- **Decision**:
+  - Each entry in `docs/report/references.bib` was compared with its publisher's page, its DOI record or arXiv. Two titles and one year were wrong and are corrected.
+  - **Added**: Blitzer et al. (2007), Hase et al. (2021), Chrysostomou and Aletras (2022), Zhao et al. (2022), Loureiro et al. (2022) and Cristescu et al. (2025).
+  - **Removed**: TweetEval, RISE and Cohen's kappa, which nothing cites any more. TimeLMs, which describes the Twitter-RoBERTa we use, replaces TweetEval.
+  - A test requires every entry to be cited and every citation to have an entry.
+- **Reasoning**: Chrysostomou and Aletras had already found explanations that are often more faithful outside the training domain than inside it. Our own result must be read next to theirs.
+- **Alternatives Rejected**:
+  - **Leaving the uncited entries**: Rejected. `REPORT.md` lists every entry, so its list would name works the report does not use.
+
+## ADR-080: The README Answers the Question in Under 600 Words
+- **Date**: 2026-12-26
+- **Decision**:
+  - **Order**: The approved finding, the live link, one screenshot of the live site, one results table, how to rerun, the limits and the AI assistance note.
+  - **Table**: Table 1 of the report without its training and seeds columns, generated from `reports/`.
+  - **Screenshot**: `.github/live-site.png`, the Results page of the live site in headless Chrome. It is outside `docs/`, which holds only documents.
+  - **Rerun steps**: The four models that need no download, the site's data and the claims check. `git status` then shows whether anything changed.
+  - The commands of the local backend moved to `docs/DEPLOYMENT.md`.
+- **Reasoning**: A visitor should get the finding first. The four models run on a laptop's CPU, so anyone can check half of the table's rows without a GPU or an account.
+- **Alternatives Rejected**:
+  - **Rerunning the fine-tuned models in the README's steps**: Rejected. Their PyTorch weights are not public, and training needs a GPU. `docs/MODEL_CARD.md` gives those steps.
+
+## ADR-081: Six Documents Are Deleted, and evaluate.py No Longer Writes One
+- **Date**: 2026-12-26
+- **Decision**: `docs/` holds the report, this log, `MODEL_CARD.md`, `DATA_CARD.md`, `DEPLOYMENT.md` and `EXPLAINABILITY.md`. The others are deleted, and what was useful moved first:
+  - **`EVALUATION.md`**: Its tables are in the report and in `reports/eval/evaluation_report.md`. `scripts/evaluate.py` wrote it, and now writes only `reports/eval/`.
+  - **`TRAINING.md`**: The training steps and the model trained on SEntFiN moved to `MODEL_CARD.md`.
+  - **`ARCHITECTURE.md`**: The map of the code moved to `DEPLOYMENT.md`. The rest described the old dashboard.
+  - **`ERROR_ANALYSIS.md`**: Its one hypothesis is in ADR-045 and its counts are in `reports/error_analysis/`.
+  - **`AUDIT.md`**: It recorded that early training results came from a simulated run and that early headlines, second-annotator labels and rationales were written by scripts. All of these were removed (pull request 1), and this entry keeps the record.
+  - **`LABELING_GUIDE.md`**: ADR-047 dropped the headline set it was written for, so no label in this project follows it. Its own note kept it in case a set is added later; git history serves that purpose.
+- **Reasoning**: Every document must be kept true. Fewer documents with one place for each fact are easier to keep true, and easier to read.
+- **Alternatives Rejected**:
+  - **Keeping `LABELING_GUIDE.md` with its note**: Rejected. A reader could take it for the rules behind SEntFiN's labels, which have their own.
