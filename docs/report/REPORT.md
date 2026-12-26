@@ -171,22 +171,16 @@ The author's conclusions are in full in Appendix A.
 
 ---
 
-## 6. Limitations
-
-We explicitly highlight the following methodological constraints:
-1. **Synthetic Development Set**: The 300-headline in-domain set is synthetic and author-written for pipeline testing, and appears in no result. The headline labels in our results come from SEntFiN's authors; the project has none of its own.
-2. **Single-Sentence Isolation**: Headlines were evaluated in isolation without access to full article text, financial statements, or market context.
-3. **Missing Annotations**: The planned double-labeled set of fresh headlines was dropped (ADR-047), so this project has no human headline labels of its own. Human rationale annotations remain pending real human execution.
-4. **Two Changes in One Drop**: The drop from the PhraseBank to SEntFiN mixes two changes: the headlines are new, and SEntFiN labels by different rules. Its labels describe a company, not the sentence, and a regulator or government body is labelled neutral by rule (Sinha et al., 2022; Section 3.1.1 of arXiv:2305.12257). The drop alone cannot separate the two.
-5. **One Outlet, Older Headlines**: SEntFiN's headlines come from one outlet, The Economic Times, from 2011 to 2015. The results say nothing about newer headlines or other outlets (ADR-047).
-6. **Training Data of Public Models**: We know the public models' training data only from what their model cards say, and we cannot check it. None of the cards mentions SEntFiN, which does not show that its headlines are absent:
-   - **FinBERT** ([model card](https://huggingface.co/ProsusAI/finbert)): further pre-trained on a subset of the Reuters TRC2 corpus and trained for sentiment on the Financial PhraseBank; the card does not say which PhraseBank subset. Its labelled data, as the card gives it, is the PhraseBank.
-   - **Twitter-RoBERTa** ([model card](https://huggingface.co/cardiffnlp/twitter-roberta-base-sentiment-latest)): trained on tweets from January 2018 to December 2021 and fine-tuned for sentiment on TweetEval. Its labelled data, as the card gives it, is tweets.
-   - **DistilRoBERTa** ([model card](https://huggingface.co/distilbert/distilroberta-base)): the base of models 6 and 8, pre-trained on OpenWebTextCorpus, which is unlabelled web text and could hold news headlines. Its only labelled data is what we fine-tune it on.
-   - **VADER** ([repository](https://github.com/cjhutto/vaderSentiment)): a lexicon whose word scores were rated by people, with no labelled training set of sentences.
-7. **Deletion Favours Methods That Delete**: Occlusion and SHAP find a word's weight by deleting it, alone or with others, and normalized AOPC deletes words too. They are scored on the kind of change they were built from, while Integrated Gradients works from gradients, which deletion never tests. A higher score for occlusion or SHAP may come partly from this match.
-8. **Headlines with Words Deleted Are Not Natural Text**: After a few deletions the model reads word strings unlike anything it was trained on. A fall in probability may come from the broken text rather than from the meaning of the words that went.
-9. **Beam Bounds above 12 Words Are Unverified**: A beam bound is reached by a real order, so it lies inside the true range and can only make that range too narrow. That stretches the normalized scores of the headline, but keeps the sign of a difference between two methods on it, since both are divided by the same range. A mean over headlines can still move, because a headline whose range is too narrow counts for more in it (ADR-063).
+## 6. Limits
+1. **Synthetic headlines**: A set of 300 author-written headlines tests the code only and appears in no result.
+2. **Headlines alone**: Each headline was scored without its article, the company's accounts or the market around it.
+3. **No labels of our own**: A planned set of fresh headlines labelled by two people was dropped (ADR-047), so every label comes with the two datasets. Human rationales were not collected, so agreement between them and the explanations was not measured.
+4. **Two changes in one drop**: SEntFiN's headlines are new to the model, and its labels follow different rules: they describe a company, not the sentence, and a regulator or government body is neutral by rule. The drop alone cannot separate the two.
+5. **One outlet, older headlines**: SEntFiN's headlines come from The Economic Times, from 2011 to 2015. The results say nothing about newer headlines or other outlets.
+6. **Training data of public models**: We know it only from their model cards and cannot check it. No card mentions SEntFiN, which does not show that its headlines are absent; DistilRoBERTa's base was trained on web text that could hold news headlines (`docs/MODEL_CARD.md`).
+7. **Deletion favours methods that delete**: Occlusion and SHAP find a word's weight by deleting it, and the score deletes words too, while Integrated Gradients works from gradients, which deletion never tests. A higher score for occlusion or SHAP may come partly from this match.
+8. **Broken text**: A headline with words deleted is not natural text and is unlike anything the model was trained on (Hase et al., 2021). A fall in probability may come from the broken text rather than from the meaning of the words that went.
+9. **Unverified beam bounds**: Above 12 words, nothing checks the bounds, and on short headlines the beam failed its check against the exact ones. A beam bound lies inside the true range, so it can only make that range too narrow. That stretches a headline's scores but keeps the sign of a difference between two methods on it; a mean over headlines can still move (ADR-063).
 
 ---
 

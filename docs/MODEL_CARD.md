@@ -117,6 +117,17 @@ This model has also been scored on SEntFiN single test, Indian financial news he
 
 ---
 
+## Training Data of the Public Models
+
+The project compares this model with public ones. What they were trained on is known only from what their model cards say, and it cannot be checked. None of the cards mentions SEntFiN, which does not show that its headlines are absent:
+
+- **FinBERT** ([model card](https://huggingface.co/ProsusAI/finbert)): further pre-trained on a subset of the Reuters TRC2 corpus and trained for sentiment on the Financial PhraseBank; the card does not say which PhraseBank subset. Its labelled data, as the card gives it, is the PhraseBank.
+- **Twitter-RoBERTa** ([model card](https://huggingface.co/cardiffnlp/twitter-roberta-base-sentiment-latest)): trained on tweets from January 2018 to December 2021 and fine-tuned for sentiment on TweetEval. Its labelled data, as the card gives it, is tweets.
+- **DistilRoBERTa** ([model card](https://huggingface.co/distilbert/distilroberta-base)): the base of both fine-tuned models, pre-trained on OpenWebTextCorpus, which is unlabelled web text and could hold news headlines. Its only labelled data is what we fine-tune it on.
+- **VADER** ([repository](https://github.com/cjhutto/vaderSentiment)): a lexicon whose word scores were rated by people, with no labelled training set of sentences.
+
+---
+
 ## Limitations, Biases & Ethical Considerations
 
 1. **Class Imbalance Sensitivity**: Financial PhraseBank has fewer negative examples (13.4%),
