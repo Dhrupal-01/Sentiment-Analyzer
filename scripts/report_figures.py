@@ -36,7 +36,6 @@ REPORTS_DIR = ROOT_DIR / "reports"
 REPORT_DOCS_DIR = ROOT_DIR / "docs" / "report"
 TABLES_DIR = REPORT_DOCS_DIR / "tables"
 FIGURES_DIR = REPORT_DOCS_DIR / "figures"
-MARKDOWN_DIR = REPORT_DOCS_DIR / "markdown_tables"
 
 
 def load_json(path: Path) -> dict[str, Any]:
@@ -691,7 +690,6 @@ def generate_tikz_figures(
 def main() -> None:
     TABLES_DIR.mkdir(parents=True, exist_ok=True)
     FIGURES_DIR.mkdir(parents=True, exist_ok=True)
-    MARKDOWN_DIR.mkdir(parents=True, exist_ok=True)
 
     print("Loading report data artifacts...")
     bench_data = (
@@ -715,40 +713,32 @@ def main() -> None:
         else {}
     )
 
-    print("Generating LaTeX and Markdown tables...")
-    tab_bench_tex, tab_bench_md = generate_benchmark_table(bench_data)
+    print("Generating LaTeX tables...")
+    tab_bench_tex, _ = generate_benchmark_table(bench_data)
     (TABLES_DIR / "table_benchmark.tex").write_text(tab_bench_tex, encoding="utf-8")
-    (MARKDOWN_DIR / "table_benchmark.md").write_text(tab_bench_md, encoding="utf-8")
 
-    tab_gap_tex, tab_gap_md = generate_domain_gap_table(bench_data)
+    tab_gap_tex, _ = generate_domain_gap_table(bench_data)
     if tab_gap_tex:
         (TABLES_DIR / "table_domain_gap.tex").write_text(tab_gap_tex, encoding="utf-8")
-        (MARKDOWN_DIR / "table_domain_gap.md").write_text(tab_gap_md, encoding="utf-8")
 
-    tab_mixed_tex, tab_mixed_md = generate_decision_table(bench_data)
+    tab_mixed_tex, _ = generate_decision_table(bench_data)
     if tab_mixed_tex:
         (TABLES_DIR / "table_mixed.tex").write_text(tab_mixed_tex, encoding="utf-8")
-        (MARKDOWN_DIR / "table_mixed.md").write_text(tab_mixed_md, encoding="utf-8")
 
-    tab_multi_tex, tab_multi_md = generate_multiseed_table(train_data)
-    tab_comp_tex, tab_comp_md = generate_comparison_table(bench_data)
+    tab_multi_tex, _ = generate_multiseed_table(train_data)
+    tab_comp_tex, _ = generate_comparison_table(bench_data)
     (TABLES_DIR / "table_comparisons.tex").write_text(tab_comp_tex, encoding="utf-8")
-    (MARKDOWN_DIR / "table_comparisons.md").write_text(tab_comp_md, encoding="utf-8")
 
     (TABLES_DIR / "table_multiseed.tex").write_text(tab_multi_tex, encoding="utf-8")
-    (MARKDOWN_DIR / "table_multiseed.md").write_text(tab_multi_md, encoding="utf-8")
 
-    tab_faith_tex, tab_faith_md = generate_faithfulness_table(faith_data)
+    tab_faith_tex, _ = generate_faithfulness_table(faith_data)
     (TABLES_DIR / "table_faithfulness.tex").write_text(tab_faith_tex, encoding="utf-8")
-    (MARKDOWN_DIR / "table_faithfulness.md").write_text(tab_faith_md, encoding="utf-8")
 
-    tab_plaus_tex, tab_plaus_md = generate_plausibility_table(plaus_data)
+    tab_plaus_tex, _ = generate_plausibility_table(plaus_data)
     (TABLES_DIR / "table_plausibility.tex").write_text(tab_plaus_tex, encoding="utf-8")
-    (MARKDOWN_DIR / "table_plausibility.md").write_text(tab_plaus_md, encoding="utf-8")
 
-    tab_err_tex, tab_err_md = generate_error_taxonomy_table(bench_data)
+    tab_err_tex, _ = generate_error_taxonomy_table(bench_data)
     (TABLES_DIR / "table_error_taxonomy.tex").write_text(tab_err_tex, encoding="utf-8")
-    (MARKDOWN_DIR / "table_error_taxonomy.md").write_text(tab_err_md, encoding="utf-8")
 
     print("Generating TikZ figures...")
     figs = generate_tikz_figures(train_data, plaus_data, bench_data)
