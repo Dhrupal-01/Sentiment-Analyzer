@@ -978,33 +978,6 @@ def _comparison_lines() -> list[str]:
     return render_comparisons_markdown(_comparisons(), name=_model_name)
 
 
-def _error_findings(item: dict[str, Any], latex: bool = False) -> list[str]:
-    """The four factual error findings for one model, as list items without numbering."""
-    ea = item["error_analysis"]
-    total = ea["total_errors"]
-    counts = ea["category_counts"]
-    name = _model_name(item["model_name"])
-    pct = 100 * counts.get("domain_terms", 0) / total if total else 0.0
-    pct_str = f"{pct:.1f}\\%" if latex else f"{pct:.1f}%"
-
-    def bold(text: str) -> str:
-        return f"\\textbf{{{text}}}" if latex else f"**{text}**"
-
-    def errors(n: int) -> str:
-        return f"{n} error" if n == 1 else f"{n} errors"
-
-    return [
-        f"{bold('Domain Terminology')}: On Financial PhraseBank, domain terms accounted for "
-        f"{counts.get('domain_terms', 0)} of {name}'s {total} misclassifications ({pct_str}).",
-        f"{bold('Negation and Inversion')}: Syntactic negations accounted for "
-        f"{errors(counts.get('negation', 0))}.",
-        f"{bold('Neutral Reporting of Negative Events')}: Factual financial disclosures "
-        f"accounted for {errors(counts.get('neutral_reporting_of_negative_events', 0))}.",
-        f"{bold('Residual Category (Other)')}: {counts.get('other', 0)} of the {total} errors "
-        "matched no category rule.",
-    ]
-
-
 def generate_report_benchmark() -> str:
     """REPORT.md Table 1: benchmark results on Financial PhraseBank."""
     items = _fpb_results()
@@ -1067,41 +1040,6 @@ def generate_explainability_worked_example() -> str:
 def generate_explainability_results() -> str:
     """docs/EXPLAINABILITY.md: Table 3, sufficiency, the method differences and the checks."""
     return faithfulness_tables.explainability_results(_faithfulness())
-
-
-def generate_report_errors() -> str:
-    """REPORT.md Table 5 and the factual findings that follow it."""
-    items = [i for i in _fpb_results() if i.get("error_analysis")]
-    if not items:
-        return ERRORS_PENDING
-    lines = [
-        "| Evaluation Set | Total Errors | Negation | Domain Terms | Sarcasm | Mixed "
-        "| Neutral/Neg | Other |",
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
-    ]
-    for item in items:
-        ea = item["error_analysis"]
-        c = ea["category_counts"]
-        lines.append(
-            f"| {_model_name(item['model_name'])} (FPB) | {ea['total_errors']} | "
-            f"{c.get('negation', 0)} | {c.get('domain_terms', 0)} | {c.get('sarcasm', 0)} | "
-            f"{c.get('mixed_sentiment', 0)} | "
-            f"{c.get('neutral_reporting_of_negative_events', 0)} | {c.get('other', 0)} |"
-        )
-    n = items[0]["metrics"]["sample_size"]
-    lines.extend(
-        [
-            "",
-            f"*Table 5: Classification Error Distribution on Financial PhraseBank ($N={n}$).*",
-            "",
-            "### 8.1 Factual Findings across Failure Modes",
-        ]
-    )
-    for item in items:
-        if len(items) > 1:
-            lines.extend(["", f"**{_model_name(item['model_name'])}**", ""])
-        lines.extend(f"{i}. {f}" for i, f in enumerate(_error_findings(item), start=1))
-    return "\n".join(lines)
 
 
 def generate_tex_benchmark_summary() -> str:
@@ -1172,18 +1110,6 @@ def generate_tex_faithfulness_summary() -> str:
     return faithfulness_tables.tex_summary(_faithfulness())
 
 
-def generate_tex_error_findings() -> str:
-    """main.tex: the enumerated factual error findings."""
-    items = [i for i in _fpb_results() if i.get("error_analysis")]
-    if not items:
-        return "Error analysis remains pending real evaluation runs."
-    lines = ["\\begin{enumerate}"]
-    for item in items:
-        lines.extend(f"    \\item {f}" for f in _error_findings(item, latex=True))
-    lines.append("\\end{enumerate}")
-    return "\n".join(lines)
-
-
 def generate_audit_numbers() -> str:
     """AUDIT.md: every result number the documents cite, with the file it comes from."""
     bench_src = "`reports/eval/benchmark_results.json` | `scripts/evaluate.py`"
@@ -1206,7 +1132,7 @@ def generate_audit_numbers() -> str:
         )
         if item.get("error_analysis"):
             lines.append(
-                f"| FPB Test Errors ({name}) | `docs/EVALUATION.md`, `docs/report/` | "
+                f"| FPB Test Errors ({name}) | `docs/EVALUATION.md` | "
                 f"{item['error_analysis']['total_errors']} | {bench_src} |"
             )
     for c in _comparisons():
@@ -1441,10 +1367,8 @@ def check_marker_sections(update: bool = False) -> list[str]:
         (DOCS_DIR / "EXPLAINABILITY.md", "explainability_results", generate_explainability_results),
         (report, "report_benchmark", generate_report_benchmark),
         (report, "report_faithfulness", generate_report_faithfulness),
-        (report, "report_errors", generate_report_errors),
         (tex, "tex_benchmark_summary", generate_tex_benchmark_summary),
         (tex, "tex_faithfulness_summary", generate_tex_faithfulness_summary),
-        (tex, "tex_error_findings", generate_tex_error_findings),
         (DOCS_DIR / "DATA_CARD.md", "data_card_splits", generate_data_card_splits),
         (DOCS_DIR / "DATA_CARD.md", "data_card_sentfin", generate_data_card_sentfin),
         (DOCS_DIR / "MODEL_CARD.md", "model_card_splits", generate_split_md),

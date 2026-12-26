@@ -149,7 +149,7 @@ def test_report_audit_and_latex_numbers_are_generated_from_reports(
     explain = (tmp_path / "docs/EXPLAINABILITY.md").read_text(encoding="utf-8")
     for text, accuracy in ((report, "61.2%"), (tex, "61.2\\%"), (audit, "61.2%")):
         assert accuracy in text
-        assert "133" in text
+    assert "| 133 |" in audit
     assert tables.explainability_results(faith) in explain
     assert tables.worked_example_section(faith) in explain
     assert "\n".join(tables.readme_section(faith)) in readme
@@ -1095,10 +1095,10 @@ def test_every_number_in_the_conclusion_is_checked(
 
 SECTION_REFS = re.compile(r"\bSections?[ ~]\d+\.\d+")
 FAITHFULNESS_PROSE = {
-    "docs/report/REPORT.md": ("## 7. Explainability and Faithfulness", "\n## 8."),
+    "docs/report/REPORT.md": ("## 7. Explainability and Faithfulness", "\n## Discussion"),
     "docs/report/main.tex": (
         "\\section{Explainability and Faithfulness}",
-        "\\section{Error Analysis}",
+        "\\section{Discussion}",
     ),
     "docs/EXPLAINABILITY.md": ("## 1. The Question", "\n## References"),
 }

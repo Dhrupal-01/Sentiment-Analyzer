@@ -62,22 +62,22 @@ A detailed audit of research metrics revealed that:
 |---|---|:---:|---|---|
 | FPB Test Accuracy (Majority baseline) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 61.4% | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | FPB Test Macro-F1 (Majority baseline) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.254 [0.239, 0.266] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
-| FPB Test Errors (Majority baseline) | `docs/EVALUATION.md`, `docs/report/` | 132 | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| FPB Test Errors (Majority baseline) | `docs/EVALUATION.md` | 132 | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | FPB Test Accuracy (TF-IDF + logistic regression) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 88.6% | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | FPB Test Macro-F1 (TF-IDF + logistic regression) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.826 [0.766, 0.875] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
-| FPB Test Errors (TF-IDF + logistic regression) | `docs/EVALUATION.md`, `docs/report/` | 39 | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| FPB Test Errors (TF-IDF + logistic regression) | `docs/EVALUATION.md` | 39 | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | FPB Test Accuracy (VADER) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 59.1% | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | FPB Test Macro-F1 (VADER) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.507 [0.446, 0.569] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
-| FPB Test Errors (VADER) | `docs/EVALUATION.md`, `docs/report/` | 140 | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| FPB Test Errors (VADER) | `docs/EVALUATION.md` | 140 | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | FPB Test Accuracy (Twitter-RoBERTa) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 72.2% | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | FPB Test Macro-F1 (Twitter-RoBERTa) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.587 [0.510, 0.655] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
-| FPB Test Errors (Twitter-RoBERTa) | `docs/EVALUATION.md`, `docs/report/` | 95 | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| FPB Test Errors (Twitter-RoBERTa) | `docs/EVALUATION.md` | 95 | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | FPB Test Accuracy (Fine-tuned DistilRoBERTa) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 97.4% | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | FPB Test Macro-F1 (Fine-tuned DistilRoBERTa) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.959 [0.929, 0.984] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
-| FPB Test Errors (Fine-tuned DistilRoBERTa) | `docs/EVALUATION.md`, `docs/report/` | 9 | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| FPB Test Errors (Fine-tuned DistilRoBERTa) | `docs/EVALUATION.md` | 9 | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | FPB Test Accuracy (FinBERT) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 97.4% | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | FPB Test Macro-F1 (FinBERT) | `README.md`, `docs/EVALUATION.md`, `docs/report/` | 0.960 [0.933, 0.983] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
-| FPB Test Errors (FinBERT) | `docs/EVALUATION.md`, `docs/report/` | 9 | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
+| FPB Test Errors (FinBERT) | `docs/EVALUATION.md` | 9 | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | Macro-F1 difference (Twitter-RoBERTa vs TF-IDF + logistic regression) | `README.md`, `docs/report/` | -0.238 [-0.337, -0.141] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | Macro-F1 difference (Fine-tuned DistilRoBERTa vs TF-IDF + logistic regression) | `README.md`, `docs/report/` | +0.133 [+0.075, +0.194] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |
 | Macro-F1 difference (VADER vs Majority baseline) | `README.md`, `docs/report/` | +0.253 [+0.189, +0.317] | `reports/eval/benchmark_results.json` | `scripts/evaluate.py` |

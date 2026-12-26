@@ -465,86 +465,6 @@ def generate_plausibility_table(data: dict[str, Any]) -> tuple[str, str]:
     return latex, md
 
 
-def generate_error_taxonomy_table(data: dict[str, Any]) -> tuple[str, str]:
-    """Generate Table 5: Error Taxonomy Breakdown."""
-    fpb_list = data.get("financial_phrasebank", [])
-    indomain_list = data.get("in_domain", [])
-
-    rows_latex = []
-    rows_md = []
-
-    for item in fpb_list:
-        err = item.get("error_analysis", {})
-        m_name = display_name(item.get("model_name", ""))
-        tot = err.get("total_errors", 0)
-        c = err.get("category_counts", {})
-        n_neg = c.get("negation", 0)
-        n_dom = c.get("domain_terms", 0)
-        n_sar = c.get("sarcasm", 0)
-        n_mix = c.get("mixed_sentiment", 0)
-        n_neu = c.get("neutral_reporting_of_negative_events", 0)
-        n_oth = c.get("other", 0)
-        rows_latex.append(
-            f"{m_name} (FPB) & {tot} & {n_neg} & {n_dom} & {n_sar} & "
-            f"{n_mix} & {n_neu} & {n_oth} \\\\"
-        )
-        rows_md.append(
-            f"| {m_name} (FPB) | {tot} | {n_neg} | {n_dom} | {n_sar} | "
-            f"{n_mix} | {n_neu} | {n_oth} |"
-        )
-
-    for item in indomain_list:
-        err = item.get("error_analysis", {})
-        m_name = display_name(item.get("model_name", ""))
-        tot = err.get("total_errors", 0)
-        c = err.get("category_counts", {})
-        n_neg = c.get("negation", 0)
-        n_dom = c.get("domain_terms", 0)
-        n_sar = c.get("sarcasm", 0)
-        n_mix = c.get("mixed_sentiment", 0)
-        n_neu = c.get("neutral_reporting_of_negative_events", 0)
-        n_oth = c.get("other", 0)
-        rows_latex.append(
-            f"{m_name} (in-domain) & {tot} & {n_neg} & {n_dom} & {n_sar} & "
-            f"{n_mix} & {n_neu} & {n_oth} \\\\"
-        )
-        rows_md.append(
-            f"| {m_name} (in-domain) | {tot} | {n_neg} | {n_dom} | {n_sar} | "
-            f"{n_mix} | {n_neu} | {n_oth} |"
-        )
-
-    if not rows_latex:
-        rows_latex.append("\\multicolumn{8}{c}{\\textit{Pending real evaluation runs}} \\\\")
-        rows_md.append(
-            "| *Pending real evaluation runs* | --- | --- | --- | --- | --- | --- | --- |"
-        )
-
-    latex = (
-        "\\begin{table*}[t]\n"
-        "\\centering\n"
-        "\\small\n"
-        "\\caption{Classification Error Distribution across 5 linguistic failure modes.}\n"
-        "\\label{tab:error_taxonomy}\n"
-        "\\begin{tabular}{lccccccr}\n"
-        "\\toprule\n"
-        "\\textbf{Evaluation Set} & \\textbf{Total Errors} & \\textbf{Negation} & "
-        "\\textbf{Domain Terms} & \\textbf{Sarcasm} & \\textbf{Mixed} & "
-        "\\textbf{Neutral/Neg} & \\textbf{Other} \\\\\n"
-        "\\midrule\n" + "\n".join(rows_latex) + "\n"
-        "\\bottomrule\n"
-        "\\end{tabular}\n"
-        "\\end{table*}"
-    )
-
-    md = (
-        "| Evaluation Set | Total Errors | Negation | Domain Terms | Sarcasm | "
-        "Mixed | Neutral/Neg | Other |\n"
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n" + "\n".join(rows_md)
-    )
-
-    return latex, md
-
-
 def generate_tikz_figures(
     multiseed_data: dict[str, Any],
     plaus_data: dict[str, Any],
@@ -736,9 +656,6 @@ def main() -> None:
 
     tab_plaus_tex, _ = generate_plausibility_table(plaus_data)
     (TABLES_DIR / "table_plausibility.tex").write_text(tab_plaus_tex, encoding="utf-8")
-
-    tab_err_tex, _ = generate_error_taxonomy_table(bench_data)
-    (TABLES_DIR / "table_error_taxonomy.tex").write_text(tab_err_tex, encoding="utf-8")
 
     print("Generating TikZ figures...")
     figs = generate_tikz_figures(train_data, plaus_data, bench_data)

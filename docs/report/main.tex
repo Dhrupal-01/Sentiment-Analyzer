@@ -259,49 +259,6 @@ Token-level overlap against authentic human headline rationales remains pending 
 \subsection{Inter-Method Agreement}
 Not measured: Section~\ref{sec:faithfulness} compares the methods by faithfulness, not by how far their word weights agree.
 
-\section{Error Analysis}
-
-Table~\ref{tab:error_taxonomy} categorizes misclassifications across linguistic failure modes on Financial PhraseBank.
-
-\input{tables/table_error_taxonomy.tex}
-
-\subsection{Factual Findings across Failure Modes}
-% BEGIN:generated:tex_error_findings
-\begin{enumerate}
-    \item \textbf{Domain Terminology}: On Financial PhraseBank, domain terms accounted for 4 of Majority baseline's 132 misclassifications (3.0\%).
-    \item \textbf{Negation and Inversion}: Syntactic negations accounted for 1 error.
-    \item \textbf{Neutral Reporting of Negative Events}: Factual financial disclosures accounted for 0 errors.
-    \item \textbf{Residual Category (Other)}: 118 of the 132 errors matched no category rule.
-    \item \textbf{Domain Terminology}: On Financial PhraseBank, domain terms accounted for 2 of TF-IDF + logistic regression's 39 misclassifications (5.1\%).
-    \item \textbf{Negation and Inversion}: Syntactic negations accounted for 1 error.
-    \item \textbf{Neutral Reporting of Negative Events}: Factual financial disclosures accounted for 0 errors.
-    \item \textbf{Residual Category (Other)}: 34 of the 39 errors matched no category rule.
-    \item \textbf{Domain Terminology}: On Financial PhraseBank, domain terms accounted for 23 of VADER's 140 misclassifications (16.4\%).
-    \item \textbf{Negation and Inversion}: Syntactic negations accounted for 3 errors.
-    \item \textbf{Neutral Reporting of Negative Events}: Factual financial disclosures accounted for 1 error.
-    \item \textbf{Residual Category (Other)}: 107 of the 140 errors matched no category rule.
-    \item \textbf{Domain Terminology}: On Financial PhraseBank, domain terms accounted for 1 of Twitter-RoBERTa's 95 misclassifications (1.1\%).
-    \item \textbf{Negation and Inversion}: Syntactic negations accounted for 0 errors.
-    \item \textbf{Neutral Reporting of Negative Events}: Factual financial disclosures accounted for 0 errors.
-    \item \textbf{Residual Category (Other)}: 88 of the 95 errors matched no category rule.
-    \item \textbf{Domain Terminology}: On Financial PhraseBank, domain terms accounted for 0 of Fine-tuned DistilRoBERTa's 9 misclassifications (0.0\%).
-    \item \textbf{Negation and Inversion}: Syntactic negations accounted for 0 errors.
-    \item \textbf{Neutral Reporting of Negative Events}: Factual financial disclosures accounted for 0 errors.
-    \item \textbf{Residual Category (Other)}: 9 of the 9 errors matched no category rule.
-    \item \textbf{Domain Terminology}: On Financial PhraseBank, domain terms accounted for 1 of FinBERT's 9 misclassifications (11.1\%).
-    \item \textbf{Negation and Inversion}: Syntactic negations accounted for 1 error.
-    \item \textbf{Neutral Reporting of Negative Events}: Factual financial disclosures accounted for 0 errors.
-    \item \textbf{Residual Category (Other)}: 7 of the 9 errors matched no category rule.
-\end{enumerate}
-% END:generated:tex_error_findings
-
-\subsection{Discussion of Error Patterns}
-\noindent\fbox{%
-\parbox{0.96\columnwidth}{%
-\textbf{[YOUR INTERPRETATION]}: \textit{Insert your qualitative interpretation regarding why the residual `Other' category dominates error distributions on financial statements.}
-}%
-}
-
 \section{Discussion}
 
 \textbf{Main results.} The fine-tuned DistilRoBERTa did not hold up on SEntFiN's Indian financial headlines: its Macro-F1 dropped by +0.201 [+0.163, +0.236] from the PhraseBank test split to SEntFiN single test. Local training data changed the picture: DistilRoBERTa fine-tuned on SEntFiN led the fine-tuned DistilRoBERTa there by +0.139 [+0.116, +0.162] in Macro-F1, though it learned SEntFiN's labelling rules along with its headlines. On one measure, normalized comprehensiveness by deletion, the fine-tuned DistilRoBERTa's explanations did hold up: all three methods explained it more faithfully on SEntFiN than on PhraseBank sentences of 19 words or fewer. Averaged over the four models, SHAP's explanations were the most faithful on SEntFiN, occlusion's next and Integrated Gradients' least. A faithful explanation follows what the model does, whether the model is right or wrong.
